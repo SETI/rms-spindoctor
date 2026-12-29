@@ -1,8 +1,8 @@
 {
-  "confidence": 0.6748154728320819,
+  "confidence": 0.6849132589456645,
   "confidence_rank": "medium",
-  "offset_du_px": 29.244201151650834,
-  "offset_dv_px": -21.38495819431263,
+  "offset_du_px": 29.236809840729926,
+  "offset_dv_px": -21.27375536354933,
   "scene_name": "vgiss_2_wac_star_field",
   "status": "success"
 }

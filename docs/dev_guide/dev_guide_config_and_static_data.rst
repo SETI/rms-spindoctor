@@ -90,6 +90,14 @@ merge over the packaged files before any file. Installing a configuration assign
 shipped technique its confidence formula and tuning (see
 :ref:`config-techniques-section`); the loader itself never does.
 
+:meth:`~spindoctor.config.config.Config.with_layer` takes one in-memory override and
+returns a new configuration holding every layer of the original, including the files
+that :meth:`~spindoctor.config.config.Config.update_config` merged, with that override last.
+The original is unchanged. The new configuration is read when first used, so a bad key
+in the override is refused then, with the override's label in the message, and its
+hash covers the override. Reading it assigns the shipped techniques their tuning from
+it, and that assignment is shared by the whole process.
+
 Direct programmatic use:
 
 .. code-block:: python
@@ -132,7 +140,7 @@ a field is refused as an unknown key, with the file that set it. The matching
 :class:`~spindoctor.config.config.Config` property returns each group:
 
 - ``sky`` — :class:`~spindoctor.config.sections.SkyGroup`, read through
-  :attr:`~spindoctor.config.config.Config.sky`. It holds seven sections, listed next.
+  :attr:`~spindoctor.config.config.Config.sky`. It holds six sections, listed next.
 - ``sky.planets`` — the SPICE names of the planets the navigator knows, read through
   :attr:`~spindoctor.config.config.Config.planets`.
 - ``navigation`` — :class:`~spindoctor.config.sections.NavigationGroup`, read through
@@ -142,7 +150,11 @@ a field is refused as an unknown key, with the file that set it. The matching
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
 - ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
-  ``geometric_albedo`` is a body's SPICE name and must be in upper case.
+  ``albedo`` is a body's SPICE name and must be in upper case. Its ``shape``
+  key is the body-shape table: one
+  :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
+  body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
+  out takes its value from the next tier (see :ref:`static-data-citations`).
 - ``sky.stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
   annulus in ``ring_occlusion_radii_km`` must have its inner radius below its outer
   radius.
@@ -177,10 +189,6 @@ a field is refused as an unknown key, with the file that set it. The matching
   lists each as a commented-out line. The schema does not decide whether the command line, this section,
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
-- ``sky.body_shape`` — the body-shape table: one
-  :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
-  body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
-  out takes its value from the next tier (see :ref:`static-data-citations`).
 - ``deployment.logging`` — :class:`~spindoctor.config.logging_keys.LoggingSection`, holding the
   levels and terminal settings of the two loggers, with each program's overrides under
   ``programs`` as a :class:`~spindoctor.config.logging_keys.ProgramLogging`. Its
@@ -219,7 +227,7 @@ misspelled or in lower case, so such a key is refused at load. That rule reads t
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
 gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``body_shape``. For the
+Two mappings are keyed by body: ``sky.bodies.albedo`` and ``sky.bodies.shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -438,9 +446,8 @@ computes:
   :class:`~spindoctor.nav_model.nav_model.NavModel`'s inventory query, by the star
   model's body conflicts, and by the backplanes.
 - ``bodies`` — body rendering parameters, described in
-  :doc:`dev_guide_navigation_models_body`.
-- ``body_shape`` — static per-body shape catalog (see :ref:`static-data-citations`
-  below).
+  :doc:`dev_guide_navigation_models_body`, and the static per-body shape catalog under
+  ``bodies.shape`` (see :ref:`static-data-citations` below).
 - ``rings`` — ring-model parameters (planet shadow removal, fade widths) and each
   planet's ring catalog under ``ring_features``, described in
   :doc:`dev_guide_navigation_models_ring`.
@@ -629,7 +636,7 @@ already calibrated.
 Static-data files
 -----------------
 
-- ``config_140_sky_body_shape.yaml`` populates ``config.body_shape`` — per-body
+- ``config_140_sky_body_shape.yaml`` populates ``config.sky.bodies.shape`` — per-body
   radii, ellipsoid residuals, albedo, crater scale; consumed by
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` and from there by every
   body :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`'s covariance
@@ -662,7 +669,7 @@ Schema
 ------
 
 Each body block in ``config_140_sky_body_shape.yaml`` sits in the
-``sky.body_shape`` mapping; each entry is keyed by upper-case SPICE body name and
+``sky.bodies.shape`` mapping; each entry is keyed by upper-case SPICE body name and
 carries an optional sibling ``_sources`` mapping. The loader drops it (see
 :ref:`config-merge`), so the citation lives in the file for human review only.
 
@@ -676,20 +683,21 @@ and a body name that is not in upper case.
 .. code-block:: yaml
 
     sky:
-      body_shape:
-        MIMAS:
-          radii_km: [207.8, 196.7, 190.6]
-          ellipsoid_rms_residual_km: 0.74
-          ellipsoid_rms_residual_basis: limb_fit
-          crater_scale_km: 1.0
-          albedo_variation: 0.06
-          shape_class_hint: regular
-          _sources:
-            radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
-                       2010, Icarus 208); PDF fetched in-session 2026-07-10'
-            ellipsoid_rms_residual_km: '...'
-            albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
-            # ... and so on for every numeric field.
+      bodies:
+        shape:
+          MIMAS:
+            radii_km: [207.8, 196.7, 190.6]
+            ellipsoid_rms_residual_km: 0.74
+            ellipsoid_rms_residual_basis: limb_fit
+            crater_scale_km: 1.0
+            albedo_variation: 0.06
+            shape_class_hint: regular
+            _sources:
+              radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
+                         2010, Icarus 208); PDF fetched in-session 2026-07-10'
+              ellipsoid_rms_residual_km: '...'
+              albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
+              # ... and so on for every numeric field.
 
 Body-shape table: sources
 -------------------------
@@ -754,6 +762,204 @@ as smooth ellipsoids, so the ``max_phase_irregularity_factor`` term is fitted on
 blob row, with the regular moons' factors sitting near zero.  The sim-anchored confidence coefficients and this table form
 one system: a developer who revises a residual here should re-run that calibration
 (see ``util/calibration/README.md``).
+
+.. _config-body-albedo-table:
+
+Body-albedo table: sources
+--------------------------
+
+``sky.bodies.albedo`` (``config_145_sky_body_albedo.yaml``) holds one published albedo for
+each body that the simulator draws by name. The navigator's body model reads the same rows
+when ``sky.bodies.use_albedo`` is true. It scales a body by the geometric albedo of its row.
+That is the published value for a geometric albedo, and the value derived by the photometric
+law (see :ref:`sim-photometric-laws`) for a normal albedo. A body without a row is not
+scaled. Each row is a
+:class:`~spindoctor.config.sections_models.BodyAlbedoEntry` with the quantity, the
+published value, the band, the wavelength when the source states one, the citation, and
+an optional phase curve (see below).
+A simulated body whose ``name`` is a row and that leaves ``normal_albedo`` out takes the
+normal albedo derived from the row (see :ref:`sim-photometric-laws`). The values are read
+from the documents below and are never typed from memory. A body without a row stays
+white.
+
+The rows and their sources are as follows. Every value is a geometric albedo.
+
+- **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
+  Table 7, with the wavelength from their Table 1. The row also carries a Minnaert curve
+  measured on Cassini frames (see below), which a simulated Saturn disc takes.
+- **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
+  Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
+  the Hubble Space Telescope at true opposition. That paper is the primary source and was
+  not read. The values were read from Filacchione et al. (2022, Icarus, section 4), which
+  quotes them to two decimals. The text read does not give the band.
+- **Pallene**, 0.47 at 611 nm: Thomas et al. (2013, Icarus 226, 999), Table 5, from the
+  phase curves of Hedman et al. (2010).
+- **Phoebe**, 0.0856 in V: Miller et al. (2011, Icarus 212, 819), read from the abstract.
+- **Io** 0.621452, **Europa** 0.660793, **Ganymede** 0.428328, and **Callisto**
+  0.182535, in the Cassini ISS CL1/GRN filters at 568 nm: Mayorga, Charbonneau, and
+  Thorngren (2020), Table 5, where each value is the constant term of the fitted phase
+  curve, the geometric albedo at zero phase.
+
+Hyperion's row takes the geometric albedo 0.44 of Verbiscer et al. (2018), as a secondary
+source quotes it. The primary source was not read. Three published values disagree. The row is replaced
+when a primary source is read. Janus's row takes the geometric albedo 0.71 that a secondary
+source cites from Verbiscer et al. (2007), with the band not stated. Its primary source was not
+read either, and the row is replaced when one is read. Janus's row also carries the phase curve
+of Mimas, the nearest of the five midsize moons in orbit, with every coefficient multiplied by
+0.71 / 0.96, the ratio of the two geometric albedos. The curve stands in for a Janus curve until
+the primary source of one is read. Hyperion's row carries the phase
+curve of Rhea, the nearest of the five midsize moons in orbit, with every coefficient multiplied
+by 0.44 / 0.95, as a stand-in until the primary source of a Hyperion curve is read.
+
+Epimetheus's row takes the geometric albedo 0.73 of Verbiscer et al. (2007), read in
+Ciarniello et al. (2024, Space Science Reviews 220, 72, section 6.1), which quotes it. The
+primary source was not read, and the band is not stated in the text read. The rows of Pan
+(0.86), Atlas (0.82), and Prometheus (1.05) take the geometric albedos of Verbiscer et al.
+(2018, page 325), and Calypso's row (1.34) takes the value of Verbiscer et al. (2007) from
+its supporting table S1. Each was read as the infobox of the moon's Wikipedia page quotes
+it. No primary source was read, no band is stated, and a row is replaced when its
+primary source is read. Each of the five rows carries one normal albedo at every phase,
+because no phase curve was read for these moons. Ciarniello et al. (2024), Table 2, gives
+whole-disk albedos of Pan, Atlas, Prometheus, Epimetheus, and Calypso at 10 degrees of phase
+in the Cassini ISS CL1/CL2 filters at 610 nm. That quantity is not a geometric albedo or a
+normal albedo, so the table does not use it.
+
+Callirrhoe's row, 0.052 visible geometric albedo, is read in its primary source: Grav et al.
+(2015, ApJ 809, 3), Table 3 and section 4.9, from a thermal fit of NEOWISE photometry. It is
+a moon of Jupiter.
+
+Two bodies have no row. Titan keeps its haze model, since the simulator draws the haze and
+not a surface. Iapetus is drawn white unless a scene states ``normal_albedo``. Its leading
+hemisphere is about a tenth as bright as its trailing one, and the sources read give that
+ratio but no geometric or normal albedo for either hemisphere. The table holds one value per
+body, and the ``albedo_texture`` key draws a noise field with spots, so it cannot carry a
+published albedo map. A scene that gives a generic name to a moon, such as a body called
+``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the scene
+states that moon's derived value.
+
+A row that carries no curve is a published number at one wavelength and one geometry. A
+scene that renders such a body at another phase angle follows the law. The opposition surge
+of a scene is normalized to 1 at zero phase. The geometric albedo is therefore reproduced
+only at zero phase.
+
+**Minnaert curves.** A row may carry a ``minnaert_curves`` list, in place of a phase
+curve. A row carries one or the other. The list has one
+:class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve` for each passband. A curve's
+keys are the Minnaert exponent ``minnaert_k``, a list of phase bins, the smallest and largest
+phase the frames measured, the band, the effective wavelength ``wavelength_nm`` of the
+passband the frames were taken in, the ``cameras`` the frames come from, the citation, and
+``default``. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at normal
+incidence and emission, the law's coefficient), and the number of frames behind it. A load
+refuses a list with no curve, a curve with no bin, a bin whose lower edge is not below its
+upper edge, bins that overlap, a measured range that does not lie in the first and last bins,
+two curves of one wavelength, and a list in which the number of curves that set ``default`` is
+not one. A scene takes the curve whose ``wavelength_nm`` is nearest the effective wavelength
+of its camera and filter, and the default curve when its camera or filter has none (see the
+:ref:`simulator guide <sim-minnaert-curves>`). The ``cameras`` key records provenance and
+does not choose the curve.
+
+Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
+of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
+degrees. The first 45 frames, 5 for each bin to 135 degrees, are wide-angle frames of the
+whole disc. The other 22 are narrow-angle and wide-angle frames of a lit crescent, chosen
+from the geometry summary tables for a phase of at least 118 degrees and pixels lit under 85
+degrees of incidence. Each frame's calibrated I/F is fitted with the Minnaert law at
+``k = 0.85``, which gives one ``K`` per frame, and a bin's ``K`` is the median of its frames.
+The fit leaves out pixels with the rings in front, the ring shadow, moons and moon shadows,
+saturated pixels, and a margin at the limb, and keeps pixels with incidence under 85 degrees
+and emission under 88 degrees. The frame set per bin is:
+
+.. list-table::
+   :widths: 30 20 20 30
+   :header-rows: 1
+
+   * - Phase bin (degrees)
+     - ``K``
+     - Frames
+     - Cameras
+   * - 0 to 15
+     - 0.605
+     - 5
+     - wide angle
+   * - 15 to 30
+     - 0.549
+     - 5
+     - wide angle
+   * - 30 to 45
+     - 0.500
+     - 5
+     - wide angle
+   * - 45 to 60
+     - 0.486
+     - 5
+     - wide angle
+   * - 60 to 75
+     - 0.470
+     - 5
+     - wide angle
+   * - 75 to 90
+     - 0.475
+     - 5
+     - wide angle
+   * - 90 to 105
+     - 0.498
+     - 5
+     - wide angle
+   * - 105 to 120
+     - 0.546
+     - 5
+     - wide angle
+   * - 120 to 135
+     - 0.630
+     - 5
+     - wide angle
+   * - 135 to 142.5
+     - 0.880
+     - 3
+     - narrow angle
+   * - 142.5 to 147.5
+     - 1.144
+     - 5
+     - both
+   * - 147.5 to 152.5
+     - 1.372
+     - 4
+     - narrow angle
+   * - 152.5 to 157.5
+     - 2.413
+     - 5
+     - both
+   * - 157.5 to 162.5
+     - 2.438
+     - 5
+     - narrow angle
+
+The coefficient rises steeply above 135 degrees, where the frames show a crescent. Each frame
+of the bins above 135 degrees shows part of the disc, and its fit extrapolates the law to
+normal incidence from the lit pixels, so the coefficient there describes the crescent's
+geometry. Two frames of the 120 to 135 degree bin show about a fifth of the disc, and one
+frame of the 0 to 15 degree bin has 70 percent of its disc saturated. The measured range is
+3.6 to 160.4 degrees. The summary tables list no frame above 163.7 degrees with a pixel lit
+under 85 degrees of incidence, and the frames from 161 to 163.7 degrees gave no measurement,
+because their crescent is too thin, saturates, or lost its limb fit.
+
+**Phase curves.** A row may carry a ``phase_curve`` block, a
+:class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the
+coefficients ``a0``, ``a1``, and ``a2`` with the source's uncertainty of each, the band, the
+wavelength, the smallest and largest phase the fit covers, and the citation. The one form,
+``quadratic_akimov``, is that of Filacchione et al. (2022, Icarus, section 4, equations 3
+to 8): a pixel's I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+phase ``g`` in degrees. A load refuses a form that is not known, a key left out, a
+range whose smallest phase is not below its largest, and a polynomial that is not above 0
+everywhere in the range, with the file and the path in the message. The navigator does not read the block.
+
+Mimas, Enceladus, Tethys, Dione, and Rhea carry the curve from Tables .2 to .6 of
+Filacchione et al. (2022), the 549 nm row of each, measured by the VIMS visible channel.
+The paper fits phases from 10 to 120 degrees and does not model the opposition surge. The
+text of its section 4 gives the Mimas albedo at 549 nm as 0.63. Its Table .2 gives
+0.649537. The block carries the table's coefficients. The paper's per-pixel fit is not
+disc-integrated: the simulator forms the disc's mean I/F from the curve (see
+:ref:`the simulator guide <sim-phase-curves>`).
 
 Anti-hallucination procedure
 ----------------------------

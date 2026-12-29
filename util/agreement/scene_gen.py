@@ -45,10 +45,31 @@ in (v, u) coordinates.
 
 from __future__ import annotations
 
+import copy
 import math
 import random
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
+
+# The campaign scripts load this module by its path, so the repository root joins the
+# import path for the shared ring frame helpers.
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from util.ring_frame import (  # noqa: E402
+    add_saturn,
+    anchor_edges_resolved,
+    catalog_ringlet,
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    pin_ring_epoch,
+)
+
+from spindoctor.config import DEFAULT_CONFIG  # noqa: E402
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 FAMILIES = (
     'limb_disc',
@@ -71,18 +92,71 @@ _FIXED_ARC_THETA_DEG = 40.0
 # radial direction in the aniso_fixed cohort (degrees).
 _FIXED_ANISO_RELATIVE_DEG = -20.0
 
-# Ring semimajor-axis range (px): large enough that the edge crossing the
-# frame is nearly straight (sagitta under ~6 px across the full frame), the
-# rank-1 regime the estimator declares for the ring instance.
-_RING_A_RANGE = (1200.0, 2500.0)
+# The ringlet's width in the frame (px).  The catalog sets the ringlet's width in km.  The
+# draw is over the scale (km/px) that gives the width in this range.
+_RING_WIDTH_PX = (8.0, 16.0)
+# The finest scale the ring families sample (km/px).  The coarsest is the scale below which
+# the production ring model draws per-edge features.  A catalog ringlet's radius is at least
+# 74,000 km.  The ring center sits over 3,000 px behind the edge.  The edges cross the
+# 256 px frame nearly straight (sagitta under 3 px), the rank-1 regime the estimator
+# declares for the ring instance.
+_RING_SCALE_FLOOR_KM_PER_PX = 4.0
 # Distance range of the ring-edge line from the frame center (px).  The
 # lower bound clears the fully-framed body (radius <= 65 px, center within
 # 10 px of frame center) with margin; the upper bound keeps the ringlet
 # well inside the frame.
 _RING_H_RANGE = (92.0, 105.0)
+# The draws of a ringlet that a scene tries before it gives up.
+_RING_DRAWS = 20
 
 # Bodies drawn for the single-body cohorts (regular, near-spherical).
 _BODY_NAMES = ('RHEA', 'DIONE', 'TETHYS')
+
+# The body's scale (km/px) comes from the body-shape table: the table's mean radius over
+# the drawn mean radius in pixels.
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def _body_entry(
+    *,
+    name: str,
+    center_v: float,
+    center_u: float,
+    semi_a_px: float,
+    semi_b_px: float,
+    semi_c_px: float,
+) -> dict[str, Any]:
+    """A body entry stating its drawn sizes, in km, with its range.
+
+    The scale is the body-shape table's mean radius over the mean of the three drawn
+    semi-axes in pixels, so the body keeps its table size and its pixel size.  The range
+    is the distance at which that scale spans one pixel, so the axes in pixels are the
+    drawn ones at any range.  Bodies at equal range keep their list order, nearest first.
+
+    Parameters:
+        name: The body's name.
+        center_v: The body center's row, in pixels.
+        center_u: The body center's column, in pixels.
+        semi_a_px: Semi-axis a as drawn on the frame, in pixels.
+        semi_b_px: Semi-axis b as drawn on the frame, in pixels.
+        semi_c_px: Semi-axis c as drawn on the frame, in pixels.
+
+    Returns:
+        The entry, whose semi-axes are the pixel sizes times the body's km per pixel.
+    """
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[name].radii_km
+    assert radii_km is not None, f'bodies.shape.{name} does not set radii_km'
+    mean_radius_px = (semi_a_px + semi_b_px + semi_c_px) / 3.0
+    km_per_px = sum(radii_km) / len(radii_km) / mean_radius_px
+    return {
+        'name': name,
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_km': semi_a_px * km_per_px,
+        'semi_b_km': semi_b_px * km_per_px,
+        'semi_c_km': semi_c_px * km_per_px,
+        'range_km': km_per_px / _NAC_RAD_PER_PX,
+    }
 
 
 def _base(rng: random.Random) -> dict[str, Any]:
@@ -114,7 +188,7 @@ def _base(rng: random.Random) -> dict[str, Any]:
 def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], float, float]:
     """One smooth ellipsoid body fully inside the frame, limb-eligible.
 
-    The diameter range (104-130 px) clears the simulated body model's
+    The diameter range (104-130 px) clears the body model's
     100 px limb-emission floor with rasterization margin while leaving the
     whole silhouette inside the frame, so BodyLimbNav (closed,
     near-isotropic limb) and BodyDiscCorrelateNav both run.
@@ -128,14 +202,14 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], fl
     diameter = rng.uniform(104.0, 130.0)
     center_v = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
     center_u = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
-    body = {
-        'name': rng.choice(_BODY_NAMES),
-        'center_v': center_v,
-        'center_u': center_u,
-        'semi_a_px': diameter / 2.0,
-        'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
-        'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
-    }
+    body = _body_entry(
+        name=rng.choice(_BODY_NAMES),
+        center_v=center_v,
+        center_u=center_u,
+        semi_a_px=diameter / 2.0,
+        semi_b_px=diameter / 2.0 * rng.uniform(0.97, 1.0),
+        semi_c_px=diameter / 2.0 * rng.uniform(0.96, 1.0),
+    )
     sun = {
         'illumination_angle': rng.uniform(0.0, 360.0),
         'phase_angle': rng.uniform(10.0, 45.0),
@@ -143,50 +217,82 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], fl
     return body, sun, center_v, center_u
 
 
-def _ring_system(radial_deg: float, h: float, a: float, rng: random.Random) -> dict[str, Any]:
-    """A face-on straight-edge ringlet crossing the frame.
+def _ring_system(
+    radial_deg: float, h: float, rng: random.Random
+) -> tuple[dict[str, Any], tuple[float, float], float]:
+    """A face-on catalog ringlet crossing the frame in a nearly straight line.
 
-    The edge line passes at distance ``h`` from the frame center along the
-    radial direction ``radial_deg``; the ring center sits ``a`` pixels
-    behind it, so over the 256 px frame the edges are nearly straight
-    (rank-1).  Face-on (opening 90 deg) keeps the drawn radial direction an
-    exact image-plane direction.
+    The draw picks a catalog ringlet whose width gives 8 to 16 px at some scale from the
+    finest scale to the edge limit, then a scale in that range.  The edge line passes at
+    distance ``h`` from the frame center along the radial direction ``radial_deg``.  The ring
+    center sits behind it by the ringlet's radius in pixels.  Over the 256 px frame the
+    edges are nearly straight (rank-1).  Face-on (opening 90 deg) keeps the drawn radial
+    direction an image-plane direction.  The pinhole view at the frame's range moves an edge
+    by under 1 px from the position that a flat view gives.
 
     Parameters:
         radial_deg: Radial (increasing-radius) direction at the crossing.
         h: Signed distance of the ringlet mid-line from the frame center.
-        a: Ring semimajor axis (px).
-        rng: Scene-local random generator (optical depth, width).
+        rng: Scene-local random generator (ringlet, scale, optical depth).
 
     Returns:
-        The ``ring_system`` scene block.
+        The ``ring_system`` scene block, the ring center ``(v, u)``, and the scale in km
+        per pixel.
     """
+    limit = edge_scale_limit_km_per_px()
+    low_px, high_px = _RING_WIDTH_PX
+    fits = [
+        ringlet
+        for ringlet in catalog_ringlets()
+        if max(_RING_SCALE_FLOOR_KM_PER_PX, ringlet.width_km / high_px)
+        < min(limit, ringlet.width_km / low_px)
+    ]
+    ringlet = rng.choice(fits)
+    km_per_px = rng.uniform(
+        max(_RING_SCALE_FLOOR_KM_PER_PX, ringlet.width_km / high_px),
+        min(limit, ringlet.width_km / low_px),
+    )
     phi = math.radians(radial_deg)
     mid_v = _FRAME_CENTER + h * math.cos(phi)
     mid_u = _FRAME_CENTER + h * math.sin(phi)
-    return {
-        'geometry': {
-            'center_v': mid_v - a * math.cos(phi),
-            'center_u': mid_u - a * math.sin(phi),
-            'opening_deg_obs': 90.0,
-            'node_deg': 0.0,
-        },
-        'features': [
-            {
-                'name': 'SATURN-1',
-                'kind': 'ringlet',
-                'tau': math.exp(rng.uniform(math.log(0.8), math.log(2.5))),
-                'width_px': rng.uniform(8.0, 16.0),
-                'navigable': True,
-                'orbit': {
-                    'a_px': a,
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            }
-        ],
+    radius_px = ringlet.mid_km / km_per_px
+    center = (mid_v - radius_px * math.cos(phi), mid_u - radius_px * math.sin(phi))
+    tau = math.exp(rng.uniform(math.log(0.8), math.log(2.5)))
+    ring_system = {
+        'geometry': {'opening_deg_obs': 90.0, 'node_deg': 0.0},
+        'features': [catalog_ringlet(ringlet, tau=tau, navigable=True)],
     }
+    return ring_system, center, km_per_px
+
+
+def _add_ring(params: dict[str, Any], radial_deg: float, h: float, rng: random.Random) -> None:
+    """Add the face-on catalog ringlet and its planet to a scene.
+
+    The ringlet, scale, and optical depth are drawn again until
+    :func:`~util.ring_frame.anchor_edges_resolved` finds that the production ring model emits
+    an edge of the ringlet, since the estimator reads the ring through ``RingEdgeNav`` alone.
+
+    Parameters:
+        params: The scene mapping.
+        radial_deg: Radial direction at the crossing.
+        h: Signed distance of the ringlet mid-line from the frame center.
+        rng: Scene-local random generator.
+
+    Raises:
+        RuntimeError: If no draw in :data:`_RING_DRAWS` gives a ringlet the model draws as
+            edges.
+    """
+    for _ in range(_RING_DRAWS):
+        scene = copy.deepcopy(params)
+        ring_system, center, km_per_px = _ring_system(radial_deg, h, rng)
+        scene['ring_system'] = ring_system
+        pin_ring_epoch(scene)
+        add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=90.0, node_deg=0.0)
+        if anchor_edges_resolved(scene, ring_system['features'][0]['name']):
+            params.clear()
+            params.update(scene)
+            return
+    raise RuntimeError(f'no ringlet the ring model draws as edges in {_RING_DRAWS} draws')
 
 
 def _gen_limb_disc(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -247,8 +353,7 @@ def _gen_limb_disc_ring(
     params['sun'] = sun
     radial_deg = rng.uniform(0.0, 360.0) if diverse else _FIXED_RING_RADIAL_DEG
     h = rng.uniform(*_RING_H_RANGE)
-    a = rng.uniform(*_RING_A_RANGE)
-    params['ring_system'] = _ring_system(radial_deg, h, a, rng)
+    _add_ring(params, radial_deg, h, rng)
     geometry = {
         'composition': 'limb_disc_ring',
         'ring_radial_deg': radial_deg,
@@ -308,14 +413,14 @@ def _gen_limb_ring_aniso(
     dist = rng.uniform(0.55, 0.65) * radius
     center_v = _FRAME_CENTER + dist * math.cos(theta)
     center_u = _FRAME_CENTER + dist * math.sin(theta)
-    body = {
-        'name': rng.choice(_BODY_NAMES),
-        'center_v': center_v,
-        'center_u': center_u,
-        'semi_a_px': radius,
-        'semi_b_px': radius * rng.uniform(0.985, 1.0),
-        'semi_c_px': radius * rng.uniform(0.98, 1.0),
-    }
+    body = _body_entry(
+        name=rng.choice(_BODY_NAMES),
+        center_v=center_v,
+        center_u=center_u,
+        semi_a_px=radius,
+        semi_b_px=radius * rng.uniform(0.985, 1.0),
+        semi_c_px=radius * rng.uniform(0.98, 1.0),
+    )
     params['bodies'] = [body]
     params['sun'] = {
         'illumination_angle': rng.uniform(0.0, 360.0),
@@ -355,8 +460,7 @@ def _gen_limb_ring_aniso(
                 f'aniso ring placement failed clearance even at fallback: '
                 f'radius={radius:.1f} dist={dist:.1f} delta={delta:.1f}'
             )
-    a = rng.uniform(*_RING_A_RANGE)
-    params['ring_system'] = _ring_system(radial_deg, h, a, rng)
+    _add_ring(params, radial_deg, h, rng)
     geometry = {
         'composition': 'limb_ring_aniso',
         'ring_radial_deg': radial_deg,
@@ -377,14 +481,14 @@ def _gen_multi_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]
     ):
         diameter = rng.uniform(dia_lo, dia_hi)
         bodies.append(
-            {
-                'name': name,
-                'center_v': base_v + rng.uniform(-6.0, 6.0),
-                'center_u': base_u + rng.uniform(-6.0, 6.0),
-                'semi_a_px': diameter / 2.0,
-                'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
-                'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
-            }
+            _body_entry(
+                name=name,
+                center_v=base_v + rng.uniform(-6.0, 6.0),
+                center_u=base_u + rng.uniform(-6.0, 6.0),
+                semi_a_px=diameter / 2.0,
+                semi_b_px=diameter / 2.0 * rng.uniform(0.97, 1.0),
+                semi_c_px=diameter / 2.0 * rng.uniform(0.96, 1.0),
+            )
         )
     params['bodies'] = bodies
     params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
@@ -20,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
 )
 
 from spindoctor.feature.feature import NavFeature
+from spindoctor.nav_orchestrator.image_derivatives import compute_all_image_derivatives
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique import nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
@@ -27,7 +30,7 @@ from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     outline_angle_variance_ratio,
 )
-from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav
+from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav, _outline_geometry
 
 # Tests pull these values from the technique's loaded YAML tuning so a
 # config edit retunes the assertions automatically.  The values must be
@@ -98,6 +101,34 @@ def test_body_limb_nav_recovers_partial_arc(
     assert result.offset_px[0] == pytest.approx(0.5, abs=0.1)
     assert result.offset_px[1] == pytest.approx(1.5, abs=0.1)
     assert result.confidence > 0.0
+
+
+def test_body_limb_nav_leaves_the_slide_along_a_straight_arc_unobservable(
+    disc_image: DiscImageFactory,
+    arc_polyline: ArcPolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A limb arc of a body far larger than the frame fixes only the shift across it.
+
+    The 118 px arc of a 2950 px radius bows 0.6 px from its chord, so the covariance keeps
+    only the variance along the arc's normal, here the u axis.  The fit slides freely along
+    v.  Because of the bow, a slide of a few pixels along v changes the offset across the
+    arc by about 0.1 px.
+    """
+    radius = 2950.0
+    image_center = (100.0, 100.0 - radius + 50.0)
+    image = disc_image((200, 200), image_center, radius)
+    model_center = (image_center[0] - 1.5, image_center[1] - 2.5)
+    vertices, outward = arc_polyline(model_center, radius, 120, -0.02, 0.02)
+    feature = make_limb_feature(
+        'giant', vertices=vertices, outward_normals=outward, visible_arc_fraction=0.01
+    )
+    result = BodyLimbNav().navigate([feature], make_nav_context(image))
+    eigenvalues = np.linalg.eigvalsh(result.covariance_px2)
+    assert eigenvalues[0] == pytest.approx(0.0, abs=1e-12)
+    assert result.covariance_px2[0, 0] == pytest.approx(0.0, abs=1e-6)
+    assert result.offset_px[1] == pytest.approx(2.5, abs=0.2)
 
 
 def test_body_limb_nav_recovers_multi_body_offset(
@@ -474,7 +505,7 @@ def test_body_limb_nav_leaves_out_the_angle_of_a_round_limb(
     feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
     context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
     result = BodyLimbNav().navigate([feature], context)
-    assert result.abstained_pivot_vu == pytest.approx(tuple(vertices.mean(axis=0)))
+    assert result.abstained_pivot_vu == pytest.approx((99.0, 99.0))
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
 
 
@@ -530,6 +561,108 @@ def test_body_limb_nav_left_out_angle_reports_the_pivot_shift(
     result = BodyLimbNav().navigate([feature], context)
     assert result.offset_px == pytest.approx((1.2, -0.7))
     assert result.rotation_rad == 0.0
+
+
+def _pixel_half_outline(semi_v: float, semi_u: float) -> tuple[np.ndarray, np.ndarray]:
+    """Return the sunward half of an ellipse centered at (100, 100) as the model draws it.
+
+    The vertices are rounded to pixels and the normals to multiples of 45 degrees, as
+    the body model's pixel-neighbor normals are.
+    """
+    vertices, normals = ellipse_polyline((100.0, 100.0), semi_v, semi_u, 720)
+    half = vertices[:, 1] > 100.0
+    angles = np.round(np.arctan2(normals[half, 0], normals[half, 1]) / (np.pi / 4.0))
+    quantized = np.stack([np.sin(angles * np.pi / 4.0), np.cos(angles * np.pi / 4.0)], axis=-1)
+    return np.round(vertices[half]), quantized
+
+
+def test_outline_geometry_finds_the_center_of_a_crescent() -> None:
+    """A half circle's center is the circle's own, 38 px from its vertices' mean."""
+    vertices, normals = _pixel_half_outline(60.0, 60.0)
+    _normals, center = _outline_geometry(vertices, normals, np.full(len(vertices), 'MOON'))
+    assert center == pytest.approx((100.0, 100.0), abs=0.5)
+
+
+def test_outline_geometry_gives_a_round_limb_radial_normals() -> None:
+    """The pixel-step normals of a round limb are replaced by the circle's radial ones."""
+    vertices, normals = _pixel_half_outline(60.0, 60.0)
+    fitted, center = _outline_geometry(vertices, normals, np.full(len(vertices), 'MOON'))
+    radial = vertices - np.asarray(center)
+    radial /= np.linalg.norm(radial, axis=1, keepdims=True)
+    cross = np.abs(fitted[:, 0] * radial[:, 1] - fitted[:, 1] * radial[:, 0])
+    assert cross.max() < 1.0e-9
+
+
+def test_outline_geometry_gives_an_elongated_limb_its_ellipse_normals() -> None:
+    """A limb with axes in the ratio 0.75 takes the normals of its fitted ellipse.
+
+    Radial normals from a fitted circle would be off by up to 18 degrees on this outline.
+    The fitted ellipse's normals are within 1 degree of the true ones, and the test allows
+    2 degrees.
+    """
+    vertices, normals = _pixel_half_outline(60.0, 45.0)
+    true_vertices, true_normals = ellipse_polyline((100.0, 100.0), 60.0, 45.0, 720)
+    true_normals = true_normals[true_vertices[:, 1] > 100.0]
+    fitted, _center = _outline_geometry(vertices, normals, np.full(len(vertices), 'MOON'))
+    cross = np.abs(fitted[:, 0] * true_normals[:, 1] - fitted[:, 1] * true_normals[:, 0])
+    assert cross.max() < np.sin(np.deg2rad(2.0))
+
+
+def test_body_limb_nav_leaves_out_the_angle_of_a_pixel_drawn_crescent(
+    disc_image: DiscImageFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A round crescent drawn on pixels does not fix the angle, however its normals step.
+
+    The fit's own angle variance is small and its edge residual is a typical 0.6 px,
+    but the crescent's outline is a circle, so its angle is left out and the motion of
+    the circle's center is reported.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 60.0)
+    vertices, normals = _pixel_half_outline(60.0, 60.0)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=normals)
+    monkeypatch.setattr(
+        nav_technique_body_limb,
+        'lm_subpixel_refine',
+        lambda **_kwargs: forged_rotation_fit(
+            len(vertices), rotation_rad=0.0, raw_rms_px=0.6, offset_vu=(1.2, -0.7)
+        ),
+    )
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyLimbNav().navigate([feature], context)
+    assert result.abstained_pivot_vu == pytest.approx((100.0, 100.0), abs=0.5)
+
+
+def test_body_limb_nav_left_out_angle_reports_the_motion_of_the_center(
+    disc_image: DiscImageFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crescent fitted with a turn about its vertices' mean reports its center's motion.
+
+    The fit turns by 0.02 rad about the vertices' mean and shifts by (1.2, -0.7) px;
+    the circle's center then moves by that shift plus ``(I - R) (P - C)``.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 60.0)
+    vertices, normals = _pixel_half_outline(60.0, 60.0)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=normals)
+    monkeypatch.setattr(
+        nav_technique_body_limb,
+        'lm_subpixel_refine',
+        lambda **_kwargs: forged_rotation_fit(
+            len(vertices), rotation_rad=0.02, raw_rms_px=0.6, offset_vu=(1.2, -0.7)
+        ),
+    )
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyLimbNav().navigate([feature], context)
+    _fitted, center = _outline_geometry(vertices, -normals, np.full(len(vertices), 'moon'))
+    pivot = vertices.mean(axis=0)
+    turn = np.array([[np.cos(0.02), -np.sin(0.02)], [np.sin(0.02), np.cos(0.02)]])
+    expected = np.array([1.2, -0.7]) + (np.eye(2) - turn) @ (pivot - np.asarray(center))
+    assert np.asarray(result.offset_px) == pytest.approx(expected)
 
 
 def test_body_limb_nav_seeds_a_rolled_frame_at_the_best_angle(
@@ -882,3 +1015,78 @@ def test_body_limb_nav_clean_fit_has_small_raw_rms_not_spurious(
     assert isinstance(result.diagnostics, BodyLimbDiagnostics)
     assert raw_rms < SPURIOUS_DT_FLOOR_PX
     assert result.spurious is False
+
+
+def test_body_limb_nav_ignores_the_values_of_unread_pixels(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Garbage at lost lines crossing the limb leaves the whole result bit-identical.
+
+    Every DT technique reads the shared derivatives and the unread mask alone, so one
+    technique stands for the three.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    feature = make_limb_feature('moonA', vertices=vertices, outward_normals=outward)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[68:72, :] = True
+    unread[:, 127:129] = True
+    results = []
+    for garbage in (0.0, 1.0e12, -1.0e12):
+        garbled = np.where(unread, garbage, image)
+        gradient, edge_dt, gradient_vu = compute_all_image_derivatives(
+            garbled, 1.0, unread_mask=unread
+        )
+        context = replace(
+            make_nav_context(garbled),
+            missing_data_mask_ext=unread,
+            image_gradient_ext=gradient,
+            image_edge_dt_ext=edge_dt,
+            image_gradient_vu_ext=gradient_vu,
+        )
+        results.append(BodyLimbNav().navigate([feature], context))
+    # The lost lines remove limb samples; the masked fit lands about 0.1 px off on each
+    # axis, so recovery is looser than the unmasked 0.05.  Lost lines running along the
+    # limb move the fit about 0.1 px; issue #1713 tracks that bias.
+    assert results[0].offset_px[0] == pytest.approx(1.5, abs=0.15)
+    assert results[0].offset_px[1] == pytest.approx(2.5, abs=0.15)
+    assert results[0].spurious is False
+    assert np.isfinite(results[0].covariance_px2).all()
+    assert results[0].offset_px == results[1].offset_px
+    assert results[0].offset_px == results[2].offset_px
+    assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)
+    assert np.array_equal(results[0].covariance_px2, results[2].covariance_px2)
+
+
+def test_body_limb_nav_reports_only_the_bodies_whose_arcs_count(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A body whose limb lies wholly on unread pixels is not reported as covered."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    read_vertices, read_outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    unread_vertices, unread_outward = circle_polyline((30.0, 170.0), 10.0, 40)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[10:51, 150:191] = True
+    image = np.where(unread, 0.0, image)
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image),
+        missing_data_mask_ext=unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = BodyLimbNav().navigate(
+        [
+            make_limb_feature('moonA', vertices=read_vertices, outward_normals=read_outward),
+            make_limb_feature('moonB', vertices=unread_vertices, outward_normals=unread_outward),
+        ],
+        context,
+    )
+    assert result.source_bodies == frozenset({'moonA'})

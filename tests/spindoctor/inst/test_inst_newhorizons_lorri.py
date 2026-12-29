@@ -3,6 +3,7 @@ from pathlib import Path
 
 import host_new_horizons
 import numpy as np
+import numpy.typing as npt
 import pytest
 from filecache import FCPath
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_NEWHORIZONS_LORRI_CHARON_01
@@ -151,3 +152,64 @@ def test_a_new_horizons_lorri_label_is_beside_its_image_with_the_suffix_lbl() ->
     assert ObsNewHorizonsLORRI.label_files(image) == (
         FCPath('volume/data/lor_0299147641_0x630_sci.lbl'),
     )
+
+
+def _windowed_obs(windows: list[tuple[int, int, int, int]]) -> ObsNewHorizonsLORRI:
+    """Build a bare 1024 x 1024 observation whose header lists the windows.
+
+    Parameters:
+        windows: Each window as ``(WINX, WINY, WINW, WINH)``, in header order.
+    """
+    header: dict[str, int] = {}
+    for index, (x, y, w, h) in enumerate(windows):
+        header |= {f'WINX_{index:03d}': x, f'WINY_{index:03d}': y}
+        header |= {f'WINW_{index:03d}': w, f'WINH_{index:03d}': h}
+    return bare_observation(
+        ObsNewHorizonsLORRI,
+        header,
+        _data_shape_vu=(1024, 1024),
+        _extfov_margin_vu=(8, 8),
+        _extdata=np.zeros((1040, 1040)),
+    )
+
+
+_PLUTO_WINDOWS = [(0, 0, 34, 1), (386, 0, 245, 1024), (1024, 0, 4, 1024)]
+"""The windows of ``lor_0293546183_0x630_sci``: housekeeping, science, off the array."""
+
+
+def test_the_window_mask_is_the_science_window_alone() -> None:
+    """The windows on the array give 245 columns of every row, in the extended frame."""
+    mask = _windowed_obs(_PLUTO_WINDOWS).extfov_window_mask()
+    assert int(mask.sum()) == 245 * 1024
+
+
+def test_the_window_mask_places_the_science_window_by_its_first_column() -> None:
+    """Column 386 of the array is the first column of the window."""
+    mask = _windowed_obs(_PLUTO_WINDOWS).extfov_window_mask()
+    assert mask[8 + 500, 8 + 385 : 8 + 388].tolist() == [False, True, True]
+
+
+def test_the_window_mask_leaves_out_the_housekeeping_header() -> None:
+    """The 34-pixel header in row 0 is not a window when no science window shares row 0."""
+    mask = _windowed_obs(_PLUTO_WINDOWS).extfov_window_mask()
+    assert not mask[8, 8 + 10]
+
+
+def _whole_frame_mask() -> npt.NDArray[np.bool_]:
+    """Return the window mask of a whole frame: the 1024 x 1024 sensor inside its margin."""
+    expected = np.zeros((1040, 1040), dtype=bool)
+    expected[8:1032, 8:1032] = True
+    return expected
+
+
+def test_a_header_without_windows_gives_the_whole_frame() -> None:
+    """A frame whose header has no window is whole."""
+    mask = _windowed_obs([]).extfov_window_mask()
+    assert np.array_equal(mask, _whole_frame_mask())
+
+
+def test_a_full_frame_entry_among_partial_windows_gives_the_whole_frame() -> None:
+    """A zero-height entry marks a full-frame read, so a sub-window listed beside it is moot."""
+    windows = [(0, 0, 34, 1), (0, 0, 1028, 0), (287, 287, 450, 450)]
+    mask = _windowed_obs(windows).extfov_window_mask()
+    assert np.array_equal(mask, _whole_frame_mask())

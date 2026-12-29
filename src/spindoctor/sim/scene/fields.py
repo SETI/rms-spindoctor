@@ -20,9 +20,12 @@ rule.
 """
 
 from collections.abc import Iterable
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from spindoctor.config import DEFAULT_CONFIG, Config
+
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import BodyAlbedoEntry
 
 T = TypeVar('T')
 
@@ -41,8 +44,9 @@ MAX_LIMB_ROUGHNESS_RMS = 0.01
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
-# sub-observer latitude (a mesh body is turned by its Euler pose instead).  A mesh body giving one
-# of these a value would silently render without it, so the validator refuses
+# in-plane rotation and sub-observer latitude and longitude (a mesh body is turned by
+# its Euler pose instead).  A mesh body giving one of these a value would silently render
+# without it, so the validator refuses
 # all of them on a mesh body.  A mesh body's appearance vocabulary is shading,
 # limb_relief_*, mesh_detail_octaves, and pose_scatter.  The sim editor reads this
 # table too:
@@ -61,7 +65,9 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_power_law_exponent',
     'crater_relief_scale',
     'limb_roughness_rms',
+    'rotation_z',
     'sub_observer_lat_deg',
+    'sub_observer_lon_deg',
 )
 
 
@@ -82,21 +88,43 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
     return (
         f'{sorted(keys)} are not supported on polyhedral_mesh bodies (the mesh '
         f'renderer would silently ignore them); a mesh body carries the shading, '
-        f'limb_relief_*, mesh_detail_octaves, and pose_scatter appearance keys'
+        f'limb_relief_*, mesh_detail_octaves, and pose_scatter appearance keys, and '
+        f'its orientation comes from pose_euler_deg'
+    )
+
+
+def mesh_override_unsupported_message(keys: Iterable[str]) -> str:
+    """The sentence that refuses ellipsoid-only keys in a mesh body's ``nav_override``.
+
+    The scene validator raises it, prefixed with the scene source and the body's
+    label, when the ``nav_override`` of a ``polyhedral_mesh`` body gives keys from
+    :data:`MESH_UNSUPPORTED_KEYS` a value.
+
+    Parameters:
+        keys: The refused keys to name; the sentence lists them sorted.
+
+    Returns:
+        The sentence, such as ``"nav_override ['rotation_z'] are not supported on
+        polyhedral_mesh bodies (...)"``.
+    """
+    return (
+        f'nav_override {sorted(keys)} are not supported on polyhedral_mesh bodies (the '
+        f'navigator orients a mesh body by its pose, so the override would be silently '
+        f'ignored); state a planted orientation error through nav_override.pose_euler_deg'
     )
 
 
 # Body keys only the polyhedral-mesh render path consumes: the rasterizer's
-# smooth-shading mode, the higher-degree relief bands added to the mesh, and the
-# per-frame pose error.  The ellipsoid renderer never reads them, so the
-# validator refuses all of them on an ellipsoid body (a body without a
-# shape_model is one).  The navigator's own mesh, when a nav_override
-# makes it one, takes its geometry from that override.  The sim editor reads
+# smooth-shading mode, the higher-degree relief bands added to the mesh, the pose
+# (an ellipsoid body has its own orientation keys), and the per-frame pose error.
+# The ellipsoid renderer never reads them, so the validator refuses all of them on an
+# ellipsoid body (a body without a shape_model is one).  The sim editor reads
 # this table too: switching a body to an ellipsoid moves these keys out of the
 # scene.
 ELLIPSOID_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'shading',
     'mesh_detail_octaves',
+    'pose_euler_deg',
     'pose_scatter',
 )
 
@@ -119,6 +147,28 @@ def ellipsoid_unsupported_message(keys: Iterable[str]) -> str:
         f'{sorted(keys)} are not supported on ellipsoid bodies (the ellipsoid '
         f'renderer would silently ignore them); set shape_model: polyhedral_mesh '
         f'to use them'
+    )
+
+
+def ellipsoid_override_unsupported_message(keys: Iterable[str]) -> str:
+    """The sentence that refuses mesh-only keys in an ellipsoid body's ``nav_override``.
+
+    The scene validator raises it, prefixed with the scene source and the body's
+    label, when the ``nav_override`` of an ellipsoid body gives keys from
+    :data:`ELLIPSOID_UNSUPPORTED_KEYS` a value.
+
+    Parameters:
+        keys: The refused keys to name; the sentence lists them sorted.
+
+    Returns:
+        The sentence, such as ``"nav_override ['pose_euler_deg'] are not supported on
+        ellipsoid bodies (...)"``.
+    """
+    return (
+        f'nav_override {sorted(keys)} are not supported on ellipsoid bodies (the '
+        f'navigator orients an ellipsoid body by its rotation_z and sub-observer angles, '
+        f'so the override would be silently ignored); state a planted orientation error '
+        f'through nav_override.rotation_z'
     )
 
 
@@ -211,7 +261,7 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
     """
     if name is None:
         return 0.0
-    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    table = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape
     entry = table.get(name.upper())
     if (
         entry is None
@@ -225,40 +275,70 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
     return min(rough, MAX_LIMB_ROUGHNESS_RMS)
 
 
+#: The configuration that the digest was taken from, and the digest.  The configuration
+#: is kept so that a later configuration cannot take the same identity.
+_DIGEST_OF: tuple[object, str] | None = None
+
+
+def configuration_digest() -> str:
+    """The digest of the resolved configuration, taken once for each configuration installed.
+
+    The render cache keys on it, because a render reads the albedo table and other
+    configured values that a scene does not state.  The renderer imports no configuration,
+    so it reads the digest here.
+
+    Returns:
+        The sha256 digest that :meth:`~spindoctor.config.Config.resolved_config_hash` gives.
+    """
+    global _DIGEST_OF
+    nav_config = DEFAULT_CONFIG.nav_config
+    if _DIGEST_OF is None or _DIGEST_OF[0] is not nav_config:
+        _DIGEST_OF = (nav_config, DEFAULT_CONFIG.resolved_config_hash())
+    return _DIGEST_OF[1]
+
+
+def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbedoEntry | None':
+    """The albedo table's row for a body, or None when the body has none.
+
+    The row is looked up by the body's ``name`` key, compared without regard to case.
+    The renderer and the scene editor both read the table here, since the renderer
+    imports no configuration.
+
+    Parameters:
+        name: The body's ``name`` key, or None when the entry leaves it out.
+        config: The configuration to read; defaults to ``DEFAULT_CONFIG``.
+
+    Returns:
+        The published row of the ``sky.bodies.albedo`` table, or None.
+    """
+    if name is None:
+        return None
+    return (DEFAULT_CONFIG if config is None else config).sky.bodies.albedo.get(name.upper())
+
+
 # What each ring-plane length and angle key the sim editor's tooltips describe
-# holds, per block.  Each of these keys names its unit.  A ring-plane pixel is
-# a distance in the ring plane in detector pixels: it projects to that many
-# image pixels along the line of nodes, and is foreshortened by sin(B) across
-# it.  A length given in km is that many ring-plane pixels times the ring
-# system's km per ring-plane pixel.  Block paths drop list indices ('ring_system.features'
-# covers every feature entry).
+# holds, per block.  Each of these keys names its unit, and every ring-plane length is
+# in km.  Block paths drop list indices ('ring_system.features' covers every feature
+# entry).
 RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {
-        'width_px': 'the radial width, in ring-plane pixels',
         'width_km': 'the radial width, in km',
-        'fwhm_px': "the 'envelope' Gaussian's full width at half maximum, in ring-plane pixels",
         'fwhm_km': "the 'envelope' Gaussian's full width at half maximum, in km",
         'profile': "the 'envelope' tabulated shape, a list of samples",
-        'wavelength_px': "the 'wave' train's radial wavelength, in ring-plane pixels",
-        'density_wave_damping_px': (
-            "the 'wave' train's radial e-folding length, in ring-plane pixels"
-        ),
+        'wavelength_km': "the 'wave' train's radial wavelength, in km",
+        'density_wave_damping_km': "the 'wave' train's radial e-folding length, in km",
     },
     'ring_system.features.profile': {
-        'offset_px': "the sample's radius, in ring-plane pixels outward of the orbit",
         'offset_km': "the sample's radius, in km outward of the orbit",
         'level': "the sample's relative optical depth",
     },
     'ring_system.features.orbit': {
-        'a_px': 'the semimajor axis, in ring-plane pixels',
         'a_km': 'the semimajor axis, in km',
-        'ae_px': 'the eccentricity times the semimajor axis, in ring-plane pixels',
         'ae_km': 'the eccentricity times the semimajor axis, in km',
         'long_peri_deg': 'the pericenter longitude, in degrees from the ascending node',
         'rate_peri_deg_per_day': 'the pericenter precession rate, in degrees per day',
     },
     'ring_system.features.orbit.modes': {
-        'amp_px': 'the radial amplitude, in ring-plane pixels',
         'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
             "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
@@ -271,7 +351,6 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit.inclination_modes': {
-        'amp_px': 'the vertical amplitude, in ring-plane pixels',
         'amp_km': 'the vertical amplitude, in km',
         'node_deg': (
             "the longitude of one of the mode's m ascending nodes at the ring epoch, in "
@@ -282,17 +361,14 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit.edge_wave': {
-        'amp_px': 'the radial amplitude at the launch longitude, in ring-plane pixels',
-        'wavelength_px': (
-            'the azimuthal wavelength as an arc length along the orbit, in ring-plane pixels'
-        ),
+        'amp_km': 'the radial amplitude at the launch longitude, in km',
+        'wavelength_km': 'the azimuthal wavelength as an arc length along the orbit, in km',
         'edge_wave_damping_deg': (
             'the azimuthal e-folding length, in degrees of downstream longitude'
         ),
         'lam0_deg': 'the launch longitude, in degrees from the ascending node',
     },
     'ring_system.features.orbit_error.extra_modes': {
-        'amp_px': 'the planted radial amplitude, in ring-plane pixels',
         'amp_km': 'the planted radial amplitude, in km',
         'peri_deg': (
             "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
@@ -305,25 +381,18 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit_error.edge_wave': {
-        'amp_px': 'the planted radial amplitude at the launch longitude, in ring-plane pixels',
-        'wavelength_px': (
-            'the azimuthal wavelength as an arc length along the orbit, in ring-plane pixels'
-        ),
+        'amp_km': 'the planted radial amplitude at the launch longitude, in km',
+        'wavelength_km': 'the azimuthal wavelength as an arc length along the orbit, in km',
         'edge_wave_damping_deg': (
             'the azimuthal e-folding length, in degrees of downstream longitude'
         ),
         'lam0_deg': 'the launch longitude, in degrees from the ascending node',
     },
     'ring_system.features.shape_error': {
-        'delta_width_px': "the error in the band's radial width, in ring-plane pixels",
         'delta_width_km': "the error in the band's radial width, in km",
-        'delta_fwhm_px': (
-            "the error in the Gaussian envelope's full width at half maximum, in ring-plane pixels"
-        ),
         'delta_fwhm_km': "the error in the Gaussian envelope's full width at half maximum, in km",
     },
     'ring_system.features.shape_error.profile_errors': {
-        'delta_offset_px': "the error in the sample's radius, in ring-plane pixels",
         'delta_offset_km': "the error in the sample's radius, in km",
     },
     'ring_system.azimuthal.modulation': {
@@ -332,11 +401,11 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.azimuthal.spokes': {
-        'r_inner_px': 'the inner radius of the spoke band, in ring-plane pixels',
-        'r_outer_px': 'the outer radius of the spoke band, in ring-plane pixels',
+        'r_inner_km': 'the inner radius of the spoke band, in km',
+        'r_outer_km': 'the outer radius of the spoke band, in km',
     },
     'ring_system.moonlets': {
-        'a_px': "the moonlet's orbit radius, in ring-plane pixels",
+        'a_km': "the moonlet's orbit radius, in km",
     },
 }
 
@@ -347,11 +416,10 @@ def ring_key_description(block: str, key: str) -> str:
     Parameters:
         block: A block path that is a key of :data:`RING_KEY_DESCRIPTIONS`, such
             as ``'ring_system.features.orbit'``.
-        key: A key the table describes in that block, such as ``'a_px'``.
+        key: A key the table describes in that block, such as ``'a_km'``.
 
     Returns:
-        The key's description, such as ``'the semimajor axis, in ring-plane
-        pixels'``.
+        The key's description, such as ``'the semimajor axis, in km'``.
 
     Raises:
         KeyError: If the table doesn't describe ``key`` in ``block``.
@@ -375,7 +443,7 @@ def ring_key_sentence(block: str, key: str, *, more: str = '') -> str:
 
     Returns:
         The description with its first letter capitalized and a period added, such as
-        ``'The semimajor axis, in ring-plane pixels.'``, then ``more``.
+        ``'The semimajor axis, in km.'``, then ``more``.
 
     Raises:
         KeyError: If the table doesn't describe ``key`` in ``block``.

@@ -30,6 +30,7 @@ from spindoctor.nav_technique._star_helpers import (
     SimilarityFit,
     predicted_snr,
     predicted_vu,
+    read_region,
     similarity_transform_fit,
 )
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE
@@ -428,7 +429,11 @@ def two_star_covariance_3dof(
 
 
 def source_peak(
-    image_ext: NDArrayFloatType, center_vu: tuple[float, float], *, box_half_px: int
+    image_ext: NDArrayFloatType,
+    center_vu: tuple[float, float],
+    *,
+    box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> float:
     """Return a source's brightest pixel above the local background.
 
@@ -437,18 +442,22 @@ def source_peak(
     to 3 px outside the box.  The ring median ignores another source covering less than
     half the ring.  Stars in one frame share a point-spread function and smear, so their
     peaks scale with their catalog fluxes; a sum over the box would follow the flux more
-    directly but takes in every gradient of a ring's flank.
+    directly but takes in every gradient of a ring's flank.  Both statistics are taken
+    over the pixels that are read, so an unread pixel of the box or ring is not seen.
 
     Parameters:
         image_ext: 2-D extfov image array.
         center_vu: ``(v, u)`` center of the source, such as a detection centroid.
         box_half_px: Half-width of the box searched for the brightest pixel.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
 
     Returns:
         The background-subtracted peak, at least ``0.0``; ``0.0`` when the box and its
-        ring do not fit inside the image.
+        ring do not fit inside the image or either has no read pixel.
     """
-    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    box_and_ring = _box_and_ring(
+        image_ext, center_vu, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+    )
     if box_and_ring is None:
         return 0.0
     box, ring = box_and_ring
@@ -463,6 +472,7 @@ def on_even_background(
     max_spread_ratio: float,
     noise_sigma: float,
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> bool:
     """Return whether a source stands on a background even enough to tell a star from it.
 
@@ -484,12 +494,16 @@ def on_even_background(
         max_spread_ratio: Largest ratio of the ring's spread to ``peak`` off clear sky.
         noise_sigma: Image noise sigma.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.  The
+            ring's quartiles are those of its read pixels.
 
     Returns:
         Whether the background is even; ``True`` when the box and its ring do not fit
-        inside the image.
+        inside the image or either has no read pixel.
     """
-    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    box_and_ring = _box_and_ring(
+        image_ext, center_vu, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+    )
     if box_and_ring is None:
         return True
     q1, q3 = np.percentile(box_and_ring[1], [25.0, 75.0])
@@ -498,31 +512,43 @@ def on_even_background(
 
 
 def _box_and_ring(
-    image_ext: NDArrayFloatType, center_vu: tuple[float, float], *, box_half_px: int
+    image_ext: NDArrayFloatType,
+    center_vu: tuple[float, float],
+    *,
+    box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
-    """Return the pixels of a source's box and of the ring that sets its background.
+    """Return the read pixels of a source's box and of the ring that sets its background.
 
     Parameters:
         image_ext: 2-D extfov image array.
         center_vu: ``(v, u)`` center of the source; the box is centered on the pixel
             holding it.
         box_half_px: Half-width of the box.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
 
     Returns:
-        ``(box, ring)`` as flat arrays: the ``(2 * box_half_px + 1)`` box, and the pixels
-        2 to 3 px outside it.  ``None`` when they do not fit inside the image.
+        ``(box, ring)`` as flat arrays of the pixels read: the ``(2 * box_half_px + 1)``
+        box, and the pixels 2 to 3 px outside it.  ``None`` when they do not fit inside
+        the image, or when the box or the ring has no read pixel.
     """
     outer = box_half_px + _BACKGROUND_RING_PX
     v_c, u_c = round(center_vu[0]), round(center_vu[1])
     rows, cols = image_ext.shape
     if not (outer <= v_c < rows - outer and outer <= u_c < cols - outer):
         return None
-    patch = np.asarray(
-        image_ext[v_c - outer : v_c + outer + 1, u_c - outer : u_c + outer + 1], np.float64
+    patch, read = read_region(
+        image_ext,
+        missing_mask_ext,
+        (v_c - outer, v_c + outer + 1, u_c - outer, u_c + outer + 1),
     )
     steps = np.abs(np.arange(-outer, outer + 1))
     dist = np.maximum(steps[:, None], steps[None, :])
-    return patch[dist <= box_half_px], patch[dist > box_half_px + 1]
+    in_box = (dist <= box_half_px) & read
+    in_ring = (dist > box_half_px + 1) & read
+    if not (in_box.any() and in_ring.any()):
+        return None
+    return patch[in_box], patch[in_ring]
 
 
 def _unread_at(
@@ -535,7 +561,7 @@ def _unread_at(
     of that square outside the image is not looked at.
 
     Parameters:
-        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is unread.
         center_vu: ``(v, u)`` position of the source.
         box_half_px: Half-width of the box :func:`source_peak` searches.
 
@@ -565,6 +591,7 @@ def peak_per_snr(
     *,
     detect_at: Callable[[NavFeature, tuple[float, float]], tuple[float, float] | None],
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> float | None:
     """Return the peak per unit of predicted SNR that stars found at a solution show.
 
@@ -582,6 +609,7 @@ def peak_per_snr(
         detect_at: Returns the detection centroid of a star sought around the given
             ``(v, u)`` position, or ``None``.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
 
     Returns:
         The scale, or ``None`` when ``stars`` is empty or any star is not found, shows no
@@ -596,7 +624,9 @@ def peak_per_snr(
         det = detect_at(star, place(predicted_vu(star)))
         if det is None:
             return None
-        peak = source_peak(image_ext, det, box_half_px=box_half_px)
+        peak = source_peak(
+            image_ext, det, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+        )
         if peak <= 0.0:
             return None
         log_sum += math.log(peak / snr)
@@ -639,7 +669,7 @@ def third_star_votes(
         detect_near: Returns the detection centroid for a star searched around the given
             ``(v, u)`` position, or ``None``.
         tolerance_px: Largest offset difference that agrees.
-        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is unread.
         box_half_px: Half-width of the box :func:`source_peak` searches.
 
     Returns:
@@ -678,6 +708,7 @@ def star_like_source(
     peak_per_snr: float | None,
     peak_factor: float,
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
     exclude: tuple[tuple[float, float], ...] = (),
 ) -> tuple[float, float] | None:
     """Return a star's one source that is as bright as the star should be, if just one is.
@@ -698,6 +729,7 @@ def star_like_source(
         peak_per_snr: The scale from :func:`peak_per_snr`, or ``None``.
         peak_factor: Largest factor between a source's peak and the star's expected peak.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
         exclude: Sources that are not this star's.
 
     Returns:
@@ -717,7 +749,10 @@ def star_like_source(
             det
             for det in candidates
             if 1.0 / peak_factor
-            <= source_peak(image_ext, det, box_half_px=box_half_px) / expected
+            <= source_peak(
+                image_ext, det, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+            )
+            / expected
             <= peak_factor
         ]
     return qualifying[0] if len(qualifying) == 1 else None
@@ -761,7 +796,7 @@ def absent_stars(
         margin_vu: ``(v, u)`` padding of the extended field of view, in pixels.
         noise_sigma: Image noise sigma.
         box_half_px: Half-width of the box :func:`source_peak` searches.
-        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is unread.
 
     Returns:
         The number of absent stars.
@@ -788,7 +823,9 @@ def absent_stars(
         spread = 1.4826 * float(np.median(np.abs(patch - np.median(patch))))
         if spread > _CLEAR_SKY_MAX_SPREAD_SIGMAS * noise_sigma:
             continue
-        seen = source_peak(image_ext, (v, u), box_half_px=box_half_px)
+        seen = source_peak(
+            image_ext, (v, u), box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+        )
         if seen * peak_factor < peak_per_snr * snr:
             count += 1
     return count
@@ -800,6 +837,7 @@ def pair_brightness(
     searched: list[NavFeature],
     *,
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> float | None:
     """Return a pair's sources' peak per unit of predicted SNR (geometric mean).
 
@@ -808,6 +846,7 @@ def pair_brightness(
         hyp: The pair.
         searched: The searched stars, indexed by ``hyp.star_indices``.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
 
     Returns:
         The brightness, or ``None`` when a star's predicted SNR or catalog magnitude cannot
@@ -817,7 +856,9 @@ def pair_brightness(
     for k, det in zip(hyp.star_indices, hyp.detections, strict=True):
         star = searched[k]
         snr = predicted_snr(star)
-        peak = source_peak(image_ext, det, box_half_px=box_half_px)
+        peak = source_peak(
+            image_ext, det, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+        )
         if snr <= 0.0 or peak <= 0.0 or photometry_saturated(star):
             return None
         log_sum += math.log(peak / snr)
@@ -893,7 +934,7 @@ def refute_pair(
         contradiction_stars: Distinct sources elsewhere that refute an unsupported offset.
         absent_stars_needed: Absent stars that refute an offset.
         box_half_px: Half-width of the box :func:`source_peak` searches.
-        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is unread.
 
     Returns:
         The reason, or ``None``.
@@ -911,6 +952,7 @@ def refute_pair(
         place,
         detect_at=lambda star, target: detect_at(star, target, tolerance_vu),
         box_half_px=box_half_px,
+        missing_mask_ext=missing_mask_ext,
     )
     agree, disagree = third_star_votes(
         others,
@@ -922,6 +964,7 @@ def refute_pair(
             peak_per_snr=scale,
             peak_factor=peak_factor,
             box_half_px=box_half_px,
+            missing_mask_ext=missing_mask_ext,
             exclude=hyp.detections,
         ),
         detect_near=lambda star, target: detect_star_like_at(star, target, tolerance_vu, scale),

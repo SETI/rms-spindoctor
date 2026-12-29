@@ -27,14 +27,18 @@ from typing import Any
 from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import configuration_digest
 from spindoctor.sim.scene.rules_body import (
     check_body_names_unique,
     check_model_atmosphere_filters,
     check_shape_attributes_named,
 )
 from spindoctor.sim.scene.rules_common import _refuse_nulls
-from spindoctor.sim.scene.rules_detector import check_scene_camera
-from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
+from spindoctor.sim.scene.rules_detector import check_distance_body, check_scene_camera
+from spindoctor.sim.scene.rules_instrument_config import (
+    check_instrument_config,
+    check_rotation_band_is_fitted,
+)
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_echo import check_truth_echo
@@ -51,13 +55,15 @@ __all__ = [
 # A handful of entries.  Validation is cheap next to a render, so a scene that has
 # dropped out of the cache costs little to check again.
 @lru_cache(maxsize=8)
-def _validate_scene_json(scene_json: str, source: str) -> Scene:
-    """Validate the scene that ``scene_json`` encodes, once per scene and source.
+def _validate_scene_json(scene_json: str, source: str, config_digest: str) -> Scene:
+    """Validate the scene encoded by ``scene_json``, once per scene, source, and configuration.
 
     The mapping checked is decoded from the scene's JSON, as the renderer's input
     is, so validation sees the values the pipeline reads.  A refused scene raises
     every time, since ``lru_cache`` does not cache exceptions.  The typed scene is
-    frozen, so every caller can share the cached one.
+    frozen, so every caller can share the cached one.  ``config_digest`` is part of the
+    cache key only: validation reads the body-shape table, so a scene valid under one
+    configuration is checked again under another.
     """
     return parse_scene(json.loads(scene_json), source=source)
 
@@ -71,6 +77,9 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
     that is loaded and then rendered is validated once, and a scene that passes
     prints its truth-echo warnings once.  A scene that a caller changes after a
     check is checked again, because its contents differ.
+
+    The scene's ``sun.distance_body`` is checked on every call, since the kernels that
+    resolve it can change between calls.
 
     The scene is checked for values a scene file cannot hold before the cache is
     consulted, so a warm cache never accepts what a cold check refuses.  A mapping that
@@ -96,7 +105,11 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
         scene_json = json.dumps(sim_params, sort_keys=True)
     except (TypeError, ValueError):
         return parse_scene(sim_params, source=source)
-    return _validate_scene_json(scene_json, source)
+    scene = _validate_scene_json(scene_json, source, configuration_digest())
+    # The Sun-distance body is checked against the loaded kernels, which the cache key
+    # does not hold, so a cached scene is checked again.
+    check_distance_body(scene, source=source)
+    return scene
 
 
 def clear_validation_cache() -> None:
@@ -110,7 +123,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     This is the scene validator.  A scene either sets a key or leaves it out to take
     its default.  A null is refused at any depth, as a key of the scene, of a block,
     or of a mapping in a list, and as a list entry, and the message gives the full key
-    path, such as ``bodies[1].nav_override.mesh_lumpiness``.  A scene takes only what a
+    path, such as ``bodies[1].nav_override.center_v``.  A scene takes only what a
     scene file holds: mappings, lists, and JSON scalars.  A mapping's keys are
     strings, or integers, which YAML reads from a key written as a number.  A tuple, a
     set, a generator, or a typed instance is refused.  Every other problem with a key
@@ -152,6 +165,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
         instrument=scene.instrument,
         source=source,
     )
+    check_rotation_band_is_fitted(scene, source=source)
     check_body_names_unique(scene.bodies or (), source=source)
     check_shape_attributes_named(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)

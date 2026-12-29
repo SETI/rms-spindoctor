@@ -80,6 +80,8 @@ class _FakeContext:
     cosmic_ray_mask_ext: np.ndarray = field(
         default_factory=lambda: np.zeros((128, 128), dtype=bool)
     )
+    unread_mask_ext: np.ndarray = field(default_factory=lambda: np.zeros((128, 128), dtype=bool))
+    image_ext: np.ndarray = field(default_factory=lambda: np.zeros((128, 128)))
 
 
 class _FakeObs:
@@ -343,6 +345,60 @@ def test_to_features_skips_when_smear_exceeds_max() -> None:
     assert model.to_features(cast(NavContext, _FakeContext())) == []
 
 
+def _streak_image(length: int) -> np.ndarray:
+    """Return a 128 x 128 image of seven stars drawn as vertical streaks of ``length`` rows.
+
+    The stars lie at least a smear stamp's half-width from every edge, so each is measured;
+    a one-pixel column of ``length`` rows beside them is a line artifact.
+    """
+    image = np.zeros((128, 128))
+    for v0, u0 in [(20, 20), (20, 50), (20, 80), (20, 110), (70, 20), (70, 50), (70, 80)]:
+        image[v0 : v0 + length, u0 - 2 : u0 + 3] = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
+    image[100 : 100 + length, 100] = 100.0
+    return image
+
+
+def test_to_features_measures_the_smear_the_pointing_does_not_predict() -> None:
+    """With no predicted smear the stars' flags carry the smear measured from the image."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    feature = model.to_features(cast(NavContext, ctx))[0]
+    assert isinstance(feature.flags, StarFlags)
+    assert feature.flags.smear_length_px == pytest.approx(9.0, abs=1.5)
+    assert feature.position_cov_px is not None
+    assert feature.position_cov_px[0, 0] > feature.position_cov_px[1, 1]
+
+
+def test_to_features_drops_stars_whose_measured_smear_exceeds_max() -> None:
+    """A measured smear longer than ``sky.stars.max_smear`` drops the stars like a predicted one."""
+    model, _obs = _make_model()
+    model._stars_config = packaged_stars(max_smear=5.0)
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    assert model.to_features(cast(NavContext, ctx)) == []
+
+
+def test_to_features_keeps_a_predicted_smear_over_a_measured_one() -> None:
+    """A predicted smear that is not negligible is used even when the image shows another."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar(move_v=4.0, move_u=0.0))]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    flags = model.to_features(cast(NavContext, ctx))[0].flags
+    assert isinstance(flags, StarFlags)
+    assert flags.smear_length_px == pytest.approx(4.0)
+
+
+def test_to_features_reports_no_smear_for_compact_stars() -> None:
+    """Compact stars leave the smear at the predicted zero."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(2))
+    flags = model.to_features(cast(NavContext, ctx))[0].flags
+    assert isinstance(flags, StarFlags)
+    assert flags.smear_length_px == 0.0
+
+
 def test_to_features_marks_in_body_when_conflict_set() -> None:
     """A star tagged with a BODY conflict is emitted with ``in_body_silhouette=True``."""
     model, _obs = _make_model()
@@ -442,6 +498,51 @@ def test_create_model_populates_metadata_and_star_count(monkeypatch: pytest.Monk
     assert isinstance(model.metadata['stars'], list)
     assert model.metadata['stars'][0]['catalog_name'] == 'UCAC4'
     assert len(model.stars) == 1
+
+
+def _patch_reduction(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeMutableStar]) -> None:
+    """Patch the catalog reduction, conflict marking, and center smear for ``create_model``."""
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.reduce_catalogs',
+        lambda _obs, _config: [cast(MutableStar, s) for s in stars],
+    )
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.mark_body_and_ring_conflicts',
+        lambda _obs, _config, _stars: None,
+    )
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.compute_smear_vector_px',
+        lambda _obs: (0.0, 0.0),
+    )
+
+
+def test_create_model_logs_per_star_smear_for_a_rolling_frame(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A roll leaves the frame center still, but the log reports the stars' smear."""
+    model, _obs = _make_model()
+    _patch_reduction(
+        monkeypatch,
+        [
+            _FakeMutableStar(unique_number=1, move_v=3.0, move_u=4.0),
+            _FakeMutableStar(unique_number=2, move_v=0.0, move_u=1.0),
+            _FakeMutableStar(unique_number=3, move_v=0.0, move_u=0.0),
+        ],
+    )
+    model.create_model()
+    logged = capsys.readouterr().out
+    assert 'frame-center smear vector (v, u) = (0.000, 0.000) px (|smear| = 0.000)' in logged
+    assert 'Per-star smear: median = 1.000 px, maximum = 5.000 px' in logged
+
+
+def test_create_model_logs_no_per_star_smear_without_stars(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An empty star list is logged as having no smear statistic."""
+    model, _obs = _make_model()
+    _patch_reduction(monkeypatch, [])
+    model.create_model()
+    assert 'Per-star smear: no stars, so no median or maximum' in capsys.readouterr().out
 
 
 def test_to_annotations_renders_overlay_for_usable_stars() -> None:

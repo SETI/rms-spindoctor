@@ -44,7 +44,7 @@ The conventions every schema follows:
   with a ``Literal`` tag field, and the union is ``Annotated[A | B, tagged('kind')]``.
   A union of two or more dataclasses must be tagged.
 - **Carry markers for other code** in ``dataclasses.field(metadata={...})``.  The core
-  never reads them; :func:`spindoctor.schema.metadata.walk_metadata` collects them.
+  never reads them.
 - **Build a schema once, at import.**  :func:`parse` keeps the checked pydantic adapter
   of every class it has seen, keyed by the class, for the life of the process.
 
@@ -183,9 +183,9 @@ PositiveInt = Annotated[Int, _range('a positive integer', lambda value: value > 
 #: An integer at or above zero.
 NonNegInt = Annotated[Int, _range('a non-negative integer', lambda value: value >= 0)]
 
-# A string that spells a non-negative integer in ASCII digits, with no leading zero, so
-# no two such strings stand for one integer.
-_DIGITS = re.compile(r'0|[1-9][0-9]*')
+# A string that spells an integer in ASCII digits, after a minus sign if it is negative,
+# with no leading zero and no '-0', so no two such strings stand for one integer.
+_DIGITS = re.compile(r'0|-?[1-9][0-9]*')
 
 
 def _digits_to_int(value: object) -> object:
@@ -213,8 +213,9 @@ _DIGIT_VALIDATOR = BeforeValidator(_digits_to_int)
 _FCPATH_VALIDATOR = PlainValidator(_to_fcpath)
 _CORE_VALIDATORS = (_DIGIT_VALIDATOR, _FCPATH_VALIDATOR)
 
-#: An integer, also written as a string of digits with no leading zero.  Use it for
-#: mapping keys; :func:`parse` refuses a mapping that writes one key both ways.
+#: An integer, also written as a string of digits with no leading zero, after a minus
+#: sign if it is negative.  Use it for mapping keys; :func:`parse` refuses a mapping that
+#: writes one key both ways.
 DigitInt = Annotated[int, _DIGIT_VALIDATOR, Strict()]
 #: A local path or a URL, read from a non-empty string.
 FCPath = Annotated[filecache.FCPath, _FCPATH_VALIDATOR]

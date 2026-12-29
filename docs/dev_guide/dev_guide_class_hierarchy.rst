@@ -39,7 +39,6 @@ narrative below the diagram describes each group in turn.
 
       class ObsSnapshotInst {
           <<abstract>>
-          +model_source$
           +from_file(path, *, config=None, extfov_margin_vu=None)*
       }
 
@@ -49,7 +48,7 @@ narrative below the diagram describes each group in turn.
           +name
           +obs
           +metadata
-          +inputs$
+          +applies_to(obs)$ bool
           +create_model()*
           +to_features(context)* list[NavFeature]
           +to_annotations(context)* Annotations
@@ -74,12 +73,6 @@ narrative below the diagram describes each group in turn.
           +to_annotations(context)
       }
 
-      class NavModelBodySimulated {
-          +create_model()
-          +to_features(context)
-          +to_annotations(context)
-      }
-
       class NavModelRingsBase {
           <<abstract>>
           +_create_edge_annotations(...)
@@ -91,21 +84,10 @@ narrative below the diagram describes each group in turn.
           +to_annotations(context)
       }
 
-      class NavModelRingsSimulated {
-          +create_model()
-          +to_features(context)
-          +to_annotations(context)
-      }
-
       class NavModelTitan {
           +create_model()
           +to_features(context)
           +to_annotations(context)
-      }
-
-      class NavModelTitanSimulated {
-          +instances_for_obs(obs)
-          +geometry_inputs
       }
 
       class NavTechnique {
@@ -242,10 +224,7 @@ narrative below the diagram describes each group in turn.
       NavModel <|-- NavModelTitan
 
       NavModelBodyBase <|-- NavModelBody
-      NavModelBodyBase <|-- NavModelBodySimulated
       NavModelRingsBase <|-- NavModelRings
-      NavModelRingsBase <|-- NavModelRingsSimulated
-      NavModelTitan <|-- NavModelTitanSimulated
 
       NavTechnique <|-- StarUniqueMatchNav
       NavTechnique <|-- StarFieldFromCatalogNav
@@ -394,9 +373,9 @@ predicted-scene generators. Subclasses implement three methods:
   :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.annotations`.
 
 Concrete subclasses self-register via ``__init_subclass__`` unless they
-opt out with ``_abstract = True``. Each one also sets ``inputs`` to
-``'spice'`` or ``'scene_view'``, and is built only for observations whose
-``model_source`` matches (see :doc:`dev_guide_navigation_models`). The class method
+opt out with ``_abstract = True``. Each one implements the class method
+``applies_to(obs)``, which decides whether it is built for an observation (see
+:doc:`dev_guide_navigation_models`). The class method
 ``instances_for_obs(obs)`` is the per-class hook that
 ``build_models_for_obs`` iterates. Today's concrete subclasses are
 :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars` (catalog-driven
@@ -404,15 +383,12 @@ star navigation, one instance per observation),
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` (catalog-driven
 per-body silhouette navigation),
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` (catalog-driven
-per-planet ring navigation), the simulated-image siblings
-:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`,
-and
-:class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`
-(rendered from operator-supplied parameters), and
+per-planet ring navigation, on a simulated frame too), and
 :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` (active whenever
-Titan is in the extended FOV; emits the haze-envelope geometry a solar-symmetry
-fit needs) with its simulated-image sibling
-:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`.
+Titan is in the extended FOV and among the candidate bodies; emits the haze-envelope
+geometry a solar-symmetry fit needs). A real frame draws its candidates from the
+configured satellites of the closest planet. Titan is not modeled when that list
+omits it. A simulated frame draws them from the bodies the scene registers.
 
 Per-family data models live alongside the renderer classes:
 
@@ -439,9 +415,7 @@ Per-family data models live alongside the renderer classes:
   (:class:`~spindoctor.nav_model.titan_geometry.TitanGeometryInputs`,
   :func:`~spindoctor.nav_model.titan_geometry.geometry_from_obs`), so
   everything the model does downstream of it is a pure function of one frozen
-  dataclass;
-  :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`
-  builds the same dataclass from operator parameters. See
+  dataclass. See
   :doc:`dev_guide_navigation_models_titan` for details.
 
 NavTechnique

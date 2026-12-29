@@ -30,10 +30,13 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import (
 from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, turned_from_sun
 from spindoctor.sim.render.bodies.relief_sight import (
+    SightRays,
+    pinhole_sight_rays,
     points_on_sight_lines,
     settle_on_surface,
     visible_surface_directions,
 )
+from spindoctor.sim.shared.body_view import view_sight_directions
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, ellipsoid_image_normals
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.stable_math import stable_matmul3
@@ -304,10 +307,25 @@ def relief_shading(
     sin_rz = grid.sin_rz
     geometry = grid.geometry
     e2 = grid.ellipse_dist_sq[near]
-    sight_x = grid.v_rot[near] / grid.semi_a_outline
-    sight_y = grid.u_rot[near] / grid.semi_b
     view = relief_view(grid)
-    p = visible_surface_directions(sight_x, sight_y, field, view=view)
+    rays: SightRays | None = None
+    if grid.view is None:
+        sight_x = grid.v_rot[near] / grid.semi_a_outline
+        sight_y = grid.u_rot[near] / grid.semi_b
+    else:
+        # A pinhole camera's lines of sight diverge, and each pixel has a line of its own.
+        camera, (dir_x, dir_y, dir_z) = view_sight_directions(
+            grid.v_coords[near] + grid.view.axis_dv,
+            grid.u_coords[near] + grid.view.axis_du,
+            view=grid.view,
+            geometry=geometry,
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+        sight_x, sight_y, rays = pinhole_sight_rays(
+            camera, -np.stack([dir_x, dir_y, dir_z], axis=-1)
+        )
+    p = visible_surface_directions(sight_x, sight_y, field, view=view, rays=rays)
     h = field.sample_points(p)
     normal_param = p - field.surface_gradient(p) / (1.0 + h)[..., np.newaxis]
     normal_body = normal_param / semi
@@ -366,12 +384,14 @@ def relief_shading(
                 sight_y[marched],
                 p[marched] * (1.0 + h[marched])[:, np.newaxis],
                 view=view,
+                rays=None if rays is None else rays.take(marched),
             ),
             field,
             view=view,
+            rays=None if rays is None else rays.take(marched),
         )
         cell = 2.0 * np.pi / field.grid.shape[0]
-        toward = np.array([view[0], 0.0, view[1]])
+        toward = np.array([view[0], 0.0, view[1]]) if rays is None else rays.take(marched).toward
         shadowed_near[marched] = cast_shadows(
             seen_points, sun, field, step=cell / _MARCH_SAMPLES_PER_CELL
         ) | turned_from_sun(seen_points, sun, toward, field)

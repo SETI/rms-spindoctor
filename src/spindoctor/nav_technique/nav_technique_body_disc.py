@@ -48,7 +48,10 @@ from spindoctor.support.correlate import (
     peak_to_runner_up_ratio,
     sensor_gradient_magnitude,
 )
-from spindoctor.support.correlate_subpixel import SubpixelRefinement
+from spindoctor.support.correlate_subpixel import (
+    CROSS_POWER_WINDOW_HALF_WIDTH_PX,
+    SubpixelRefinement,
+)
 from spindoctor.support.image_quality import grow_cosmic_ray_hits
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -281,7 +284,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 upsample_factor=up_factor,
                 consistency_tol=consistency_tol,
                 max_offset_vu=(margin_v, margin_u),
-                data_mask=context.sensor_mask_ext,
+                data_mask=~context.unread_mask_ext,
                 use_gradient='auto',
                 prior_overruled_is_spurious=True,
                 refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
@@ -292,7 +295,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             )
             dv = float(ncc_result['offset'][0])
             du = float(ncc_result['offset'][1])
-            covariance_2x2 = np.asarray(ncc_result['cov'], np.float64)
+            covariance_2x2: NDArrayFloatType = np.asarray(ncc_result['cov'], np.float64)
             if covariance_2x2.shape != (2, 2):
                 raise RuntimeError(
                     f'BodyDiscCorrelateNav: navigate_with_pyramid_kpeaks returned '
@@ -317,6 +320,14 @@ class BodyDiscCorrelateNav(NavTechnique):
             outside_light_shift = float(ncc_result.get('outside_light_shift_px', 0.0))
             covariance_2x2 = covariance_2x2 + np.diag(
                 [outside_light_shift**2, outside_light_shift**2]
+            )
+            # A refinement that stopped at the border of its window along an axis may
+            # have more to go there, by up to the window's half-width; that axis gets
+            # that much more variance (#1061).
+            stopped_v, stopped_u = (bool(f) for f in ncc_result['window_stopped_vu'])
+            half_width_sq = CROSS_POWER_WINDOW_HALF_WIDTH_PX**2
+            covariance_2x2 = covariance_2x2 + np.diag(
+                [half_width_sq * stopped_v, half_width_sq * stopped_u]
             )
             peak_holds = self._peak_holds_without_hits(
                 context,
@@ -348,6 +359,8 @@ class BodyDiscCorrelateNav(NavTechnique):
                 used_gradient=used_gradient,
                 body_count=len(eligible),
                 outside_light_shift_px=outside_light_shift,
+                window_stopped_v=stopped_v,
+                window_stopped_u=stopped_u,
             )
             # A disc does not measure the roll; with rotation fitting on, its shift
             # is the motion of the composite's pivot, for the orchestrator to convert.
@@ -362,7 +375,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
                 abstained_pivot_vu = _composite_pivot_vu(
                     _discs_read_at_offset(
-                        eligible, np.asarray(context.sensor_mask_ext, bool), (dv, du)
+                        eligible, ~np.asarray(context.unread_mask_ext, bool), (dv, du)
                     )
                 )
             at_edge = bool(ncc_result['at_edge'])
@@ -425,7 +438,8 @@ class BodyDiscCorrelateNav(NavTechnique):
 
         Parameters:
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, and ``cosmic_ray_mask_ext``.
+                ``unread_mask_ext``, and ``cosmic_ray_mask_ext``.  No value of an
+                unread pixel enters the background, the growth, or either correlation.
             template_img: The template the winner was found with.
             template_mask: The mask of ``template_img``.
             peak_vu: The winning whole-pixel peak, as a signed ``(v, u)`` lag.
@@ -435,29 +449,31 @@ class BodyDiscCorrelateNav(NavTechnique):
             True when the peak keeps at least the configured fraction of its
             correlation without the hits, or when the frame has no hit.
         """
-        sensor = np.asarray(context.sensor_mask_ext, bool)
-        flagged = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
+        unread = np.asarray(context.unread_mask_ext, bool)
+        read = ~unread
+        flagged = read & np.asarray(context.cosmic_ray_mask_ext, bool)
         if not flagged.any():
             return True
-        image = np.asarray(context.image_ext, np.float64)
+        image = np.where(read, np.asarray(context.image_ext, np.float64), 0.0)
         # A track wider than one pixel is flagged only at its ends, so its body is grown
         # from the flagged pixels before it is left out.
-        hits = sensor & grow_cosmic_ray_hits(
+        hits = read & grow_cosmic_ray_hits(
             image,
             flagged,
-            background=float(np.median(image[sensor])),
+            background=float(np.median(image[read])),
             floor=self.tuning.hit_growth_floor_sigma * max(context.image_noise_sigma, 1e-6),
             fraction=self.tuning.hit_growth_fraction,
             max_region_px=self.tuning.hit_growth_max_region_px,
+            unread_mask=unread,
         )
-        clean = sensor & ~hits
+        clean = read & ~hits
         shift = (int(peak_vu[0]), int(peak_vu[1]))
         if use_gradient:
-            image_all, mask_all = sensor_gradient_magnitude(image, sensor)
+            image_all, mask_all = sensor_gradient_magnitude(image, read)
             image_clean, mask_clean = sensor_gradient_magnitude(np.where(clean, image, 0.0), clean)
             model = gradient_magnitude(template_img)
         else:
-            image_all, mask_all = image, sensor
+            image_all, mask_all = image, read
             image_clean, mask_clean = image, clean
             model = template_img
         assert mask_all is not None  # sensor_gradient_magnitude keeps a given mask

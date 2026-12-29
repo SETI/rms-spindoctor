@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from spindoctor.schema import Bool, NonNeg, NonNegInt, PositiveInt, Unit
+from spindoctor.schema import Bool, NonNeg, NonNegInt, Positive, PositiveInt, Str, Unit
 from spindoctor.sim.artifact_modes.params import (
     AT_LEAST_ONE,
     COUNT_PARAM,
@@ -507,10 +507,9 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
 )
 
 # Telemetry-stage artifact modes beyond the structured loss modes: the lossy
-# compression blockiness (before structured loss) and the geometric-resample
-# archive-processing scars (after structured loss).  ``resample_texture`` is a
-# telemetry mode, not a detector mode: it emulates the archive resample the
-# pipeline consumes, so it runs after the loss modes rather than in the detector.
+# compression blockiness (before structured loss) and the
+# archive-processing scars (after structured loss).  They are telemetry modes, not detector
+# modes: they emulate the archive's processing of the frame read by the pipeline.
 TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
     telemetry_mode(
         'compression_dct',
@@ -538,69 +537,91 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
     ),
     telemetry_mode(
         'reseau_scars',
-        # Generic fallbacks for the lattice spacing, the scar radius, and the
-        # number of marks the lattice is thinned to; a camera's config states
-        # its own as shape defaults.
+        # The camera's own table of mark positions, the scar radius, and the number
+        # of marks kept; a camera's config states its own as shape defaults.
         ModeParam(
-            'spacing_px',
-            PositiveInt,
-            46,
+            'positions',
+            Str,
+            None,
             description=(
-                'The spacing, in pixels, between neighboring marks of the triangular lattice.'
+                "The name of the camera's table of reseau mark positions on its "
+                'archive product grid.'
             ),
+            absent='the camera must state it',
         ),
         ModeParam(
             'patch_radius_px',
             PositiveInt,
             4,
-            description='The half-width, in pixels, of the smoothed square patch at each mark.',
+            description='The radius, in pixels, of the smoothed disc at each mark.',
         ),
         ModeParam(
             'mark_count',
             PositiveInt,
             202,
             description=(
-                'The most marks kept: a lattice with more points is thinned evenly '
-                'over the frame to this many, and one with fewer keeps them all.'
+                'The most marks kept: a table with more marks is thinned evenly '
+                'over its numbering to this many, and one with fewer keeps them all.'
             ),
         ),
         slot=16,
-        summary=(
-            'Smoothed patches at the points of a triangular lattice, where marks were removed.'
-        ),
+        summary=("Smoothed discs at the camera's reseau marks, where the marks were removed."),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the reseau-removal scars are applied',
     ),
     telemetry_mode(
-        'resample_texture',
+        'despike',
+        # The archive's DESPIKE step changes a pixel that exceeds both its neighbors on the
+        # line with a probability that rises with its margin over the larger of the two, to a
+        # plateau.  A camera states its own measured values as shape defaults.
         ModeParam(
-            'warp_amp_px',
-            NonNeg,
-            0.3,
+            'p_max',
+            Unit,
+            0.5,
             description=(
-                'The scale, in pixels, of the smooth random displacement the resample applies.'
+                'The plateau of the probability that a pixel is replaced, reached once its '
+                'margin over its brighter line neighbor is well above ``m50_dn``.'
             ),
         ),
         ModeParam(
-            'blank_border_px',
-            NonNegInt,
-            0,
-            description=("The width, in pixels, of the blanked border around the frame's edges."),
+            'm50_dn',
+            NonNeg,
+            5.0,
+            description=(
+                'The margin, in DN, over the brighter of the two neighbors on the line at which '
+                'the probability of replacement is half its plateau.'
+            ),
         ),
         ModeParam(
-            'missing_line_interp',
-            Bool,
-            False,
+            'width_dn',
+            Positive,
+            0.5,
+            description='The width, in DN, of the rise of the probability of replacement.',
+        ),
+        ModeParam(
+            'min_margin_dn',
+            NonNeg,
+            3.0,
             description=(
-                'Whether every second line is replaced by the mean of the lines above and below it.'
+                'The margin, in DN, below which a pixel is left alone, because the measured '
+                'rule starts there.'
+            ),
+        ),
+        ModeParam(
+            'max_margin_dn',
+            NonNeg,
+            40.0,
+            description=(
+                'The margin, in DN, at and above which a pixel is left alone, because the '
+                'measured rule does not reach that far.'
             ),
         ),
         slot=17,
         summary=(
-            'A smooth subpixel warp, with an optional blanked border and '
-            'interpolated alternate lines.'
+            'Pixels sharply brighter than both neighbors on their line replaced by the mean '
+            'of the two, as the archive does to the cores of faint stars.'
         ),
         activation=PROBABILITY,
-        activation_semantics='per-frame probability the archive resample texture is applied',
+        activation_semantics='per-frame probability the archive despike is applied',
     ),
 )

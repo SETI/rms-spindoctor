@@ -1,18 +1,25 @@
 import sys
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
 
 from filecache import FCPath
+from oops.body import Body
+from oops.frame import Frame
 from oops.observation import Snapshot
+from oops.path import Path
 from starcat import StarCatalog
 
 from spindoctor.config import Config
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.config.sections_rings import RingCatalog
 
 OopsBodyKey = str | tuple[str, str]
 """How a backplane names a body: its SPICE name, or its light source and body together."""
@@ -110,6 +117,22 @@ def _exists(path: FCPath) -> bool:
     return True
 
 
+@dataclass(frozen=True)
+class TwinFrameSettings:
+    """The settings of a real frame that its simulated twin states beside the camera.
+
+    Parameters:
+        filter_name: The frame's filter combination as the simulator's instrument entry
+            spells it, or None when the camera has no filter or the observation does not
+            report it.
+        gain_state: The frame's gain state as the instrument entry numbers it, or None
+            when the camera has none or the observation does not report it.
+    """
+
+    filter_name: str | None = None
+    gain_state: int | None = None
+
+
 class HostLabel:
     """Mix-in for an observation whose host keeps the image's metadata on the snapshot.
 
@@ -127,7 +150,34 @@ class HostLabel:
 class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
-    _abstract = True
+    # True on a real frame whose pixels a simulated twin has replaced.  The twin loader
+    # sets it; a manual-navigation library entry is operator truth for the real pixels,
+    # which a twin does not hold.
+    is_sim_twin: bool = False
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The filter and gain state that a simulated twin of this frame states.
+
+        Returns:
+            The settings.  This default leaves both unset.  An instrument whose
+            simulated entry has a filter table or several gain states overrides it, as
+            Cassini ISS, Galileo SSI, and Voyager ISS do.  New Horizons LORRI does not,
+            because its simulated instrument has no filter table and one gain state.
+        """
+        return TwinFrameSettings()
+
+    def sun_distance_au(self) -> float:
+        """The spacecraft's distance from the Sun at the frame's midtime, in AU.
+
+        The distance is the frame's own, whether or not a body is in view.  A simulated
+        twin of a frame whose camera scales its DN with the Sun distance states it, and
+        the realism matcher states it for the same cameras.
+
+        Returns:
+            The distance from the Sun to the spacecraft, in AU.
+        """
+        sun = Path.as_path('SUN').wrt(self.path, Frame.J2000).event_at_time(self.midtime)
+        return float(sun.pos.norm().vals) / KM_PER_AU
 
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
@@ -221,6 +271,29 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return f'{planet.lower()}:ring'
 
+    @property
+    def has_oops_rings(self) -> bool:
+        """True when the production ring model navigates this frame, as it does a real one."""
+        return True
+
+    def ring_catalog(
+        self, planet: str, configured: 'Mapping[str, RingCatalog]'
+    ) -> 'RingCatalog | None':
+        """The ring catalog that the ring model predicts a planet's rings from.
+
+        A real frame's rings are the planet's real ones. The configured catalog is the
+        catalog.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's configured ring catalog, keyed by upper-cased SPICE
+                name.
+
+        Returns:
+            The configured catalog of the planet, or None when the configuration has none.
+        """
+        return configured.get(planet.upper())
+
     def ring_occlusion_annuli(
         self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
     ) -> Sequence[tuple[float, float]]:
@@ -251,41 +324,6 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return f'{planet.lower()}:ring'
 
-    def is_in_oops(self, body_name: str) -> bool:
-        """True when oops holds this body, so the production body model draws it.
-
-        Parameters:
-            body_name: The body's name as the navigation models know it.
-
-        Returns:
-            True for every body of a real frame.
-        """
-        return True
-
-    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
-        """The range of a body in the unit the models compare ranges in.
-
-        Parameters:
-            body_name: The body's name as the navigation models know it.
-            oops_range_km: The range of the body in the oops inventory.
-
-        Returns:
-            The oops range, for a real frame.
-        """
-        return oops_range_km
-
-    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
-        """The bodies that oops does not hold and that sit in front of a body.
-
-        Parameters:
-            subject_range_km: The range of the body they hide, in the unit of
-                :meth:`body_range_km`.
-
-        Returns:
-            An empty list, for a real frame, whose bodies are all in oops.
-        """
-        return []
-
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.
 
@@ -296,6 +334,20 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             The key that names the body as the thing a ray hits.
         """
         return body_name
+
+    def oops_radius_km(self, body_name: str) -> float:
+        """The radius of a body that the navigation models treat as a sphere, in km.
+
+        A real frame's body is registered in oops under its SPICE name, with its
+        equatorial radius.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The radius, in km.
+        """
+        return float(Body.lookup(body_name).radius)  # type: ignore[no-untyped-call]
 
     def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
         """The catalogs the star model queries for this frame, most precise first.

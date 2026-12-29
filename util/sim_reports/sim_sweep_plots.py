@@ -19,10 +19,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from tests.integration.checkout_guard import require_checkout_package
 
-from spindoctor.sim.scene.io import load_sim_scene
-
 _RESULTS_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_sweeps' / 'results'
-_SCENES_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_scenes'
 _FIGURES_ROOT = Path(__file__).parent.parent.parent / 'docs' / 'simulator_report' / '_figures'
 
 # Technique -> (fine sweep, wide sweep, marker, label) for the offset figures.
@@ -49,18 +46,25 @@ def _all_ran(names: list[str]) -> bool:
     return all((_RESULTS_ROOT / f'{name}.json').is_file() for name in names)
 
 
-def _base_mesh_seed(name: str) -> int:
-    """Return the first body's ``mesh_seed`` in a sweep result's base scene."""
-    base = json.loads((_RESULTS_ROOT / f'{name}.json').read_text())['base_scene']
-    scene = load_sim_scene(_SCENES_ROOT / base)
-    return int(scene['bodies'][0]['mesh_seed'])
+def _xy(
+    rows: list[dict[str, Any]], key: str, *, skip_failed: bool = False
+) -> tuple[list[float], list[float]]:
+    """Return (value, key) pairs for rows where ``key`` is populated.
 
+    Parameters:
+        rows: The rows of one sweep result.
+        key: The row field to plot against the swept value.
+        skip_failed: Leave out rows whose navigation status is ``failed``.
 
-def _xy(rows: list[dict[str, Any]], key: str) -> tuple[list[float], list[float]]:
-    """Return (value, key) pairs for rows where ``key`` is populated."""
-    xs = [r['value'] for r in rows if r.get(key) is not None]
-    ys = [r[key] for r in rows if r.get(key) is not None]
-    return xs, ys
+    Returns:
+        The swept values and the matching ``key`` values.
+    """
+    kept = [
+        r
+        for r in rows
+        if r.get(key) is not None and not (skip_failed and r.get('status') == 'failed')
+    ]
+    return [r['value'] for r in kept], [r[key] for r in kept]
 
 
 def _offset_figure(which: str, title: str, out_name: str) -> None:
@@ -70,7 +74,7 @@ def _offset_figure(which: str, title: str, out_name: str) -> None:
         return
     fig, ax = plt.subplots(figsize=(8.0, 5.0))
     for name, (_key, _fine, _wide, marker, label) in zip(names, _OFFSET_TECHNIQUES, strict=True):
-        xs, ys = _xy(_load(name), 'offset_error_px')
+        xs, ys = _xy(_load(name), 'offset_error_px', skip_failed=True)
         if xs:
             ax.plot(xs, ys, marker=marker, ms=4, lw=1.2, label=label)
     ax.set_yscale('log')
@@ -136,75 +140,6 @@ def _rotation_figure() -> None:
     plt.close(fig)
 
 
-def _mesh_irregularity_figure() -> None:
-    """Plot the shape-mismatch centroid bias and confidence vs mesh relief.
-
-    The navigator predicts the smooth (zero-relief) limit of the rendered mesh,
-    so each step widens a pure shape mismatch, the regime the
-    ``phase_irregularity_factor`` term is meant to capture.  The sweep walks one
-    mesh realization (the base scene's ``mesh_seed``), so the curves are that
-    shape's recovered-offset error and fused confidence; the title names the
-    seed.
-    """
-    rows = _load('irregularity_shape_mismatch')
-    xs, errs = _xy(rows, 'offset_error_px')
-    if not xs:
-        return
-    conf_x = [r['value'] for r in rows if r.get('confidence') is not None]
-    conf_y = [r['confidence'] for r in rows if r.get('confidence') is not None]
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.plot(xs, errs, marker='o', ms=5, lw=1.3, color='tab:red', label='offset error')
-    ax.set_xlabel('rendered mesh lumpiness L (non-ellipsoidal RMS = L / 8 of the radius)')
-    ax.set_ylabel('recovered-offset error (px)', color='tab:red')
-    ax.tick_params(axis='y', labelcolor='tab:red')
-    ax.grid(True, ls=':', alpha=0.5)
-    if conf_x:
-        ax2 = ax.twinx()
-        ax2.plot(conf_x, conf_y, marker='s', ms=5, lw=1.3, color='tab:blue', label='confidence')
-        ax2.set_ylabel('fused confidence', color='tab:blue')
-        ax2.tick_params(axis='y', labelcolor='tab:blue')
-    seed = _base_mesh_seed('irregularity_shape_mismatch')
-    ax.set_title(f'Shape mismatch (one realization, mesh_seed {seed}): bias and confidence')
-    fig.tight_layout()
-    fig.savefig(_FIGURES_ROOT / 'mesh_irregularity.png', dpi=110)
-    plt.close(fig)
-
-
-def _mesh_pose_figure() -> None:
-    """Plot mesh-limb degradation as the predicted pose leaves the true pose.
-
-    The rendered mesh pose is fixed; the navigator's predicted pose is walked
-    away from it.  The pinned limb's recovered-offset error grows with the
-    disagreement and then the technique self-flags spurious (no point plotted),
-    the navigator declining to trust a confidently-wrong limb.
-    """
-    rows = _load('pose_disagreement')
-    if not rows:
-        return
-    true_pose = rows[0]['value']
-    failed = [r['value'] - true_pose for r in rows if r.get('offset_error_px') is None]
-    if len(failed) == len(rows):
-        return
-    # A failed step is a NaN, which breaks the line there: no segment is drawn
-    # through a pose at which the limb returned no fix.
-    xs = [r['value'] - true_pose for r in rows]
-    ys = [float('nan') if r.get('offset_error_px') is None else r['offset_error_px'] for r in rows]
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.plot(xs, ys, marker='^', ms=6, lw=1.3, color='tab:green', label='limb solved')
-    for x in failed:
-        ax.axvline(x, color='tab:gray', ls='--', alpha=0.6)
-    if failed:
-        ax.axvline(failed[0], color='tab:gray', ls='--', alpha=0.6, label='limb spurious (no fix)')
-    ax.set_xlabel('predicted-pose disagreement (deg from true pose)')
-    ax.set_ylabel('limb recovered-offset error (px)')
-    ax.set_title('Mesh-limb degradation under pose disagreement')
-    ax.grid(True, ls=':', alpha=0.5)
-    ax.legend(fontsize=8, loc='best')
-    fig.tight_layout()
-    fig.savefig(_FIGURES_ROOT / 'mesh_pose_disagreement.png', dpi=110)
-    plt.close(fig)
-
-
 # The smallest error the mismatch panels draw.  A log axis cannot show an exact
 # recovery (0 px, or a float residual near 1e-16 px), so a smaller error is drawn
 # here, below every measured nonzero floor.
@@ -218,65 +153,48 @@ class _MismatchAxis(NamedTuple):
         name: The sweep's name.
         xlabel: The x-axis label.
         title: The panel title.
-        has_floor: Whether the sweep's first value is a self-consistency floor, the
-            rendered image equal to the navigator's own model.
     """
 
     name: str
     xlabel: str
     title: str
-    has_floor: bool
 
 
 # The Section 8 model-mismatch axes.  Each walks one render-vs-navigate mismatch into
-# the mismatched regime; the recovery-error-vs-mismatch curve is the product.  All but
-# one start from a self-consistency floor, whose point is drawn distinctly and labeled.
-# The haze brightness axis has none: its first step, a haze that adds no light over a
-# black body, leaves a blank frame, and an offset recovered there is a lock on noise.
+# the mismatched regime; the recovery-error-vs-mismatch curve is the product.  Each
+# starts from a self-consistency floor, whose point is drawn distinctly and labeled.
 _MISMATCH_AXES = [
-    _MismatchAxis('psf_limb_mismatch', 'rendered PSF sigma (px)', 'PSF core mismatch (limb)', True),
+    _MismatchAxis('psf_limb_mismatch', 'rendered PSF sigma (px)', 'PSF core mismatch (limb)'),
     _MismatchAxis(
-        'psf_limb_wings', 'rendered PSF wing energy fraction', 'PSF wing mismatch (limb)', True
+        'psf_limb_wings', 'rendered PSF wing energy fraction', 'PSF wing mismatch (limb)'
     ),
     _MismatchAxis(
-        'photometric_minnaert_mismatch',
-        'Minnaert k (1.0 = Lambert)',
-        'Photometric mismatch (disc)',
-        True,
+        'photometric_minnaert_mismatch', 'Minnaert k (1.0 = Lambert)', 'Photometric mismatch (disc)'
+    ),
+    _MismatchAxis('spk_parallax_error', 'planted parallax shift (px)', 'Spacecraft ephemeris'),
+    _MismatchAxis('differential_smear', 'star trail length (px)', 'Differential smear (stars)'),
+    _MismatchAxis(
+        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)'
     ),
     _MismatchAxis(
-        'spk_parallax_error', 'planted parallax shift (px)', 'Spacecraft ephemeris', True
+        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)'
     ),
-    _MismatchAxis(
-        'differential_smear', 'star trail length (px)', 'Differential smear (stars)', True
-    ),
-    _MismatchAxis(
-        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)', True
-    ),
-    _MismatchAxis(
-        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)', True
-    ),
-    _MismatchAxis(
-        'ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)', True
-    ),
-    _MismatchAxis('atmosphere_haze', 'haze reference optical depth', 'Atmosphere (limb)', True),
-    _MismatchAxis('atmosphere_haze_albedo', 'haze albedo', 'Haze brightness (limb)', False),
+    _MismatchAxis('ring_orbit_error', 'planted ring radial error (km)', 'Ring ephemeris (edge)'),
 ]
 
 
-def _floor_point(axis: _MismatchAxis, rows: list[dict[str, Any]]) -> tuple[float, float] | None:
+def _floor_point(rows: list[dict[str, Any]]) -> tuple[float, float] | None:
     """The point to mark as an axis's self-consistency floor, if it has one.
 
     Parameters:
-        axis: The mismatch axis.
         rows: The sweep's result rows, in sweep order.
 
     Returns:
         The first step's value and its recovered-offset error, drawn no lower than
-        ``_MISMATCH_ERROR_DISPLAY_FLOOR_PX``, or None when the axis has no floor or its
-        first step recovered no offset.
+        ``_MISMATCH_ERROR_DISPLAY_FLOOR_PX``, or None when its first step recovered no
+        offset.
     """
-    if not axis.has_floor or not rows or rows[0].get('offset_error_px') is None:
+    if not rows or rows[0].get('offset_error_px') is None:
         return None
     return rows[0]['value'], max(rows[0]['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX)
 
@@ -285,7 +203,7 @@ def _mismatch_axes_figure() -> None:
     """Grid the Section 8 recovery-error-vs-mismatch curves, floor point labeled.
 
     One panel per mismatch axis: recovered-offset error versus the swept
-    mismatch parameter.  On an axis with a floor, the zero-mismatch point (equality
+    mismatch parameter.  The zero-mismatch point (equality
     with the navigator's configuration) is drawn as the self-consistency floor -- a
     bound on reproducibility, not accuracy -- and a failed step (the navigability cliff)
     is annotated on the axis rather than plotted.  An error below
@@ -311,7 +229,7 @@ def _mismatch_axes_figure() -> None:
         if solved:
             xs, ys = zip(*solved, strict=True)
             ax.plot(xs, ys, marker='o', ms=4, lw=1.2, color='tab:blue', label='recovery error')
-        floor = _floor_point(axis, rows)
+        floor = _floor_point(rows)
         if floor is not None:
             ax.plot(
                 [floor[0]],
@@ -413,8 +331,6 @@ def generate_plots() -> list[Path]:
     )
     _star_regime_figure()
     _rotation_figure()
-    _mesh_irregularity_figure()
-    _mesh_pose_figure()
     _mismatch_axes_figure()
     _ring_opening_angle_figure()
     return sorted(_FIGURES_ROOT.glob('*.png'))

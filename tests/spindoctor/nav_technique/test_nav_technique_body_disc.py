@@ -687,6 +687,80 @@ def test_body_disc_outside_light_shift_adds_its_square_to_covariance(
     assert np.diag(cov_pulled) == pytest.approx(np.diag(cov_none) + 0.7**2, rel=1e-9)
 
 
+def _covariance_with_window_stops(
+    stops: list[tuple[bool, bool]],
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[NavTechniqueResult]:
+    """Navigate one disc once per entry of ``stops``, with the refinement reporting it.
+
+    Parameters:
+        stops: The ``window_stopped_vu`` each navigation's correlation reports.
+        disc_image: The disc-image factory fixture.
+        make_nav_context: The navigation-context factory fixture.
+        monkeypatch: Installs the stand-in for the correlation.
+
+    Returns:
+        One result per entry.
+    """
+    reports = iter(stops)
+
+    def _with_stop(**kwargs: Any) -> dict[str, Any]:
+        result = navigate_with_pyramid_kpeaks(**kwargs)
+        result['window_stopped_vu'] = next(reports)
+        return result
+
+    monkeypatch.setattr(disc_module, 'navigate_with_pyramid_kpeaks', _with_stop)
+    feature = _make_disc_feature(
+        'moonA',
+        extfov_shape=(160, 160),
+        image_center_vu=(80.0, 80.0),
+        radius=20.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    context = make_nav_context(
+        disc_image((160, 160), (80.0, 80.0), 20.0), extfov_margin_vu=(16, 16)
+    )
+    return [BodyDiscCorrelateNav().navigate([feature], context) for _ in stops]
+
+
+@pytest.mark.parametrize(
+    ('stops_vu', 'added_vu'),
+    [((True, False), (0.25, 0.0)), ((False, True), (0.0, 0.25)), ((True, True), (0.25, 0.25))],
+)
+def test_body_disc_window_stop_adds_the_half_width_squared_on_that_axis_only(
+    stops_vu: tuple[bool, bool],
+    added_vu: tuple[float, float],
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each stopped axis gains 0.25 px squared of variance, and an unstopped axis none."""
+    free, stopped = _covariance_with_window_stops(
+        [(False, False), stops_vu], disc_image, make_nav_context, monkeypatch
+    )
+    diff = np.asarray(stopped.covariance_px2) - np.asarray(free.covariance_px2)
+    assert diff == pytest.approx(np.diag(added_vu), abs=1e-12)
+
+
+def test_body_disc_records_the_axes_where_the_refinement_stopped(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The diagnostics carry the stop per axis, and the answer stays unflagged."""
+    (result,) = _covariance_with_window_stops(
+        [(False, True)], disc_image, make_nav_context, monkeypatch
+    )
+    assert isinstance(result.diagnostics, BodyDiscDiagnostics)
+    assert (result.diagnostics.window_stopped_v, result.diagnostics.window_stopped_u) == (
+        False,
+        True,
+    )
+    assert result.spurious is False
+
+
 def _hits_context(
     make_nav_context: NavContextFactory, disc_image: DiscImageFactory, *, body_at_shift: bool
 ) -> tuple[NavContext, NDArrayFloatType, NDArrayBoolType]:

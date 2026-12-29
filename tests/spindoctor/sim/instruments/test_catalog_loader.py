@@ -122,11 +122,12 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
     assert str(caught.value).splitlines() == [line]
 
 
-# An entry that turns an inherited CCD into a vidicon, with its binned modes and its
-# shutter offset dropped.
+# An entry that turns an inherited CCD into a vidicon, with its binned modes, its
+# shutter offset, and its signal fraction dropped.
 _AS_VIDICON = (
     'base: coiss_nac\nreadout_modes: {2: null, 4: null}\ndetector:\n  detector_model: vidicon\n'
-    '  shutter_offset_sec: null\n' + VIDICON_BLOCK
+    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n  signal_full_scale_frac: null\n'
+    + VIDICON_BLOCK
 )
 
 
@@ -162,6 +163,10 @@ _BASE = keyed(
             'detector.vidicon',
         ),
         (
+            'base: vgiss_1_nac\ndetector: {calibrated_sky_if: 1.0e-3}\n',
+            'detector.calibrated_sky_if',
+        ),
+        (
             'base: nhlorri\ndetector: {gain_e_per_dn_by_state: {1: 20.0}}\n',
             'readout_modes.4.gain_e_per_dn_by_state',
         ),
@@ -190,6 +195,12 @@ _BASE = keyed(
             'base: base_cam\nartifact_modes: {offered: [missing_lines, bloom]}\n',
             'artifact_modes.unavailable_reasons.bloom',
         ),
+        ('base: coiss_nac\ndetector: {exposure_ref_sec: 1.0}\n', 'detector.exposure_ref_sec'),
+        ('base: nhlorri\ndetector: {exposure_ref_sec: null}\n', 'detector'),
+        (
+            'base: coiss_nac\ndetector: {signal_full_scale_e: 5.0e+4}\n',
+            'detector.signal_full_scale_e',
+        ),
     ],
     ids=[
         'dark-sky-ceiling',
@@ -198,6 +209,7 @@ _BASE = keyed(
         'filters-on-a-vidicon',
         'mode-chain',
         'vidicon-chain-on-a-ccd',
+        'sky-in-if-on-a-vidicon-chain',
         'readout-gain-states',
         'readout-default-gain-state',
         'default-gain-state',
@@ -205,6 +217,9 @@ _BASE = keyed(
         'clear-filter',
         'default-mode-not-offered',
         'unavailable-mode-offered',
+        'sun-scaled-exposure-ref',
+        'unscaled-exposure-ref-removed',
+        'sun-scaled-signal-scale',
     ],
 )
 def test_the_entry_that_breaks_a_rule_with_its_base_is_the_one_reported(

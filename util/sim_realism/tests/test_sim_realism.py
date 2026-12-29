@@ -24,9 +24,11 @@ from util.sim_realism.sim_realism import (
     FrameRecord,
     InstrumentComparison,
     _aggregate,
+    _border_marker,
     _frame_samples_real,
     discover_cohort,
     pool_frame_pairs,
+    twin_saturation_level,
 )
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_limb_peak import (
@@ -40,6 +42,7 @@ from util.sim_realism.sim_realism_sky import (
     TABLE_LEVEL_EXCLUDED_REASON,
     CodeStepModel,
     SkyPairStatus,
+    _dark_sky_ceiling_level,
     code_step_model,
     pair_sky,
 )
@@ -49,14 +52,13 @@ from util.sim_realism.sim_realism_support import (
     add_sky_samples,
     diagnostic_rows,
     extract_feature_samples,
+    extract_pixel_samples,
     prepare_frame_features,
     twin_body_model,
 )
-from util.sim_realism.sim_realism_twin_stars import (
-    twin_faint_cutoff_vmag,
-    twin_star_entries,
-)
+from util.sim_realism.sim_realism_twin_stars import twin_star_entries
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
@@ -64,7 +66,9 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS, default_limb_roughness_rms
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.idealized import frame_rad_per_px
+from spindoctor.sim.scene.truth import scene_readout
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 _ALL_CLASSES = (
     'star_dominated',
@@ -95,6 +99,13 @@ def _full_frame(instrument: str) -> tuple[int, int]:
     size = resolve_native_frame_size_px(instrument)
     assert size is not None, f'{instrument} states no native_frame_size_px'
     return (size, size)
+
+
+def test_the_cohort_holds_every_voyager_camera_and_no_titan_frame() -> None:
+    """Each Voyager camera has a cohort, and the Voyager 1 Titan frame is not in any of them."""
+    cohort = discover_cohort()
+    assert {'vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac'} <= set(cohort)
+    assert 'C3487016_GEOMED' not in {s.image_id for group in cohort.values() for s in group}
 
 
 @pytest.mark.parametrize('instrument', sorted(set(INSTRUMENT_FOR.values())))
@@ -154,18 +165,12 @@ class _FakeStar:
     conflicts: str = ''
     unique_number: int | None = 7
     catalog_name: str = 'ucac4'
+    spectral_class: str | None = 'G2'
 
 
 def _entries(stars: list[_FakeStar], offset_vu: tuple[float, float] = (0.0, 0.0)) -> list[Any]:
-    """The twin entries of ``stars`` in a 1024-pixel frame with a V 15.5 cutoff."""
-    return twin_star_entries(stars, offset_vu=offset_vu, size_vu=_NAC_FULL, faint_cutoff_vmag=15.5)
-
-
-def test_the_twin_faint_cutoff_is_a_finite_magnitude_for_a_nac_frame() -> None:
-    """The cutoff resolves a typed scene end to end for a full NAC frame."""
-    cutoff = twin_faint_cutoff_vmag('coiss_nac', 1.0, _NAC_FULL)
-    assert np.isfinite(cutoff)
-    assert cutoff > 5.0
+    """The twin entries of ``stars`` in a 1024-pixel frame."""
+    return twin_star_entries(stars, offset_vu=offset_vu, size_vu=_NAC_FULL)
 
 
 def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> None:
@@ -174,30 +179,40 @@ def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> No
     assert (entry['v'], entry['u']) == (103.5, 166.25)
 
 
-class _FakeBackplane:
-    """A backplane over a fake Saturn frame, read at the meshgrid's samples.
+@pytest.mark.parametrize('image_id', [f'W{number}' for number in range(24)])
+def test_a_binned_wide_angle_ring_frame_keeps_its_camera_outside_saturn(image_id: str) -> None:
+    """A SUM4 wide-angle ring frame draws a scale that puts the camera beyond 1.5 Saturn radii."""
+    scene = matched_scene(
+        image_id, 'ring_only_curved', 'coiss_calib_wac', 0.68, size_vu=(256, 256), stars=_STARS
+    )
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape['SATURN'].radii_km
+    assert radii_km is not None
+    assert scene['ring_system']['range_km'] >= 1.5 * max(radii_km)
 
-    Saturn's disc covers every sample left of u = 300, and the B ring covers every
-    sample past v = 900.  Every other sample lies on the ring plane outside the opaque
-    annuli, at 150,000 km, where nothing hides a star.  The answers depend only on
-    where a sample lies, never on what the star records carry.
-    """
 
-    def __init__(self, obs: Any, meshgrid: Any) -> None:
-        del obs
-        uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
-        self._u = uv[..., 0]
-        self._v = uv[..., 1]
+def test_a_star_twin_holds_the_background_stars_of_its_sky_block() -> None:
+    """The twin's scene carries the sky block, as a valid scene, and a copy of it."""
+    block = {'galactic_latitude_deg': 40.0, 'bright_limit_vmag': 16.0}
+    scene = matched_scene(
+        'N123',
+        'star_dominated',
+        'coiss_calib_nac',
+        1.2,
+        size_vu=_NAC_FULL,
+        stars=_STARS,
+        sky_counts=block,
+    )
+    validate_sim_params(scene)
+    assert scene['sky_counts'] == block
+    assert scene['sky_counts'] is not block
 
-    def where_intercepted(self, body_name: str) -> SimpleNamespace:
-        """Saturn's disc, and no other body."""
-        on_disc = self._u < 300.0 if body_name == 'SATURN' else np.zeros(self._u.shape, bool)
-        return SimpleNamespace(vals=on_disc)
 
-    def ring_radius(self, ring_target: str) -> SimpleNamespace:
-        """The B ring's radius past v = 900, and 150,000 km short of it."""
-        del ring_target
-        return SimpleNamespace(vals=np.where(self._v > 900.0, 100_000.0, 150_000.0), mask=False)
+def test_a_star_twin_without_a_sky_block_holds_no_background_stars() -> None:
+    """A twin whose cutoff does not pass the catalog's limit leaves the block out."""
+    scene = matched_scene(
+        'N123', 'star_dominated', 'coiss_calib_nac', 1.2, size_vu=_NAC_FULL, stars=_STARS
+    )
+    assert 'sky_counts' not in scene
 
 
 def test_matched_scene_is_deterministic() -> None:
@@ -227,7 +242,104 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
         light_deg=123.0,
     )
     _obs, scene = sim_realism._sim_obs_for_record(record)
-    assert scene['sun']['illumination_angle'] == 123.0
+    assert scene['sun']['illumination_angle'] == pytest.approx(123.0, abs=1e-9)
+
+
+def test_a_matched_limb_body_sits_where_its_real_body_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The matched limb body is centered at the real body's center in the image."""
+    monkeypatch.setattr(ObsSim, 'from_file', staticmethod(lambda _path, sim_params: sim_params))
+    record = FrameRecord(
+        image_id='N1',
+        scene_class='body_partial_overflow',
+        instrument='coiss_calib_nac',
+        exposure_sec=0.5,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+        body_center_vu=(90.5, 210.25),
+    )
+    _obs, scene = sim_realism._sim_obs_for_record(record)
+    body = scene['bodies'][0]
+    assert (body['center_v'], body['center_u']) == (90.5, 210.25)
+
+
+def test_an_off_axis_matched_body_is_lit_at_its_real_bodys_angles() -> None:
+    """The renderer lights a body 300 px right of center at the real body's angles."""
+    scene = parse_scene(
+        matched_scene(
+            'W1',
+            'body_full_fov',
+            'coiss_calib_wac',
+            0.5,
+            size_vu=(1024, 1024),
+            diameter_px=400.0,
+            phase_angle_deg=59.5,
+            illumination_deg=90.0,
+            body_center_vu=(512.0, 812.0),
+        )
+    )
+    light = (scene.bodies or ())[0].light_angles(
+        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
+    )
+    assert light == pytest.approx((90.0, 59.5), abs=1e-9)
+
+
+def _ring_record(image_id: str) -> FrameRecord:
+    """A curved ring frame record on a 256 px wide-angle frame."""
+    return FrameRecord(
+        image_id=image_id,
+        scene_class='ring_only_curved',
+        instrument='coiss_calib_wac',
+        exposure_sec=0.68,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+    )
+
+
+def test_a_ring_twin_with_no_ring_feature_gives_no_samples() -> None:
+    """The twin of W1, whose rings the production ring model drops, gives no samples."""
+    assert sim_realism._frame_samples_sim(_ring_record('W1')) is None
+
+
+def _sample_twins_without(monkeypatch: pytest.MonkeyPatch, image_id: str) -> Any:
+    """Sample two records' twins, the one named ``image_id`` giving no ring feature."""
+    records = [_ring_record('W0'), _ring_record('W1')]
+    twin = (FrameSamples(), SimpleNamespace())
+    monkeypatch.setattr(
+        sim_realism,
+        '_frame_samples_sim',
+        lambda record: None if record.image_id == image_id else twin,
+    )
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=records)
+    comparison.real_rates = [SimpleNamespace(), SimpleNamespace()]
+    real_frames, sim_frames = sim_realism.sample_twins(comparison, [FrameSamples(), FrameSamples()])
+    return comparison, real_frames, sim_frames
+
+
+def test_a_twin_with_no_ring_feature_leaves_both_sides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings leaves the records and both sides' samples."""
+    comparison, real_frames, sim_frames = _sample_twins_without(monkeypatch, 'W1')
+    assert [r.image_id for r in comparison.records] == ['W0']
+    assert len(real_frames) == 1
+    assert len(sim_frames) == 1
+
+
+def test_a_twin_with_no_ring_feature_is_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings is listed by its image_id."""
+    comparison, _real, _sim = _sample_twins_without(monkeypatch, 'W1')
+    assert comparison.twins_without_rings == ['W1']
+
+
+def test_a_ring_twin_with_no_placement_leaves_the_match() -> None:
+    """A 150 px body on a 256 px wide-angle frame has no placement, and its pair is listed."""
+    record = replace(_ring_record('W0'), scene_class='ring_plus_body', diameter_px=150.0)
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=[record])
+    comparison.real_rates = [SimpleNamespace()]
+    sim_realism.sample_twins(comparison, [FrameSamples()])
+    assert comparison.twins_without_rings == ['W0']
 
 
 def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
@@ -249,7 +361,7 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
             body.pop(key, None)
         body['shape_model'] = shape_model
     obs = ObsSim.from_file('/tmp/sim_realism_limb_twin.yaml', sim_params=scene)
-    image, features, metadata = prepare_frame_features(obs, only_models=['body:*', 'body_sim:*'])
+    image, features, metadata = prepare_frame_features(obs, only_models=['body:*'])
     model = twin_body_model(metadata, body['name'])
     samples = extract_feature_samples(
         image,
@@ -268,10 +380,10 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
 
 @pytest.mark.parametrize(
     ('shape_model', 'model_name'),
-    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
+    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body:REALISM_BODY')],
 )
 def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
-    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+    """An ellipsoid twin and a mesh twin both have the limb model body:NAME."""
     model, samples = _limb_twin_samples(shape_model)
     limb_kinds = [kind for kind in samples.samples if kind.startswith('limb_width_')]
     assert model == model_name
@@ -456,28 +568,159 @@ def test_a_12_bit_frame_keeps_its_sky_level() -> None:
     assert 'sky_mean_minus_floor' in real.samples
 
 
+def test_a_pair_records_its_matched_scenes_bias_and_sky_level() -> None:
+    """A pair carries the bias and sky level stated by its matched scene."""
+    record = replace(_sky_record('vgiss_1_wac'), bias_dn=24.0, calibrated_sky_dn=-0.4)
+    pair = pair_sky(record, _sky_frame(1e-4), _sky_frame(4e-5), twins_with_sky=True)
+    assert (pair.bias_dn, pair.calibrated_sky_dn) == (24.0, -0.4)
+
+
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     """A 32-px sky patch at ``(v0, u0)`` with mean ``mean``."""
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
 
 
-def test_a_tile_enters_the_sky_spectrum_only_when_all_its_patches_were_kept() -> None:
-    """A tile whose anchor patch was kept but whose neighbor lies on a ring is left out."""
-    corner, top, ring = _grid_patch(0, 0), _grid_patch(0, 32), _grid_patch(0, 64, mean=0.076)
-    left, middle, right = _grid_patch(32, 0), _grid_patch(32, 32), _grid_patch(32, 64)
-    kept = [corner, top, left, middle, right]
-    whole_power = np.linspace(1.0, 0.0, 16)
-    whole = (corner, top, left, middle)
-    beside_ring = (top, ring, middle, right)
+def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_level() -> None:
+    """A tile within the patch scatter above the brightest kept patch enters.
+
+    A tile whose brightest patch is farther above the brightest kept patch does not.
+    """
+    # Kept means 1.0, 1.1, 1.2, 1.3, 1.4: the maximum is 1.4 and 1.4826 x MAD is 0.148,
+    # so the ceiling is 1.548.
+    kept = [_grid_patch(64, 32 * i, mean=1.0 + 0.1 * i) for i in range(5)]
+    inside = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (0, 32))
+    inside = (*inside[:3], _grid_patch(32, 32, mean=1.5))
+    beyond = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (64, 96))
+    beyond = (*beyond[:3], _grid_patch(32, 96, mean=1.8))
+    inside_power, beyond_power = np.linspace(1.0, 0.0, 16), np.ones(16)
     sky = FrameSky(
-        patches=[*kept, ring],
+        patches=[*kept, *inside, *beyond],
         floor=0.0,
         psd_freq=np.linspace(0.0, 0.5, 16),
-        psd_tiles=[(whole, whole_power), (beside_ring, np.ones(16))],
+        psd_tiles=[(inside, inside_power), (beyond, beyond_power)],
     )
     frame = FrameSamples(sky=sky)
     add_sky_samples(frame, kept)
-    assert np.array_equal(frame.curves['sky_psd'][0][1], whole_power)
+    assert len(frame.curves['sky_psd']) == 1
+    assert np.array_equal(frame.curves['sky_psd'][0][1], inside_power)
+
+
+def _tiled_sky_frame(kept_means: list[float], bad_mean: float) -> tuple[FrameSamples, np.ndarray]:
+    """A frame with kept sky patches and two tiles, one whose brightest cell is at ``bad_mean``.
+
+    Returns:
+        The frame and the power of its good tile.
+    """
+    kept = [_grid_patch(64, 32 * i, mean=m) for i, m in enumerate(kept_means)]
+    good = tuple(_grid_patch(v, u, mean=kept_means[0]) for v in (0, 32) for u in (0, 32))
+    bad = (*good[:3], _grid_patch(32, 32, mean=bad_mean))
+    good_power = np.linspace(1.0, 0.0, 16)
+    sky = FrameSky(
+        patches=kept,
+        floor=0.0,
+        psd_freq=np.linspace(0.0, 0.5, 16),
+        psd_tiles=[(good, good_power), (bad, np.ones(16))],
+    )
+    return FrameSamples(sky=sky), good_power
+
+
+@pytest.mark.parametrize('limit', ['dark_sky_ceiling', 'code_step'])
+def test_a_tile_cell_beyond_the_ceiling_or_code_step_stays_out_of_the_sky_spectrum(
+    limit: str,
+) -> None:
+    """A tile cell within the kept scatter but beyond the ceiling or the code step is refused."""
+    ceiling = _dark_sky_ceiling_level('coiss_calib_nac')
+    assert ceiling is not None
+    if limit == 'dark_sky_ceiling':
+        # Kept means end at the ceiling.  Their band (1.4826 times the median absolute
+        # deviation of the kept means) reaches 3.0e-5 past it.  A cell at 2e-5 past the
+        # ceiling lies in that band and has no code step model to fail, so only the
+        # ceiling refuses it.
+        kept_means = [ceiling + 2e-5 * (i - 4) for i in range(5)]
+        bad_mean = ceiling + 2e-5
+        code_steps = None
+        band = 1.4826 * float(np.median(np.abs(np.array(kept_means) - np.median(kept_means))))
+        assert bad_mean <= max(kept_means) + band
+    else:
+        # Kept means are at levels of 21 to 25 DN.  Their band (1.4826 times the median
+        # absolute deviation of the kept means) reaches 6.5e-4 past the bias.  A cell at
+        # 26.2 DN lies in that band, but it fails the code step test, because the table's
+        # steps are 5 DN apart above 25 DN.
+        kept_means = [_REF + 1e-4 * (i + 1) for i in range(5)]
+        bad_mean = _REF + 6.2e-4
+        code_steps = replace(
+            _step_model(1.0),
+            levels=np.concatenate([np.arange(0.0, 26.0), np.arange(30.0, 100.0, 5.0)]),
+        )
+        assert not code_steps.allows(_grid_patch(0, 0, mean=bad_mean))
+    real, good_power = _tiled_sky_frame(kept_means, bad_mean)
+    sim, _ = _tiled_sky_frame(kept_means, bad_mean)
+    pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=code_steps)
+    assert len(real.curves['sky_psd']) == 1
+    assert np.array_equal(real.curves['sky_psd'][0][1], good_power)
+
+
+def test_a_calibrated_frame_that_is_not_resampled_has_no_border_marker() -> None:
+    """A Cassini calibrated frame has no resample border, so its lost lines stay covered."""
+    assert _border_marker(None, 'coiss_calib_nac') is None  # type: ignore[arg-type]
+
+
+def _scattered_sky_frame() -> np.ndarray:
+    """A flat noisy 128-px frame whose four darkest patches do not form an aligned square.
+
+    The patch grid is 4 x 4.  The four darkest patches sit at the even rows and columns,
+    so no two of them are neighbors.
+    """
+    image = np.random.default_rng(3).normal(100.0, 1.0, (128, 128))
+    for v in (0, 64):
+        for u in (0, 64):
+            image[v : v + 32, u : u + 32] -= 0.5
+    return image
+
+
+def test_a_flat_sky_frame_whose_darkest_patches_are_scattered_still_yields_tiles() -> None:
+    """The tiles come from all near-uniform patches, the signal stratum included."""
+    samples, _rates = extract_pixel_samples(
+        _scattered_sky_frame(),
+        exposure_stratum='s',
+        saturation_level=float('nan'),
+        marker_value=float('nan'),
+    )
+    assert samples.sky is not None
+    assert len(samples.sky.psd_tiles) == 4
+
+
+def test_the_frame_floor_takes_the_interior_when_a_zero_border_reaches_the_edge() -> None:
+    """A zero border is not the floor of a frame with a noisy interior."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == pytest.approx(np.percentile(image[16:112, 16:112], 1.0))
+
+
+def test_a_raw_count_frame_keeps_its_zero_border() -> None:
+    """With no marker, zeros at the edge are valid readings and stay in the floor."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=None
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
+
+
+def test_the_frame_floor_keeps_interior_zeros() -> None:
+    """Zeros that do not touch the edge stay in the floor."""
+    image = np.random.default_rng(4).normal(100.0, 1.0, (128, 128))
+    image[50:70, 50:70] = 0.0
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
 
 
 def _pooled_star_comparison(n_real: int, n_sim: int) -> InstrumentComparison:
@@ -552,6 +795,7 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
         data=np.zeros((64, 64)),
         data_shape_vu=(64, 64),
         texp=1.0,
+        inst_config=DEFAULT_CONFIG.camera_block('cassini_iss_calib', 'nac'),
     )
     monkeypatch.setattr('util.sim_realism.sim_realism._load_real_obs', lambda _sidecar: frame)
     monkeypatch.setattr('util.sim_realism.sim_realism.MODELS_FOR_CLASS', {})
@@ -666,3 +910,15 @@ def test_a_cassini_frame_is_lossy_only_when_its_label_says_so(
         frame, image_id='N0000000000', instrument='coiss_calib_nac', image_path='unused'
     )
     assert settings.lossy_compression is lossy
+
+
+def test_the_twin_is_read_at_the_full_scale_when_the_real_frame_is() -> None:
+    """A real frame with a measured saturated fraction has a twin read at the camera's level."""
+    record = FrameRecord('N1', 'limb', 'nhlorri', 0.1, 's', (0.0, 0.0))
+    assert twin_saturation_level(record) == 4095.0
+
+
+def test_the_twin_saturated_fraction_is_left_out_with_the_real_one() -> None:
+    """A real frame whose bias level is unknown has a twin whose saturation level is unknown too."""
+    record = FrameRecord('N1', 'limb', 'nhlorri', 0.1, 's', (0.0, 0.0), saturation_measured=False)
+    assert np.isnan(twin_saturation_level(record))

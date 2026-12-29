@@ -16,20 +16,23 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
     from PyQt6.QtCore import QEvent, Qt
-    from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
+    from PyQt6.QtGui import QFocusEvent, QKeyEvent, QStandardItem, QStandardItemModel, QValidator
     from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
 
+from spindoctor.nav_technique.confidence_config import shipped_techniques
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
 from spindoctor.schema.errors import Issue
 from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized_camera import InstrumentConfigMagOffset
+from spindoctor.sim.scene.truth import FUSED_TECHNIQUE, Expected
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
-from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.block_controls import BlockControls, KeyedEntryList
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
     ListBox,
@@ -38,6 +41,7 @@ from spindoctor.ui.sim_editor.field_control import (
     number_text,
 )
 from spindoctor.ui.sim_editor.field_row import UNKNOWN
+from spindoctor.ui.sim_editor.global_fields import technique_names
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel, limit_row
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
@@ -816,3 +820,85 @@ def test_the_first_click_on_a_blank_check_box_writes_the_key(qapp: QApplication)
     editor = typing.cast(QCheckBox, row.editor)
     editor.setCheckState(Qt.CheckState.Checked)
     assert controls.block() == {'flag': True}
+
+
+def _techniques(qapp: QApplication) -> BlockControls:
+    """The controls of the ``expected`` block, with every technique name offered."""
+    controls = BlockControls(Expected, choice_keys=('techniques',))
+    controls.set_choices({'techniques': ['fused', 'BodyLimbNav', 'RingEdgeNav']})
+    return controls
+
+
+def test_a_mapping_of_blocks_gets_a_keyed_entry_list(qapp: QApplication) -> None:
+    """A field that maps names to typed blocks is edited by a keyed entry list."""
+    assert isinstance(_techniques(qapp).lists['techniques'], KeyedEntryList)
+
+
+def test_an_added_technique_takes_the_first_unused_name(qapp: QApplication) -> None:
+    """Adding an entry writes the first offered name that no entry uses, with every key unset."""
+    controls = _techniques(qapp)
+    controls.lists['techniques'].add_button.click()
+    controls.lists['techniques'].add_button.click()
+    assert controls.block() == {'techniques': {'fused': {}, 'BodyLimbNav': {}}}
+
+
+def test_a_loaded_technique_is_written_as_loaded(qapp: QApplication) -> None:
+    """A technique entry with nested bands round-trips through the controls."""
+    tolerance = {'error_px': 0.01, 'worst_px': 0.02, 'spread_px': 0.01, 'margin_px': 0.05}
+    controls = _techniques(qapp)
+    controls.load({'techniques': {'RingEdgeNav': {'tolerance': tolerance}}})
+    assert controls.block() == {'techniques': {'RingEdgeNav': {'tolerance': tolerance}}}
+
+
+def test_a_name_another_entry_uses_is_grayed_out(qapp: QApplication) -> None:
+    """The key list of an entry grays out the names used by the other entries."""
+    controls = _techniques(qapp)
+    controls.load({'techniques': {'fused': {}, 'BodyLimbNav': {}}})
+    editor = typing.cast(KeyedEntryList, controls.lists['techniques'])._key_editors[1]
+    combo = typing.cast(QComboBox, editor._combo)
+    model = typing.cast(QStandardItemModel, combo.model())
+    enabled = [typing.cast(QStandardItem, model.item(row)).isEnabled() for row in range(3)]
+    assert enabled == [False, True, True]
+
+
+def test_the_add_button_is_disabled_when_every_name_is_used(qapp: QApplication) -> None:
+    """With every offered name in use, every key is taken and a new entry cannot be added."""
+    controls = _techniques(qapp)
+    controls.load({'techniques': {'fused': {}, 'BodyLimbNav': {}, 'RingEdgeNav': {}}})
+    assert controls.lists['techniques'].add_button.isEnabled() is False
+
+
+def test_a_typed_key_that_repeats_another_goes_back(qapp: QApplication) -> None:
+    """A typed name that another entry uses is refused: the key returns to its old name."""
+    controls = BlockControls(InstrumentConfigMagOffset)
+    controls.load({'mag_offset_table': {'A': {'default': 1.0}, 'B': {'default': 2.0}}})
+    editor = typing.cast(KeyedEntryList, controls.lists['mag_offset_table'])._key_editors[1]
+    combo = typing.cast(QComboBox, editor._combo)
+    combo.setCurrentText('A')
+    editor.changed.emit()
+    assert list(controls.block()['mag_offset_table']) == ['A', 'B']
+
+
+def test_a_removed_technique_leaves_the_others(qapp: QApplication) -> None:
+    """Removing one entry keeps the other entries with their keys."""
+    controls = _techniques(qapp)
+    controls.load({'techniques': {'fused': {}, 'BodyLimbNav': {}}})
+    controls.lists['techniques'].remove_buttons[0].click()
+    assert controls.block() == {'techniques': {'BodyLimbNav': {}}}
+
+
+def test_a_refused_technique_band_is_marked(qapp: QApplication) -> None:
+    """The refusal of a key inside one entry marks that entry's group."""
+    controls = _techniques(qapp)
+    controls.load({'techniques': {'BodyLimbNav': {'spurious': True}}})
+    controls.mark_refused({'techniques.BodyLimbNav.spurious': 'needs a known_error'})
+    entry = controls.lists['techniques'].entry_controls[0]
+    assert 'needs a known_error' in entry.rows['spurious'].label.toolTip()
+
+
+def test_the_expected_panel_offers_the_fused_answer_and_each_technique(qapp: QApplication) -> None:
+    """The names offered for a technique entry come from the registry of techniques."""
+    assert technique_names({}) == [
+        FUSED_TECHNIQUE,
+        *(technique.name for technique in shipped_techniques()),
+    ]

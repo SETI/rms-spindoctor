@@ -1,7 +1,6 @@
 """Base class for ring navigation models.
 
-This module provides the annotation creation helper shared by the real ring model
-(``NavModelRings``) and the simulated ring model (``NavModelRingsSimulated``).
+This module provides the annotation creation helper of the ring model (``NavModelRings``).
 
 Anti-aliasing is implemented in
 ``spindoctor.nav_model.rings.ring_math.compute_antialiasing`` and is invoked from
@@ -32,8 +31,7 @@ from .nav_model import NavModel
 class NavModelRingsBase(NavModel):
     """Base class for ring navigation models.
 
-    Provides the ``_create_edge_annotations`` helper for creating annotations
-    consistent between the real and simulated ring model implementations.
+    Provides the ``_create_edge_annotations`` helper for creating per-edge annotations.
     Anti-aliasing math is in ``spindoctor.nav_model.rings.ring_math``.
     """
 

@@ -14,6 +14,8 @@ the paths read, and it stays editable while it is marked.
 """
 
 import enum
+import math
+import re
 import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -32,7 +34,8 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox
+from spindoctor.support.time import utc_to_et
+from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NanBox, NumberBox
 
 __all__ = [
     'REFUSAL_PREFIX',
@@ -114,6 +117,72 @@ def inner_reasons(reasons: Mapping[str, str], key: str) -> dict[str, str]:
     return {
         path[len(start) :]: reason for path, reason in reasons.items() if path.startswith(start)
     }
+
+
+def _same_number(shown: float, displayed: float | None) -> bool:
+    """Whether a number control shows the number it was given, NaN matching NaN.
+
+    Parameters:
+        shown: The number the control shows.
+        displayed: The number the row last put in the control, or None.
+    """
+    if displayed is None:
+        return False
+    return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
+
+
+#: Seven or eight digits with an optional fraction: the form of a compact ISO date such
+#: as ``2008167`` or ``20080615.5``.
+_COMPACT_DATE = re.compile(r'[0-9]{7,8}(?:\.[0-9]*)?')
+
+
+def _reads_as_date(value: Any) -> bool:
+    """Whether a value is text accepted by the scene's date parser.
+
+    Parameters:
+        value: A value of a number-or-text row.
+
+    Returns:
+        True for text read as a date by the parser, a date too long for it included.
+    """
+    if not isinstance(value, str):
+        return False
+    try:
+        utc_to_et(value)
+    except OverflowError:
+        return True
+    except ValueError:
+        return False
+    return True
+
+
+def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False) -> float | str:
+    """A typed value as a number when the text reads as one, else as the text typed.
+
+    A compact ISO date such as ``20080615`` or ``20080615.5`` also reads as a number; a
+    scene file tells the two apart by quoting, and the control follows the form of the
+    row's value, as loaded or as last entered. A signed number, and a number of other
+    than seven or eight whole digits, is always seconds.
+
+    Parameters:
+        text: The text in a number-or-text control.
+        point: The locale's decimal point, read as a point before the text is classified.
+        dates_as_text: Whether a compact date accepted by the scene's date parser stays
+            text, as for a row holding a date.
+
+    Returns:
+        The number when the text reads as one, else the text without its surrounding
+        blanks; the scene's own check of the key judges the text and gives the reason
+        for a refusal.
+    """
+    typed = text.strip()
+    normalized = typed if point == '.' else typed.replace(point, '.')
+    if dates_as_text and _COMPACT_DATE.fullmatch(normalized) and _reads_as_date(normalized):
+        return normalized
+    try:
+        return float(normalized)
+    except ValueError:
+        return typed
 
 
 ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit | ListBox
@@ -206,6 +275,9 @@ class FieldRow(QWidget):
         self._unset_value: Any = self._renderer_value(None)
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
+        # Whether the row holds a date, as loaded or as last entered, which a compact date
+        # typed into a number-or-text row then follows.
+        self._loaded_as_text = False
         # Why the scene's camera does not use the key, or None when it does.
         self._unavailable: str | None = None
         # Whether the scene is refused, so the renderer cannot say the unset key's value.
@@ -243,7 +315,7 @@ class FieldRow(QWidget):
             editor = QComboBox()
             editor.addItems([str(choice) for choice in self._choices])
             editor.currentIndexChanged.connect(self._on_value_edited)
-        elif control.kind == 'text':
+        elif control.kind in ('text', 'number_or_text'):
             editor = QLineEdit()
             editor.editingFinished.connect(self._on_value_edited)
         elif control.kind == 'list':
@@ -254,6 +326,9 @@ class FieldRow(QWidget):
             editor.setRange(int(control.minimum), int(control.maximum))
             if control.step is not None:
                 editor.setSingleStep(int(control.step))
+            editor.valueChanged.connect(self._on_value_edited)
+        elif control.allows_nan:
+            editor = NanBox(control)
             editor.valueChanged.connect(self._on_value_edited)
         else:
             editor = NumberBox()
@@ -316,6 +391,12 @@ class FieldRow(QWidget):
             index = editor.currentIndex()
             return None if index < 0 else self._choices[index]
         if isinstance(editor, QLineEdit):
+            if self.control.kind == 'number_or_text':
+                return _number_or_text(
+                    editor.text(),
+                    point=editor.locale().decimalPoint(),
+                    dates_as_text=self._loaded_as_text,
+                )
             return editor.text()
         if isinstance(editor, ListBox):
             return editor.value()
@@ -359,6 +440,7 @@ class FieldRow(QWidget):
             else:
                 editor.clear()
         else:
+            # A marker authored as the string NaN shows as NaN.
             editor.setValue(float(value))
             # The control rounds and clamps in its own way.  Its value is the one to
             # compare an edit with.
@@ -444,6 +526,8 @@ class FieldRow(QWidget):
         if value is None:
             return self.control.declaration.default
         control = self.control
+        if control.allows_nan and (isinstance(value, str) or math.isnan(value)):
+            return math.nan
         if control.kind in ('int', 'float') and not control.minimum <= value <= control.maximum:
             self._unwritable = value
             return None
@@ -494,6 +578,7 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self._loaded = value
+        self._loaded_as_text = _reads_as_date(value)
         self._awaiting = False
         if value is None:
             self._show_unset()
@@ -630,6 +715,7 @@ class FieldRow(QWidget):
                 self._awaiting = True
                 self._typed_refused = False
                 self._loaded = None
+                self._loaded_as_text = False
                 # The refusal arrived while the box was already checked, so the
                 # earlier renderer value is still drawn.
                 self._show_blank()
@@ -653,9 +739,11 @@ class FieldRow(QWidget):
             if isinstance(self.editor, QSpinBox):
                 value = int(value)
             self._loaded = value
+            self._loaded_as_text = _reads_as_date(value)
             self._show(value)
         else:
             self._loaded = None
+            self._loaded_as_text = False
             self._awaiting = False
             self._drop_unselected_extras(keep_current=False)
             self._show_unset()
@@ -686,11 +774,26 @@ class FieldRow(QWidget):
             editor.blockSignals(False)
         if (
             isinstance(editor, QDoubleSpinBox)
-            and isinstance(self._loaded, float | int)
-            and editor.value() == self._displayed
+            and isinstance(self._loaded, float | int | str)
+            and _same_number(editor.value(), self._displayed)
         ):
             # Return pressed without a change re-emits the value, which must not
             # replace the loaded digits that the control rounds or clamps.
             return
+        if (
+            isinstance(editor, QLineEdit)
+            and self._loaded is not None
+            and self.control.kind == 'number_or_text'
+            and editor.text() == str(self._loaded)
+        ):
+            # Return pressed without a change keeps the loaded value in the author's form.
+            return
+        if self.control.kind == 'number_or_text' and isinstance(editor, QLineEdit):
+            self._loaded_as_text = _reads_as_date(self._shown_value())
+            # Setting the text clears the box's undo history, so an undo cannot bring back
+            # text whose form the row has stopped following.
+            editor.blockSignals(True)
+            editor.setText(editor.text())
+            editor.blockSignals(False)
         self._loaded = None
         self.edited.emit()

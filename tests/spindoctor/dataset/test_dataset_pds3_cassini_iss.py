@@ -77,6 +77,14 @@ def test_cassini_iss_yield_img_start_num(
     assert ret[1].image_files[0].label_file_url.as_posix().endswith('W1353634555_1_CALIB.LBL')
 
 
+def test_cassini_iss_image_file_carries_its_selection_name(
+    ds_cassini_iss: dscoiss.DataSetPDS3CassiniISS,
+) -> None:
+    """An enumerated image carries the name that selects it, without the file's suffixes."""
+    ret = list(ds_cassini_iss.yield_image_files_index(max_filenames=1, img_start_num=1353634555))
+    assert ret[0].image_files[0].image_name == 'N1353634555'
+
+
 def test_cassini_iss_yield_img_end_num(
     ds_cassini_iss: dscoiss.DataSetPDS3CassiniISS,
 ) -> None:

@@ -64,6 +64,21 @@ def obs_class_to_inst_name(obs_class: type) -> str:
     return 'unknown'
 
 
+def obs_to_inst_name(obs: object) -> str:
+    """Name the instrument of a loaded observation, by the class that was loaded.
+
+    A simulated twin of a real frame loads as that frame's own observation class, so its
+    name is the instrument that took the frame, whatever class the scene was read by.
+
+    Parameters:
+        obs: A loaded observation.
+
+    Returns:
+        The registered instrument name, as :func:`obs_class_to_inst_name` gives it.
+    """
+    return obs_class_to_inst_name(type(obs))
+
+
 __all__ = [
     'Obs',
     'ObsCassiniISS',
@@ -76,4 +91,5 @@ __all__ = [
     'inst_name_to_obs_class',
     'inst_names',
     'obs_class_to_inst_name',
+    'obs_to_inst_name',
 ]

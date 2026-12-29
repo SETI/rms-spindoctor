@@ -487,7 +487,10 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
         ),
         slot=12,
-        summary=('A vertical shift of bright edges that grows with local brightness.'),
+        summary=(
+            'An outward shift of bright edges, into the darker side, that grows with local '
+            'brightness.'
+        ),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the brightness-dependent limb bend is applied',
         detector_models=_VIDICON_ONLY,
@@ -517,8 +520,8 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             int_list(2),
             description=(
                 'The line and column shift, in pixels, of the ghost copy, '
-                'positive toward higher line and column numbers and wrapping '
-                'around the frame edges, used only by the shifted-copy ghost.'
+                'positive toward higher line and column numbers, filled with zero '
+                'where the shift leaves the frame, used only by the shifted-copy ghost.'
             ),
             absent='a shift of 5 lines and 5 columns',
         ),

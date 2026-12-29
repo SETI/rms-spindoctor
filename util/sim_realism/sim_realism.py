@@ -47,8 +47,10 @@ the JSON summary in ``util/sim_realism/realism_results/``.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import time
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -85,7 +87,13 @@ from util.sim_realism.sim_realism_limb_peak import (
     pair_limb_peaks,
     real_silhouette_offsets,
 )
-from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
+from util.sim_realism.sim_realism_scenes import (
+    RING_CLASSES,
+    STAR_CLASSES,
+    RingPlacementError,
+    matched_scene,
+    matched_subject_bodies,
+)
 from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -99,15 +107,18 @@ from util.sim_realism.sim_realism_support import (
 )
 from util.sim_realism.sim_realism_twin_stars import catalog_twin_stars
 
+from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.catalog import realism_cohort_instruments
+from spindoctor.sim.instruments.catalog import instrument_entry, realism_cohort_instruments
 from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
 )
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.image_class import missing_data_marker
 from spindoctor.support.memory import release_transient_memory
 
 __all__ = [
@@ -116,6 +127,7 @@ __all__ = [
     'RealismResults',
     'pool_frame_pairs',
     'run_realism_match',
+    'sample_twins',
 ]
 
 # (mission, spacecraft or None, camera) -> sim instrument whose signal chain and units match the
@@ -123,17 +135,17 @@ __all__ = [
 INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instruments()
 
 
-# Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:/rings_sim:, and the production body model of an ellipsoid body
-# as body:, so both spellings appear).  Classes
+# Scene classes -> NavModel globs for the feature FOMs.  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
 # model's limb against an irregular body measures shape-model error, not
 # forward-model fidelity.
 _STAR_MODELS = ['stars']
-_BODY_MODELS = ['body:*', 'body_sim:*']
-_RING_MODELS = ['rings:*', 'rings_sim:*']
-_TITAN_MODELS = ['titan:*', 'titan_sim:*']
+_BODY_MODELS = ['body:*']
+_RING_MODELS = ['rings:*']
+# The features the production ring model emits.
+_RING_FEATURE_TYPES = frozenset({NavFeatureType.RING_EDGE, NavFeatureType.RING_ANNULUS})
+_TITAN_MODELS = ['titan:*']
 MODELS_FOR_CLASS: dict[str, list[str]] = {
     'star_dominated': _STAR_MODELS,
     'stars_plus_body': _STAR_MODELS,
@@ -195,21 +207,35 @@ class FrameRecord:
         gain_state: The frame's gain state when its mission's label reader
             reads one, else None.
         quantization: ``'sqrt_lut'`` for a frame downlinked through a
-            companding table, which the camera's default downlink table models,
+            companding table, modeled by the camera's default downlink table,
             else None.
+        sun_distance_au: The frame's distance from the Sun in AU when its mission's
+            label reader gives one, for the matched scene to state; else None.
+        bias_dn: The frame's bias in raw DN when its mission's reader gives one, for the
+            matched scene to state; else None.
+        calibrated_sky_dn: The frame's far-sky level in raw DN when its mission's reader
+            gives one, for the matched scene to state as its sky level; else None.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
             entries, at the frame's verified offset; else None.
+        sky_counts: For a star frame, the twin's ``sky_counts`` block of the stars fainter
+            than the catalog's limit; None when the twin has none.
         limb_directions_deg: When the real frame's limb gave a gradient peak, the
             directions of the vertices its fit kept, which the matched frame's limb is
             measured over; else None.
         limb_width_directions_deg: The directions of the real limb's vertices that gave
             rise widths, which the matched frame's widths are taken near; empty when the
             real frame gave none.
-        light_deg: The in-image direction the light comes from on the real body, as a
-            scene's ``illumination_angle`` gives it, which the matched body is lit from;
-            None when the real frame has no body in view.
+        light_deg: The in-image direction the light comes from on the real body, in
+            degrees (0 from the top of the image, 90 from the right), which the matched body
+            is lit from; None when the real frame has no body in view.
+        body_center_vu: The real body's center in the image as a pixel-corner position,
+            moved by the verified offset.  The matched body is placed there.  None when the
+            real frame has no body in view.
+        saturation_measured: Whether the real frame's saturated fraction is measured, which
+            it is not on a calibrated product or a bias-subtracted one whose bias is
+            unrecorded; the matched frame's is then left out too.
     """
 
     image_id: str
@@ -228,10 +254,16 @@ class FrameRecord:
     gain_state: int | None = None
     quantization: str | None = None
     lossy_compression: bool = False
+    sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
     stars: list[dict[str, Any]] | None = None
+    sky_counts: dict[str, Any] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
     light_deg: float | None = None
+    body_center_vu: tuple[float, float] | None = None
+    saturation_measured: bool = True
 
 
 @dataclass
@@ -268,6 +300,9 @@ class InstrumentComparison:
         limb_peaks: Per FOM 3 stratum, the limb gradient-peak comparison.
         limb_peak_refusals: Why each frame whose limb was measured gave no gradient
             peak (:func:`~util.sim_realism.sim_realism_limb_peak.limb_peak_refusals`).
+        twins_without_rings: The image_ids of the ring frames whose twin could not be
+            placed or gave no ring feature to the production ring model.  Each pair is left
+            out of both sides.
     """
 
     instrument: str
@@ -289,6 +324,7 @@ class InstrumentComparison:
     sky_pairs: list[SkyPair] = field(default_factory=list)
     limb_peaks: dict[str, LimbPeakBin] = field(default_factory=dict)
     limb_peak_refusals: list[dict[str, str]] = field(default_factory=list)
+    twins_without_rings: list[str] = field(default_factory=list)
     real_rates: list[ArtifactRates] = field(default_factory=list)
     sim_rates: list[ArtifactRates] = field(default_factory=list)
     spike_split_real: tuple[float, float] = (float('nan'), float('nan'))
@@ -330,10 +366,17 @@ def _load_real_obs(sidecar: Sidecar) -> ObsSnapshotInst:
 
 
 def discover_cohort() -> dict[str, list[Sidecar]]:
-    """Group the image library's sidecars by matched sim instrument."""
+    """Group the sidecars of the library and its realism-only set by matched sim instrument.
+
+    A frame tagged ``titan`` is left out: the matched scene draws a hard-limbed body, and
+    the production body model leaves Titan out, so the match has no haze-aware scene to
+    compare it with.
+    """
     cohort: dict[str, list[Sidecar]] = {}
-    for path in LibraryRoot().discover_sidecar_paths():
+    for path in LibraryRoot().discover_all_sidecar_paths():
         sidecar = load_sidecar(path)
+        if 'titan' in sidecar.scene_tags:
+            continue
         instrument = INSTRUMENT_FOR.get((sidecar.mission, sidecar.spacecraft, sidecar.camera))
         if instrument is not None:
             cohort.setdefault(instrument, []).append(sidecar)
@@ -350,8 +393,11 @@ def _stratum_label(exposure_sec: float | None) -> str:
 
 def _frame_samples_real(
     sidecar: Sidecar, instrument: str, *, study: LawStudyInputs | None = None
-) -> tuple[FrameSamples, FrameRecord, ArtifactRates]:
+) -> tuple[FrameSamples, FrameRecord, ArtifactRates] | None:
     """Extract every sample the FOMs need from one real frame.
+
+    A frame whose reader gives a reason to leave it out warns with the reason and
+    returns None, so no pair is matched in a different filter.
 
     A calibrated frame's moons are also measured for the photometric-law study when
     ``study`` is given.
@@ -377,6 +423,7 @@ def _frame_samples_real(
     clipped = data >= saturation if np.isfinite(saturation) else None
     reader = frame_settings_reader(sidecar.mission)
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = {}
+    sky_if: float | None = None
     if reader is not None:
         # Matching content, not tuning: the sim renders the frame's own filter
         # throughput, gain state, and downlink table, so its DN-to-I/F scale
@@ -387,11 +434,21 @@ def _frame_samples_real(
             instrument=instrument,
             image_path=_resolve_image_url(sidecar.image_url),
         )
+        if settings.excluded_reason is not None:
+            warnings.warn(f'left out of the match: {settings.excluded_reason}', stacklevel=2)
+            return None
         record.filter_name = settings.filter_name
         record.gain_state = settings.gain_state
         record.quantization = settings.quantization
         record.lossy_compression = settings.lossy_compression
+        record.sun_distance_au = settings.sun_distance_au
+        record.bias_dn = settings.bias_dn
+        record.calibrated_sky_dn = settings.calibrated_sky_dn
+        sky_if = settings.calibrated_sky_if
         silhouette_radii_km = settings.silhouette_radii_km
+        # A bias-subtracted product clips at the camera's full scale less that bias.
+        saturation = saturation_level(instrument, bias_subtracted_dn=settings.bias_subtracted_dn)
+        clipped = data >= saturation if np.isfinite(saturation) else None
         if clipped is None:
             clipped = settings.clipped
     calibrated = resolve_data_units(instrument) == 'calibrated_if'
@@ -413,14 +470,22 @@ def _frame_samples_real(
             filter_name=record.filter_name,
             gain_state=record.gain_state,
             quantization=record.quantization,
+            sun_distance_au=record.sun_distance_au,
+            bias_dn=record.bias_dn,
+            calibrated_sky_dn=record.calibrated_sky_dn,
+            calibrated_sky_if=sky_if,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
-        record.stars = catalog_twin_stars(
+        record.stars, record.sky_counts = catalog_twin_stars(
             obs, instrument=instrument, exposure_sec=float(exposure), offset_vu=offset
         )
+    record.saturation_measured = bool(np.isfinite(saturation))
     samples, rates = extract_pixel_samples(
-        data, exposure_stratum=stratum, saturation_level=saturation
+        data,
+        exposure_stratum=stratum,
+        saturation_level=saturation,
+        marker_value=_border_marker(obs, instrument),
     )
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
@@ -433,6 +498,7 @@ def _frame_samples_real(
             calibrated=calibrated,
             clipped=clipped,
             hidden=bodies.hidden,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         if body is not None:
             record.diameter_px = body.diameter_px
@@ -443,6 +509,11 @@ def _frame_samples_real(
         selection = None if body is None else bodies.limb_selection(body.name)
         if selection is not None:
             record.light_deg = selection.orientation.light_deg
+            center_v, center_u = selection.orientation.center_vu
+            record.body_center_vu = (
+                center_v + PIXEL_CENTER_TO_CORNER_PX,
+                center_u + PIXEL_CENTER_TO_CORNER_PX,
+            )
         features_real = extract_feature_samples(
             image,
             features,
@@ -475,11 +546,16 @@ def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
         phase_angle_deg=record.phase_angle_deg,
         normal_albedo=record.normal_albedo,
         illumination_deg=0.0 if record.light_deg is None else record.light_deg,
+        body_center_vu=record.body_center_vu,
         body_name=record.body_name,
         filter_name=record.filter_name,
         gain_state=record.gain_state,
         quantization=record.quantization,
+        sun_distance_au=record.sun_distance_au,
+        bias_dn=record.bias_dn,
+        calibrated_sky_dn=record.calibrated_sky_dn,
         stars=record.stars,
+        sky_counts=record.sky_counts,
     )
 
 
@@ -490,22 +566,79 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
     return obs, scene
 
 
-def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates]:
-    """Extract the matched sim frame's samples (same machinery as real)."""
+def twin_saturation_level(record: FrameRecord) -> float:
+    """Return the full-scale level the matched frame's saturated fraction is read at.
+
+    Parameters:
+        record: The real frame's record.
+
+    Returns:
+        The instrument's level, or NaN when the real frame's saturated fraction is not
+        measured, so that both pools leave the same frames out.
+    """
+    if not record.saturation_measured:
+        return math.nan
+    return saturation_level(record.instrument)
+
+
+def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None:
+    """The marker whose edge-touching region is a frame's resample border, if it has one.
+
+    A real frame and its twin share the matched sim instrument, so the two sides are
+    judged alike.  The product has a border when the camera is read out on a raw grid
+    resampled by the archive.  The camera states that raw grid in its vidicon chain (the
+    simulator's raw-grid map), and the real frame is that archive product.
+
+    Parameters:
+        obs: The observation, whose camera block states the missing-data marker.
+        instrument: The matched sim instrument name.
+
+    Returns:
+        The camera's marker for a calibrated product resampled from a raw grid.  None
+        for a product without a resample border: raw counts, where a pixel at the marker
+        value is a valid reading, and a calibrated frame not resampled by the archive.
+    """
+    if resolve_data_units(instrument) != 'calibrated_if':
+        return None
+    vidicon = instrument_entry(instrument).detector.vidicon
+    if vidicon is None or vidicon.raw_grid is None:
+        return None
+    return missing_data_marker(obs.inst_config)
+
+
+def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates] | None:
+    """Extract the matched sim frame's samples (same machinery as real).
+
+    The generator checks a ring frame by geometry alone, so the production ring model may
+    emit no ring feature from a frame it accepts.  Such a twin cannot stand for its real
+    frame's rings.
+
+    Parameters:
+        record: The real frame's record.
+
+    Returns:
+        The twin's samples and artifact rates, or None when its class has rings and the
+        production ring model emits no ring feature from it.
+    """
     obs, scene = _sim_obs_for_record(record)
-    saturation = saturation_level(record.instrument)
+    saturation = twin_saturation_level(record)
     samples, rates = extract_pixel_samples(
         np.asarray(obs.data, dtype=np.float64),
         exposure_stratum=record.stratum,
         saturation_level=saturation,
+        marker_value=_border_marker(obs, record.instrument),
     )
     only_models = MODELS_FOR_CLASS.get(record.scene_class)
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
+        if record.scene_class in RING_CLASSES and not any(
+            feature.feature_type in _RING_FEATURE_TYPES for feature in features
+        ):
+            return None
         if not record.limb_emitted:
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
-        bodies = scene.get('bodies') or []
+        bodies = matched_subject_bodies(scene)
         body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.
@@ -682,6 +815,49 @@ def _kinds_of(frame: FrameSamples) -> frozenset[str]:
     return frozenset(frame.samples) | frozenset(frame.curves)
 
 
+def sample_twins(
+    comparison: InstrumentComparison, real_frames: list[FrameSamples]
+) -> tuple[list[FrameSamples], list[FrameSamples]]:
+    """Sample each record's matched frame, leaving out a ring pair whose twin shows no rings.
+
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, leaves both sides, so the two sides keep one scene mixture.  Its image_id joins
+    the comparison's ``twins_without_rings``.
+
+    Parameters:
+        comparison: The instrument's comparison, with one record and one real artifact rate
+            per frame.  It keeps the records and real rates of the pairs that remain, and
+            receives the matched frames' rates.
+        real_frames: The real frames' samples, in the records' order.
+
+    Returns:
+        The real and matched frames' samples of the pairs that remain, in the records' order.
+    """
+    kept_real: list[FrameSamples] = []
+    sim_frames: list[FrameSamples] = []
+    records: list[FrameRecord] = []
+    real_rates: list[ArtifactRates] = []
+    for record, real_samples, rates in zip(
+        comparison.records, real_frames, comparison.real_rates, strict=True
+    ):
+        try:
+            twin = _frame_samples_sim(record)
+        except RingPlacementError:
+            twin = None
+        release_transient_memory()
+        if twin is None:
+            comparison.twins_without_rings.append(record.image_id)
+            continue
+        records.append(record)
+        real_rates.append(rates)
+        kept_real.append(real_samples)
+        sim_frames.append(twin[0])
+        comparison.sim_rates.append(twin[1])
+    comparison.records = records
+    comparison.real_rates = real_rates
+    return kept_real, sim_frames
+
+
 def pool_frame_pairs(
     comparison: InstrumentComparison,
     real_frames: list[FrameSamples],
@@ -736,6 +912,9 @@ def run_realism_match(
 ) -> RealismResults:
     """Run the full realism match and return the per-instrument comparisons.
 
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, is left out of both sides (see :func:`sample_twins`).
+
     Parameters:
         instruments: Restrict to these sim instrument names (None = all).
         max_frames_per_instrument: Cap the cohort per instrument (for smoke
@@ -759,7 +938,10 @@ def run_realism_match(
         sidecars_by_id = {s.image_id: s for s in sidecars}
         real_frames: list[FrameSamples] = []
         for sidecar in sidecars:
-            frame_samples, record, rates = _frame_samples_real(sidecar, instrument, study=study)
+            real = _frame_samples_real(sidecar, instrument, study=study)
+            if real is None:
+                continue
+            frame_samples, record, rates = real
             # The study takes every real limb peak, before pairing drops those whose
             # matched frame measured none.
             if study is not None:
@@ -775,12 +957,7 @@ def run_realism_match(
             comparison.records.append(record)
             real_frames.append(frame_samples)
             comparison.real_rates.append(rates)
-        sim_frames: list[FrameSamples] = []
-        for record in comparison.records:
-            sim_samples, sim_frame_rates = _frame_samples_sim(record)
-            release_transient_memory()
-            sim_frames.append(sim_samples)
-            comparison.sim_rates.append(sim_frame_rates)
+        real_frames, sim_frames = sample_twins(comparison, real_frames)
         pool_frame_pairs(comparison, real_frames, sim_frames)
         if not skip_fom7:
             comparison.fom7_rows = _run_fom7(comparison.records, sidecars_by_id)

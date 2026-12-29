@@ -298,6 +298,12 @@ def test_integer_key_written_twice_is_refused() -> None:
     assert message == "test.yaml: table: the key 2 is written twice, as 2 and '2'"
 
 
+def test_negative_integer_key_written_as_digits_is_read() -> None:
+    """A mapping whose integer key is written as '-1' reads it as -1."""
+    parsed = parse(Aliases, {'table': {'-1': 'a'}}, source='test.yaml')
+    assert parsed.table == {-1: 'a'}
+
+
 def test_mapping_that_keeps_string_keys_holds_both_spellings() -> None:
     """A mapping whose keys may be strings keeps 2 and '2' as two keys."""
     parsed = parse(Aliases, {'by_either': {'2': 'a', 2: 'b'}}, source='test.yaml')

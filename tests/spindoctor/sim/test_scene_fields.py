@@ -16,7 +16,7 @@ def test_default_limb_roughness_of_an_unnamed_body_is_zero() -> None:
 
 _LIMB_FIT_NAMES = sorted(
     name
-    for name, entry in DEFAULT_CONFIG.sky.body_shape.items()
+    for name, entry in DEFAULT_CONFIG.sky.bodies.shape.items()
     if entry.ellipsoid_rms_residual_basis == 'limb_fit' and entry.shape_class_hint != 'irregular'
 )
 
@@ -29,7 +29,7 @@ def test_limb_fit_roughness_is_within_the_key_range(name: str) -> None:
 
 def test_limb_fit_roughness_is_the_residual_over_the_mean_radius() -> None:
     """The fraction is the table's km residual over the mean of its radii."""
-    entry = DEFAULT_CONFIG.sky.body_shape['MIMAS']
+    entry = DEFAULT_CONFIG.sky.bodies.shape['MIMAS']
     assert entry.radii_km is not None
     assert entry.ellipsoid_rms_residual_km is not None
     expected = entry.ellipsoid_rms_residual_km / (sum(entry.radii_km) / 3.0)
@@ -44,7 +44,7 @@ def test_a_residual_over_the_key_range_is_capped_at_the_range() -> None:
         radii_km=(100.0, 100.0, 100.0),
         shape_class_hint='ellipsoid',
     )
-    config: Any = SimpleNamespace(sky=SimpleNamespace(body_shape={'BIG': entry}))
+    config: Any = SimpleNamespace(sky=SimpleNamespace(bodies=SimpleNamespace(shape={'BIG': entry})))
     assert default_limb_roughness_rms('big', config) == MAX_LIMB_ROUGHNESS_RMS
 
 

@@ -15,12 +15,12 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise
 
 from spindoctor.sim.render.bodies.photometry import (
-    MINNAERT_CEILING,
     incidence_cosines,
     shade_surface,
     surge_factor,
 )
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.shared.albedo import MINNAERT_CEILING
 
 
 def _one(value: float) -> np.ndarray:

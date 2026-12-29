@@ -22,6 +22,7 @@ from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
     resolve_frame_rad_per_px,
 )
+from spindoctor.sim.render.bodies.photometry import resolve_body_photometry
 from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
@@ -36,18 +37,24 @@ from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.ring_projection import RingProjection
 
 __all__ = [
+    'apparent_body',
     'body_scene',
     'disc_body',
     'disc_scene',
     'frame_scene',
+    'give_bodies_a_range',
+    'one_km_pixel_range',
+    'pixels_to_km',
     'quiet_instrument_defaults',
     'quiet_noise',
     'render_ring_mapping',
+    'ring_frame_scene',
     'ring_system_block',
     'star_entry',
     'typed_moonlet',
     'typed_ring_feature',
     'typed_ring_system',
+    'with_ring_planet',
     'zero_bias',
 ]
 
@@ -99,6 +106,56 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
     return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
 
 
+def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
+    """The scene with a small planet at the center of a ring system that leaves out its own.
+
+    A ring system states the planet it circles and its range, and the planet is an
+    ellipsoid body at the ring center with its pole on the ring pole.  A test that reads only
+    the rings gets a planet one pixel in radius, which a frame hardly shows.  A range left out
+    is the one that makes a ring-plane pixel 1 km at the scene's binning and plate scale.
+    The planet states its own normal albedo, since Saturn's measured photometry covers no
+    phase below 3.6 degrees.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument``, a size, and a ``ring_system``
+            with a ``geometry`` when it is to gain a planet.
+
+    Returns:
+        A copy of the scene with the planet and its range, or the scene itself when it has
+        no ring system or its ring system has a planet.
+    """
+    ring = scene.get('ring_system')
+    if ring is None or 'planet' in ring:
+        return scene
+    if not {'instrument', 'size_v', 'size_u'} <= scene.keys() or 'geometry' not in ring:
+        return scene
+    geometry = ring['geometry']
+    detector = scene.get('detector') or {}
+    rad_per_px = resolve_frame_rad_per_px(
+        scene['instrument'], detector.get('binning', 1), detector.get('sky_pixel_scale_arcsec')
+    )
+    range_km = ring.get('range_km', 1.0 / rad_per_px)
+    center_v = geometry.get('center_v', scene['size_v'] / 2)
+    center_u = geometry.get('center_u', scene['size_u'] / 2)
+    planet = {
+        'name': 'SATURN',
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_km': range_km * rad_per_px,
+        'semi_b_km': range_km * rad_per_px,
+        'semi_c_km': range_km * rad_per_px,
+        'sub_observer_lat_deg': geometry['opening_deg_obs'],
+        'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
+        'range_km': range_km,
+        'normal_albedo': 0.5,
+    }
+    return {
+        **scene,
+        'bodies': [*scene.get('bodies', []), planet],
+        'ring_system': {**ring, 'planet': 'SATURN', 'range_km': range_km},
+    }
+
+
 _RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0}
 
 
@@ -111,7 +168,17 @@ def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
     Returns:
         The typed block.
     """
-    system = typed_scene({'random_seed': 0, 'ring_system': ring_system}).ring_system
+    system = typed_scene(
+        with_ring_planet(
+            {
+                'instrument': 'coiss_nac',
+                'size_v': 64,
+                'size_u': 64,
+                'random_seed': 0,
+                'ring_system': ring_system,
+            }
+        )
+    ).ring_system
     assert system is not None
     return system
 
@@ -143,10 +210,7 @@ def render_ring_mapping(
     system = typed_ring_system(ring_system)
     # The ring plane's scale is the range times the NAC's angle per pixel.
     kwargs.setdefault(
-        'km_per_pixel',
-        1.0
-        if system.range_km is None
-        else float(system.range_km) * resolve_frame_rad_per_px('coiss_nac', 1),
+        'km_per_pixel', float(system.range_km) * resolve_frame_rad_per_px('coiss_nac', 1)
     )
     node_deg = float(kwargs.pop('node_deg', 0.0))
     kwargs.setdefault(
@@ -260,6 +324,36 @@ def stage_frame(
     return new_sim_frame(settings=settings, scene=typed)
 
 
+#: The exposure, in seconds, at which a camera collects the light of a one second
+#: exposure at the nominal surface scale.  A Cassini camera's surface rate follows its filter
+#: table and the Sun distance, and a Voyager camera's DN scale follows its exposure and the Sun
+#: distance, so a one second exposure of a lit surface clips.  A Voyager camera's value is
+#: the exposure at which a surface of I/F 1.0 deposits 127.5 DN, half the 8-bit full scale,
+#: at the camera's reference Sun distance.
+NOMINAL_EXPOSURE_SEC: dict[str, float] = {
+    'coiss_nac': 0.0426,
+    'coiss_calib_nac': 0.0426,
+    'coiss_wac': 0.0039,
+    'coiss_calib_wac': 0.0039,
+    'vgiss_1_nac': 0.2986,
+    'vgiss_1_wac': 0.0474,
+    'vgiss_2_nac': 0.1926,
+    'vgiss_2_wac': 0.0358,
+}
+
+
+def nominal_exposure_sec(instrument: str) -> float:
+    """The exposure, in seconds, that keeps a lit surface below the clip.
+
+    Parameters:
+        instrument: The scene's instrument.
+
+    Returns:
+        The camera's entry in :data:`NOMINAL_EXPOSURE_SEC`, else 1.0.
+    """
+    return NOMINAL_EXPOSURE_SEC.get(instrument, 1.0)
+
+
 def frame_scene(
     *,
     instrument: str = 'coiss_nac',
@@ -291,35 +385,167 @@ def frame_scene(
     scene.update(
         {'instrument': instrument, 'size_v': size_v, 'size_u': size_u, 'random_seed': seed}
     )
+    if 'exposure_sec' not in blocks and instrument in NOMINAL_EXPOSURE_SEC:
+        scene['exposure_sec'] = nominal_exposure_sec(instrument)
     scene.update(copy.deepcopy(blocks))
+    give_bodies_a_range(scene)
     return scene
 
 
-def disc_body(
-    center_v: float, center_u: float, radius: float, *, name: str = 'B', **keys: Any
+def one_km_pixel_range(scene: dict[str, Any]) -> float:
+    """The range, in km, at which one pixel of the scene's frame spans 1 km.
+
+    A body at this range has semi-axes in km that equal its semi-axes in pixels.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument`` and may state a ``detector``
+            binning and plate scale.
+
+    Returns:
+        The reciprocal of the frame's angle per pixel, in radians.
+    """
+    detector = scene.get('detector') or {}
+    return 1.0 / resolve_frame_rad_per_px(
+        scene['instrument'], detector.get('binning', 1), detector.get('sky_pixel_scale_arcsec')
+    )
+
+
+def give_bodies_a_range(scene: dict[str, Any]) -> None:
+    """Give each body that leaves out its range the range of :func:`one_km_pixel_range`.
+
+    A body entry requires its range.  A test that gives only a body's size writes it in km,
+    so that a pixel spans 1 km at the body and the size reads as pixels.  The planet of a
+    ring system sits at the ring system's range.
+
+    Parameters:
+        scene: The scene mapping, changed in place.
+    """
+    ring = scene.get('ring_system') or {}
+    planet = str(ring.get('planet', '')).upper()
+    for body in scene.get('bodies') or ():
+        if 'range_km' in body:
+            continue
+        at_planet = planet and str(body.get('name', '')).upper() == planet and 'range_km' in ring
+        body['range_km'] = ring['range_km'] if at_planet else one_km_pixel_range(scene)
+
+
+def pixels_to_km(
+    radius_px: float,
+    range_km: float,
+    *,
+    instrument: str = 'coiss_nac',
+    binning: int = 1,
+    sky_pixel_scale_arcsec: float | None = None,
+) -> float:
+    """The length in km that spans a given number of pixels at a given range.
+
+    Parameters:
+        radius_px: The length on the frame, in pixels.
+        range_km: The distance from the observer, in km.
+        instrument: The scene's instrument, which gives the angle per pixel.
+        binning: The readout binning.
+        sky_pixel_scale_arcsec: The scene's plate scale per native pixel, or None for the
+            camera's.
+
+    Returns:
+        The length, in km.
+    """
+    return (
+        radius_px * range_km * resolve_frame_rad_per_px(instrument, binning, sky_pixel_scale_arcsec)
+    )
+
+
+def apparent_body(
+    radius_px: float,
+    *,
+    range_km: float,
+    instrument: str = 'coiss_nac',
+    binning: int = 1,
+    sky_pixel_scale_arcsec: float | None = None,
+    **keys: Any,
 ) -> dict[str, Any]:
-    """A spherical body entry: all three semi-axes equal ``radius``.
+    """A spherical body entry that spans a given radius in pixels at a given range.
+
+    Parameters:
+        radius_px: The radius the body has on the frame, in pixels.
+        range_km: The body's ``range_km``.
+        instrument: The scene's instrument, which gives the angle per pixel.
+        binning: The readout binning.
+        sky_pixel_scale_arcsec: The scene's plate scale per native pixel, or None for the
+            camera's.
+        **keys: Further body keys, deep-copied into the entry.
+
+    Returns:
+        A fresh body mapping whose three semi-axes are ``radius_px`` times the km spanned by
+        one pixel at the range.
+    """
+    radius_km = pixels_to_km(
+        radius_px,
+        range_km,
+        instrument=instrument,
+        binning=binning,
+        sky_pixel_scale_arcsec=sky_pixel_scale_arcsec,
+    )
+    return {
+        'range_km': range_km,
+        'semi_a_km': radius_km,
+        'semi_b_km': radius_km,
+        'semi_c_km': radius_km,
+        **copy.deepcopy(keys),
+    }
+
+
+def ring_frame_scene(**blocks: Any) -> dict[str, Any]:
+    """A frame with a ring system and the small planet that the ring system needs.
+
+    Parameters:
+        **blocks: The keywords of :func:`frame_scene`, with a ``ring_system`` that has a
+            ``geometry``.
+
+    Returns:
+        A fresh scene mapping from :func:`with_ring_planet`.
+    """
+    return with_ring_planet(frame_scene(**blocks))
+
+
+def disc_body(
+    center_v: float,
+    center_u: float,
+    radius: float,
+    *,
+    name: str = 'B',
+    instrument: str = 'coiss_nac',
+    binning: int = 1,
+    **keys: Any,
+) -> dict[str, Any]:
+    """A spherical body entry: all three semi-axes are one length.
+
+    A body that states a ``range_km`` has ``radius`` as its radius in pixels at that range.
+    A body without one has ``radius`` in km, which reads as pixels in a scene of
+    :func:`frame_scene`, where a pixel spans 1 km.
 
     Parameters:
         center_v: The body center's ``center_v``.
         center_u: The body center's ``center_u``.
-        radius: The ``semi_a_px``, ``semi_b_px``, and ``semi_c_px`` of the body.
+        radius: The radius, in pixels when ``range_km`` is among the keys and in km
+            otherwise.
         name: The body's ``name``.
+        instrument: The scene's instrument, which gives the angle per pixel when the body
+            states its range.
+        binning: The scene's readout binning.
         **keys: Further body keys (``range_km``, ``texture``, and so on),
             deep-copied into the entry.
 
     Returns:
         A fresh body mapping, ready for a scene's ``bodies`` list.
     """
-    return {
-        'name': name,
-        'center_v': center_v,
-        'center_u': center_u,
-        'semi_a_px': radius,
-        'semi_b_px': radius,
-        'semi_c_px': radius,
-        **copy.deepcopy(keys),
-    }
+    entry = {'name': name, 'center_v': center_v, 'center_u': center_u}
+    if 'range_km' in keys:
+        entry.update(apparent_body(radius, instrument=instrument, binning=binning, **keys))
+        return entry
+    entry.update(semi_a_km=radius, semi_b_km=radius, semi_c_km=radius)
+    entry.update(copy.deepcopy(keys))
+    return entry
 
 
 def disc_scene(instrument: str, **blocks: Any) -> dict[str, Any]:
@@ -337,15 +563,15 @@ def disc_scene(instrument: str, **blocks: Any) -> dict[str, Any]:
     defaults: dict[str, Any] = {
         'size': 96,
         'seed': 3,
-        'exposure_sec': 1.0,
+        'exposure_sec': nominal_exposure_sec(instrument),
         'bodies': [
             {
                 'name': 'B',
                 'center_v': 48,
                 'center_u': 48,
-                'semi_a_px': 15.0,
-                'semi_b_px': 14.0,
-                'semi_c_px': 14.0,
+                'semi_a_km': 15.0,
+                'semi_b_km': 14.0,
+                'semi_c_km': 14.0,
             }
         ],
     }
@@ -368,15 +594,23 @@ def body_scene(
         A fresh scene mapping.
     """
     scene = frame_scene(**frame)
-    entry = disc_body(
-        scene['size_v'] / 2.0,
-        scene['size_u'] / 2.0,
-        radius,
-        name='RHEA',
-    )
-    if body is not None:
-        entry.update(copy.deepcopy(body))
+    extra = copy.deepcopy(body) if body is not None else {}
+    detector = scene.get('detector') or {}
+    entry = {
+        'name': 'RHEA',
+        'center_v': scene['size_v'] / 2.0,
+        'center_u': scene['size_u'] / 2.0,
+        **apparent_body(
+            radius,
+            range_km=extra.get('range_km', one_km_pixel_range(scene)),
+            instrument=scene['instrument'],
+            binning=detector.get('binning', 1),
+            sky_pixel_scale_arcsec=detector.get('sky_pixel_scale_arcsec'),
+        ),
+    }
+    entry.update(extra)
     scene['bodies'] = [entry]
+    give_bodies_a_range(scene)
     return scene
 
 
@@ -463,18 +697,33 @@ def ring_system_block(
 
 
 def lit_body(
-    raw: dict[str, Any], *, illumination_angle: float = 0.0, phase_angle: float = 0.0
+    raw: dict[str, Any],
+    *,
+    illumination_angle: float = 0.0,
+    phase_angle: float = 0.0,
+    wavelength_nm: float | None = None,
+    km_per_pixel: float = 1.0,
 ) -> LitBody:
     """The parsed body entry with the light of a Sun on it, as the renderer takes it.
 
     Parameters:
-        raw: A body entry (see :func:`disc_body`).
+        raw: A body entry (see :func:`disc_body`).  It states its semi-axes in km and, when
+            it leaves out its range, sits at 1 km.
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        wavelength_nm: The effective wavelength of the scene's camera and filter, or None for
+            a scene whose camera or filter has none.
+        km_per_pixel: The km spanned by one pixel of the render grid at the body, so the
+            default draws the semi-axes in km as pixels.
 
     Returns:
-        The parsed body, with the two angles.
+        The parsed body, with the two angles, its resolved photometry, and its scale.
     """
+    body = parse_body({'range_km': 1.0, **raw})
     return LitBody.lit(
-        parse_body(raw), illumination_angle=illumination_angle, phase_angle=phase_angle
+        body,
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        photometry=resolve_body_photometry(body, wavelength_nm=wavelength_nm),
+        km_per_pixel=km_per_pixel,
     )

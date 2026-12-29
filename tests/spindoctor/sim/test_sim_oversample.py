@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import (
+    apparent_body,
     disc_body,
     frame_scene,
     quiet_noise,
@@ -78,7 +79,9 @@ def _predicted_sphere(
     )
     scale = projection.aa_scale
     rows, cols = intensity.shape
-    blocks = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
+    blocks: NDArrayFloatType = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(
+        axis=(1, 3)
+    )
     return np.clip(blocks, 0.0, 1.0)
 
 
@@ -287,12 +290,14 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
         'detector': {'sky_pixel_scale_arcsec': 1e-9},
         'oversample': 4,
         'bodies': [
-            disc_body(
-                center[0],
-                center[1],
-                12.0,
-                photometric_law='lambert',
-            )
+            {
+                'name': 'B',
+                'center_v': center[0],
+                'center_u': center[1],
+                **apparent_body(
+                    12.0, range_km=1.0e12, sky_pixel_scale_arcsec=1e-9, photometric_law='lambert'
+                ),
+            }
         ],
         'sun': {'illumination_angle': 40.0, 'phase_angle': 51.6},
     }

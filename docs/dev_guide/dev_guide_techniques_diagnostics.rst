@@ -93,7 +93,9 @@ Public surface (autodocumented at :doc:`/api_reference/api_nav_technique`):
   :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.consistency_px`,
   :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.consistency_ratio`,
   :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.used_gradient`,
-  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.body_count`.
+  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.body_count`,
+  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v`,
+  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u`.
 
 - :class:`~spindoctor.nav_technique.diagnostics.BodyLimbDiagnostics` — emitted by
   :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`. Fields:

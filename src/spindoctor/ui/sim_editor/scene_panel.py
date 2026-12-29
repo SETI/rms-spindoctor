@@ -164,6 +164,8 @@ class BlockPanel:
         self.controls.edited.connect(lambda: on_edit(self))
         for row in self.controls.all_rows().values():
             row.before_set = self._refresh
+        for entries in self.controls.keyed_lists():
+            entries.before_add = self._refresh
 
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
         """The panel's generated controls: a row or group for every key of the block.

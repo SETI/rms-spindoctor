@@ -1108,7 +1108,7 @@ class RingMosaicWindow(QMainWindow):
         the mapping is bin-accurate rather than ``origin + ix * resolution``.
         """
         if dd.longitude_global_bins is not None:
-            return dd.longitude_global_bins * dd.longitude_resolution_deg
+            return np.asarray(dd.longitude_global_bins * dd.longitude_resolution_deg)
         return (
             dd.longitude_column_origin_deg
             + np.arange(dd.n_longitude, dtype=np.float64) * dd.longitude_resolution_deg
@@ -1461,7 +1461,9 @@ class RingMosaicWindow(QMainWindow):
     def _tint_with_alpha(self, tint: np.ndarray | None) -> np.ndarray | None:
         if tint is None or self._colorby_alpha >= 1.0:
             return tint
-        return (self._colorby_alpha * tint + (1.0 - self._colorby_alpha)).astype(np.float32)
+        return np.asarray(
+            (self._colorby_alpha * tint + (1.0 - self._colorby_alpha)).astype(np.float32)
+        )
 
     def _compute_color_column(self, key: str, dd: RingDisplayData) -> np.ndarray | None:
         if key == 'none':

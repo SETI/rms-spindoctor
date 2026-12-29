@@ -133,7 +133,7 @@ class _CartoBackplane:
 def _run(
     mosaic: BodyMosaicData,
     bp: _CartoBackplane,
-) -> tuple[npt.NDArray[np.float32], float]:
+) -> tuple[npt.NDArray[np.floating], float]:
     """Run create_cartographic_model against a fake backplane.
 
     Parameters:

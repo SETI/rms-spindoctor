@@ -23,18 +23,27 @@ parameters on purpose.  The scene then lists the truth paths in its
 must be one that coincides, so a stale opt-out fails validation.
 """
 
+import dataclasses
 import warnings
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized_camera import InstrumentConfigNoise
+from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 
 __all__ = [
     'SimSceneTruthEchoWarning',
     'check_truth_echo',
+    'declarable_truth_paths',
+    'echo_message',
     'stale_truth_declarations',
     'truth_echoes',
 ]
+
+_PSF_KEYS = ('sigma_v', 'sigma_u')
+"""The ``optics.psf`` keys compared with ``instrument_config.star_psf_sigma``."""
 
 
 class SimSceneTruthEchoWarning(UserWarning):
@@ -83,10 +92,46 @@ def truth_echoes(sim_params: Mapping[str, Any]) -> list[tuple[str, str]]:
     psf = optics.get('psf') if isinstance(optics, Mapping) else None
     sigma = published.get('star_psf_sigma')
     if isinstance(psf, Mapping) and sigma is not None:
-        for key in ('sigma_v', 'sigma_u'):
+        for key in _PSF_KEYS:
             if psf.get(key) is not None and psf[key] == sigma:
                 echoes.append((f'optics.psf.{key}', 'instrument_config.star_psf_sigma'))
     return echoes
+
+
+def declarable_truth_paths() -> list[str]:
+    """List every truth path whose value :func:`truth_echoes` compares with a published one.
+
+    A scene declares only these paths equal to their published values.
+
+    Returns:
+        The truth paths: the keys that the ``noise`` block and the ``detector`` block
+        share with ``instrument_config.noise``, then the PSF sigmas.
+    """
+    published = {scene_key(item) for item in dataclasses.fields(InstrumentConfigNoise)}
+    paths: list[str] = []
+    for block, truth in (('noise', Noise), ('detector', DetectorOverride)):
+        keys = {scene_key(item) for item in dataclasses.fields(truth)}
+        paths.extend(f'{block}.{key}' for key in sorted(keys & published))
+    paths.extend(f'optics.psf.{key}' for key in _PSF_KEYS)
+    return paths
+
+
+def echo_message(truth: str, published: str, *, source: str) -> str:
+    """The warning for a truth value that ``instrument_config`` repeats unannounced.
+
+    Parameters:
+        truth: The truth path.
+        published: The published path that repeats it.
+        source: Label used in the message.
+
+    Returns:
+        The sentence, which names both paths and says how to declare the pair.
+    """
+    return (
+        f'{source}: {published} repeats the planted {truth}, so the navigator reads the '
+        f'scene truth as published knowledge; list {truth!r} in '
+        f'published_equals_truth if they are equal on purpose'
+    )
 
 
 def _declared_paths(sim_params: Mapping[str, Any]) -> list[str]:
@@ -133,9 +178,7 @@ def check_truth_echo(sim_params: Mapping[str, Any], *, source: str) -> None:
         if truth in declared:
             continue
         warnings.warn(
-            f'{source}: {published} repeats the planted {truth}, so the navigator reads the '
-            f'scene truth as published knowledge; list {truth!r} in '
-            f'published_equals_truth if they are equal on purpose',
+            echo_message(truth, published, source=source),
             SimSceneTruthEchoWarning,
             stacklevel=3,
         )

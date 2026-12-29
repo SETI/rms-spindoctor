@@ -213,6 +213,11 @@ spindoctor.sim.shared
 
 .. automodule:: spindoctor.sim.shared
 
+.. automodule:: spindoctor.sim.shared.albedo
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.shared.ellipsoid
    :members:
    :undoc-members:
@@ -428,6 +433,16 @@ spindoctor.sim.render.rings
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.rings.plane
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.rings.optical_depth
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.render.rings.profiles
    :members:
    :undoc-members:
@@ -511,12 +526,7 @@ spindoctor.sim.render.detector
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.render.detector.dark
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.render.detector.bias
+.. automodule:: spindoctor.sim.render.detector.exposure
    :members:
    :undoc-members:
    :show-inheritance:
@@ -542,11 +552,6 @@ spindoctor.sim.render.detector
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.detector.saturation
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.render.detector.shutter
    :members:
    :undoc-members:
    :show-inheritance:

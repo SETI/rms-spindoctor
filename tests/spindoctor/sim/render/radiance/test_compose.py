@@ -17,8 +17,10 @@ from tests.spindoctor.sim.scenes import (
     ring_system_block,
     stage_frame,
     star_entry,
+    with_ring_planet,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -52,12 +54,18 @@ def _far_body() -> dict[str, Any]:
 
 def _ring_system() -> dict[str, Any]:
     """A face-on ringlet behind the near body, its band over the limb pixel."""
+    km_per_px = 2.0e6 * resolve_frame_rad_per_px('coiss_nac', 1)
     feature = {
         'name': 'R',
         'kind': 'ringlet',
         'tau': 1.5,
-        'width_px': 8.0,
-        'orbit': {'a_px': 8.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 8.0 * km_per_px,
+        'orbit': {
+            'a_km': 8.0 * km_per_px,
+            'ae_km': 0.0,
+            'long_peri_deg': 0.0,
+            'rate_peri_deg_per_day': 0.0,
+        },
     }
     ring_system = ring_system_block(32.5, 40.5, [feature])
     ring_system['range_km'] = 2.0e6
@@ -66,7 +74,9 @@ def _ring_system() -> dict[str, Any]:
 
 def _compose(**blocks: Any) -> SimFrame:
     """Run the radiance stage on a noiseless frame holding ``blocks``."""
-    scene = validate_sim_params(frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, **blocks))
+    scene = validate_sim_params(
+        with_ring_planet(frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, **blocks))
+    )
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
     return frame
@@ -138,7 +148,7 @@ def test_a_haze_limb_at_a_sub_pixel_position_shows_no_dark_seam() -> None:
         31.7,
         20.0,
         name='HAZE',
-        atmosphere={'scale_height_px': 3.0, 'tau_ref': 3.0, 'g': 0.75},
+        atmosphere={'scale_height_km': 3.0, 'tau_ref': 3.0, 'g': 0.75},
     )
     sun = {'illumination_angle': 90.0, 'phase_angle': 155.0}
     row = _compose(bodies=[body], sun=sun).signal[32]
@@ -156,7 +166,7 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     A smear of the stars alone asks for the layers.  The ring lies behind the body,
     its limb pixels, and its glow, so every kind of step in the stack dims the ring.
     """
-    hazy = _near_body(atmosphere={'scale_height_px': 2.0, 'tau_ref': 1.0, 'g': 0.4})
+    hazy = _near_body(atmosphere={'scale_height_km': 2.0, 'tau_ref': 1.0, 'g': 0.4})
     frame = _compose(
         bodies=[hazy],
         ring_system=_ring_system(),

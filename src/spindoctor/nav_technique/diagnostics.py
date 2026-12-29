@@ -47,6 +47,10 @@ class BodyDiscDiagnostics:
         outside_light_shift_px: How far in pixels the answer moved when the light
             far from the template was replaced by the sky level; added in quadrature
             to the translation sigma.
+        window_stopped_v: True when the sub-pixel refinement stopped at the border of its
+            search window along V, so the answer may lie farther along that axis; the
+            window's half-width squared is added to the V variance.
+        window_stopped_u: The same along U.
     """
 
     ncc_peak: float = 0.0
@@ -56,6 +60,8 @@ class BodyDiscDiagnostics:
     used_gradient: bool = False
     body_count: int = 0
     outside_light_shift_px: float = 0.0
+    window_stopped_v: bool = False
+    window_stopped_u: bool = False
     CURATOR_FIELDS: ClassVar[dict[str, str | None]] = {
         'ncc_peak': 'ncc_peak',
         'peak_to_runner_up_ratio': 'peak_to_runner_up_ratio',
@@ -64,6 +70,8 @@ class BodyDiscDiagnostics:
         'used_gradient': 'used_gradient',
         'body_count': 'body_count',
         'outside_light_shift_px': 'outside_light_shift_px',
+        'window_stopped_v': 'window_stopped_v',
+        'window_stopped_u': 'window_stopped_u',
     }
 
 

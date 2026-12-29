@@ -159,14 +159,23 @@ On those 76 frames, the high-pass refinement gives a median per-axis error of
 0.32 / 0.31 px. The median distance from the star solution hardly changes, from 0.507 to
 0.509 px. The mean distance falls from 0.923 to 0.851 px, and 43 frames improve by more
 than 0.05 px while 19 get worse by as much. 7% of the high-pass answers still stop at the
-window edge with the surface still rising, and nothing marks them.
+window edge with the surface still rising. The refinement records each axis on which it
+stopped at its window's border, as
+:attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v` and
+:attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u`, and
+the translation covariance on that axis gains the window's half-width squared (0.25 px²).
+The stop does not flag the answer spurious and does not enter the confidence formula,
+though the wider sigma can lower the confidence tier.
 
-That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks a peak
-at the edge of the whole translation search window. Either of two conditions sets it: the
-integer peak lies one pixel inside the search window's edge, or the answer lies within
-2 px of that edge. The first catches a peak at the edge even when the high-pass window has
-carried the answer more than a pixel inward from it; the second flags an answer near the
-edge even when its integer peak is not one pixel inside it.
+That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks an
+answer that may be only the best cell inside the whole translation search window. The
+correlation surface is computed beyond that window, but peaks are drawn only from inside
+it. Either of two conditions sets the flag: a cell next to the integer peak and beyond the
+window holds a higher correlation, which happens when the surface's true maximum lies
+beyond the window, or the refined answer reaches the window's bound on an axis. A higher
+cell inside the window does not count, since it belongs to another candidate's peak. An
+integer peak that is the local maximum of the surface is kept even one pixel inside the
+window's edge.
 
 **Known weakness.** Bright structure that the template leaves out, lying against a modeled
 limb, pulls the high-pass maximum about 2.7 times further than the raw one. Examples are a
@@ -189,10 +198,10 @@ hurt five of the real ones. The technique measures the pull instead and
 widens its uncertainty by it. After the final pass picks its winner, it refines that
 winner once more on a copy of the image in which every pixel farther than
 ``outside_light_margin_px`` (2 px) from the shifted template takes the sky level, the
-median of the sensor pixels in the next ``outside_light_sky_band_px`` (5 px). The distance
+median of the read pixels in the next ``outside_light_sky_band_px`` (5 px). The distance
 the answer moves is recorded as ``outside_light_shift_px`` and added in quadrature to the
-sigma on each axis (see "Sources of uncertainty"). Pixels outside the sensor data keep their
-values. When no sensor pixel lies in the sky band, the sky level is 0.0. The light within
+sigma on each axis (see "Sources of uncertainty"). A pixel that was not read is zero in the
+copy, whatever its value. When no read pixel lies in the sky band, the sky level is 0.0. The light within
 the margin stays in the copy, so the move is a sensitivity measurement: it shows how much
 the answer depends on the light far from the template, and it is not a bound on the error.
 On 43 real disc frames with star or operator
@@ -254,6 +263,19 @@ cannot be computed. Such a peak is flagged spurious. The technique compares peak
 and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
+Unread pixels, which are the missing pixels and everything off the sensor (the
+extended-FOV padding, the outside of a commanded window, and unreliable edge columns), were not
+measured, and no value of one reaches the result. The coarse levels blur the image as
+a normalized convolution: a coarse pixel is the Gaussian-weighted mean of the read pixels
+around it, and it is read where at least half of the Gaussian's weight fell on read pixels.
+The sub-pixel refinement's low-pass and high-pass are normalized the same way, and a pixel
+with less than a quarter of its Gaussian's weight on read pixels is dropped from the
+cross-power. The residual that the covariance is measured from is normalized, and its
+noise, correlation area, and template gradients are summed, over read pixels only. The
+correlation area is the autocorrelation of the read pairs divided by their count, so a gap
+in the image does not shorten it. The two weight fractions are module constants of the
+correlation module, which has no configuration section of its own.
+
 Each level after the coarsest takes the coarser level's answer as a prior and subtracts a
 penalty from each candidate's quality in proportion to its distance from that answer. The
 penalty keeps a stray full-resolution peak from taking over, but it can also hold the
@@ -293,8 +315,9 @@ exceeds its 3x3 median, so on a track two or more pixels wide the median is as b
 the track and only its ends are flagged: of a track three pixels and 30 long, four pixels.
 So before the second measurement, the flagged pixels are grown along the track they belong
 to (:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is
-the connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise
-sigmas. In a region that holds a flagged pixel, every connected pixel at least
+the connected read pixels that exceed the background by ``hit_growth_floor_sigma`` noise
+sigmas, with the background taken as the median of the read pixels. An unread pixel never
+joins a region, so a region does not reach across a lost line. In a region that holds a flagged pixel, every connected pixel at least
 ``hit_growth_fraction`` as far above the background as the region's brightest flagged
 pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
 region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. The
@@ -345,7 +368,7 @@ Restrictions and assumptions
 
 - The orchestrator must populate
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` and
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` on the per-image
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.unread_mask_ext` on the per-image
   context; in their absence the technique cannot evaluate the NCC.
 - The composite template must have non-empty support inside the search window. An empty
   template (every body off-frame) collapses the NCC to a constant; the spurious gate flags
@@ -358,7 +381,7 @@ Restrictions and assumptions
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus four
+The reported covariance is a matched-filter (peak-curvature) statistical term plus five
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned
@@ -384,14 +407,18 @@ body size and resolution instead of pinning to a constant floor:
   body's uncertainty is larger in absolute pixels than a small body's;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
   camera distortion, sub-pixel interpolation);
+- a **window-stop** term, 0.25 px² (the half-width of the refinement's window squared) on
+  each axis along which the refinement stopped at its window's border, since the sampled
+  maximum sits on that border and the true one may lie beyond it;
 - an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
   when the light far from the template is replaced by the sky level (see "Outside-light
   probe" above). Light the template leaves out pulls the refinement, and this move is a
   sensitivity measurement of that pull, not a bound on it.
 
 The covariance still does not model the compositing bias when bodies are
-near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
-the result is flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
+near-occluding. When the chosen peak is on the slope of a higher peak beyond the search
+window, or the refined offset reaches an axis bound, the result is flagged
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
 hard-zero gate forces confidence to zero. The pyramid-consistency check flags peaks that
 drift across levels as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -551,6 +578,11 @@ Diagnostics
   When the final pass finds a peak, this is the measured move. When it finds none, the
   technique records 0.0, so a recorded 0.0 does not tell a measured zero from a missing
   measurement.
+- :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v` and
+  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u` — True
+  when the sub-pixel refinement stopped at the border of its window along that axis. The
+  window's half-width squared is added to that axis's variance; not in the confidence
+  formula.
 
 Call path
 ---------

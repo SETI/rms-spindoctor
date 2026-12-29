@@ -12,7 +12,7 @@ import pytest
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.optics.stage import apply_stray_light
+from spindoctor.sim.render.optics.stage import apply_stray_light, twin_drawing_positions
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec, apply_filter
 
 
@@ -121,3 +121,133 @@ def test_radial_stray_center_is_detector_coordinates_at_oversample() -> None:
     assert abs(peak_u1 - 60) <= 1
     assert abs(peak_v4 - peak_v1) <= 1
     assert abs(peak_u4 - peak_u1) <= 1
+
+
+def _rolled_map(roll_deg: float, size: int) -> Any:
+    """A camera map that turns the frame by a roll about its center, as a twin's does."""
+    angle = np.radians(roll_deg)
+    center = size / 2.0
+
+    def camera_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        dv, du = v - center, u - center
+        return (
+            center + np.cos(angle) * dv + np.sin(angle) * du,
+            center - np.sin(angle) * dv + np.cos(angle) * du,
+        )
+
+    return camera_map
+
+
+def _shifted_map(shift_v: float, shift_u: float) -> Any:
+    """A camera map that moves the whole drawing, as a planted offset does."""
+
+    def camera_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return v - shift_v, u - shift_u
+
+    return camera_map
+
+
+def _twin_ramp(camera_map: Any, *, size: int, factor: int) -> np.ndarray:
+    """The linear ramp a twin draws through a camera map."""
+    img = np.zeros((size * factor, size * factor), dtype=np.float64)
+    drawing = twin_drawing_positions(camera_map, img.shape, factor=factor)
+    apply_stray_light(img, amplitude=0.5, direction_deg=30.0, model='linear', drawing=drawing)
+    return img
+
+
+def test_a_twin_ramp_through_an_unturned_map_is_the_ordinary_ramp() -> None:
+    """A twin without a planted error draws the ramp an ordinary scene draws."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
+    drawn = _twin_ramp(_shifted_map(0.0, 0.0), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+def test_a_twin_ramp_turns_with_the_planted_roll() -> None:
+    """A twin's ramp turns with the roll its camera map carries, as an ordinary scene's."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear', roll_deg=20.0)
+    drawn = _twin_ramp(_rolled_map(20.0, 40), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+def test_a_planted_offset_leaves_a_twin_ramp_in_place() -> None:
+    """A planted offset moves the whole drawing, and the ramp stays where it is."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
+    drawn = _twin_ramp(_shifted_map(37.0, -12.5), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+_EXTRA_PX = 5
+
+
+def _field_with_extra(
+    size: int, *, model: str, roll_deg: float, drawing: Any = None, direction_deg: float = 30.0
+) -> np.ndarray:
+    """The field on a frame that carries ``_EXTRA_PX`` pixels past it on each side."""
+    img = np.zeros((size + 2 * _EXTRA_PX, size + 2 * _EXTRA_PX), dtype=np.float64)
+    apply_stray_light(
+        img,
+        amplitude=0.5,
+        direction_deg=direction_deg,
+        model=model,
+        roll_deg=roll_deg,
+        drawing=drawing,
+        origin=_EXTRA_PX,
+    )
+    return img
+
+
+@pytest.mark.parametrize(
+    ('model', 'roll_deg'), [('linear', 0.0), ('linear', 20.0), ('radial', 0.0)]
+)
+def test_the_frame_pixels_of_an_extended_field_are_the_frames_field(
+    model: str, roll_deg: float
+) -> None:
+    """The frame's field is bit-identical with and without the extra pixels."""
+    expected = np.zeros((32, 32), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model=model, roll_deg=roll_deg)
+    extended = _field_with_extra(32, model=model, roll_deg=roll_deg)
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 32)
+    assert np.array_equal(extended[inside, inside], expected)
+
+
+def test_a_ramp_continues_past_the_frame_by_the_same_line() -> None:
+    """Past the frame's bright edge the ramp keeps rising, above the amplitude."""
+    extended = _field_with_extra(32, model='linear', roll_deg=0.0, direction_deg=180.0)
+    assert float(extended[0, 20]) > 0.5
+
+
+def test_a_ramp_past_the_frame_is_clipped_at_zero() -> None:
+    """Past the frame's dark edge the field is zero, as light is never negative."""
+    extended = _field_with_extra(32, model='linear', roll_deg=0.0, direction_deg=180.0)
+    assert float(extended[-1, 20]) == 0.0
+
+
+def test_twin_drawing_positions_with_an_origin_continue_the_map() -> None:
+    """The extended positions read the camera map past the frame as they do within it."""
+    camera_map = _rolled_map(20.0, 40)
+    plain = twin_drawing_positions(camera_map, (160, 160), factor=4)
+    extended = twin_drawing_positions(camera_map, (160, 160), factor=4, origin=_EXTRA_PX)
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 160)
+    assert np.max(np.abs(extended.v[inside, inside] - plain.v)) < 1e-6
+    assert extended.v.shape == (170, 170)
+
+
+def test_a_twin_ramp_with_an_origin_keeps_the_frames_field() -> None:
+    """A twin's extended ramp, read through its extended positions, holds the frame's ramp."""
+    camera_map = _rolled_map(20.0, 40)
+    expected = _twin_ramp(camera_map, size=40, factor=4)
+    drawing = twin_drawing_positions(camera_map, (160, 160), factor=4, origin=_EXTRA_PX)
+    extended = np.zeros((170, 170), dtype=np.float64)
+    apply_stray_light(
+        extended,
+        amplitude=0.5,
+        direction_deg=30.0,
+        model='linear',
+        drawing=drawing,
+        origin=_EXTRA_PX,
+    )
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 160)
+    assert np.max(np.abs(extended[inside, inside] - expected)) < 1e-6

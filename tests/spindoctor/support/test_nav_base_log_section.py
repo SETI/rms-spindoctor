@@ -22,7 +22,6 @@ from spindoctor.config import (
 from spindoctor.config.logging_keys import OTHER_LOG_KEYS
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav
 from spindoctor.nav_technique.nav_technique_titan_haze import TitanHazeNav
 from spindoctor.support.nav_base import NavBase
@@ -91,13 +90,6 @@ def test_a_technique_is_keyed_by_its_snake_case_name(
 def test_a_model_is_keyed_by_its_family() -> None:
     """A model is configured under its family rather than its class."""
     assert NavModelRings.__new__(NavModelRings).resolved_log_key == 'rings'
-
-
-def test_a_simulated_model_shares_its_siblings_key() -> None:
-    """A simulated model is configured with the model it stands in for."""
-    real = NavModelRings.__new__(NavModelRings).resolved_log_key
-    simulated = NavModelRingsSimulated.__new__(NavModelRingsSimulated).resolved_log_key
-    assert real == simulated
 
 
 def test_a_body_model_is_keyed_by_family() -> None:

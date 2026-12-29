@@ -35,7 +35,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_dark_sky_ceiling_if,
     resolve_data_units,
 )
-from spindoctor.sim.render.detector.dark import readout_dark_profile
+from spindoctor.sim.render.detector.exposure import readout_dark_profile
 from spindoctor.sim.render.detector.params import CalibrationMap, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.validate import parse_scene
@@ -134,6 +134,11 @@ class SkyPair:
             (:data:`TABLE_LEVEL_EXCLUDED_REASON` for a table frame), else None.  Both
             levels are then NaN and the patches' levels stay out of the pooled sky
             level.
+        bias_dn: The bias stated by the matched scene, in raw DN, or None when it takes
+            its camera's bias.  A vidicon frame's bias is its raw dark level.
+        calibrated_sky_dn: The calibrated sky level stated by the matched scene, in raw DN,
+            or None when the scene leaves the level to the camera's draw.  It is the real
+            frame's far-sky level.
     """
 
     image_id: str
@@ -151,6 +156,8 @@ class SkyPair:
     sim_step_dn: float = float('nan')
     noise_dn: float = float('nan')
     level_excluded_reason: str | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
 
     @property
     def compared(self) -> bool:
@@ -438,8 +445,15 @@ def pair_sky(
         else:
             status = SkyPairStatus.DROPPED
     level_excluded = code_steps is not None
-    add_sky_samples(real, added_real, with_level=not level_excluded)
-    add_sky_samples(sim, added_sim, with_level=not level_excluded)
+
+    def on_dark_sky(patch: SkyPatch) -> bool:
+        """Whether a tile's cell passes the ceiling and the code step test of this pair."""
+        return (ceiling_level is None or patch.mean <= ceiling_level) and (
+            code_steps is None or code_steps.allows(patch)
+        )
+
+    add_sky_samples(real, added_real, with_level=not level_excluded, eligible=on_dark_sky)
+    add_sky_samples(sim, added_sim, with_level=not level_excluded, eligible=on_dark_sky)
     nan = float('nan')
     return SkyPair(
         image_id=record.image_id,
@@ -457,4 +471,6 @@ def pair_sky(
         sim_step_dn=nan if code_steps is None else code_steps.median_step_dn(all_sim),
         noise_dn=nan if code_steps is None else code_steps.median_noise_dn(all_real),
         level_excluded_reason=TABLE_LEVEL_EXCLUDED_REASON if level_excluded else None,
+        bias_dn=record.bias_dn,
+        calibrated_sky_dn=record.calibrated_sky_dn,
     )

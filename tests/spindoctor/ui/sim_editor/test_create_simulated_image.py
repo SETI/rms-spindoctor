@@ -83,6 +83,8 @@ def test_load_ring_system_block_round_trips(
 ) -> None:
     """Loading a ring_system block carries it into the data model verbatim."""
     ring_system = {
+        'planet': 'SATURN',
+        'range_km': 1000.0,
         'geometry': {
             'center_v': 64.0,
             'center_u': 64.0,
@@ -94,13 +96,24 @@ def test_load_ring_system_block_round_trips(
                 'name': 'R1',
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 10.0,
+                'width_km': 10.0,
                 'navigable': True,
-                'orbit': {'a_px': 30.0},
+                'orbit': {'a_km': 30.0},
             }
         ],
     }
-    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system})
+    planet = {
+        'name': 'SATURN',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_km': 1.0,
+        'semi_b_km': 1.0,
+        'semi_c_km': 1.0,
+        'sub_observer_lat_deg': 90.0,
+        'rotation_z': 180.0,
+        'range_km': 1000.0,
+    }
+    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system, 'bodies': [planet]})
     assert model.sim_params['ring_system'] == ring_system
 
 
@@ -225,7 +238,7 @@ def test_units_label_names_the_rendered_units(model: Any, instrument: str, units
 def _set_body_scene(
     model: Any, *, instrument: str, semi_px: float, center_u: float, offset_u: float
 ) -> None:
-    """Set the editor's scene to a 128 x 128 frame holding one full-phase Rhea."""
+    """Set the editor's scene to a 128 x 128 frame holding one full-phase white Rhea."""
     model.sim_params.pop('noise', None)
     model.sim_params.update(
         {
@@ -238,11 +251,13 @@ def _set_body_scene(
             'bodies': [
                 {
                     'name': 'RHEA',
+                    'normal_albedo': 1.0,
                     'center_v': 64.0,
                     'center_u': center_u,
-                    'semi_a_px': semi_px,
-                    'semi_b_px': semi_px,
-                    'semi_c_px': semi_px,
+                    'semi_a_km': semi_px,
+                    'range_km': 1.0e6,
+                    'semi_b_km': semi_px,
+                    'semi_c_km': semi_px,
                 }
             ],
             'sun': {'illumination_angle': 0.0, 'phase_angle': 0.0},
@@ -253,8 +268,9 @@ def _set_body_scene(
 def test_units_label_leaves_the_vgiss_sky_out_of_the_marker_count(model: Any) -> None:
     """A vgiss frame's dark sky sits above the 0 marker, and the label stays quiet."""
     _set_body_scene(model, instrument='vgiss_1_nac', semi_px=43.0, center_u=64.0, offset_u=0.0)
+    model.sim_params['exposure_sec'] = 0.2986
     render_fully(model)
-    assert model.display.units_label.text() == 'I/F 0.01176 to 1.016'
+    assert model.display.units_label.text() == 'I/F 0.001255 to 1.005'
 
 
 def test_units_label_clears_after_a_failed_render(
@@ -469,7 +485,14 @@ def test_scene_round_trips_through_gui(
     model.sim_params['size_v'] = 100
     model.sim_params['size_u'] = 100
     model.sim_params['bodies'] = [
-        {'name': 'B', 'center_v': 50.0, 'center_u': 50.0, 'semi_a_px': 20.0, 'semi_b_px': 20.0}
+        {
+            'name': 'B',
+            'center_v': 50.0,
+            'center_u': 50.0,
+            'semi_a_km': 20.0,
+            'range_km': 1.0e6,
+            'semi_b_km': 20.0,
+        }
     ]
     out = tmp_path / 'rt.yaml'
     monkeypatch.setattr(
@@ -501,7 +524,7 @@ def test_full_parameter_round_trip(
             'offset_rotation_deg': 1.5,
             'exposure_sec': 2.5,
             'noise_seed': 9,
-            'midtime_utc': '2010-01-01T00:00:00Z',
+            'time': 315576066.184,
             'fit_camera_rotation': True,
             'noise': {'poisson': True, 'read_noise_dn': 4.0},
             'detector': {'bias_dn': 18.0},
@@ -519,9 +542,9 @@ def test_full_parameter_round_trip(
                     'name': 'B',
                     'center_v': 64.0,
                     'center_u': 64.0,
-                    'semi_a_px': 45.0,
-                    'semi_b_px': 35.0,
-                    'semi_c_px': 30.0,
+                    'semi_a_km': 45.0,
+                    'semi_b_km': 35.0,
+                    'semi_c_km': 30.0,
                     'shape_model': 'polyhedral_mesh',
                     'mesh_lumpiness': 0.4,
                     'mesh_seed': 3,
@@ -529,11 +552,7 @@ def test_full_parameter_round_trip(
                     'mesh_n_lon': 40,
                     'pose_euler_deg': [10.0, 35.0, 0.0],
                     'range_km': 833319.4,
-                    'nav_override': {
-                        'shape_model': 'ellipsoid',
-                        'mesh_lumpiness': 0.0,
-                        'pose_euler_deg': [10.0, 35.0, 0.0],
-                    },
+                    'nav_override': {'semi_a_km': 40.0},
                 }
             ],
             'star_smear': [1.0, -2.0],
@@ -563,7 +582,7 @@ def test_full_parameter_round_trip(
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
+    assert p['time'] == 315576066.184
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0
     assert p['optics']['stray_light']['center_v'] == 40.0
@@ -571,7 +590,7 @@ def test_full_parameter_round_trip(
     assert body['mesh_n_lat'] == 20
     assert body['mesh_n_lon'] == 40
     assert body['range_km'] == 833319.4
-    assert body['nav_override']['shape_model'] == 'ellipsoid'
+    assert body['nav_override']['semi_a_km'] == 40.0
     star = p['stars'][0]
     assert p['star_smear'] == [1.0, -2.0]
     assert star['spectral_class'] == 'K5'
@@ -622,9 +641,10 @@ def test_load_scene_file_opens_scene(
                 'name': 'RHEA',
                 'center_v': 48.0,
                 'center_u': 48.0,
-                'semi_a_px': 20.0,
-                'semi_b_px': 16.0,
-                'semi_c_px': 15.0,
+                'semi_a_km': 20.0,
+                'range_km': 1.0e6,
+                'semi_b_km': 16.0,
+                'semi_c_km': 15.0,
             }
         ],
     }
@@ -653,3 +673,13 @@ def test_load_scene_file_reports_invalid_scene(
     assert len(calls) == 1
     assert 'Failed to load scene' in calls[0]
     assert model.sim_params['size_v'] == before['size_v']
+
+
+def test_psf_preview_follows_an_edited_published_sigma(model: Any) -> None:
+    """Editing instrument_config.star_psf_sigma changes the sigma that the inset reports."""
+    model.sim_params['instrument'] = 'coiss_nac'
+    model.psf_preview.group.setChecked(True)
+    row = model._instrument_config_panel.controls.all_rows()['star_psf_sigma']
+    row.set_check.setChecked(True)
+    row.editor.setValue(1.25)
+    assert 'sigma = 1.25 px' in model.psf_preview.info_label.text()

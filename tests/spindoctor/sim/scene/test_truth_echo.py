@@ -16,7 +16,12 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning, truth_echoes
+from spindoctor.sim.scene.truth_echo import (
+    SimSceneTruthEchoWarning,
+    declarable_truth_paths,
+    echo_message,
+    truth_echoes,
+)
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 
@@ -137,3 +142,23 @@ def test_the_declaration_stays_behind_the_boundary() -> None:
         published_equals_truth=['noise.read_noise_dn'],
     )
     assert not hasattr(build_nav_params(parse_scene(scene)), 'published_equals_truth')
+
+
+def test_every_declarable_path_is_one_the_validator_compares() -> None:
+    """Each path offered for a declaration is a truth path that a repeated value can name."""
+    assert declarable_truth_paths() == [
+        'noise.read_noise_dn',
+        'detector.saturation_dn',
+        'optics.psf.sigma_v',
+        'optics.psf.sigma_u',
+    ]
+
+
+def test_the_warning_is_the_message_of_the_echo() -> None:
+    """The warning that validation raises is the sentence of ``echo_message``."""
+    with pytest.warns(SimSceneTruthEchoWarning) as caught:
+        validate_sim_params(
+            _scene(instrument_config={'noise': {'read_noise_dn': 4.0}}), source='scene'
+        )
+    published = 'instrument_config.noise.read_noise_dn'
+    assert str(caught[0].message) == echo_message('noise.read_noise_dn', published, source='scene')

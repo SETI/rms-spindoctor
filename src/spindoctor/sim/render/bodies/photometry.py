@@ -6,11 +6,11 @@ optional opposition-surge factor.  A body that leaves the law out shades with
 :data:`~spindoctor.sim.scene.truth_body.DEFAULT_PHOTOMETRIC_LAW`, lunar-Lambert with
 McEwen's blend.  Real Cassini frames of Saturn's icy moons follow that law: over 27
 discs at phases from 1.5 to 136 degrees, the blend fitted to each real disc differs from
-McEwen's curve by an rms of 0.15 and a mean under 0.001, and the law reproduces both the
-brightness across the disc and the position of the limb's brightness gradient peak.  A
-Lambert disc is too dark toward the sunlit limb at low phase: on discs under 100 px
-across below 60 degrees, its gradient peak sits 0.53 px inside the silhouette, where the
-real limbs' sits 0.06 px inside and the default law's 0.01 px.
+McEwen's curve by an rms of 0.15 and a mean of +0.003, and the law reproduces the
+brightness across the disc.  A Lambert disc is too dark toward the sunlit limb at low
+phase: on the two discs under 100 px across below 60 degrees, its gradient peak sits
+0.48 px inside the silhouette, where the real limbs' sits 0.04 px outside and the
+default law's 0.01 px outside.
 
 The law is a truth key: the navigator's predicted-body model always shades with
 Lambert (:func:`spindoctor.sim.shared.ellipsoid.lambert_from_normals`), so a scene
@@ -30,7 +30,7 @@ surface normal's z component.  Forms:
 - ``minnaert``: ``I = mu0**k * mu**(k - 1)``; k = 1 is Lambert, k = 0.5
   is the classic limb-brightened lunar value.  The disc-center
   normalization holds.  Below k = 1 the law grows without bound toward the
-  limb, so its value is capped at :data:`MINNAERT_CEILING`, the
+  limb, so its value is capped at :data:`~spindoctor.sim.shared.albedo.MINNAERT_CEILING`, the
   Lommel-Seeliger law's own ceiling.  Without the cap the brightest limb
   pixel would depend on the pixel size rather than on the surface.
 - ``lunar_lambert``: ``I = 2 * L(alpha) * mu0 / (mu0 + mu)
@@ -51,37 +51,75 @@ darker by ``1 / (1 + amplitude)``.
 None of the laws has a night-side term, so the night side of the visible
 hemisphere renders black, as does the far hemisphere.
 
+:func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
-the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.
+the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.  A body
+that leaves ``normal_albedo`` out and is named in the ``sky.bodies.albedo`` table takes the
+value :func:`table_normal_albedo` derives from its published row.  A geometric albedo is the
+disc's brightness at zero phase relative to a Lambert disc of the same cross section.  The
+normal albedo is therefore that value divided by the law's mean over the disc at zero
+phase, where ``mu0 = mu``.  The mean is 1 for Lommel-Seeliger and the default
+lunar-Lambert law, and 2/3 for Lambert.
+
+A row of the table may carry a published phase curve.  A body whose row does, and that
+leaves ``normal_albedo`` out, takes the normal albedo :func:`table_phase_curve_albedo` gives
+at the scene's phase: the curve's disc-integrated reflectance divided by the law's mean over
+the projected disc at that phase, so the disc's mean I/F is the curve's value.  Outside the
+curve's phase range the value is held at the nearest end of the range.
+
+A row of the table may instead carry measured Minnaert curves, each of one passband: one
+exponent and a coefficient for each phase bin.  :func:`resolve_body_photometry` works out
+each body's law, exponent, and the curve that gives its albedo once, when the scene is
+composed, and the lit body carries the result.  The body's own ``photometric_law``,
+``minnaert_k``, and ``normal_albedo`` are used as stated.  A key it leaves out is taken from
+the curve of the row whose effective wavelength is nearest the scene's camera and filter:
+the law is ``minnaert`` and the exponent is the curve's, and a body that is drawn with that
+law and exponent takes the curve's coefficient at the scene's phase as its normal albedo.
+A phase outside the measured range takes the value at the nearest end of it and warns when
+the albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it takes no
+curve coefficient.
 """
 
 import math
-from typing import cast
+from collections.abc import Callable
+from functools import lru_cache
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.fields import body_albedo_row, value_or
 from spindoctor.sim.scene.truth_body import (
+    DEFAULT_MINNAERT_K,
     DEFAULT_NORMAL_ALBEDO,
     DEFAULT_PHOTOMETRIC_LAW,
+    DEFAULT_SURGE_WIDTH_DEG,
     PHOTOMETRIC_LAWS,
     Body,
+    BodyPhotometry,
+    LitBody,
+)
+from spindoctor.sim.shared.albedo import (
+    MINNAERT_CEILING,
+    derive_normal_albedo,
+    disc_nodes,
+    minnaert_curve_albedo,
+    nearest_minnaert_curve,
+    phase_curve_disc_reflectance,
 )
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
-    'MINNAERT_CEILING',
+    'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
+    'resolve_body_photometry',
     'scale_by_normal_albedo',
     'shade_surface',
     'surge_factor',
+    'table_normal_albedo',
+    'table_phase_curve_albedo',
 ]
-
-MINNAERT_CEILING = 2.0
-"""The largest value the Minnaert law takes: the Lommel-Seeliger law's limb value."""
 
 # McEwen (1991) lunar-Lambert blend coefficients (phase in degrees).
 _LL_A = -0.019
@@ -120,7 +158,8 @@ def incidence_cosines(
         # Scalar normals, or normals of mixed types: the plain expression, which keeps
         # their type.  With a float32 v and u and a float64 z, it rounds v's and u's
         # terms and their sum in float32, which a sum built in float64 would not.
-        return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+        cosines: NDArrayFloatType = normal_v * illum_v + normal_u * illum_u + normal_z * illum_z
+        return cosines
     # v * illum_v + u * illum_u + z * illum_z, summed in place in that order, which
     # gives the same bits, shape, and type as the plain expression with two fewer
     # temporaries.
@@ -230,7 +269,7 @@ def _lommel_seeliger(mu0: NDArrayFloatType, mu: NDArrayFloatType) -> NDArrayFloa
     with np.errstate(divide='ignore', invalid='ignore'):
         np.divide(value, denominator, out=value)
     np.copyto(value, 0.0, where=np.logical_not(np.greater(denominator, 0.0)))
-    return cast(NDArrayFloatType, np.nan_to_num(value, copy=False, nan=0.0))
+    return np.nan_to_num(value, copy=False, nan=0.0)
 
 
 def lunar_lambert_blend(phase_angle: float) -> float:
@@ -247,19 +286,262 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
-def scale_by_normal_albedo(intensity: NDArrayFloatType, body: Body) -> NDArrayFloatType:
+def resolve_body_photometry(body: Body, *, wavelength_nm: float | None) -> BodyPhotometry:
+    """The law, exponent, and albedo source a body is drawn with, resolved once for its scene.
+
+    Each key the body states is used as stated.  A body whose albedo-table row has measured
+    Minnaert curves takes the curve whose effective wavelength is nearest the scene's (the
+    row's default curve when the scene has none), and that curve supplies the keys the body
+    leaves out: the law is ``minnaert`` and the exponent is the curve's.  The curve also gives
+    the body's normal albedo, at the scene's phase, when the body states none, is drawn with
+    the Minnaert law and the curve's exponent, and is not a mesh, which is shaded with the
+    Lambert law.  Any other body leaves the albedo to :func:`effective_normal_albedo`.
+
+    Parameters:
+        body: The body (its ``name``, ``shape_model``, ``photometric_law``, ``minnaert_k``,
+            and ``normal_albedo`` are read).
+        wavelength_nm: The effective wavelength of the scene's camera and filter, in nm, or
+            None for a scene whose camera or filter has none.
+
+    Returns:
+        The resolved photometry.
+    """
+    entry = body_albedo_row(body.name)
+    curves = None if entry is None else entry.minnaert_curves
+    curve = None if curves is None else nearest_minnaert_curve(curves, wavelength_nm)
+    if curve is None:
+        return BodyPhotometry(
+            law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
+            minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
+            normal_albedo=body.normal_albedo,
+            curve=None,
+        )
+    law = value_or(body.photometric_law, 'minnaert')
+    minnaert_k = value_or(body.minnaert_k, curve.minnaert_k)
+    gives_albedo = (
+        body.normal_albedo is None
+        and law == 'minnaert'
+        and minnaert_k == curve.minnaert_k
+        and body.effective_shape_model() != 'polyhedral_mesh'
+    )
+    return BodyPhotometry(
+        law=law,
+        minnaert_k=minnaert_k,
+        normal_albedo=body.normal_albedo,
+        curve=curve if gives_albedo else None,
+    )
+
+
+def table_normal_albedo(body: LitBody, *, law: str | None = None) -> float | None:
+    """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
+
+    Parameters:
+        body: The body (its ``name``, ``shape_model``, and resolved photometry are read).
+        law: The law that shades the body, or None for the body's own.
+
+    Returns:
+        The derived normal albedo, or None when the body is unnamed or not in the table.
+        A mesh body is drawn with Lambert shading and takes the value derived under that law.
+    """
+    entry = body_albedo_row(body.name)
+    if entry is None:
+        return None
+    return derive_normal_albedo(
+        entry.quantity,
+        entry.value,
+        law=_shading_law(body, law),
+        minnaert_k=body.photometry.minnaert_k,
+    )
+
+
+def _shading_law(body: LitBody, law: str | None) -> str:
+    """The law that shades a body: the caller's, Lambert for a mesh, else the body's own.
+
+    Parameters:
+        body: The body (its ``shape_model`` and resolved law are read).
+        law: The law the caller shades the body with, or None for the body's own.
+
+    Returns:
+        The law's name.
+    """
+    if law is not None:
+        return law
+    if body.effective_shape_model() == 'polyhedral_mesh':
+        return 'lambert'
+    return body.photometry.law
+
+
+@lru_cache(maxsize=256)
+def _disc_mean_of_law(
+    law: str, phase_angle: float, minnaert_k: float, surge_amplitude: float, surge_width_deg: float
+) -> float:
+    """The mean over a sphere's projected disc of a law's shading, surge included.
+
+    Parameters:
+        law: One of :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
+        phase_angle: The phase angle, in radians.
+        minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
+        surge_amplitude: The opposition-surge amplitude.
+        surge_width_deg: The opposition-surge width, in degrees of phase.
+
+    Returns:
+        The area-weighted mean of :func:`shade_surface` over the disc.
+    """
+    _, mu, cos_incidence, weight = disc_nodes(phase_angle)
+    shaded = shade_surface(
+        cos_incidence,
+        mu,
+        law=law,
+        phase_angle=phase_angle,
+        minnaert_k=minnaert_k,
+        surge_amplitude=surge_amplitude,
+        surge_width_deg=surge_width_deg,
+    )
+    return float(np.sum(weight * shaded))
+
+
+#: The farthest that the drawing a disc mean is taken over may reach, in pixels of the grid
+#: it is shaded on times its supersampling.  A body that reaches farther is drawn smaller,
+#: at a reach of :data:`SCALED_DISC_MEAN_REACH_PX` with the supersampling that
+#: :data:`SCALED_DISC_MEAN_ANTI_ALIASING` gives.  A resolved body has the same mean at any
+#: size. That bounds the work of a fast preview and of a render of a large body.
+MAX_DISC_MEAN_WORKING_REACH_PX = 512.0
+SCALED_DISC_MEAN_REACH_PX = 256.0
+SCALED_DISC_MEAN_ANTI_ALIASING = 0.34
+
+
+class DiscMeanNotReproducibleError(Exception):
+    """A body's disc mean cannot be taken as the render takes it.
+
+    The render places the body where the mean cannot follow, or the caller lacks what the
+    drawing needs.
+    """
+
+
+def table_phase_curve_albedo(
+    body: LitBody,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
+) -> float | None:
+    """The normal albedo that gives a body its published phase curve at the scene's phase.
+
+    The body's row of the albedo table carries the curve.  The albedo is the curve's
+    disc-integrated reflectance at the scene's phase
+    (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
+    over the projected disc of the body's law at that phase, surge included, so the disc has
+    the curve's reflectance as a distant observer sees it.  A fully backlit disc (180 degrees
+    of phase) is dark, and a smooth shading of it can hold small interpolated intensities that
+    the division would amplify, so the phase decides before any mean is taken.  The caller uses
+    the albedo derived from the table's value.
+
+    Parameters:
+        body: The body (its name, law, and surge are read).
+        phase_angle: The scene's phase angle, in radians.
+        law: The law that shades the body, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's own projected disc of
+            its shading, or None for the mean over a sphere's disc.  It is called only for
+            a body whose row has a phase curve.
+
+    Returns:
+        The normal albedo, or None when the body is not a row of the table, its row has
+        no phase curve, the disc is fully backlit, its disc is dark, or its disc is so dark that
+        the quotient overflows.
+    """
+    entry = body_albedo_row(body.name)
+    if entry is None or entry.phase_curve is None or phase_angle >= math.pi:
+        return None
+    surge = body.opposition_surge
+    mean = (
+        _disc_mean_of_law(
+            body.photometry.law if law is None else law,
+            phase_angle,
+            body.photometry.minnaert_k,
+            0.0 if surge is None else value_or(surge.amplitude, 0.0),
+            DEFAULT_SURGE_WIDTH_DEG
+            if surge is None
+            else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
+        )
+        if disc_mean is None
+        else disc_mean()
+    )
+    if mean <= 0.0:
+        return None
+    albedo = phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
+    return albedo if math.isfinite(albedo) else None
+
+
+def effective_normal_albedo(
+    body: LitBody,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
+) -> float:
+    """The normal albedo a body renders with.
+
+    This is the body's own ``normal_albedo``.  When the body leaves it out, it is the
+    coefficient that the measured Minnaert curve :func:`resolve_body_photometry` chose gives at
+    the phase when the body is shaded by its own law (the phase outside the curve's measured
+    range takes the end value and warns), the
+    value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the
+    value :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is
+    not a row of the table.
+
+    Parameters:
+        body: The body (its resolved photometry is read).
+        phase_angle: The scene's phase angle, in radians.
+        law: The law that shades the body, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's projected disc of the
+            surface as shaded, or None for the mean over a sphere's disc (see
+            :func:`table_phase_curve_albedo`).
+
+    Returns:
+        The normal albedo.
+    """
+    if body.photometry.normal_albedo is not None:
+        return body.photometry.normal_albedo
+    if body.photometry.curve is not None and law in (None, body.photometry.law):
+        return minnaert_curve_albedo(body.photometry.curve, phase_angle, name=body.name or '')
+    table_albedo = table_phase_curve_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
+    if table_albedo is None:
+        table_albedo = table_normal_albedo(body, law=law)
+    return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+
+
+def scale_by_normal_albedo(
+    intensity: NDArrayFloatType,
+    body: LitBody,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
+) -> NDArrayFloatType:
     """A body's shaded surface scaled by its normal albedo.
+
+    The normal albedo is :func:`effective_normal_albedo`'s.
 
     Parameters:
         intensity: The surface as the photometric law shades it, 1 where the surface
             is lit and viewed head-on at zero phase.  It is only read.
         body: The body (its ``normal_albedo`` is read).
+        phase_angle: The scene's phase angle, in radians.
+        law: The law that shaded the surface, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's projected disc of the
+            surface as shaded, or None for the mean over a sphere's disc (see
+            :func:`table_phase_curve_albedo`).
 
     Returns:
         ``intensity`` itself when the normal albedo is 1, so a body that leaves the key
-        out renders bit for bit as an unscaled one; otherwise a new array.
+        out and is not a row of the table renders bit for bit as an unscaled one; otherwise
+        a new array.
     """
-    normal_albedo = value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO)
+    normal_albedo = effective_normal_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
     if normal_albedo == 1.0:
         return intensity
     return np.asarray(intensity * normal_albedo, dtype=np.float64)

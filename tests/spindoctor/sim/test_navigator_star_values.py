@@ -18,7 +18,8 @@ electrons per DN that the simulator's camera counts in that state.
 
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from ruamel.yaml import YAML
@@ -26,7 +27,7 @@ from ruamel.yaml.nodes import MappingNode, Node
 from tests.spindoctor.sim.scenes import frame_scene, settings_for
 
 import spindoctor
-from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_camera import StarPhotometry
 from spindoctor.sim.instruments.catalog import (
     GENERIC_INSTRUMENT,
@@ -36,6 +37,7 @@ from spindoctor.sim.instruments.catalog import (
 )
 from spindoctor.sim.instruments.navigator_link import (
     resolve_sim_inst_config,
+    scene_body_shape_config,
 )
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
@@ -44,6 +46,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_star_flux_zero_point,
 )
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized import NavigatorScene
 from spindoctor.sim.scene.validate import validate_scene, validate_sim_params
 
 _CONFIG_FILES_DIR = Path(spindoctor.__file__).parent / 'config_files'
@@ -263,3 +266,27 @@ def test_each_spelled_gain_state_is_the_cameras_gain(
     table = resolve_detector_defaults(instrument, binning).gain_e_per_dn_by_state
     assert table is not None
     assert photometry.gain[key] == pytest.approx(table[gain_state], rel=0.1)
+
+
+def test_the_body_shape_configuration_keeps_the_layers_of_its_source(tmp_path: Path) -> None:
+    """A file merged by update_config, and its path, survive into the scene's configuration."""
+    override = tmp_path / 'override.yaml'
+    override.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.123\n',
+        encoding='utf-8',
+    )
+    source = Config()
+    source.update_config(override)
+    body = SimpleNamespace(
+        name='mimas',
+        ellipsoid_rms_residual_km=None,
+        crater_scale_km=2.0,
+        albedo_variation=None,
+        shape_class_hint=None,
+    )
+    nav_params = cast(NavigatorScene, SimpleNamespace(bodies=[body]))
+    config = scene_body_shape_config(source, nav_params)
+    assert config is not source
+    assert config.override_paths == (str(override),)
+    assert config.navigation.orchestrator.ensemble.min_confidence == 0.123
+    assert config.sky.bodies.shape['MIMAS'].crater_scale_km == 2.0

@@ -53,13 +53,12 @@ Running the suite
    pytest -m integration               # only the integration tier
    pytest -m sim_integration           # only its simulator tests
    pytest -m postgres                  # only the postgres tier
-   pytest -n 4 --dist=loadfile         # parallel (loadfile avoids PyQt6
-                                       #   worker crashes)
+   pytest -n 4 --dist=loadfile         # parallel (one worker per file)
    pytest tests/spindoctor/sim/test_sim_noise.py            # one file
    pytest tests/spindoctor/sim/test_sim_noise.py::test_foo  # one test
    pytest --cov                        # with coverage
 
-   ./scripts/run-all-checks.sh         # ruff + mypy + pytest + docs + markdown
+   ./scripts/run-all-checks.sh         # ruff + mypy + pytest + docs + codespell + markdown + prose
    ./scripts/run-all-checks.sh -i      # the same, including integration tests
    ./scripts/run-all-checks.sh -P      # the same, including the postgres tier
 
@@ -75,8 +74,11 @@ password into a shell profile or a checked-in file. A password inside the URL
 works, and the tier masks it out of every message, but the URL itself is then a
 secret in the environment of every process the shell starts.
 
-``pytest-xdist`` must run with ``--dist=loadfile``; the default scheduling
-crashes PyQt6 workers when tests from one file split across processes. Run it at
+``pytest-xdist`` must run with ``--dist=loadfile``, which keeps each test file on one
+worker. Setup that a file shares across its tests, such as the SPICE kernel pool and the
+C-matrix cache, is then built once. The default
+scheduling builds it again on every worker that runs part of the file, which costs time
+and memory. Run it at
 ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts first:
 
 .. code-block:: bash
@@ -408,14 +410,9 @@ tests need none of the archive environment above.
    * - Irregular-shape population (``test_sim_irregularity_population.py``)
      - integration (``sim_integration``)
      - nothing
-     - Over 13 irregular shapes at the irregularity sweep's extreme step, each on
-       five noise draws, the shape-lock veto still declines some of the frames.
+     - Over 13 irregular shapes at a mesh lumpiness of 0.7, each on five noise
+       draws, the shape-lock veto still declines some of the frames.
        Heavier -- it navigates 65 frames.
-   * - Pose behavioral (``test_sim_irregular_pose.py``)
-     - integration (``sim_integration``)
-     - nothing
-     - On a wrong-pose irregular body the limb degrades far off while the
-       pose-free blob stays accurate (asserted per technique).
    * - Real-image structural (``test_image_library.py``)
      - default
      - nothing

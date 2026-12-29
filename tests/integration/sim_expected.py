@@ -25,8 +25,8 @@ The machinery asserts two distinct patterns:
 - **Known-error checks.**  A scene can produce a confidently wrong offset the
   ensemble cannot remove.  ``orbit_error_ringlet`` is the one in the catalog:
   its planted radial catalog error is absorbed into a ring lock, and the fused
-  result is a low-tier success about 1.7 px wrong.  The ``status: success``
-  such a scene asserts is NOT an endorsement -- it is a documented hazard held
+  result is a low-tier success held to the band around ``known_offset_error_px``.  The
+  ``status: success`` such a scene asserts is NOT an endorsement -- it is a documented hazard held
   in view.  For those scenes ``known_offset_error_px``
   states the measured fused error magnitude and ``known_offset_error_tol_px``
   its band, and the assertion fails when the measured error leaves the band in
@@ -40,7 +40,8 @@ The machinery asserts two distinct patterns:
   conflicted, or lower-tier result passes, and a success at or above
   ``accurate_from_tier`` (any success when that is left out) must be within the
   stated error of the planted offset.  The property held is that the navigator is never
-  confidently wrong.
+  confidently wrong.  A scene whose only threshold is between tiers also sets
+  ``status: success``. That requires a success at any tier and leaves the tier free.
 """
 
 from __future__ import annotations
@@ -202,6 +203,11 @@ def assert_result_matches_expected(
         AssertionError: On any mismatch, naming the scene and the fields.
     """
     if expected.max_success_error_px is not None:
+        if expected.status is not None:
+            assert result.status == expected.status, (
+                f'{scene_name}: expected status {expected.status!r}, got {result.status!r} '
+                f'(status_reason {result.status_reason.value!r})'
+            )
         _assert_threshold_adjacent(scene_name, expected, result, planted_offset_vu)
         return
     assert result.status == expected.status, (

@@ -65,6 +65,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'RingProjection',
+    'ring_camera_axes',
     'ring_los_depth',
     'ring_plane_from_sky',
     'ring_radial_scale',
@@ -342,7 +343,7 @@ def ring_plane_from_sky(
         y = y / sin_b
         lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
     r = stable_hypot(x, y)
-    return r, cast(NDArrayFloatType, lam), cast(NDArrayFloatType, x), cast(NDArrayFloatType, y)
+    return r, lam, x, y
 
 
 def _perspective_plane_from_sky(
@@ -373,7 +374,7 @@ def _perspective_plane_from_sky(
     lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
     r = np.where(hits, stable_hypot(x, y), np.inf)
     return (
-        cast(NDArrayFloatType, r),
+        r,
         cast(NDArrayFloatType, lam),
         cast(NDArrayFloatType, x),
         cast(NDArrayFloatType, y),
@@ -405,7 +406,8 @@ def ring_los_depth(
     camera = _camera(projection)
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
-    return cast(NDArrayFloatType, camera.focal - reach)
+    depth: NDArrayFloatType = camera.focal - reach
+    return depth
 
 
 def ring_view_cosine(
@@ -436,7 +438,8 @@ def ring_view_cosine(
     camera = _camera(projection)
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
-    return cast(NDArrayFloatType, abs(pz) / reach)
+    cosine: NDArrayFloatType = abs(pz) / reach
+    return cosine
 
 
 def ring_view_axes(
@@ -466,6 +469,42 @@ def ring_view_axes(
         (cos_n, sin_n, 0.0),
         (-sin_n * sin_b, cos_n * sin_b, -cos_b),
         (-sin_n * cos_b, cos_n * cos_b, sin_b),
+    )
+
+
+def ring_camera_axes(
+    projection: RingProjection,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """The ring-plane frame's axes in camera space, as the view's sight rays use them.
+
+    Camera space has axes ``(u, v, k)``: along ``+u``, along ``+v``, and along the optical
+    axis.  The axes of an orthographic view are those of :func:`ring_view_axes` turned
+    into camera space.  A perspective view lifts the line of nodes onto the plane
+    perpendicular to the line of sight to the ring center.  Its axes depend on the
+    center's offset from the optical axis as well.  Two views of one camera share camera
+    space.  The axes of two such views give the turn from one view's ring frame to the
+    other's.
+
+    Parameters:
+        projection: The view.
+
+    Returns:
+        The unit vectors along the line of nodes, along the in-plane direction 90 degrees
+        of longitude past it, and along the north normal, each as ``(u, v, k)``
+        components.
+    """
+    if not projection.perspective:
+        node, plane, pole = ring_view_axes(projection)
+        return (
+            (node[0], -node[1], -node[2]),
+            (plane[0], -plane[1], -plane[2]),
+            (pole[0], -pole[1], -pole[2]),
+        )
+    camera = _camera(projection)
+    return (
+        (camera.axis_u[0], camera.axis_v[0], camera.axis_k[0]),
+        (camera.axis_u[1], camera.axis_v[1], camera.axis_k[1]),
+        (camera.axis_u[2], camera.axis_v[2], camera.axis_k[2]),
     )
 
 
@@ -596,7 +635,8 @@ def _perspective_radial_scale(
         tilt = axis[2] / ray_z
         move_x = step * (axis[0] - ray_x * tilt)
         move_y = step * (axis[1] - ray_y * tilt)
-        return cast(NDArrayFloatType, move_x * unit_x + move_y * unit_y)
+        rate: NDArrayFloatType = move_x * unit_x + move_y * unit_y
+        return rate
 
     scale = stable_hypot(radial_rate(camera.axis_u), radial_rate(camera.axis_v))
     return cast(NDArrayFloatType, np.where(usable, scale, 1.0))

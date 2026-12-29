@@ -82,11 +82,9 @@ gossi:
   detector:
     detector_model: ccd
     full_well_e: 108.0e+3  # published (~108k e-; 432k summed)
-    # The nominal surface scale: the electrons a native pixel collects over the
-    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
-    # well as before the scale was declared on its own.
-    signal_full_scale_e: 54.0e+3
-    exposure_ref_sec: 0.2  # estimated (a typical science exposure)
+    # The surface scale comes from the filter table and the Sun distance under
+    # filters below, so the entry leaves out signal_full_scale_e and
+    # exposure_ref_sec.
     # Published gain states ~1822/377/187/39 e-/DN; state 2 is the common
     # science state.
     gain_e_per_dn_by_state: {0: 1822.0, 1: 377.0, 2: 187.0, 3: 39.0}
@@ -121,6 +119,101 @@ gossi:
   readout_modes:
     1: {}
     2: {read_noise_e: 44.0}
+
+  # Electrons per second per native pixel at I/F 1.0, by filter, in sunlight at 5.2 AU.
+  # The keys are the label's FILTER_NAME spellings of the eight positions of the one wheel.
+  #
+  # Published: the SSI Calibration Report Part 2 (Klaasen 1993, on the PDS volume GO_0001
+  # as DOCUMENT/CALRPT2.PDF), Table 3-8 on report page 27, "SSI Sensitivity in
+  # Radiometric Units (gain state 2)", gives the DN per ms of a surface of unit
+  # reflectivity in sunlight at 5.2 AU, from the best fit to the whole +8 C ground
+  # calibration with the optics cover off: CLEAR 32.16, GREEN 5.092, RED 5.375, VIOLET
+  # 1.263, IR-7560 0.7373, IR-9680 0.1124, IR-7270 0.4311, and IR-8890 0.1233.  The
+  # report's gain state 2 is the 100K state, about 380 e-/DN.  Each entry is the table
+  # value times 1000 and this entry's 100K gain, 377 e-/DN, so a simulated 100K frame
+  # reads the published DN per ms, rounded to three figures.  The report puts the
+  # systematic error of its luminance standard at about 4%.  Belton et al. 1992 (Table
+  # II) list the same quantity from an earlier reduction, at about 10%: CLEAR 35.0,
+  # VIOLET 2.0, GREEN 5.5, RED 4.9, IR-7270 0.44, IR-7560 0.78, IR-8890 0.17, and
+  # IR-9680 0.16.
+  #
+  # Checked 2026-12-23 (#885) against the star zero point above, which real 1992 frames
+  # measured: a pixel of 2.0942 arcsec seeing a surface of I/F 1.0 at 5.2 AU, with the
+  # Sun at V = -26.76, collects 1.41e7 e-/s by the zero point, and the CLEAR entry is
+  # 0.86 of that.
+  #
+  # Checked 2026-12-23 (#885) against real frames: in 11 multi-filter sequences of Io,
+  # Europa, Ganymede, and Callisto (GO_0017 to GO_0023, 1996 to 2002), the median ratio
+  # of two frames' background-subtracted DN over the body, per ms and converted to
+  # electrons by the report's Table 3-2 gain ratios, was compared with the ratio that the
+  # report's Table 3-4 filter factors give for that body's spectrum.  The measured ratio
+  # over the predicted one:
+  # - RED over GREEN: 0.94 to 1.04 (3 Io sequences).
+  # - IR-7560 over GREEN: 1.02 to 1.25, mean 1.14 (3 Io and 2 Europa sequences).
+  # - VIOLET over GREEN: 0.93 on Ganymede, 0.90 on Callisto, 0.90 and 1.03 on Europa's
+  #   leading side, 1.73 on its trailing side, and 0.55 to 0.74 on Io (over GREEN or
+  #   RED).  Table 3-4's Io factors run from 25 to 86 between Io's whitest and reddest
+  #   terrain, so the violet ratio of Io and Europa follows the terrain in view.  VIOLET
+  #   over CLEAR on one Io sequence gives 0.73, as VIOLET over GREEN does on Io.
+  # - IR-9680 over GREEN: 1.48 on Ganymede, 1.52 on Callisto, and 1.56 to 1.80 on Europa
+  #   (3 sequences); on Io, over IR-7560, 1.35.
+  # - IR-8890 over GREEN: 1.63 on Europa; on Io, over RED 1.56 and over IR-7560 1.33.
+  # So the real frames read IR-8890 and IR-9680 about 1.5 times brighter, relative to
+  # GREEN, than the report predicts, and IR-7560 about 1.14 times; the frames cannot tell
+  # an in-flight change of the camera from an error in the report's body spectra.  The
+  # entries keep the published values.  The sky beside each body reads 2 to 8 DN in every
+  # filter, the bias and dark level.
+  #
+  # A scene without a filter takes the CLEAR entry, and the rate follows the inverse
+  # square of the scene's Sun distance from the table's 5.2 AU, as the Cassini entries'
+  # rates do (#1701).  A scene takes Jupiter's distance unless it states one.
+  #
+  # The report states that early flight data may be taken with the cover still in place
+  # (report page 27).  Its Table 3-9 on report page 28, "SSI Sensitivity in Radiometric Units with
+  # Optics Cover On (gain state 2)", gives DN per ms of a surface of unit reflectivity at
+  # 5.2 AU: CLEAR 12.46, GREEN 2.063, RED 2.336, VIOLET 0.2002, IR-7560 0.3259, IR-9680
+  # 0.03466, IR-7270 0.1913, and IR-8890 0.04817.  optics_cover_factor is each value over
+  # Table 3-8's, to four figures, applied by a scene with detector.optics_cover.
+  filters:
+    throughput_e_per_s_per_if:
+      CLEAR: 12100000.0
+      GREEN: 1920000.0
+      RED: 2030000.0
+      VIOLET: 476000.0
+      IR-7270: 163000.0
+      IR-7560: 278000.0
+      IR-8890: 46500.0
+      IR-9680: 42400.0
+    clear: CLEAR
+    # The Sun distance at which Table 3-8 holds ("for solar illumination at a range of
+    # 5.2 A.U."), and the body whose distance is taken by a scene that states none.
+    reference_sun_distance_au: 5.2
+    default_sun_distance_body: JUPITER
+    optics_cover_factor:
+      CLEAR: 0.3874
+      GREEN: 0.4051
+      RED: 0.4346
+      VIOLET: 0.1585
+      IR-7270: 0.4437
+      IR-7560: 0.4420
+      IR-8890: 0.3907
+      IR-9680: 0.3084
+
+  # The center wavelength of each filter, in nm, from the instrument catalog of the
+  # calibration volume GO_0001 (CATALOG/INST.CAT, CENTER_FILTER_WAVELENGTH, in microns):
+  # CLEAR 0.611, VIOLET 0.404, GREEN 0.559, RED 0.671, METHANE7270 (IR-7270) 0.734,
+  # CONTINUUM (IR-7560) 0.756, METHANE8890 (IR-8890) 0.887, and INFRARED (IR-9680) 0.986.
+  # They are center wavelengths of the filters, not effective wavelengths (#1704).  The
+  # simulator chooses a body's measured photometry by them.
+  effective_wavelength_nm:
+    CLEAR: 611.0
+    VIOLET: 404.0
+    GREEN: 559.0
+    RED: 671.0
+    IR-7270: 734.0
+    IR-7560: 756.0
+    IR-8890: 887.0
+    IR-9680: 986.0
 
   artifact_modes:
     offered:

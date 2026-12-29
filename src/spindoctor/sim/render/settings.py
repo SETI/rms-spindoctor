@@ -39,8 +39,11 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
 from spindoctor.sim.render.detector.params import DetectorParams, resolve_detector_params
+from spindoctor.sim.render.optics.distortion import CameraMap
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
+from spindoctor.sim.render.radiance.compose import star_broadening_margin_px
+from spindoctor.sim.render.raw_grid import scene_raw_grid
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
@@ -69,8 +72,12 @@ class RenderSettings:
         grid: The grid the radiance is drawn on, with its oversampling factor (see
             :func:`resolve_render_settings`).
         margin_px: How many detector pixels the planes extend past the frame on each
-            side, as far as the optics carry light into the frame (see
-            :func:`~spindoctor.sim.render.optics.stage.optics_margin_px`).
+            side: as far as the optics carry light into the frame (see
+            :func:`~spindoctor.sim.render.optics.stage.optics_margin_px`), plus, for a
+            camera that broadens a bright star's core, the reach of that spread (see
+            :func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`) and,
+            for a full frame carried to a raw grid, the reach of the raw pixels' footprints
+            (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`).
         preview: Whether this is the scene editor's fast preview (see
             :func:`~spindoctor.sim.render.driver.render_scene`).
         psf: The whole-scene PSF kernel the optics stage applies, radii in detector
@@ -79,6 +86,8 @@ class RenderSettings:
         psf_jitter: The pointing track folded into the PSF kernel, or None.
         distortion: The residual distortion block the optics stage applies, or None
             when the render applies none.
+        camera_map: The camera map through which a simulated twin is warped, or None (see
+            :mod:`~spindoctor.sim.render.optics.distortion`).
         smear: The scene's motion-smear entries, which the optics stage applies; empty
             for a scene without smear.
         detector: The resolved detector parameters, among them the active detector
@@ -95,6 +104,7 @@ class RenderSettings:
     psf_truncation_px: int
     psf_jitter: OpticsPsfJitter | None
     distortion: OpticsDistortion | None
+    camera_map: CameraMap | None
     smear: tuple[OpticsSmear, ...]
     detector: DetectorParams
     telemetry_modes: Mapping[str, dict[str, Any]]
@@ -135,6 +145,7 @@ class RenderSettings:
             + (', fast preview' if self.preview else ''),
             f'PSF: {_format_block(self.psf)}, truncation {self.psf_truncation_px} px',
             f'Distortion: {_format_block(self.distortion)}',
+            *(['Camera map: the real camera'] if self.camera_map is not None else []),
             _detector_line(det),
         ]
         if self.psf_jitter is not None:
@@ -200,13 +211,17 @@ def _format_block(
     return ', '.join(f'{key}={values[key]}' for key in sorted(values)) or 'default'
 
 
-def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSettings:
+def resolve_render_settings(
+    scene: Scene, *, preview: bool = False, camera_map: CameraMap | None = None
+) -> RenderSettings:
     """Resolve what a render of a scene will do.
 
     The PSF is an explicit ``optics.psf`` block, else the camera's cataloged kernel
     when ``instrument_defaults`` turns on the ``optics`` group, else none.  The
     distortion follows the same rule with ``optics.distortion`` and the camera's
-    measured residual; the fast preview applies none.  The detector's noise, cosmic
+    measured residual, except that a simulated twin takes only an explicit block (see
+    :func:`_resolve_distortion`); the fast preview leaves out both it and the camera map.
+    The detector's noise, cosmic
     rays, and artifact modes follow their own groups (see
     :func:`~spindoctor.sim.render.detector.params.resolve_detector_params`).  An
     explicit ``oversample`` key sets the oversampling factor.  Otherwise a render with
@@ -218,6 +233,7 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
         scene: The typed scene, which carries the validator's checks of the camera's
             catalog.
         preview: Whether the render is the scene editor's fast preview.
+        camera_map: The camera map through which a simulated twin is warped, or None.
 
     Returns:
         The render's settings.
@@ -230,6 +246,7 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
     psf = _resolve_psf(scene, optics_defaults=optics_defaults)
     distortion = None if preview else _resolve_distortion(scene, optics_defaults=optics_defaults)
     if preview:
+        camera_map = None
         oversample = 1
     elif scene.oversample is not None:
         oversample = max(1, int(scene.oversample))
@@ -237,6 +254,8 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
         oversample = _PSF_OVERSAMPLE if psf is not None else 1
     psf_truncation_px = resolve_psf_truncation_px(scene.instrument)
     grid = RenderGrid((int(scene.size_v), int(scene.size_u)), oversample)
+    psf_sigma = 0.0 if psf is None else max(float(psf.sigma_v), float(psf.sigma_u))
+    raw_map = scene_raw_grid(scene)
     return RenderSettings(
         instrument=load_instrument_catalog().canonical_name(scene.instrument),
         grid=grid,
@@ -247,12 +266,16 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
             psf_truncation_px=psf_truncation_px if psf is not None else None,
             distortion=distortion,
             grid=grid,
-        ),
+            camera_map=camera_map,
+        )
+        + star_broadening_margin_px(scene, grid, psf_sigma)
+        + (0 if raw_map is None else raw_map.reach_px),
         preview=preview,
         psf=psf,
         psf_truncation_px=psf_truncation_px,
         psf_jitter=_resolve_psf_jitter(scene),
         distortion=distortion,
+        camera_map=camera_map,
         smear=tuple(scene.optics.smear or ()) if scene.optics is not None else (),
         detector=resolve_detector_params(scene, default_groups=groups),
         telemetry_modes=_resolve_telemetry_modes(scene),
@@ -329,6 +352,11 @@ def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistort
     measured residual distortion: the radial ``k1`` and ``k2`` coefficients and the
     non-radial wander RMS from the star-field distortion analysis.
 
+    A simulated twin (a scene that sets a ``real_frame``) is warped through the
+    navigator's own camera model, so the camera's measured residual, which stands for
+    what that model leaves out, is not applied to it.  An explicit block is applied, as
+    distortion that the navigator does not model, composed after the camera map.
+
     Parameters:
         scene: The typed scene.
         optics_defaults: Whether the scene turns on the camera's ``optics`` group.
@@ -339,7 +367,7 @@ def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistort
     explicit = scene.optics.distortion if scene.optics is not None else None
     if explicit is not None:
         return explicit
-    if not optics_defaults:
+    if not optics_defaults or scene.real_frame is not None:
         return None
     residual = resolve_distortion_residual(scene.instrument)
     if residual is None:

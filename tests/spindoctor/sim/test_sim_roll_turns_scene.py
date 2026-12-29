@@ -38,22 +38,23 @@ from tests.spindoctor.sim.scenes import (
     zero_bias,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 96
 _CENTER = _SIZE / 2.0
-_DN_TOLERANCE = 1.0
+# The shutter offset varies along each line and spans a larger part of the short exposure
+# a Cassini camera needs. A rolled frame differs from the turned one by a DN or two.
+_DN_TOLERANCE = 3.0
 # How far inside each corner triangle a 45 degree roll uncovers the corner test reads.
 _CORNER_MARGIN_PX = 3.0
 
 
 def _scene(roll_deg: float, **blocks: Any) -> dict[str, Any]:
     """A noiseless square frame holding ``blocks``, rolled by ``roll_deg``."""
-    params = frame_scene(
-        size=_SIZE, seed=5, exposure_sec=1.0, noise=quiet_noise(), detector=zero_bias(), **blocks
-    )
+    params = frame_scene(size=_SIZE, seed=5, noise=quiet_noise(), detector=zero_bias(), **blocks)
     params['offset_rotation_deg'] = roll_deg
     return params
 
@@ -76,9 +77,9 @@ def _elongated_ellipsoid() -> dict[str, Any]:
                 'name': 'B',
                 'center_v': 40.0,
                 'center_u': 54.0,
-                'semi_a_px': 22.0,
-                'semi_b_px': 9.0,
-                'semi_c_px': 9.0,
+                'semi_a_km': 22.0,
+                'semi_b_km': 9.0,
+                'semi_c_km': 9.0,
                 'rotation_z': 25.0,
             }
         ]
@@ -102,9 +103,9 @@ def _mesh_body() -> dict[str, Any]:
                 'shape_model': 'polyhedral_mesh',
                 'center_v': _CENTER,
                 'center_u': _CENTER,
-                'semi_a_px': 24.0,
-                'semi_b_px': 14.0,
-                'semi_c_px': 12.0,
+                'semi_a_km': 24.0,
+                'semi_b_km': 14.0,
+                'semi_c_km': 12.0,
                 'mesh_lumpiness': 0.4,
                 'mesh_seed': 3,
                 'pose_euler_deg': [10.0, 20.0, 30.0],
@@ -127,9 +128,9 @@ def _cratered_ellipsoid() -> dict[str, Any]:
                 'name': 'B',
                 'center_v': _CENTER,
                 'center_u': _CENTER,
-                'semi_a_px': 30.0,
-                'semi_b_px': 16.0,
-                'semi_c_px': 16.0,
+                'semi_a_km': 30.0,
+                'semi_b_km': 16.0,
+                'semi_c_km': 16.0,
                 'rotation_z': 25.0,
                 # At zero phase craters show only under the Lambert law.
                 'photometric_law': 'lambert',
@@ -165,7 +166,7 @@ def _textured_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                albedo_texture={'rms': 0.1, 'corr_px': 4.0, 'spots': [spot]},
+                albedo_texture={'rms': 0.1, 'corr_km': 4.0, 'spots': [spot]},
             )
         ]
     }
@@ -200,10 +201,10 @@ def _transit_sphere() -> dict[str, Any]:
                         'moon': {
                             'dv_px': -8.0,
                             'du_px': 5.0,
-                            'radius_px': 4.0,
+                            'radius_km': 4.0,
                             'albedo_factor': 1.5,
                         },
-                        'shadow': {'dv_px': 6.0, 'du_px': 9.0, 'radius_px': 4.0, 'darkness': 0.8},
+                        'shadow': {'dv_px': 6.0, 'du_px': 9.0, 'radius_km': 4.0, 'darkness': 0.8},
                     }
                 ],
             )
@@ -220,11 +221,11 @@ def _hazy_sphere() -> dict[str, Any]:
                 _CENTER,
                 18.0,
                 atmosphere={
-                    'scale_height_px': 2.0,
+                    'scale_height_km': 2.0,
                     'tau_ref': 0.5,
                     'axis_tilt_deg': 15.0,
                     'interior_ramp_amplitude': 0.1,
-                    'cloud_blobs': [{'center_vu': [-6.0, 4.0], 'sigma_px': 2.0, 'amplitude': 0.3}],
+                    'cloud_blobs': [{'center_vu': [-6.0, 4.0], 'sigma_km': 2.0, 'amplitude': 0.3}],
                 },
             )
         ],
@@ -268,9 +269,9 @@ def _large_cratered_ellipsoid() -> dict[str, Any]:
                 'name': 'B',
                 'center_v': 40.0,
                 'center_u': 58.0,
-                'semi_a_px': 70.0,
-                'semi_b_px': 44.0,
-                'semi_c_px': 44.0,
+                'semi_a_km': 70.0,
+                'semi_b_km': 44.0,
+                'semi_c_km': 44.0,
                 'rotation_z': 25.0,
                 # At zero phase craters show only under the Lambert law.
                 'photometric_law': 'lambert',
@@ -294,8 +295,8 @@ def _latitude_turned_body() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                semi_a_px=18.0,
-                semi_c_px=30.0,
+                semi_a_km=18.0,
+                semi_c_km=30.0,
                 rotation_z=25.0,
                 sub_observer_lat_deg=35.0,
                 disc_texture={'band_amplitude': 0.3, 'band_wavenumber': 5.0},
@@ -321,6 +322,8 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
     minus the node angle.
     """
     sun = {'illumination_angle': 80.0, 'phase_angle': 50.0}
+    # The ringlet spans radii 26 to 34 px at the planet's range.
+    km_per_px = 5.6e6 * resolve_frame_rad_per_px('coiss_nac', 1)
     planet = disc_body(
         _CENTER,
         _CENTER,
@@ -337,10 +340,10 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
             {
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 8.0,
+                'width_km': 8.0 * km_per_px,
                 'orbit': {
-                    'a_px': 26.0,
-                    'ae_px': 0.0,
+                    'a_km': 26.0 * km_per_px,
+                    'ae_km': 0.0,
                     'long_peri_deg': 0.0,
                     'rate_peri_deg_per_day': 0.0,
                 },
@@ -498,9 +501,9 @@ def test_roll_turns_an_ellipsoid_outline_by_the_roll() -> None:
         'name': 'B',
         'center_v': _CENTER,
         'center_u': _CENTER,
-        'semi_a_px': 30.0,
-        'semi_b_px': 12.0,
-        'semi_c_px': 12.0,
+        'semi_a_km': 30.0,
+        'semi_b_km': 12.0,
+        'semi_c_km': 12.0,
     }
     assert abs(_axis_turn_deg({'bodies': [body]}) - _ROLL_DEG) < _ANGLE_TOLERANCE_DEG
 
@@ -562,9 +565,9 @@ def test_quarter_roll_turns_the_craters_of_a_body_only_one_render_fits(
         'name': 'B',
         'center_v': _WIDE_V / 2.0,
         'center_u': _WIDE_U / 2.0,
-        'semi_a_px': 50.0,
-        'semi_b_px': 14.0,
-        'semi_c_px': 14.0,
+        'semi_a_km': 50.0,
+        'semi_b_km': 14.0,
+        'semi_c_km': 14.0,
         'rotation_z': rotation_z,
         # At zero phase craters show only under the Lambert law.
         'photometric_law': 'lambert',
@@ -587,6 +590,44 @@ def test_quarter_roll_turns_the_craters_of_a_body_only_one_render_fits(
     unrolled, rolled = renders
     turned = np.rot90(unrolled, 1)[_TURNED_SQUARE]
     assert np.abs(rolled[_ROLLED_SQUARE] - turned).max() <= _DN_TOLERANCE
+
+
+def test_quarter_roll_turns_the_craters_of_an_off_axis_perspective_body() -> None:
+    """A rolled off-axis body in perspective carries the unrolled body's craters.
+
+    The long body lies 50 px off the optical axis at focal length 100.  The rolled
+    render sizes its crater plane from the unrolled body.  Its craters sit where the
+    unrolled render's do, turned a quarter turn.
+    """
+    body = {
+        'name': 'B',
+        'center_v': 125.0,
+        'center_u': 75.0,
+        'semi_a_km': 50.0,
+        'semi_b_km': 25.0,
+        'semi_c_km': 25.0,
+        'photometric_law': 'lambert',
+        'crater_fill': 0.4,
+        'crater_max_radius': 0.2,
+    }
+    detector = dict(zero_bias())
+    detector['sky_pixel_scale_arcsec'] = math.degrees(1.0 / 100.0) * 3600.0
+    renders = []
+    for roll_deg in (0.0, 90.0):
+        params = frame_scene(
+            size=150,
+            seed=5,
+            exposure_sec=1.0,
+            noise=quiet_noise(),
+            detector=detector,
+            camera_projection='perspective',
+            bodies=[body],
+        )
+        params['offset_rotation_deg'] = roll_deg
+        img, _meta = render_scene(params)
+        renders.append(np.asarray(img, dtype=np.float64))
+    unrolled, rolled = renders
+    assert np.abs(rolled - np.rot90(unrolled, 1)).max() <= _DN_TOLERANCE
 
 
 _RAMP_SIZE = (96, 160)

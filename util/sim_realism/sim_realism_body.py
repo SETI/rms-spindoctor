@@ -84,22 +84,28 @@ MIN_CLIPPED_FRACTION = 0.01
 """The fraction of a disc's interior pixels at the full scale that makes it clipped."""
 
 
-def saturation_level(instrument: str) -> float:
+def saturation_level(instrument: str, *, bias_subtracted_dn: float = 0.0) -> float:
     """The full-scale level in cohort units, from the instrument entry.
 
     The level feeds the saturation statistics, the FOM 2 saturated-star filter, and,
-    on a raw-DN cohort, the test of a clipped disc.
+    on a raw-DN cohort, the test of a clipped disc.  A product that has had its bias
+    subtracted clips that much lower, so a real product is read at its own level and a
+    simulated one, which carries its bias pedestal, at the entry's.
 
     Parameters:
         instrument: The sim instrument a cohort is matched against.
+        bias_subtracted_dn: The bias, in DN, subtracted from the product: 0 for a
+            product that carries its bias, NaN for a bias-subtracted product whose
+            bias is unrecorded.
 
     Returns:
-        The entry's ``detector.saturation_dn`` for a ``raw_dn`` product; NaN for a
-        calibrated one, whose I/F units define no fixed level.
+        The entry's ``detector.saturation_dn`` less the bias subtracted, for a
+        ``raw_dn`` product; NaN for a calibrated one, whose I/F units define no fixed
+        level, and for a product whose subtracted bias is unknown.
     """
     if resolve_data_units(instrument) != 'raw_dn':
         return math.nan
-    return resolve_detector_defaults_native(instrument).saturation_dn
+    return resolve_detector_defaults_native(instrument).saturation_dn - bias_subtracted_dn
 
 
 @dataclass(frozen=True)
@@ -224,6 +230,7 @@ def real_normal_albedo(
     *,
     phase_angle_deg: float,
     hidden: NDArrayBoolType | None = None,
+    sky_if: float = 0.0,
 ) -> float | None:
     """The normal albedo of one body in a calibrated real frame.
 
@@ -234,6 +241,8 @@ def real_normal_albedo(
         phase_angle_deg: The body's phase angle in degrees.
         hidden: The pixels of the disc that something else hides, which are left out
             (:func:`~util.sim_realism.sim_realism_laws_discs.hidden_pixels`), or None.
+        sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
+            It is taken off the disc's I/F first.  0, the default, takes the I/F as it is.
 
     Returns:
         The median normal albedo of the disc's interior pixels (see
@@ -250,6 +259,7 @@ def real_normal_albedo(
         np.cos(np.asarray(emission, dtype=np.float64)[rows, cols]),
         law=MATCHED_BODY_LAW,
         phase_angle=math.radians(phase_angle_deg),
+        sky_if=sky_if,
     )
 
 
@@ -262,6 +272,7 @@ def real_body(
     calibrated: bool,
     clipped: NDArrayBoolType | None,
     hidden: Callable[[str], NDArrayBoolType | None] | None = None,
+    sky_if: float = 0.0,
 ) -> RealBody | None:
     """The facts a matched scene takes from a real frame's largest body.
 
@@ -275,6 +286,9 @@ def real_body(
             that is not known.
         hidden: Gives the pixels of a body's disc that something else hides, which the
             clipping test and the albedo leave out, or None to leave none out.
+        sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
+            It is taken off the disc's I/F before its albedo is measured.  0, the default,
+            takes the I/F as it is.
 
     Returns:
         The largest body's facts, or None when no body model states both a diameter and
@@ -290,7 +304,7 @@ def real_body(
     albedo = None
     if calibrated and not disc_clipped:
         albedo = real_normal_albedo(
-            obs.data, backplane, name, phase_angle_deg=phase, hidden=hidden_px
+            obs.data, backplane, name, phase_angle_deg=phase, hidden=hidden_px, sky_if=sky_if
         )
     model = f'body:{name}'
     limb_emitted = any(

@@ -13,32 +13,48 @@ A scene's ``detector`` key replaces the instrument entry's value.  The entry's g
 bias, ADC ceiling, full well, signal scale, and missing-data rate apply whatever
 ``instrument_defaults`` says.  Three of the switch's groups act here.  The ``noise``
 group supplies the entry's Poisson shot noise, read noise, dark current, calibration
-residuals, and vidicon read noise; the ``cosmic_rays`` group its cosmic-ray rate,
-readout dwell, deposit, and spread (radiation on the detector is physics of the
-environment, not a transmission defect; every CCD entry records either a
-cohort-measured rate or a retained zero); and the ``detector_artifacts`` group the
-artifact modes the entry lists under ``artifact_modes.instrument_defaults``.  Each term
-resolves in this order, highest first: an explicit scene ``noise`` key, then the
-detector default when the term's group is on, then the disabled floor (physical-chain
-artifacts default to zero so an unconfigured scene renders a clean DN frame, per the
-stage-activation rule).  The missing-data loss modes are transmission artifacts, not
-physical-chain noise, and no group turns them on.
+residuals, vidicon read noise, and a vidicon frame's drawn sky level and sky pattern;
+the ``cosmic_rays`` group its cosmic-ray rate, readout dwell, deposit, and spread
+(radiation on the detector is physics of the environment, not a transmission defect;
+every CCD entry records either a cohort-measured rate or a retained zero); and the
+``detector_artifacts`` group the artifact modes the entry lists under
+``artifact_modes.instrument_defaults``.  Each term resolves in this order, highest first:
+an explicit scene ``noise`` key, then the detector default when the term's group is on,
+then the disabled floor (physical-chain artifacts default to zero so an unconfigured scene
+renders a clean DN frame, per the stage-activation rule).  The missing-data loss modes are
+transmission artifacts, not physical-chain noise, and no group turns them on.
+
+A vidicon frame's bias is its raw dark level.  A scene bias (``detector.bias_dn``) above
+the entry's bias raises the camera's per-pixel read-noise variance by the entry's slope
+(``read_noise_pixel_dn2_per_bias_dn``) for each DN.  A scene bias below the entry's bias
+lowers the variance by the same amount for each DN.  A scene per-pixel noise
+(``noise.vidicon.read_noise_pixel_dn``) sets the frame's per-pixel noise outright.
 
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
 DN-level behavior out of the electron chain.  On the CCD chain a signal of 1.0
 deposits the entry's ``signal_full_scale_e`` over the reference exposure, so the well
 sets only where pixels clip; a scene ``detector.signal_full_scale_frac`` asks instead
-for that fraction of the well.  On the vidicon chain ``signal_full_scale_frac`` is the
-fraction of the DN full scale a signal of 1.0 fills.  A scene
+for that fraction of the well.  On the vidicon chain of a camera whose entry states a DN
+scale, a signal of 1.0 deposits that scale times the exposure times the inverse square of
+the Sun distance over the reference distance, in DN.  On any other vidicon chain,
+``signal_full_scale_frac`` is the fraction of the DN full scale a signal of 1.0 fills,
+whatever the exposure.  A scene
 ``detector.full_well_dn`` sets the well of either chain in DN; the CCD chain converts it
 to electrons through the resolved gain.  A scene
 ``detector.filter`` replaces the reference exposure with the one the filter's
-measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).
+measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).  On a camera
+whose filter table states a reference Sun distance, every scene does so, with the
+camera's clear combination when it sets no filter, and the rate follows the inverse
+square of the scene's Sun distance
+(:mod:`spindoctor.sim.instruments.sun_distance`).  Such a camera's entry leaves out
+``signal_full_scale_e`` and ``exposure_ref_sec``. A signal of 1.0 deposits that rate over a
+reference exposure of one second.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
@@ -48,6 +64,7 @@ import numpy as np
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import PROBABILITY, mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
+    has_surface_scale,
     instrument_default_modes,
     mode_available,
     resolve_calibrated_sky_if,
@@ -59,10 +76,14 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_filter_throughput,
     resolve_mode_with_catalog,
     resolve_native_frame_size_px,
+    resolve_surface_rate,
+    resolve_vidicon_dn_scale,
     shutter_offset_profile,
 )
-from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
+from spindoctor.sim.render.detector.vidicon import frame_sky_dn
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
@@ -94,15 +115,18 @@ class DetectorParams:
         detector_model: 'ccd' (electron chain) or 'vidicon' (DN chain).
         data_units: The frame's units, 'raw_dn' or 'calibrated_if', from the
             instrument entry.
-        signal_full_scale_frac: Well fraction a signal of 1.0 fills at the
-            reference exposure (vidicon path).
+        vidicon_dn_per_if: The DN deposited by a signal of 1.0 on the vidicon path.  For a
+            camera whose entry states a DN scale, the scale times the scene's exposure
+            times ``(reference / Sun distance) ** 2``; else the well fraction filled by a signal
+            of 1.0, times ``full_well_dn``.  Read on the vidicon path only.
         full_well_e: Full well in electrons (CCD path), where a pixel clips.
         signal_full_scale_e: The electrons a native pixel collects over the reference
             exposure from a signal of 1.0 (CCD path): the entry's nominal surface
             scale, or the scene's ``signal_full_scale_frac`` times the full well when
             the scene sets one.
         exposure_ref_sec: Exposure the signal scale references; a scene
-            ``detector.filter`` derives it from the filter's throughput.
+            ``detector.filter`` derives it from the filter's throughput.  One second for
+            a camera whose filter table states a reference Sun distance.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
         gain_state: The selected gain state: the scene's, else the readout mode's
@@ -127,7 +151,7 @@ class DetectorParams:
         vidicon_read_noise_line_dn: Sigma, in DN, of the vidicon's per-line readout
             noise; 0 disables.  Read on the vidicon path only.
         vidicon_read_noise_pixel_dn: Sigma, in DN, of the vidicon's per-pixel readout
-            noise; 0 disables.  Read on the vidicon path only.
+            noise at the frame's bias; 0 disables.  Read on the vidicon path only.
         calibration_scale_dn_per_s_per_if: Derived I/F calibration scale.
         dark_dn: Dark pedestal in DN subtracted before the I/F divide: the dark current
             over the integration time.
@@ -135,6 +159,13 @@ class DetectorParams:
             I/F divide on a calibrated frame: the instrument's detector default,
             else the generic entry's (see
             :func:`~spindoctor.sim.instruments.resolvers.resolve_calibrated_sky_if`).
+            A camera whose vidicon chain states its level in DN takes the frame's level
+            (:func:`~spindoctor.sim.render.detector.vidicon.frame_sky_dn`) over the
+            frame's DN per unit I/F.
+        vidicon_sky_pattern_dn: The spreads of the five terms of a vidicon frame's sky
+            pattern, in raw DN
+            (:class:`~spindoctor.sim.instruments.schema_detector.SkyPattern`); all 0
+            unless the camera states a vidicon chain and the ``noise`` group is on.
         missing_data_rate: The fraction of the pixels the downlink loses at random.
         random_seed: The scene seed for the detector's fixed-pattern streams and for
             each artifact mode's activation draw.
@@ -171,7 +202,7 @@ class DetectorParams:
             records it.
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
-            and for the vidicon chain, whose signal does not scale with the exposure).
+            and for the vidicon chain, which has none).
         shutter_offset_coefficients: The instrument entry's ``shutter_offset_sec``:
             the time by which the shutter's exposure falls short of the commanded one,
             as polynomial coefficients across the detector.  None for a camera whose
@@ -183,7 +214,7 @@ class DetectorParams:
 
     detector_model: str
     data_units: str
-    signal_full_scale_frac: float
+    vidicon_dn_per_if: float
     full_well_e: float
     signal_full_scale_e: float
     exposure_ref_sec: float
@@ -220,6 +251,7 @@ class DetectorParams:
     extra_integration_sec: float = 0.0
     shutter_offset_coefficients: tuple[float, ...] | None = None
     native_frame_size_px: int | None = None
+    vidicon_sky_pattern_dn: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0)
 
     @property
     def integration_sec(self) -> float:
@@ -442,25 +474,33 @@ def _resolve_detector_modes(
     return modes
 
 
-def _filter_exposure_ref(*, instrument: str | None, filter_name: str, scale_e: float) -> float:
-    """The reference exposure at which a signal of 1.0 deposits ``scale_e`` via a filter.
-
-    The filter's measured throughput is the electrons per second one native
-    pixel collects at I/F 1.0, so the reference exposure is the charge a signal
-    of 1.0 stands for divided by that rate.  The forward chain and the
-    derived calibration scale both read the reference exposure, so the raw DN
-    and the calibrated DN-to-I/F scale follow the filter together.
+def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
+    """The scene's Sun distance, in AU, or None for a frame with no Sun-scaled surface.
 
     Parameters:
-        instrument: The sim instrument name.
-        filter_name: The scene's ``detector.filter``, which the scene validator has
-            checked the camera catalogs.
-        scale_e: The charge a signal of 1.0 deposits over the reference exposure.
+        scene: The typed scene.
+        detector_model: The detector model that the frame renders with.
 
     Returns:
-        The reference exposure in seconds.
+        The distance that :func:`~spindoctor.sim.instruments.sun_distance.resolve_sun_distance_au`
+        resolves from the scene's ``sun`` block and ``time``, for a frame whose surface
+        scale follows the Sun distance (see
+        :func:`~spindoctor.sim.instruments.resolvers.has_surface_scale`).  A scene of a
+        camera that has no default body, and that does not state ``sun.distance_au`` or
+        ``sun.distance_body``, gets the camera's reference Sun distance, as a vidicon's
+        scale states it, so its scale does not need a correction.
     """
-    return scale_e / resolve_filter_throughput(instrument, filter_name)
+    if not has_surface_scale(scene.instrument, detector_model=detector_model):
+        return None
+    sun = scene.sun
+    distance_au = None if sun is None else sun.distance_au
+    distance_body = None if sun is None else sun.distance_body
+    return resolve_sun_distance_au(
+        scene.instrument,
+        distance_au=distance_au,
+        distance_body=distance_body,
+        time_tdb=scene.time_tdb,
+    )
 
 
 def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> DetectorParams:
@@ -495,17 +535,27 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
     )
     exposure_sec = float(value_or(scene.exposure_sec, DEFAULT_EXPOSURE_SEC))
     random_seed = scene.random_seed
+    # A scene's noise_seed redraws the per-frame detector streams of the same scene.
+    noise_seed = int(value_or(scene.noise_seed, scene.random_seed))
+    noise_defaults = 'noise' in default_groups
 
     chain = _resolve_signal_chain(
-        detector_block, detector_defaults, instrument=instrument, binning=binning
+        detector_block,
+        detector_defaults,
+        instrument=instrument,
+        binning=binning,
+        exposure_sec=exposure_sec,
+        sun_distance_au=_scene_sun_distance_au(
+            scene, str(value_or(detector_block.detector_model, detector_defaults.detector_model))
+        ),
     )
     noise = _resolve_noise(
         scene.noise or Noise(),
         detector_defaults,
-        gain_e_per_dn=chain['gain_e_per_dn'],
-        full_well_e=chain['full_well_e'],
+        chain,
+        scene_sets_bias=detector_block.bias_dn is not None,
         binning=binning,
-        noise_defaults='noise' in default_groups,
+        noise_defaults=noise_defaults,
         cosmic_ray_defaults='cosmic_rays' in default_groups,
     )
     calibration = _resolve_calibration(
@@ -516,6 +566,16 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         exposure_sec=exposure_sec,
         dark_current_e_per_sec=noise['dark_current_e_per_sec'],
         binning=binning,
+        sky_dn=(
+            None
+            if detector_defaults.vidicon is None
+            else frame_sky_dn(
+                detector_defaults.vidicon,
+                scene_level_dn=detector_block.calibrated_sky_dn,
+                drawn=noise_defaults,
+                seed=noise_seed,
+            )
+        ),
     )
     detector_modes = _resolve_detector_modes(
         artifacts,
@@ -532,8 +592,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         if scene.artifacts is not None and declared_value(scene.artifacts, 'adversarial')
         else frozenset()
     )
-    # A scene's noise_seed redraws the per-frame detector streams of the same scene.
-    noise_seed = value_or(scene.noise_seed, scene.random_seed)
+    vidicon = detector_defaults.vidicon
     return DetectorParams(
         **chain,
         **noise,
@@ -544,7 +603,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
             value_or(detector_block.missing_data_rate, detector_defaults.missing_data_rate)
         ),
         random_seed=random_seed,
-        noise_seed=int(noise_seed),
+        noise_seed=noise_seed,
         detector_id=resolve_detector_id(instrument),
         binning=binning,
         quantization_contour_step=int(value_or(detector_block.contour_step, DEFAULT_CONTOUR_STEP)),
@@ -554,6 +613,11 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         adversarial_modes=adversarial_modes,
         detector_modes=detector_modes,
         native_frame_size_px=resolve_native_frame_size_px(instrument),
+        vidicon_sky_pattern_dn=(
+            vidicon.sky_pattern.spreads()
+            if vidicon is not None and noise_defaults
+            else (0.0, 0.0, 0.0, 0.0, 0.0)
+        ),
     )
 
 
@@ -563,7 +627,7 @@ class _SignalChain(TypedDict):
     detector_model: str
     exposure_ref_sec: float
     quantization: str
-    signal_full_scale_frac: float
+    vidicon_dn_per_if: float
     bias_dn: float
     saturation_dn: float
     full_well_dn: float
@@ -599,12 +663,72 @@ class _Calibration(TypedDict):
     shutter_offset_coefficients: tuple[float, ...] | None
 
 
+def _signal_fraction(detector_block: DetectorOverride, detector_defaults: Detector) -> float:
+    """The well fraction filled by a signal of 1.0: the scene's, else the entry's, else 0.
+
+    An entry that states the DN scale of its vidicon chain does not state a fraction, and the
+    value is then 0, and no chain reads it.
+
+    Parameters:
+        detector_block: The scene ``detector`` block.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+    """
+    if detector_block.signal_full_scale_frac is not None:
+        return float(detector_block.signal_full_scale_frac)
+    if detector_defaults.signal_full_scale_frac is not None:
+        return float(detector_defaults.signal_full_scale_frac)
+    return 0.0
+
+
+def _vidicon_dn_per_if(
+    detector_block: DetectorOverride,
+    detector_defaults: Detector,
+    *,
+    instrument: str | None,
+    full_well_dn: float,
+    exposure_sec: float,
+    sun_distance_au: float | None,
+) -> float:
+    """The DN deposited by a signal of 1.0 on the vidicon chain.
+
+    A camera whose entry states the DN scale of its vidicon chain deposits the scale of the
+    scene's filter (the clear filter when the scene does not set one) per second of exposure at its
+    reference Sun distance, and the DN follows the inverse square of the scene's distance
+    from there.  Any other camera deposits the fraction of the DN
+    full scale stated by the scene or the entry, whatever the exposure.
+
+    Parameters:
+        detector_block: The scene ``detector`` block.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+        instrument: The sim instrument name, for the filter's DN scale.
+        full_well_dn: The resolved DN full scale.
+        exposure_sec: The scene exposure, as commanded; a non-positive one counts as 1 s,
+            as the calibration counts it.
+        sun_distance_au: The scene's distance from the Sun, in AU, or None to take the
+            reference distance.
+
+    Returns:
+        The DN per unit of signal; 0 for a camera that does not state a vidicon scale or a
+        fraction, which only the CCD chain renders.
+    """
+    chain = detector_defaults.vidicon
+    if chain is not None:
+        distance = chain.reference_sun_distance_au if sun_distance_au is None else sun_distance_au
+        exposure = exposure_sec if exposure_sec > 0.0 else 1.0
+        sun_factor = (chain.reference_sun_distance_au / distance) ** 2
+        scale = resolve_vidicon_dn_scale(instrument, detector_block.filter)
+        return float(scale * exposure * sun_factor)
+    return _signal_fraction(detector_block, detector_defaults) * full_well_dn
+
+
 def _resolve_signal_chain(
     detector_block: DetectorOverride,
     detector_defaults: Detector,
     *,
     instrument: str | None,
     binning: int,
+    exposure_sec: float,
+    sun_distance_au: float | None,
 ) -> _SignalChain:
     """Resolve the chain, its gain, its well, and the charge a signal of 1.0 deposits.
 
@@ -613,20 +737,18 @@ def _resolve_signal_chain(
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the catalog lookups.
         binning: The readout mode's binning factor.
+        exposure_sec: The scene exposure, as commanded; the vidicon's DN scale follows it.
+        sun_distance_au: The scene's distance from the Sun, in AU, for a camera whose
+            surface scale follows it.  None for a camera whose does not, and for a vidicon
+            scene that does not state a distance, which takes the reference distance.
 
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
-        ``quantization``, ``signal_full_scale_frac``, ``bias_dn``, ``saturation_dn``,
+        ``quantization``, ``vidicon_dn_per_if``, ``bias_dn``, ``saturation_dn``,
         ``full_well_dn``, ``gain_state``, ``gain_e_per_dn``, ``full_well_e``, and
         ``signal_full_scale_e``, keyed by name.
     """
     detector_model = str(value_or(detector_block.detector_model, detector_defaults.detector_model))
-    exposure_ref_sec = float(
-        value_or(detector_block.exposure_ref_sec, detector_defaults.exposure_ref_sec)
-    )
-    signal_full_scale_frac = float(
-        value_or(detector_block.signal_full_scale_frac, detector_defaults.signal_full_scale_frac)
-    )
     full_well_dn = float(value_or(detector_block.full_well_dn, detector_defaults.full_well_dn))
     gain_state = _resolve_gain_state(detector_defaults, detector_block)
     gain_e_per_dn = float(detector_defaults.gain_table[gain_state])
@@ -635,23 +757,50 @@ def _resolve_signal_chain(
     full_well_e = detector_defaults.full_well_e
     if full_well_e is None or detector_block.full_well_dn is not None:
         full_well_e = full_well_dn * gain_e_per_dn
-    # The charge a signal of 1.0 deposits over the reference exposure: the entry's
-    # nominal surface scale, so the well moves only where pixels clip, or the
-    # fraction of the well a scene asks for.
-    entry_scale_e = detector_defaults.signal_full_scale_e
-    if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
-        signal_full_scale_e = signal_full_scale_frac * full_well_e
-    else:
-        signal_full_scale_e = entry_scale_e
-    if detector_block.filter is not None:
-        exposure_ref_sec = _filter_exposure_ref(
-            instrument=instrument, filter_name=detector_block.filter, scale_e=signal_full_scale_e
+    if detector_model == 'ccd' and sun_distance_au is not None:
+        # A camera whose filter table states a reference Sun distance leaves out the
+        # reference exposure.  A signal of 1.0 deposits the surface rate over one second.
+        signal_full_scale_e = resolve_surface_rate(
+            instrument,
+            detector_block.filter,
+            sun_distance_au=sun_distance_au,
+            optics_cover=bool(detector_block.optics_cover),
         )
+        exposure_ref_sec = 1.0
+    else:
+        # The charge a signal of 1.0 deposits over the reference exposure: the entry's
+        # nominal surface scale, so the well moves only where pixels clip, or the
+        # fraction of the well a scene asks for.
+        # A vidicon entry with a DN scale does not state a fraction or an electron scale, and
+        # the vidicon chain does not read either key.
+        entry_scale_e = detector_defaults.signal_full_scale_e
+        fraction = _signal_fraction(detector_block, detector_defaults)
+        if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
+            signal_full_scale_e = fraction * full_well_e
+        else:
+            signal_full_scale_e = entry_scale_e
+        # A camera with a Sun-scaled surface leaves out the reference exposure.  Only a
+        # vidicon override of that camera reaches here, and the vidicon chain ignores it.
+        entry_ref_sec = detector_defaults.exposure_ref_sec
+        if entry_ref_sec is None:
+            entry_ref_sec = 1.0
+        exposure_ref_sec = float(value_or(detector_block.exposure_ref_sec, entry_ref_sec))
+        if detector_block.filter is not None and detector_defaults.vidicon is None:
+            exposure_ref_sec = signal_full_scale_e / resolve_filter_throughput(
+                instrument, detector_block.filter
+            )
     return {
         'detector_model': detector_model,
         'exposure_ref_sec': exposure_ref_sec,
         'quantization': str(value_or(detector_block.quantization, detector_defaults.quantization)),
-        'signal_full_scale_frac': signal_full_scale_frac,
+        'vidicon_dn_per_if': _vidicon_dn_per_if(
+            detector_block,
+            detector_defaults,
+            instrument=instrument,
+            full_well_dn=full_well_dn,
+            exposure_sec=exposure_sec,
+            sun_distance_au=sun_distance_au,
+        ),
         'bias_dn': float(
             detector_block.bias_dn
             if detector_block.bias_dn is not None
@@ -673,9 +822,9 @@ def _resolve_signal_chain(
 def _resolve_noise(
     scene_noise: Noise,
     detector_defaults: Detector,
+    chain: _SignalChain,
     *,
-    gain_e_per_dn: float,
-    full_well_e: float,
+    scene_sets_bias: bool,
     binning: int,
     noise_defaults: bool,
     cosmic_ray_defaults: bool,
@@ -685,9 +834,11 @@ def _resolve_noise(
     Parameters:
         scene_noise: The scene ``noise`` block.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
-        gain_e_per_dn: The resolved gain, which converts a DN read noise to electrons.
-        full_well_e: The resolved full well, the smallest cosmic-ray deposit when
-            nothing else sets one.
+        chain: The fields resolved by :func:`_resolve_signal_chain`.  The gain converts a
+            DN read noise to electrons.  The full well is the smallest cosmic-ray deposit
+            unless the scene or the cosmic_rays group sets one.  The bias, gain state, and
+            quantization place a vidicon frame on its camera's noise law.
+        scene_sets_bias: Whether the scene states its own ``detector.bias_dn``.
         binning: The readout mode's binning factor.
         noise_defaults: Whether the scene turns on the camera's ``noise`` group.
         cosmic_ray_defaults: Whether the scene turns on the camera's ``cosmic_rays``
@@ -696,6 +847,7 @@ def _resolve_noise(
     Returns:
         The :class:`DetectorParams` noise fields, keyed by name.
     """
+    gain_e_per_dn = chain['gain_e_per_dn']
     # A binned pixel collects the charge of its binning**2 native pixels.
     pixels_per_frame_pixel = float(binning * binning)
     # The smallest cosmic-ray deposit: a scene value, else the detector default when
@@ -705,7 +857,7 @@ def _resolve_noise(
     elif cosmic_ray_defaults and detector_defaults.cosmic_ray_amplitude_e is not None:
         cosmic_ray_amplitude = detector_defaults.cosmic_ray_amplitude_e
     else:
-        cosmic_ray_amplitude = full_well_e
+        cosmic_ray_amplitude = chain['full_well_e']
     # Read noise: a scene DN override wins (converted to electrons via gain);
     # otherwise the detector default in electrons when the noise group is on;
     # otherwise zero (no read noise).
@@ -745,6 +897,14 @@ def _resolve_noise(
     # the scene sets them explicitly (the stage-activation floor).
     default_vidicon = detector_defaults.vidicon
     scene_vidicon = scene_noise.vidicon or NoiseVidicon()
+    if scene_vidicon.read_noise_pixel_dn is not None:
+        vidicon_pixel_dn = float(scene_vidicon.read_noise_pixel_dn)
+    elif noise_defaults and default_vidicon is not None:
+        vidicon_pixel_dn = _vidicon_pixel_noise_dn(
+            default_vidicon, detector_defaults, chain, scene_sets_bias=scene_sets_bias
+        )
+    else:
+        vidicon_pixel_dn = 0.0
     return {
         'read_noise_e': read_noise_e,
         # An explicit noise key wins (noise: {poisson: false} turns shot noise off even
@@ -768,12 +928,40 @@ def _resolve_noise(
             None if default_vidicon is None else default_vidicon.read_noise_line_dn,
             group_on=noise_defaults,
         ),
-        'vidicon_read_noise_pixel_dn': _default_or_zero(
-            scene_vidicon.read_noise_pixel_dn,
-            None if default_vidicon is None else default_vidicon.read_noise_pixel_dn,
-            group_on=noise_defaults,
-        ),
+        'vidicon_read_noise_pixel_dn': vidicon_pixel_dn,
     }
+
+
+def _vidicon_pixel_noise_dn(
+    vidicon: VidiconChain,
+    detector_defaults: Detector,
+    chain: _SignalChain,
+    *,
+    scene_sets_bias: bool,
+) -> float:
+    """The entry's per-pixel vidicon read noise at the frame's bias, in DN.
+
+    A vidicon frame's bias is its raw dark level.  The noise variance is the square of the
+    entry's ``read_noise_pixel_dn`` plus the entry's slope
+    (``read_noise_pixel_dn2_per_bias_dn``) times the frame's bias less the entry's bias.
+
+    Parameters:
+        vidicon: The entry's vidicon chain.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode,
+            which hold the entry's bias.
+        chain: The resolved signal chain, which holds the frame's bias, gain state, and
+            quantization.
+        scene_sets_bias: Whether the scene states its own bias.
+
+    Returns:
+        The entry's ``read_noise_pixel_dn`` for a scene that takes the entry's bias or a
+        camera whose slope is 0, else the square root of the variance at the frame's bias.
+    """
+    slope = vidicon.read_noise_pixel_dn2_per_bias_dn
+    if not scene_sets_bias or slope == 0.0:
+        return vidicon.read_noise_pixel_dn
+    entry_bias_dn = detector_defaults.bias_for_state(chain['gain_state'], chain['quantization'])
+    return math.sqrt(vidicon.read_noise_pixel_dn**2 + slope * (chain['bias_dn'] - entry_bias_dn))
 
 
 def _resolve_calibration(
@@ -785,6 +973,7 @@ def _resolve_calibration(
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
+    sky_dn: float | None,
 ) -> _Calibration:
     """Resolve the I/F calibration scale, the dark pedestal, and the timing terms.
 
@@ -812,6 +1001,8 @@ def _resolve_calibration(
         exposure_sec: The scene exposure, as commanded.
         dark_current_e_per_sec: The resolved dark current.
         binning: The readout mode's binning factor.
+        sky_dn: The frame's calibrated sky level in raw DN, for a camera whose vidicon
+            chain states one; None for any other camera.
 
     Returns:
         The :class:`DetectorParams` fields ``calibration_scale_dn_per_s_per_if``,
@@ -821,12 +1012,11 @@ def _resolve_calibration(
     exposure_ref_sec = chain['exposure_ref_sec']
     gain_e_per_dn = chain['gain_e_per_dn']
     if chain['detector_model'] == 'vidicon':
-        image_well_dn = chain['signal_full_scale_frac'] * chain['full_well_dn']
+        image_well_dn = chain['vidicon_dn_per_if']
         calibration_scale = image_well_dn / exposure_sec if exposure_sec > 0.0 else image_well_dn
         extra_integration_sec = 0.0
         dark_dn = 0.0
-        # The vidicon chain's signal does not scale with the exposure, so it does not
-        # take a shutter offset.
+        # The vidicon chain's DN scale carries the exposure, so it has no shutter offset.
         shutter_offset = None
     else:
         image_well_dn = chain['signal_full_scale_e'] / gain_e_per_dn
@@ -847,13 +1037,28 @@ def _resolve_calibration(
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,
         'calibrated_sky_if': (
-            resolve_calibrated_sky_if(instrument)
-            if detector_defaults.calibrated_sky_if is None
-            else detector_defaults.calibrated_sky_if
+            _calibrated_sky_if(detector_defaults, instrument=instrument)
+            if sky_dn is None
+            else sky_dn / chain['vidicon_dn_per_if']
         ),
         'extra_integration_sec': extra_integration_sec,
         'shutter_offset_coefficients': None if shutter_offset is None else tuple(shutter_offset),
     }
+
+
+def _calibrated_sky_if(detector_defaults: Detector, *, instrument: str | None) -> float:
+    """The calibrated sky residual, in I/F, of a camera that states it in I/F.
+
+    Parameters:
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+        instrument: The sim instrument name, for the generic sky residual.
+
+    Returns:
+        The entry's ``calibrated_sky_if``, else the generic entry's.
+    """
+    if detector_defaults.calibrated_sky_if is None:
+        return resolve_calibrated_sky_if(instrument)
+    return detector_defaults.calibrated_sky_if
 
 
 def _resolve_companding(

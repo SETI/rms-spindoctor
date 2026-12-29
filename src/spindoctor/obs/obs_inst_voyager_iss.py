@@ -13,7 +13,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayFloatType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
 _READOUT_MODE = 'ALL'
 """The one readout mode of the star photometry's mode tables: a Voyager camera's star
@@ -127,8 +127,6 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
     ISS image data.
     """
 
-    model_source = 'spice'
-
     detector: str
     """The camera, ``'NAC'`` or ``'WAC'``."""
 
@@ -216,6 +214,18 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         new_obs = ObsVoyagerISS(obs, config=config, extfov_margin_vu=extfov_margin_vu)
         new_obs._camera_block = camera
         return new_obs
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The frame's filter, as a simulated twin states it.
+
+        The filter is the label's ``FILTER_NAME``, spelled the same way in the DN-scale tables
+        of the simulated ``vgiss_*`` instruments.  The simulated vidicon has one gain
+        state, so the gain state is left unset.
+
+        Returns:
+            The settings; the filter is None for a label that does not give one.
+        """
+        return TwinFrameSettings(filter_name=self.subfields.get('filter'))
 
     def star_min_usable_vmag(self) -> float:
         """Returns the minimum usable magnitude for stars in this observation.

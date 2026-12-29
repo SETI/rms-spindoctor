@@ -22,8 +22,8 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import (
-    frame_scene,
     render_ring_mapping,
+    ring_frame_scene,
     ring_system_block,
     typed_moonlet,
 )
@@ -64,9 +64,9 @@ _TOLERANCE_PX = 0.005
 _REFERENCE_TOLERANCE = 1e-9
 
 
-def _orbit(a_px: float) -> dict[str, float]:
-    """A circular orbit of radius ``a_px``."""
-    return {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+def _orbit(a_km: float) -> dict[str, float]:
+    """A circular orbit of radius ``a_km``."""
+    return {'a_km': a_km, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
 
 
 def _edge(tau: float, side: str = 'in') -> dict[str, Any]:
@@ -76,13 +76,13 @@ def _edge(tau: float, side: str = 'in') -> dict[str, Any]:
 
 def _band(kind: str, tau: float, which: str) -> dict[str, Any]:
     """A 30 px ringlet or gap with its inner or outer edge at the test radius."""
-    a_px = _RADIUS if which == 'inner' else _RADIUS - 30.0
-    return {'kind': kind, 'tau': tau, 'width_px': 30.0, 'orbit': _orbit(a_px)}
+    a_km = _RADIUS if which == 'inner' else _RADIUS - 30.0
+    return {'kind': kind, 'tau': tau, 'width_km': 30.0, 'orbit': _orbit(a_km)}
 
 
 def _sheet() -> dict[str, Any]:
     """A broad ringlet for a gap to be cut into."""
-    return {'kind': 'ringlet', 'tau': 1.0, 'width_px': 200.0, 'orbit': _orbit(_RADIUS - 100.0)}
+    return {'kind': 'ringlet', 'tau': 1.0, 'width_km': 200.0, 'orbit': _orbit(_RADIUS - 100.0)}
 
 
 class _LitSystem(dict[str, Any]):
@@ -285,9 +285,18 @@ def test_half_covered_pixel_passes_half_the_background() -> None:
 
 
 def test_rendered_scene_edge_lands_on_its_radius_at_oversample_4() -> None:
-    """Through the whole render at oversample 4, a lone edge lands on its radius."""
-    system, authored = _placed_system([_edge(2.0)], phase=0.3)
-    scene = frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, ring_system=system, oversample=4)
+    """Through the whole render at oversample 4, a lone edge lands on its radius.
+
+    The scene's ring system is drawn in perspective, whose scale at the edge differs from
+    the center's by the square of the edge's angle from the ring center.  The edge is at
+    1e4 px, about 0.06 radian from it.  That moves the edge's position along the frame by
+    under 0.003 px and its curve by under 0.001 px.  The exposure is the camera's nominal
+    one, which keeps the lit ring below the clip.
+    """
+    radius = 1.0e4
+    edge = dict(_edge(2.0), orbit=_orbit(radius))
+    system, authored = _placed_system([edge], phase=0.3, radius=radius)
+    scene = ring_frame_scene(size=_SIZE, seed=3, ring_system=system, oversample=4)
     image, _meta = render_scene(scene)
     error = _edge_position(np.asarray(image, dtype=np.float64), 'u', authored) - authored
     assert abs(error) < _TOLERANCE_PX
@@ -295,7 +304,7 @@ def test_rendered_scene_edge_lands_on_its_radius_at_oversample_4() -> None:
 
 def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
     """A render-grid pixel 1.5 grid pixels inside a moonlet's rim is fully covered."""
-    moonlet = typed_moonlet({'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 3.0, 'amplitude': 1.0})
+    moonlet = typed_moonlet({'a_km': 20.0, 'lam_deg': 0.0, 'radius_km': 3.0, 'amplitude': 1.0})
     os = 4
     disc = moonlet_disc_coverage(
         moonlet,
@@ -304,6 +313,7 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
         center_u=32.0 * os,
         projection=RingProjection(90.0, 0.0),
         grid=RenderGrid((64, 64), os),
+        km_per_pixel=1.0,
     )
     assert disc is not None
     (v_slice, u_slice), coverage = disc
@@ -321,7 +331,7 @@ def test_a_moonlet_behind_a_perspective_camera_is_not_drawn() -> None:
     Seen at B = 30 degrees from 100 px, the ring-plane point 200 px out at 270 degrees
     lies behind the camera.
     """
-    moonlet = typed_moonlet({'a_px': 200.0, 'lam_deg': 270.0, 'radius_px': 3.0, 'amplitude': 1.0})
+    moonlet = typed_moonlet({'a_km': 200.0, 'lam_deg': 270.0, 'radius_km': 3.0, 'amplitude': 1.0})
     disc = moonlet_disc_coverage(
         moonlet,
         (64, 64),
@@ -329,6 +339,7 @@ def test_a_moonlet_behind_a_perspective_camera_is_not_drawn() -> None:
         center_u=32.0,
         projection=RingProjection(30.0, 0.0, distance=100.0),
         grid=RenderGrid((64, 64)),
+        km_per_pixel=1.0,
     )
     assert disc is None
 
@@ -343,9 +354,9 @@ def _authored_tau(
 ) -> NDArrayFloatType:
     """An edge, ringlet, gap, or ramp's optical depth at ``(r, lam)``, gaps negative.
 
-    A ramp is linear from its orbit radius to ``width_px`` outward of it; an outward
+    A ramp is linear from its orbit radius to ``width_km`` outward of it; an outward
     ramp is cut at its widened orbit, which on an eccentric orbit is not exactly
-    ``width_px`` out.
+    ``width_km`` out.
     """
     tau = float(feature['tau'])
     orbit = _ring_orbit(feature['orbit'])
@@ -356,7 +367,7 @@ def _authored_tau(
             if feature['side'] == 'in'
             else np.where(r >= inner, tau, 0.0)
         )
-    width = float(feature['width_px'])
+    width = float(feature['width_km'])
     outer = compute_orbit_radii(lam, orbit.widened(width), epoch=0.0, time=0.0)
     if feature['kind'] == 'ramp':
         x = np.clip((r - inner) / width, 0.0, 1.0)
@@ -396,7 +407,12 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
             moonlet = typed_moonlet(moonlet_map)
             assert moonlet.propeller is not None
             tau = tau * propeller_tau_factor(
-                moonlet, moonlet.propeller, r=r, lam=lam, grid=RenderGrid((_SIZE, _SIZE))
+                moonlet,
+                moonlet.propeller,
+                r=r,
+                lam=lam,
+                grid=RenderGrid((_SIZE, _SIZE)),
+                km_per_pixel=1.0,
             )
         lit = (b_obs > 0.0) == (b_sun > 0.0)
         result[index] = float(np.mean(ap * ring_reflection_factor(tau, mu, mu0, lit=lit)))
@@ -422,12 +438,12 @@ def _rendered_maps(system: dict[str, Any], *, os: int = 1) -> tuple[Any, Any]:
 def _ramp(width: float, side: str = 'in', tau: float = 2.0) -> dict[str, Any]:
     """A ramp whose end at the test radius carries its full optical depth."""
     inner = _RADIUS if side == 'in' else _RADIUS - width
-    return {'kind': 'ramp', 'tau': tau, 'width_px': width, 'side': side, 'orbit': _orbit(inner)}
+    return {'kind': 'ramp', 'tau': tau, 'width_km': width, 'side': side, 'orbit': _orbit(inner)}
 
 
 def _ringlet(inner: float, width: float, tau: float) -> dict[str, Any]:
     """A ringlet from ``inner`` outward."""
-    return {'kind': 'ringlet', 'tau': tau, 'width_px': width, 'orbit': _orbit(inner)}
+    return {'kind': 'ringlet', 'tau': tau, 'width_km': width, 'orbit': _orbit(inner)}
 
 
 def _matches_reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> float:
@@ -484,7 +500,7 @@ def test_gap_clipping_a_ramp_inside_a_pixel_matches_the_reference() -> None:
     The tau 1 gap covers a tau 2 ramp 1 px wide, so the summed optical depth reaches
     zero halfway across the ramp, inside a pixel, where no feature has a boundary.
     """
-    gap = {'kind': 'gap', 'tau': 1.0, 'width_px': 5.0, 'orbit': _orbit(_RADIUS - 2.0)}
+    gap = {'kind': 'gap', 'tau': 1.0, 'width_km': 5.0, 'orbit': _orbit(_RADIUS - 2.0)}
     system, _authored = _placed_system([_ramp(1.0), gap], phase=0.3)
     assert _matches_reference(system, [16, 17]) < _REFERENCE_TOLERANCE
 
@@ -498,7 +514,7 @@ def test_gap_reaching_zero_at_a_pixel_center_matches_the_reference() -> None:
     is the only kink.
     """
     ramp = {**_ramp(4.0, side='out'), 'orbit': _orbit(_RADIUS - 2.5)}
-    gap = {'kind': 'gap', 'tau': 1.25, 'width_px': 4.0, 'orbit': _orbit(_RADIUS - 2.5)}
+    gap = {'kind': 'gap', 'tau': 1.25, 'width_km': 4.0, 'orbit': _orbit(_RADIUS - 2.5)}
     system, _authored = _placed_system([ramp, gap], phase=0.5)
     assert _matches_reference(system, [14, 15, 16, 17]) < _REFERENCE_TOLERANCE
 
@@ -513,12 +529,12 @@ def test_eccentric_ramp_levelling_off_before_its_edge_matches_the_reference() ->
     the reference to about 2e-9 of the peak here.
     """
     orbit = {
-        'a_px': _RADIUS,
-        'ae_px': 0.5 * _RADIUS,
+        'a_km': _RADIUS,
+        'ae_km': 0.5 * _RADIUS,
         'long_peri_deg': 0.0,
         'rate_peri_deg_per_day': 0.0,
     }
-    ramp = {'kind': 'ramp', 'tau': 2.0, 'width_px': 4.0, 'side': 'out', 'orbit': orbit}
+    ramp = {'kind': 'ramp', 'tau': 2.0, 'width_km': 4.0, 'side': 'out', 'orbit': orbit}
     system, _authored = _placed_system(
         [ramp], phase=0.3, lam_deg=90.0, axis='v', radius=0.75 * _RADIUS
     )
@@ -533,11 +549,11 @@ def test_propeller_over_a_ramp_matches_the_reference() -> None:
     """
     length_deg = 0.004
     moonlet = {
-        'a_px': _RADIUS + 1.5,
+        'a_km': _RADIUS + 1.5,
         'lam_deg': length_deg / 2.0,
-        'radius_px': 0.5,
+        'radius_km': 0.5,
         'amplitude': 0.0,
-        'propeller': {'length_deg': length_deg, 'width_px': 1.0, 'contrast': 2.0},
+        'propeller': {'length_deg': length_deg, 'width_km': 1.0, 'contrast': 2.0},
     }
     system, _authored = _placed_system([_ramp(3.0)], phase=0.3)
     system['moonlets'] = [moonlet]
@@ -584,7 +600,7 @@ def test_wide_ramp_pixel_beside_the_major_axis_is_integrated_over_its_square() -
     pixel's center is 2.6 times too dark).
     """
     size, tau0, b_obs, center_v, center_u = 64, 0.01, 0.1, 32.5, 2.0
-    feature = {'kind': 'ramp', 'tau': tau0, 'width_px': 999.0, 'side': 'out', 'orbit': _orbit(1.0)}
+    feature = {'kind': 'ramp', 'tau': tau0, 'width_km': 999.0, 'side': 'out', 'orbit': _orbit(1.0)}
     system = ring_system_block(center_v, center_u, [feature], opening_deg_obs=b_obs, node_deg=0.0)
     maps = render_ring_mapping(
         (size, size),
@@ -642,11 +658,11 @@ def test_propeller_shapes_the_pixels_an_edge_cuts() -> None:
     """
     length_deg = 0.004
     moonlet = {
-        'a_px': _RADIUS + 2.0,
+        'a_km': _RADIUS + 2.0,
         'lam_deg': length_deg / 2.0,
-        'radius_px': 0.5,
+        'radius_km': 0.5,
         'amplitude': 0.0,
-        'propeller': {'length_deg': length_deg, 'width_px': 2.0, 'contrast': -0.7},
+        'propeller': {'length_deg': length_deg, 'width_km': 2.0, 'contrast': -0.7},
     }
     system, authored = _placed_system([_edge(1.5)], phase=0.3)
     system['moonlets'] = [moonlet]

@@ -6,12 +6,14 @@ committed record, and CI runs the file.
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 from scipy.special import erfc
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism import sim_realism_limb_peak
 from util.sim_realism.sim_realism_limb_peak import (
     LimbPeak,
@@ -24,8 +26,10 @@ from util.sim_realism.sim_realism_limb_peak import (
     real_silhouette_offsets,
     tracks_touching,
 )
+from util.sim_realism.sim_realism_scenes import limb_scene
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
 _MARGIN_VU = (5, 7)
 _OBS = SimpleNamespace(extfov_margin_vu=_MARGIN_VU)
@@ -34,18 +38,22 @@ _CENTER_EXTFOV = (60.0 + _MARGIN_VU[0], 60.0 + _MARGIN_VU[1])
 
 
 def _sphere_scene(center_vu: tuple[float, float], radius: float) -> dict[str, Any]:
-    """A matched-style scene holding one sphere at a pixel-corner center, lit from +u."""
+    """One sphere at a pixel-corner center on a 121 px frame, lit from +u."""
     return {
         'bodies': [
             {
                 'name': 'REALISM_BODY',
                 'center_v': center_vu[0],
                 'center_u': center_vu[1],
-                'semi_a_px': radius,
-                'semi_b_px': radius,
-                'semi_c_px': radius,
+                'semi_a_km': radius,
+                'semi_b_km': radius,
+                'semi_c_km': radius,
+                'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
+        'instrument': 'coiss_nac',
+        'size_v': 121,
+        'size_u': 121,
         'sun': {'illumination_angle': 90.0, 'phase_angle': 30.0},
     }
 
@@ -96,8 +104,64 @@ def test_the_matched_silhouette_is_the_scenes_circle() -> None:
     """A vertex 0.4 px inside the scene's circle lies 0.4 px from its silhouette."""
     offsets = matched_silhouette_offsets(_sphere_scene((60.5, 60.5), 30.0), _OBS)
     limb = _limb(_CENTER_EXTFOV, 30.0)
-    distances = offsets('body_sim:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
+    distances = offsets('body:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
     assert np.max(np.abs(distances - 0.4)) < 1e-9
+
+
+def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
+    """An off-axis sphere's right limb lies where the lines of sight touch it.
+
+    The sphere's radius is 200 px, and its center lies 300 px right of a wide-angle
+    frame's center.  Its center and the optical axis lie on one image row, so the line of
+    sight that touches the sphere's right side lies in the plane of that row.  It lies
+    ``atan(300 / f) + asin(200 / f)`` off the axis, for a focal length ``f`` in pixels.
+    """
+    scene = limb_scene(
+        'W1',
+        'coiss_calib_wac',
+        0.5,
+        (1024, 1024),
+        diameter_px=400.0,
+        phase_angle_deg=59.5,
+        illumination_deg=90.0,
+        center_vu=(512.0, 812.0),
+    )
+    focal = 1.0 / frame_rad_per_px(scene)
+    right_limb = focal * math.tan(math.atan(300.0 / focal) + math.asin(200.0 / focal)) - 300.0
+    vertex = np.array([[511.5 + _MARGIN_VU[0], 811.5 + _MARGIN_VU[1] + 199.6]])
+    distance = matched_silhouette_offsets(scene, _OBS)(
+        'body:REALISM_BODY', vertex, np.array([[0.0, 1.0]])
+    )
+    assert distance[0] == pytest.approx(right_limb - 199.6, abs=1e-9)
+
+
+def test_a_perspective_limb_is_lit_past_the_half_facing_the_light() -> None:
+    """At 0.5 degrees phase the left limb, on the side away from the light, is lit.
+
+    The sphere is the one of the off-axis test, drawn in perspective and lit from +u.
+    Where the lines of sight touch its left side, the surface normal leans about 0.7
+    degrees toward the camera, out of the plane perpendicular to the line of sight to the
+    sphere's center.  That is more than the 0.5 degree phase angle.  The renderer lights
+    the surface there, so the left limb keeps its silhouette,
+    ``300 - f tan(atan(300 / f) - asin(200 / f))`` from the center along -u.
+    """
+    scene = limb_scene(
+        'W1',
+        'coiss_calib_wac',
+        0.5,
+        (1024, 1024),
+        diameter_px=400.0,
+        phase_angle_deg=0.5,
+        illumination_deg=90.0,
+        center_vu=(512.0, 812.0),
+    )
+    focal = 1.0 / frame_rad_per_px(scene)
+    left_limb = 300.0 - focal * math.tan(math.atan(300.0 / focal) - math.asin(200.0 / focal))
+    vertex = np.array([[511.5 + _MARGIN_VU[0], 811.5 + _MARGIN_VU[1] - 199.6]])
+    distance = matched_silhouette_offsets(scene, _OBS)(
+        'body:REALISM_BODY', vertex, np.array([[0.0, -1.0]])
+    )
+    assert distance[0] == pytest.approx(left_limb - 199.6, abs=1e-9)
 
 
 def _measure(
@@ -117,7 +181,7 @@ def _measure(
     return limb_peak_offset(
         image,
         limb,
-        'body_sim:REALISM_BODY',
+        'body:REALISM_BODY',
         shift_vu=-np.asarray(_MARGIN_VU, dtype=np.float64),
         silhouette_offsets=matched_silhouette_offsets(scene, _OBS),
         selection=LimbSelection(

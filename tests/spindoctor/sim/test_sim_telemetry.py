@@ -280,11 +280,11 @@ def test_edited_frame_keeps_only_a_centered_band() -> None:
 
 
 def test_edited_frame_bare_probability_keeps_the_default_band() -> None:
-    """A bare probability renders the vgiss default band, 550 GEOMED pixels wide."""
+    """A bare probability renders the vgiss default band, 515 GEOMED pixels wide."""
     frame = _frame(size=1000)
     record = _render(frame, {'edited_frame': {'probability': 1.0}}, instrument='vgiss_1_nac')
     u0, u1 = record['edited_frame']['kept_band']
-    assert u1 - u0 == 550
+    assert u1 - u0 == 515
     assert np.all(frame.signal[:, :u0] == 0.0)
     assert np.all(frame.signal[:, u1:] == 0.0)
     assert np.all(frame.signal[:, u0:u1] == 1.0)
@@ -418,12 +418,19 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
         assert frame.signal[v, u] != 100.0
 
 
-def _vgiss_calibration() -> CalibrationMap:
-    """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
-    calibration = calibration_map(
-        settings_for({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
-        size_u=_SIZE,
-    )
+def _vgiss_calibration(*, exposure_sec: float | None = None, size_u: int = _SIZE) -> CalibrationMap:
+    """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F.
+
+    The DN scale follows the exposure, so a render's map takes the render's exposure.
+
+    Parameters:
+        exposure_sec: The frame's exposure, or None for a scene that does not state one.
+        size_u: The frame's width in pixels.
+    """
+    params: dict[str, Any] = {'instrument': 'vgiss_1_nac', 'random_seed': 42}
+    if exposure_sec is not None:
+        params['exposure_sec'] = exposure_sec
+    calibration = calibration_map(settings_for(params).detector, size_u=size_u)
     assert calibration is not None
     return calibration
 
@@ -507,7 +514,9 @@ def test_a_vgiss_render_keeps_garble_and_spikes_on_the_calibrated_scale() -> Non
         for value in img[line['row'], line['garble_from'] :]
     ]
     spiked = [float(img[v, u]) for v, u in meta['artifacts']['pixel_spikes']['pixels']]
-    ceiling = float(_vgiss_calibration().to_if(np.array([255.0]))[0])
+    exposure_sec = frame_scene(instrument='vgiss_1_nac', size=128, seed=3)['exposure_sec']
+    calibration = _vgiss_calibration(exposure_sec=exposure_sec, size_u=128)
+    ceiling = float(calibration.to_if(np.array([255.0]))[0])
     assert garbled
     assert spiked
     assert max(garbled + spiked) <= ceiling + 1e-9
@@ -878,42 +887,222 @@ def test_compression_dct_disabled_at_zero_probability() -> None:
     assert np.array_equal(signal, before)
 
 
-def test_resample_texture_blank_border_zeroes_the_edge() -> None:
-    """The resample blank border zeroes a frame of the requested width."""
-    from spindoctor.sim.render.telemetry.artifacts import apply_resample_texture
+_DESPIKE = {
+    'probability': 1.0,
+    'p_max': 1.0,
+    'm50_dn': 5.0,
+    'width_dn': 0.5,
+    'min_margin_dn': 3.0,
+    'max_margin_dn': 40.0,
+}
 
-    signal = np.full((_SIZE, _SIZE), 50.0, dtype=np.float64)
-    record = apply_resample_texture(
-        signal,
-        {
-            'probability': 1.0,
-            'warp_amp_px': 0.0,
-            'blank_border_px': 3,
-            'missing_line_interp': False,
-        },
-        np.random.default_rng(1),
-        telemetry_context(),
+
+def _despike(signal: np.ndarray, **overrides: float) -> dict[str, Any]:
+    """Despike a frame in place with the test rule, whose plateau is 1."""
+    from spindoctor.sim.render.telemetry.artifacts import apply_despike
+
+    return apply_despike(
+        signal, {**_DESPIKE, **overrides}, np.random.default_rng(1), telemetry_context()
     )
-    assert record['active'] is True
-    assert np.all(signal[:3, :] == 0.0)
-    assert np.all(signal[-3:, :] == 0.0)
-    assert float(signal[_SIZE // 2, _SIZE // 2]) == 50.0
 
 
-def test_resample_texture_disabled_at_zero_probability() -> None:
+def test_despike_replaces_a_spike_by_its_line_neighbors_mean() -> None:
+    """A pixel far above both line neighbors takes their mean."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 9] = 18.0
+    signal[10, 11] = 22.0
+    record = _despike(signal)
+    assert record['replaced'] == 1
+    assert signal[10, 10] == 20.0
+
+
+def test_despike_leaves_a_pixel_below_a_neighbor_alone() -> None:
+    """A pixel that does not exceed both line neighbors is not a spike."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 11] = 60.0
+    _despike(signal)
+    assert signal[10, 10] == 50.0
+
+
+def test_despike_leaves_a_margin_below_the_measured_bound_alone() -> None:
+    """A pixel whose margin is under ``min_margin_dn`` stays, whatever the rule's midpoint."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 22.0
+    _despike(signal, m50_dn=0.5)
+    assert signal[10, 10] == 22.0
+
+
+def test_despike_leaves_a_pixel_beside_a_lost_neighbor_alone() -> None:
+    """A neighbor at the missing-data marker is not light, so the pixel is not picked."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 60.0
+    signal[10, 9] = 0.0
+    _despike(signal, max_margin_dn=100.0)
+    assert signal[10, 10] == 60.0
+
+
+def test_despike_leaves_a_small_margin_alone() -> None:
+    """A pixel whose margin over the brighter neighbor is far below the midpoint stays."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 22.0
+    _despike(signal)
+    assert signal[10, 10] == 22.0
+
+
+def test_despike_leaves_a_margin_at_the_cap_alone() -> None:
+    """A pixel whose margin reaches the cap is not touched."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 60.0
+    _despike(signal)
+    assert signal[10, 10] == 60.0
+
+
+def test_despike_ignores_the_column_neighbors() -> None:
+    """The rule reads the line neighbors only, so a pixel on a bright line stays."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 3:-3] = 50.0
+    _despike(signal)
+    assert np.all(signal[10, 4:-4] == 50.0)
+
+
+def test_despike_replaces_nothing_level_with_a_neighbor_at_a_zero_margin() -> None:
+    """A pixel level with a neighbor, or at a line's end, stays even at a zero lower bound."""
+    signal = np.array([[10.0, 20.0, 20.0]])
+    record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
+    assert record['replaced'] == 0
+    assert signal.tolist() == [[10.0, 20.0, 20.0]]
+
+
+def test_despike_replaces_nothing_in_a_rising_run() -> None:
+    """A rising line has no pixel above both neighbors, and its end pixel is not a spike."""
+    signal = np.array([[10.0, 20.0, 50.0]])
+    record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
+    assert record['replaced'] == 0
+    assert signal.tolist() == [[10.0, 20.0, 50.0]]
+
+
+def test_despike_replaces_nothing_in_a_falling_run() -> None:
+    """A falling line has no pixel above both neighbors, and its end pixel is not a spike."""
+    signal = np.array([[50.0, 20.0, 10.0]])
+    record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
+    assert record['replaced'] == 0
+    assert signal.tolist() == [[50.0, 20.0, 10.0]]
+
+
+def test_despike_rounds_the_replacement_to_a_whole_dn() -> None:
+    """The replacement is the neighbors' mean rounded to an integer DN, as the archive's is."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 9] = 18.2
+    signal[10, 11] = 22.4
+    _despike(signal)
+    assert signal[10, 10] == 20.0
+
+
+def test_despike_rounds_a_tie_to_a_whole_dn() -> None:
+    """Neighbors of 18 and 23 DN give a replacement of a whole DN within half a DN of 20.5."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 9] = 18.0
+    signal[10, 11] = 23.0
+    _despike(signal)
+    assert float(signal[10, 10]).is_integer()
+    assert abs(float(signal[10, 10]) - 20.5) <= 0.5
+
+
+def test_despike_disabled_at_zero_probability() -> None:
     """A zero probability leaves the frame untouched."""
-    from spindoctor.sim.render.telemetry.artifacts import apply_resample_texture
-
-    signal = np.full((_SIZE, _SIZE), 50.0, dtype=np.float64)
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
     before = signal.copy()
-    record = apply_resample_texture(
-        signal,
-        {'probability': 0.0, 'warp_amp_px': 0.3, 'blank_border_px': 3, 'missing_line_interp': True},
-        np.random.default_rng(1),
-        telemetry_context(),
-    )
+    record = _despike(signal, probability=0.0)
     assert record['active'] is False
     assert np.array_equal(signal, before)
+
+
+def test_despike_replaces_at_the_plateau_rate() -> None:
+    """Across many isolated spikes the replaced fraction matches the plateau."""
+    signal = np.full((200, 200), 20.0)
+    signal[::2, 1::4] = 50.0
+    spikes = int((signal == 50.0).sum())
+    record = _despike(signal, p_max=0.5)
+    assert abs(record['replaced'] / spikes - 0.5) < 0.05
+
+
+def _despike_calibrated(signal: np.ndarray, calibration: Any) -> dict[str, Any]:
+    """Despike a calibrated frame in place with the test rule."""
+    from spindoctor.sim.render.telemetry.artifacts import apply_despike
+
+    context = telemetry_context(calibration=calibration, marker_dn=0.0)
+    return apply_despike(signal, dict(_DESPIKE), np.random.default_rng(1), context)
+
+
+def test_despike_reads_dn_on_a_calibrated_frame() -> None:
+    """On a calibrated frame the rule reads DN, so a spike of 30 DN is replaced."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+    from spindoctor.sim.render.telemetry.artifacts import apply_despike
+
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=0.0, dark_dn=0.0, sky_if=0.0)
+    signal = np.full((_SIZE, _SIZE), 2.0)
+    signal[10, 10] = 5.0
+    context = telemetry_context(calibration=calibration)
+    apply_despike(signal, dict(_DESPIKE), np.random.default_rng(1), context)
+    assert abs(float(signal[10, 10]) - 2.0) < 1e-9
+
+
+def test_despike_rounds_a_calibrated_replacement_to_a_whole_dn() -> None:
+    """A calibrated frame's replacement is a whole DN once read back through the calibration."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=659.0, bias_dn=20.0, dark_dn=0.0, sky_if=1.5 / 659.0)
+    signal = _calibrated_frame(calibration, 69.0, {(10, 10): 99.0, (10, 9): 68.2, (10, 11): 72.4})
+    _despike_calibrated(signal, calibration)
+    replaced = float(calibration.to_dn(signal)[10, 10])
+    assert abs(replaced - 70.0) < 1e-6
+
+
+def _calibrated_frame(
+    calibration: Any, base_dn: float, spikes: dict[tuple[int, int], float]
+) -> np.ndarray:
+    """A calibrated frame whose pixels are the I/F of ``base_dn``, with DN set at ``spikes``."""
+    dn = np.full((_SIZE, _SIZE), base_dn)
+    for (row, col), value in spikes.items():
+        dn[row, col] = value
+    return np.asarray(calibration.to_if(dn))
+
+
+def test_despike_keeps_a_calibrated_replacement_off_the_marker() -> None:
+    """A replacement that calibrates to exactly the marker moves to the next float above."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=20.0, dark_dn=0.0, sky_if=0.0)
+    signal = _calibrated_frame(calibration, 20.0, {(10, 9): 18.0, (10, 10): 50.0, (10, 11): 22.0})
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == float(np.nextafter(0.0, np.inf))
+
+
+def test_despike_leaves_a_calibrated_loss_marker_alone() -> None:
+    """A pixel lost to the marker is not a spike, whatever DN the marker maps to."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=20.0, dark_dn=0.0, sky_if=0.0)
+    signal = _calibrated_frame(calibration, 5.0, {})
+    signal[10, 10] = 0.0
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == 0.0
+
+
+def test_despike_cuts_a_calibrated_margin_at_the_cap_like_a_raw_one() -> None:
+    """A margin of exactly the cap stays on a calibrated frame despite float round-off."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=659.0, bias_dn=20.0, dark_dn=0.0, sky_if=1.5 / 659.0)
+    signal = _calibrated_frame(calibration, 69.0, {(10, 10): 109.0})
+    before = float(signal[10, 10])
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == before
 
 
 def test_telemetry_artifact_modes_record_truth_end_to_end() -> None:

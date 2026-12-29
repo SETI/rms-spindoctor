@@ -14,7 +14,9 @@ from tests.spindoctor.sim.scenes import disc_scene, frame_scene, settings_for
 
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
+from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.detector.pixel_defects import HotPixelPopulation
 from spindoctor.sim.render.driver import render_scene
@@ -76,22 +78,28 @@ def test_a_scene_full_well_replaces_the_ccd_well_through_the_gain() -> None:
 
 def test_a_ccd_frame_takes_the_nominal_surface_scale_of_its_entry() -> None:
     """Without a scene override, a signal of 1.0 deposits the entry's declared charge."""
-    dp = settings_for(disc_scene('coiss_nac')).detector
-    assert dp.signal_full_scale_e == 55.0e3
+    dp = settings_for(disc_scene('nhlorri')).detector
+    assert dp.signal_full_scale_e == 43.0e3
 
 
 def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
     """The well sets only where pixels clip: a deeper well renders a dim disc alike."""
-    plain, _ = render_scene(disc_scene('coiss_nac'))
-    deep, _ = render_scene(disc_scene('coiss_nac', detector={'full_well_dn': 4000.0}))
+    plain, _ = render_scene(disc_scene('gossi'))
+    deep, _ = render_scene(disc_scene('gossi', detector={'full_well_dn': 4000.0}))
     np.testing.assert_array_equal(deep, plain)
 
 
 def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
     """A scene's signal_full_scale_frac takes its fraction of the well on a CCD camera."""
-    scene = disc_scene('coiss_nac', detector={'signal_full_scale_frac': 0.4})
+    scene = disc_scene('nhlorri', detector={'signal_full_scale_frac': 0.4})
     dp = settings_for(scene).detector
     assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
+
+
+def test_a_vidicon_override_of_a_sun_scaled_camera_resolves_a_detector_view() -> None:
+    """A Cassini scene on the vidicon chain resolves without a reference exposure."""
+    scene = disc_scene('coiss_nac', detector={'detector_model': 'vidicon'})
+    assert settings_for(scene).detector.detector_model == 'vidicon'
 
 
 def test_a_scene_full_well_replaces_the_vidicon_full_scale() -> None:
@@ -239,6 +247,40 @@ def test_a_scene_noise_key_wins_over_the_noise_group() -> None:
     assert detector.read_noise_e == 4.0 * detector.gain_e_per_dn
 
 
+def _wac_pixel_noise_dn(**extra: Any) -> float:
+    """The resolved pixel noise of a vgiss_1_wac disc under the noise group."""
+    scene = disc_scene('vgiss_1_wac', artifacts={'instrument_defaults': ['noise']}, **extra)
+    return float(settings_for(scene).detector.vidicon_read_noise_pixel_dn)
+
+
+def test_a_vidicon_frames_pixel_noise_variance_rises_with_its_bias() -> None:
+    """Each DN of bias above the entry's adds the camera's slope to the pixel variance."""
+    detector = instrument_entry('vgiss_1_wac').detector
+    vidicon = detector.vidicon
+    assert vidicon is not None
+    sigma = _wac_pixel_noise_dn(detector={'bias_dn': detector.bias_for_state(0) + 10.0})
+    expected = vidicon.read_noise_pixel_dn**2 + 10.0 * vidicon.read_noise_pixel_dn2_per_bias_dn
+    assert sigma**2 == pytest.approx(expected)
+
+
+def test_a_scene_pixel_noise_is_the_frames_at_any_bias(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pixel noise set by the scene is drawn as stated, without the camera's noise law.
+
+    The law's lookup of the entry's bias is replaced by one that raises, so the test
+    fails if the law is evaluated.
+    """
+
+    def _refuse(*_args: Any, **_kwargs: Any) -> float:
+        """Raise: the noise law looked up the entry's bias."""
+        raise AssertionError('the noise law was evaluated')
+
+    monkeypatch.setattr(Detector, 'bias_for_state', _refuse)
+    sigma = _wac_pixel_noise_dn(
+        detector={'bias_dn': 50.0}, noise={'vidicon': {'read_noise_pixel_dn': 0.3}}
+    )
+    assert sigma == 0.3
+
+
 def test_the_cosmic_rays_group_gives_the_cameras_rate() -> None:
     """The cosmic_rays group alone gives the camera's cosmic-ray rate."""
     assert _nac_detector(['cosmic_rays']).cosmic_ray_events_per_pixel_per_sec == 2.0e-5
@@ -320,18 +362,10 @@ _DEFAULT_MODES: dict[str, dict[str, dict[str, Any]]] = {
         },
         'bias_structure': {'pedestal_sigma_dn': 1.0, 'row_gradient_dn': 0.5},
     },
-    'vgiss_1_nac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_1_wac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_2_nac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_2_wac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
+    'vgiss_1_nac': {},
+    'vgiss_1_wac': {},
+    'vgiss_2_nac': {},
+    'vgiss_2_wac': {},
 }
 
 

@@ -9,6 +9,9 @@ with the unit suite; the sweeps' navigation invariants live in
 ``tests/integration/test_sim_sweeps.py``.
 """
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -75,12 +78,12 @@ def test_sweep_on_an_unknown_noise_key_is_refused(tmp_path: Path) -> None:
 
 def test_sweep_stepping_a_body_value_out_of_range_is_refused(tmp_path: Path) -> None:
     """A step outside a body key's range fails at build, not only artifact and noise keys."""
-    text = (_SWEEPS_ROOT / 'atmosphere_haze.yaml').read_text()
-    path = tmp_path / 'atmosphere_haze.yaml'
-    path.write_text(text.replace('values: [0.0,', 'values: [-1.0,'))
+    text = (_SWEEPS_ROOT / 'photometric_minnaert_mismatch.yaml').read_text()
+    path = tmp_path / 'photometric_minnaert_mismatch.yaml'
+    path.write_text(text.replace('values: [1.0,', 'values: [-1.0,'))
     with pytest.raises(
         SimSceneValidationError,
-        match=r'\(value -1\.0\).*atmosphere\.tau_ref: expected a non-negative number',
+        match=r'\(value -1\.0\).*minnaert_k: expected a number in \(0, 2\]',
     ):
         build_sweep_params(load_sweep(path))
 
@@ -227,3 +230,20 @@ def test_bound_with_a_negative_number_is_refused(tmp_path: Path) -> None:
     block = f'expected:\n median:\n{negative}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
     with pytest.raises(SimSweepValidationError, match=r'median\.margin must be finite'):
         load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_the_sweep_module_loads_without_the_truth_catalog() -> None:
+    """Importing the sweep harness leaves the validation catalog unread."""
+    code = (
+        'import sys, tests.integration.sim_sweep; '
+        'print("tests.integration.sim_truth" in sys.modules)'
+    )
+    # The autouse fixtures move the working directory to a temporary one. The subprocess
+    # does not inherit pytest's sys.path: put this checkout's src and root first on its path.
+    repo_root = Path(__file__).parents[3]
+    path = os.pathsep.join([str(repo_root / 'src'), str(repo_root)])
+    env = {**os.environ, 'PYTHONPATH': path}
+    done = subprocess.run(
+        [sys.executable, '-c', code], capture_output=True, text=True, check=True, env=env
+    )
+    assert done.stdout.strip() == 'False'

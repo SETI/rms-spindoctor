@@ -20,12 +20,15 @@ import numpy as np
 import pytest
 from scipy import ndimage
 from tests.spindoctor.sim.scenes import (
+    apparent_body,
     disc_body,
     frame_scene,
     quiet_noise,
+    ring_frame_scene,
     ring_system_block,
     ring_view_mu,
     stage_frame,
+    with_ring_planet,
     zero_bias,
 )
 
@@ -37,24 +40,30 @@ from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
 
-def _scene(ring_range_km: float | None) -> dict[str, Any]:
+def _scene(ring_range_km: float) -> dict[str, Any]:
     """A body at 1e6 km overlapped by a face-on ring band at the given range.
 
     Face-on (B = 90) the line-of-sight depth is uniform across the ring
     plane, so the whole band sits exactly at ``ring_range_km`` and the
     depth ordering against the body is unambiguous everywhere.
     """
+    # The band is 8 pixels wide and starts 8 pixels from the ring center at any range.
+    pixel = ring_range_km * resolve_frame_rad_per_px('coiss_nac', 1)
     feature = {
         'name': 'R',
         'kind': 'ringlet',
         'tau': 1.5,
-        'width_px': 8.0,
-        'orbit': {'a_px': 8.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 8.0 * pixel,
+        'orbit': {
+            'a_km': 8.0 * pixel,
+            'ae_km': 0.0,
+            'long_peri_deg': 0.0,
+            'rate_peri_deg_per_day': 0.0,
+        },
     }
     ring_system = ring_system_block(30.0, 30.0, [feature])
-    if ring_range_km is not None:
-        ring_system['range_km'] = ring_range_km
-    return frame_scene(
+    ring_system['range_km'] = ring_range_km
+    return ring_frame_scene(
         size=60,
         seed=5,
         noise=quiet_noise(),
@@ -88,35 +97,41 @@ def test_ring_with_smaller_range_km_renders_in_front_of_the_body() -> None:
     assert not np.array_equal(front_img[mask], body_img[mask])
 
 
-def test_overlapping_ring_without_range_km_is_an_error() -> None:
-    """A ring system with no range_km overlapping a body has no defined stacking."""
-    scene = _scene(None)
-    with pytest.raises(SimSceneValidationError, match=r'overlap.*range_km'):
+def test_bodies_composite_by_their_range_whatever_their_list_order() -> None:
+    """Two overlapping bodies of equal size on the frame stack by range, not list position.
+
+    Both span 12 px across, so their sizes on the frame do not show which is nearer.  The
+    farther body is listed first in one scene and last in the other.  The two renders agree,
+    and the pixels wholly inside the nearer body are the nearer body's alone.
+    """
+    near = {
+        'name': 'NEAR',
+        'center_v': 30.0,
+        'center_u': 30.0,
+        **apparent_body(12.0, range_km=1.0e6),
+    }
+    far = {'name': 'FAR', 'center_v': 30.0, 'center_u': 36.0, **apparent_body(12.0, range_km=3.0e6)}
+
+    def render(bodies: list[dict[str, Any]]) -> tuple[Any, Any]:
+        return render_scene(
+            frame_scene(size=60, seed=5, noise=quiet_noise(), detector=zero_bias(), bodies=bodies)
+        )
+
+    forward, meta = render([near, far])
+    reverse, _ = render([far, near])
+    near_only, _ = render([near])
+    covered = ndimage.binary_erosion(meta['body_masks'][0], np.ones((3, 3), dtype=bool))
+    assert bool(covered.any())
+    assert np.array_equal(forward, reverse)
+    assert np.array_equal(forward[covered], near_only[covered])
+
+
+def test_a_ring_system_without_range_km_is_refused() -> None:
+    """A ring system states its range.  The range sets its depth against the bodies."""
+    scene = _scene(2.0e6)
+    del scene['ring_system']['range_km']
+    with pytest.raises(SimSceneValidationError, match=r'missing required keys.*range_km'):
         render_scene(scene)
-
-
-def test_overlapping_bodies_without_range_km_are_an_error() -> None:
-    """Two overlapping bodies must both carry explicit depths."""
-    scene = {k: v for k, v in _scene(2.0e6).items() if k != 'ring_system'}
-    del scene['bodies'][0]['range_km']
-    scene['bodies'].append(dict(scene['bodies'][0], name='B2', center_v=34.0))
-    with pytest.raises(SimSceneValidationError, match=r"'B2' and 'B' overlap"):
-        render_scene(scene)
-
-
-def test_non_overlapping_objects_need_no_range_km() -> None:
-    """Paint order is unobservable for disjoint objects, so no ranges needed."""
-    scene = _scene(None)
-    del scene['bodies'][0]['range_km']
-    # Move the body clear of the band (ring outer edge 16 px from center).
-    scene['bodies'][0]['center_v'] = 30.0
-    scene['bodies'][0]['center_u'] = 52.0
-    scene['bodies'][0]['semi_a_px'] = 4.0
-    scene['bodies'][0]['semi_b_px'] = 4.0
-    scene['bodies'][0]['semi_c_px'] = 4.0
-    _img, meta = render_scene(scene)
-    assert bool(meta['body_masks'][0].any())
-    assert bool(meta['ring_masks'][0].any())
 
 
 # ---------------------------------------------------------------------------
@@ -155,16 +170,26 @@ _RB_BESIDE = (44, 107)
 _RB_EDGE = (96, 64)
 
 
+# The km one ring-plane pixel spans at the ring system's range of 1e6 km through the NAC.
+_RB_KM_PER_PX = 1.0e6 * resolve_frame_rad_per_px('coiss_nac', 1)
+
+
 def _rb_orbit(a_px: float) -> dict[str, float]:
-    """A circular, non-precessing ring orbit of semimajor axis ``a_px``."""
-    return {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+    """A circular, non-precessing ring orbit of semimajor axis ``a_px`` ring-plane pixels."""
+    return {
+        'a_km': a_px * _RB_KM_PER_PX,
+        'ae_km': 0.0,
+        'long_peri_deg': 0.0,
+        'rate_peri_deg_per_day': 0.0,
+    }
 
 
 def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloatType:
     """Compose the ring-over-body scene's noise-free radiance.
 
     Parameters:
-        body: Whether the scene holds the planet.
+        body: Whether the scene holds the disc.  The ring system always circles the one-pixel
+            planet that :func:`with_ring_planet` adds at its center.  The disc covers it.
         ring: Whether the scene holds the ring system.
         tau: The optical depth of the sheet; the gap clears exactly this much.
 
@@ -187,12 +212,18 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
                 'name': 'SHEET',
                 'kind': 'ringlet',
                 'tau': tau,
-                'width_px': 40.0,
+                'width_km': 40.0 * _RB_KM_PER_PX,
                 'albedo': _RB_ALBEDO,
                 'phase_g': 0.0,
                 'orbit': _rb_orbit(50.0),
             },
-            {'name': 'GAP', 'kind': 'gap', 'tau': tau, 'width_px': 10.0, 'orbit': _rb_orbit(65.0)},
+            {
+                'name': 'GAP',
+                'kind': 'gap',
+                'tau': tau,
+                'width_km': 10.0 * _RB_KM_PER_PX,
+                'orbit': _rb_orbit(65.0),
+            },
         ]
         blocks['ring_system'] = ring_system_block(
             _RB_CENTER,
@@ -201,7 +232,13 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
             opening_deg_obs=_RB_OPENING_DEG,
             range_km=1.0e6,
         )
-    scene = validate_sim_params(frame_scene(size=_RB_SIZE, seed=3, exposure_sec=1.0, **blocks))
+    scene = validate_sim_params(
+        with_ring_planet(
+            frame_scene(
+                size=_RB_SIZE, seed=3, exposure_sec=1.0, camera_projection='perspective', **blocks
+            )
+        )
+    )
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
     return frame.signal

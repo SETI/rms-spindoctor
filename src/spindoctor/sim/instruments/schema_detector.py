@@ -29,13 +29,16 @@ from spindoctor.schema import (
     NonNeg,
     NonNegInt,
     Positive,
+    PositiveInt,
     RuleError,
+    Str,
     Unit,
 )
 from spindoctor.schema.errors import RangeError
 from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
+    'VIDICON_CLEAR_FILTER',
     'BiasDn',
     'BiasTable',
     'CalibrationColumnResidualE',
@@ -47,10 +50,12 @@ __all__ = [
     'DarkCurrentEPerSec',
     'Detector',
     'ExposureRefSec',
+    'FilterCombination',
     'FullWellDn',
     'GainState',
     'GainTable',
     'MissingDataRate',
+    'RawGrid',
     'ReadNoiseLineDn',
     'ReadNoisePixelDn',
     'ReadoutMode',
@@ -58,13 +63,15 @@ __all__ = [
     'SaturationDn',
     'ShutterOffsetSec',
     'SignalFullScaleFrac',
+    'SkyPattern',
+    'StarBroadening',
     'VidiconChain',
+    'canonical_filter_elements',
 ]
 
 # The electron-chain keys a CCD entry carries.
 _CCD_REQUIRED: tuple[str, ...] = (
     'full_well_e',
-    'signal_full_scale_e',
     'gain_e_per_dn_by_state',
     'default_gain_state',
     'read_noise_e',
@@ -212,29 +219,213 @@ GainTable = Annotated[
 BiasTable = dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg]
 
 
-@dataclass(frozen=True)
-class VidiconChain:
-    """The DN-domain noise of a vidicon's readout.
+def canonical_filter_elements(filter_name: str) -> list[str]:
+    """Split a filter combination into its elements as the catalog spells them.
+
+    Each ``+``-separated element is stripped of surrounding whitespace and
+    upper-cased, which is how a scene's ``detector.filter`` is read before lookup.
 
     Parameters:
-        read_noise_line_dn: The per-line read noise, in DN.
-        read_noise_pixel_dn: The per-pixel read noise, in DN.
+        filter_name: A filter combination, such as ``'cl1 + grn'``.
+
+    Returns:
+        The elements, such as ``['CL1', 'GRN']``.
+    """
+    return [element.strip().upper() for element in filter_name.split('+')]
+
+
+def _canonical_combination(name: str) -> str:
+    """Return a filter combination if a scene's filter could fold onto its spelling.
+
+    A scene's filter is stripped and upper-cased element by element before lookup,
+    so a key spelled any other way could never be selected.
+
+    Raises:
+        ValueError: If an element is empty or the spelling is not canonical.
+    """
+    elements = canonical_filter_elements(name)
+    if '' in elements:
+        raise ValueError(f'{name!r} has an empty filter element')
+    canonical = '+'.join(elements)
+    if canonical != name:
+        raise ValueError(
+            f'{name!r} is not in canonical form; write {canonical!r} (a scene filter is read '
+            'stripped and upper-cased)'
+        )
+    return name
+
+
+FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
+
+#: The filter taken by a vidicon scene that does not set one.
+VIDICON_CLEAR_FILTER = 'CLEAR'
+
+
+@dataclass(frozen=True)
+class RawGrid:
+    """The raw grid on which a vidicon camera is read out, resampled by the archive.
+
+    A camera that states one has a full frame drawn through its vidicon chain and the
+    archive's raw-grid steps on this grid, and then resampled to the frame's own grid
+    (see :mod:`spindoctor.sim.render.raw_grid`).
+
+    Parameters:
+        size_px: The raw grid's side, in pixels.
+        positions: The name of the camera's table of reseau mark positions on the raw
+            and the archive product grids, which anchors the resample.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
+    size_px: PositiveInt
+    positions: Str
+
+
+@dataclass(frozen=True)
+class SkyPattern:
+    """The large-scale pattern of a vidicon's calibrated dark sky.
+
+    A calibrated frame's dark sky is not flat: its level changes smoothly across the frame,
+    differently on each frame.  A frame drawn with the camera's noise adds a surface of five
+    terms in ``v`` and ``u``, which run from -1 to 1 across the camera's full field along the
+    lines and the samples: ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``.
+    Each term averages to 0 over the field, so the pattern leaves the frame's level as it is.
+    Each frame draws each term's coefficient from a normal distribution of mean 0 and the
+    term's spread.
+
+    Parameters:
+        line_dn: The spread of the coefficient of ``v``, in raw DN.
+        sample_dn: The spread of the coefficient of ``u``, in raw DN.
+        line_squared_dn: The spread of the coefficient of ``(3 v^2 - 1) / 2``, in raw DN.
+        sample_squared_dn: The spread of the coefficient of ``(3 u^2 - 1) / 2``, in raw DN.
+        line_sample_dn: The spread of the coefficient of ``v u``, in raw DN.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    line_dn: NonNeg
+    sample_dn: NonNeg
+    line_squared_dn: NonNeg
+    sample_squared_dn: NonNeg
+    line_sample_dn: NonNeg
+
+    def spreads(self) -> tuple[float, float, float, float, float]:
+        """The five spreads, in the order of the terms."""
+        return (
+            self.line_dn,
+            self.sample_dn,
+            self.line_squared_dn,
+            self.sample_squared_dn,
+            self.line_sample_dn,
+        )
+
+
+@dataclass(frozen=True)
+class StarBroadening:
+    """The broadening of a bright star's core on a vidicon camera.
+
+    A bright star's raw peak falls below its linear value, while the light in its
+    apertures stays near linear.  The simulator draws this as a core that broadens with
+    the star's brightness.  The renderer spreads a star's deposit with the broadening
+    kernel of added variance ``slope_px2_per_dn * max(x - onset_peak_dn, 0)``.  Here ``x``
+    is the star's linear predicted peak above the sky: ``linear_peak_dn_per_s_vmag0``
+    times the star's flux over the camera's clear-filter zero point.  The spread conserves
+    the star's flux.  A camera whose response is not measured leaves the broadening out,
+    and its stars keep the kernel's width.
+
+    Parameters:
+        linear_peak_dn_per_s_vmag0: The peak, in raw DN above the sky, that a magnitude-0
+            star would have per second of exposure through the clear filter if it kept the
+            linear response of the camera's faint stars.
+        onset_peak_dn: The linear predicted peak, in DN, below which no variance is added.
+        slope_px2_per_dn: The variance added per DN of linear predicted peak above the onset,
+            in GEOMED pixels squared (the kernel's units).
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    linear_peak_dn_per_s_vmag0: Positive
+    onset_peak_dn: NonNeg
+    slope_px2_per_dn: Positive
+
+
+@dataclass(frozen=True)
+class VidiconChain:
+    """The DN-domain scale, sky level, and noise of a vidicon's readout.
+
+    A signal of 1.0 (a surface of I/F 1.0) deposits the DN scale of the frame's filter,
+    ``dn_per_s_per_if[filter]``, raw DN per second of exposure at the reference Sun
+    distance, and the DN follows the inverse square of the scene's Sun distance from there.
+    A filter's passband sets its scale, so the table holds a value only for a filter that
+    was measured, and a scene that selects any other filter is refused.
+
+    Parameters:
+        dn_per_s_per_if: The raw DN deposited by a surface of I/F 1.0 per second of exposure at
+            ``reference_sun_distance_au``, keyed by filter name as the frame labels spell it.
+            The table holds ``CLEAR``, the default of a scene that does not set a filter.
+        reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
+            holds.
+        calibrated_sky_dn: The median calibrated sky level of the camera's frames, in raw DN,
+            zero or above.  The frame's own DN scale (filter, exposure, and Sun distance)
+            turns a level into the I/F of a calibrated frame's sky.
+        calibrated_sky_scatter_dn: The scatter of the level from frame to frame, in raw DN.
+            A frame drawn with the camera's noise takes its level from a normal
+            distribution of this standard deviation about ``calibrated_sky_dn``; any other
+            frame takes ``calibrated_sky_dn``.
+        sky_pattern: The large-scale pattern of the calibrated dark sky, drawn on a frame
+            drawn with the camera's noise.
+        read_noise_line_dn: The per-line read noise, in DN.
+        read_noise_pixel_dn: The per-pixel read noise, in DN, of a frame at the entry's
+            bias.
+        read_noise_pixel_dn2_per_bias_dn: The rise in per-pixel noise variance, in DN
+            squared, for each DN of a frame's bias above the entry's bias.  The variance
+            falls by the same amount for each DN below.  The bias of a vidicon frame is its
+            raw dark level.  0, the default, keeps the per-pixel noise at
+            ``read_noise_pixel_dn`` at every bias.
+        raw_grid: The raw grid on which the camera is read out, or None for a camera whose
+            frame is drawn on its product grid alone.
+        star_broadening: The broadening of a bright star's core, or None for a camera that
+            does not broaden its stars.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    dn_per_s_per_if: dict[FilterCombination, Positive]
+    reference_sun_distance_au: Positive
+    calibrated_sky_dn: NonNeg
+    calibrated_sky_scatter_dn: NonNeg
+    sky_pattern: SkyPattern
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+    read_noise_pixel_dn2_per_bias_dn: NonNeg = 0.0
+    raw_grid: RawGrid | None = None
+    star_broadening: StarBroadening | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a scale table that lacks the clear filter."""
+        if VIDICON_CLEAR_FILTER not in self.dn_per_s_per_if:
+            raise RuleError(
+                f'the vidicon DN scale table needs {VIDICON_CLEAR_FILTER!r}, the default of a '
+                'scene that does not set a filter',
+                at='dn_per_s_per_if',
+                reads=('dn_per_s_per_if',),
+            )
 
 
 @dataclass(frozen=True)
 class Detector:
     """An entry's detector block: the values of its detector chain.
 
-    Every entry states the first nine keys.  A CCD entry also states its electron
-    chain: the full well, nominal surface scale, gain table, default gain state, read
-    noise, and dark current.  A vidicon entry states its ``vidicon`` chain.  The other
-    keys are optional.
+    Every entry states the first seven keys, and its signal scale: a CCD entry states the
+    fraction ``signal_full_scale_frac`` (read only by a scene that renders it through the
+    vidicon chain), and a vidicon entry states the DN scale of its ``vidicon`` chain.  A CCD entry
+    also states its electron chain: the full well, gain table, default gain state, read
+    noise, and dark current.
+    An entry whose filter table states a reference Sun distance leaves out
+    ``exposure_ref_sec`` and ``signal_full_scale_e``, since the table and the Sun
+    distance set its surface scale.  Every other entry states ``exposure_ref_sec``, and
+    a CCD entry states its nominal surface scale, ``signal_full_scale_e``.  A vidicon
+    entry states its ``vidicon`` chain.  The other keys are optional.
 
     Parameters:
         detector_model: The chain the detector stage renders with.
@@ -248,10 +439,12 @@ class Detector:
         full_well_dn: The DN full scale of the vidicon chain.  A CCD entry repeats its
             ADC ceiling here, which only a scene that renders the camera through the
             vidicon chain reads.
-        signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills at
-            the reference exposure, on the vidicon chain.  The CCD chain reads
+        signal_full_scale_frac: The fraction of the well filled by a signal of 1.0 on the
+            vidicon chain, whatever the exposure and the Sun distance.  The CCD chain reads
             ``signal_full_scale_e`` instead, so a CCD entry's value is read only by a
-            scene that renders the camera through the vidicon chain.
+            scene that renders the camera through the vidicon chain.  An entry whose
+            ``vidicon`` chain states a DN scale leaves it out, since that scale follows the
+            exposure and the Sun distance.
         missing_data_rate: The fraction of the pixels lost at random in the downlink.
         quantization: How the frame is quantized to DN.
         cosmic_ray_events_per_pixel_per_sec: The cosmic-ray rate.
@@ -273,8 +466,8 @@ class Detector:
         extra_integration_sec: The time, in seconds, the detector collects light
             beyond the commanded exposure; zero for a detector that states none.
             Everything a frame collects over its exposure collects over the two
-            together.  Only a CCD may state it, since a vidicon's signal does not
-            scale with the exposure.
+            together.  Only a CCD may state it, since a vidicon's DN scale
+            carries its own exposure term.
         shutter_offset_sec: The time, in seconds, by which the shutter's exposure
             falls short of the commanded one, as polynomial coefficients in
             ascending powers of a native sample's position across the detector,
@@ -288,7 +481,8 @@ class Detector:
             electrons.
         cosmic_ray_spread_px: The sigma, in native pixels, of a hit's diffusion.
         calibrated_sky_if: The calibrated sky residual, in I/F, of a calibrated
-            frame.
+            frame.  A detector with a vidicon chain states the pedestal in DN there
+            instead, and cannot state this.
         dark_sky_ceiling_if: The realism match's dark-sky ceiling, in I/F.
         calibration_column_residual_e: The calibration's residual column pattern, in
             electrons.
@@ -300,14 +494,14 @@ class Detector:
     __pydantic_config__ = SCHEMA_CONFIG
 
     detector_model: DetectorModel
-    exposure_ref_sec: ExposureRefSec
     bias_dn: BiasDn | BiasTable
     saturation_dn: SaturationDn
     full_well_dn: FullWellDn
-    signal_full_scale_frac: SignalFullScaleFrac
     missing_data_rate: MissingDataRate
     quantization: QuantizationMode
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
+    signal_full_scale_frac: SignalFullScaleFrac | None = None
+    exposure_ref_sec: ExposureRefSec | None = None
     bias_ls8b_dn: BiasTable | None = None
     full_well_e: Positive | None = None
     signal_full_scale_e: Positive | None = None
@@ -346,16 +540,37 @@ class Detector:
                 at='vidicon',
                 reads=('vidicon', 'detector_model'),
             )
+        if self.signal_full_scale_frac is None and self.vidicon is None:
+            raise RuleError(
+                'a detector states its signal scale as signal_full_scale_frac or as the '
+                'DN scale of its vidicon chain',
+                at='signal_full_scale_frac',
+                reads=('signal_full_scale_frac', 'vidicon'),
+            )
+        if self.signal_full_scale_frac is not None and self.vidicon is not None:
+            raise RuleError(
+                'a detector states its signal scale either as signal_full_scale_frac or as '
+                'the DN scale of its vidicon chain',
+                at='signal_full_scale_frac',
+                reads=('signal_full_scale_frac', 'vidicon'),
+            )
+        if self.vidicon is not None and self.calibrated_sky_if is not None:
+            raise RuleError(
+                'a detector with a vidicon chain states its calibrated sky level in DN as the '
+                "chain's calibrated_sky_dn, so it cannot state calibrated_sky_if",
+                at='calibrated_sky_if',
+                reads=('calibrated_sky_if', 'vidicon'),
+            )
         if model == 'vidicon' and self.extra_integration_sec != 0.0:
             raise RuleError(
-                'a vidicon detector does not scale its signal by the exposure, so it '
+                'a vidicon detector takes its exposure through the DN scale of its chain, so it '
                 'cannot take an extra integration time',
                 at='extra_integration_sec',
                 reads=('extra_integration_sec', 'detector_model'),
             )
         if model == 'vidicon' and self.shutter_offset_sec is not None:
             raise RuleError(
-                'a vidicon detector does not scale its signal by the exposure, so it '
+                'a vidicon detector takes its exposure through the DN scale of its chain, so it '
                 'cannot take a shutter offset',
                 at='shutter_offset_sec',
                 reads=('shutter_offset_sec', 'detector_model'),

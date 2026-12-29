@@ -6,9 +6,10 @@ size_u: 1024
 random_seed: 7
 exposure_sec: 0.1
 # The scene is shot through CL1 + CL2 for 0.1 s, the filter and exposure of a typical
-# full-resolution NAC frame of Hyperion at about 1.9 km/px and phase 0 to 60 degrees: the
-# most common broadband combination and its median exposure among 208 real frames (Cassini
-# ISS index tables, gain state 2).
+# full-resolution NAC frame of Hyperion at about 1.9 km per pixel, matched to the scene's
+# phase of 30 degrees. The window is a factor of 2 in pixel scale and 0 to 60 degrees in
+# phase. Among 102 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# 2), CL1 + CL2 is the most common broadband combination and 0.1 s is its median exposure.
 detector:
   filter: CL1+CL2
 # A planted roll on an elongated moon at 30 deg phase, built so that only the blob fit
@@ -30,11 +31,10 @@ bodies:
   - name: HYPERION
     center_v: 720.0
     center_u: 290.0
-    semi_a_px: 70.0
-    semi_b_px: 95.0
-    semi_c_px: 57.0
+    semi_a_km: 133.0004995963105
+    semi_b_km: 180.50067802356426
+    semi_c_km: 108.30040681413855
     rotation_z: -30.0
-    normal_albedo: 0.3
     range_km: 316665.0
 sun:
   illumination_angle: 60.0
@@ -46,14 +46,15 @@ offset_rotation_deg: 1.43
 # 2101 to 2808).  Every draw gives the same outcome, a low-confidence success from
 # BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
 # fifth of its spread):
-# - BodyBlobNav does not report an angle, and none of the techniques fits one, so the
-#   fused answer is stated with the roll left at 0 (1.43 deg short of the planted one).  It
-#   lands 7.09 to 7.10 px off, 1.49 sigmas of its reported covariance, at confidence 0.40.
+# - BodyBlobNav does not report an angle, and no technique fits one.  The fused answer
+#   is stated with the roll taken as 0 (1.43 deg short of the planted one) and the
+#   camera's 5 deg limit as its uncertainty.  It lands 7.09 to 7.10 px off, 0.31 sigmas
+#   of its reported covariance, at confidence 0.40.
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 7.092
-  known_offset_error_tol_px: 0.055
+  known_offset_error_px: 7.094
+  known_offset_error_tol_px: 0.056
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 7.088, largest: 7.096, margin: 0.05, low: 7.037, high: 7.147}
+      known_error: {smallest: 7.089, largest: 7.099, margin: 0.05, low: 7.038, high: 7.15}

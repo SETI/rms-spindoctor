@@ -16,6 +16,7 @@ import pytest
 from spindoctor.config import Config, load_nav_config
 from spindoctor.nav_technique import RingEdgeNav
 from spindoctor.nav_technique.confidence_config import shipped_techniques
+from spindoctor.schema.layers import Layer
 
 
 def test_update_config_preserves_sibling_defaults(tmp_path: Path) -> None:
@@ -66,11 +67,88 @@ def test_a_section_of_a_group_given_as_a_scalar_is_refused(tmp_path: Path) -> No
         Config().update_config(user_path)
 
 
+def test_a_nested_mapping_given_as_a_list_is_refused_before_a_later_layer_merges() -> None:
+    """A list over the body-shape table is refused before a later layer can drop the catalog."""
+    overrides = [
+        Layer({'sky': {'bodies': {'shape': []}}}, label='first'),
+        Layer({'sky': {'bodies': {'shape': {'MIMAS': {'crater_scale_km': 0.7}}}}}, label='second'),
+    ]
+    expected = 'first: sky.bodies.shape: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
+def test_an_optional_mapping_given_as_a_list_is_refused() -> None:
+    """A list over the unreliable-column table is refused, since the table may only be null."""
+    first: dict[str, object] = {'unreliable_edge_columns': []}
+    second: dict[str, object] = {'unreliable_edge_columns': {'SUM2': 2}}
+    overrides = [
+        Layer({'instruments': {'cassini_iss': {'nac': first}}}, label='first'),
+        Layer({'instruments': {'cassini_iss': {'nac': second}}}, label='second'),
+    ]
+    expected = 'first: instruments.cassini_iss.nac.unreliable_edge_columns: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
+def test_a_mapping_type_given_as_a_list_is_refused() -> None:
+    """A list over the other-module level table is refused, since the table is a Mapping."""
+    overrides = [
+        Layer({'deployment': {'logging': {'other': []}}}, label='first'),
+        Layer({'deployment': {'logging': {'other': {'default': 'INFO'}}}}, label='second'),
+    ]
+    expected = 'first: deployment.logging.other: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
+def test_a_union_of_mappings_given_as_a_list_is_refused() -> None:
+    """A list over the source-image filter is refused, since both of its kinds are tables."""
+    block = {'kind': 'ISOTROPIC_GAUSSIAN', 'enabled': True, 'sigma_px': 1.0}
+    overrides = [
+        Layer({'instruments': {'sim': {'source_image_filter': []}}}, label='first'),
+        Layer({'instruments': {'sim': {'source_image_filter': block}}}, label='second'),
+    ]
+    expected = 'first: instruments.sim.source_image_filter: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
+def test_a_scalar_for_a_gain_table_that_allows_one_is_accepted() -> None:
+    """A min_detectable_dn entry is one DN or a table by gain state, so a scalar parses."""
+    nac: dict[str, object] = {'star_photometry': {'min_detectable_dn': {'FULL': 10.0}}}
+    overrides = [Layer({'instruments': {'cassini_iss': {'nac': nac}}}, label='user')]
+    config = load_nav_config(overrides=overrides)
+    block = config.camera_block('cassini_iss', 'nac')
+    assert block.star_photometry is not None
+    assert block.star_photometry.min_detectable_dn['FULL'] == 10.0
+
+
+def test_a_pair_for_a_margin_that_allows_one_is_accepted() -> None:
+    """An extfov_margin_vu is a pair or a table by image height, so a pair parses."""
+    nac: dict[str, object] = {'extfov_margin_vu': [100, 100]}
+    overrides = [Layer({'instruments': {'cassini_iss': {'nac': nac}}}, label='user')]
+    config = load_nav_config(overrides=overrides)
+    block = config.camera_block('cassini_iss', 'nac')
+    assert tuple(block.extfov_margin_vu) == (100, 100)
+
+
 def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
     """A section belongs under its group, so the same section at the top is unknown."""
     user_path = tmp_path / 'user_config.yaml'
     user_path.write_text('environment:\n  nav_results_root: /results\n', encoding='utf-8')
     expected = f"{user_path}: unknown keys: ['environment']"
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
+
+
+def test_sky_body_shape_is_refused_naming_the_file(tmp_path: Path) -> None:
+    """Reject sky.body_shape and identify the override file in the error."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text(
+        'sky:\n  body_shape:\n    MIMAS:\n      crater_scale_km: 0.7\n', encoding='utf-8'
+    )
+    expected = f"{user_path}: sky: unknown keys: ['body_shape']"
     with pytest.raises(ValueError, match=re.escape(expected)):
         Config().update_config(user_path)
 
@@ -156,3 +234,69 @@ def test_a_tuning_override_reaches_its_technique(
         '        gradient_ridge_refine: false\n',
     )
     assert RingEdgeNav.tuning.gradient_ridge_refine is False
+
+
+def _min_confidence_layer(value: float, label: str) -> Layer:
+    """Return a layer that sets the ensemble's minimum confidence."""
+    return Layer(
+        {'navigation': {'orchestrator': {'ensemble': {'min_confidence': value}}}}, label=label
+    )
+
+
+def test_with_layer_new_layer_wins() -> None:
+    """The layer added by with_layer overrides the original's value."""
+    original = Config(overrides=[_min_confidence_layer(0.1, 'first')])
+    derived = original.with_layer(_min_confidence_layer(0.2, 'second'))
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.2
+
+
+def test_with_layer_leaves_the_original_unchanged() -> None:
+    """Deriving a configuration changes neither the original's values nor its hash."""
+    original = Config(overrides=[_min_confidence_layer(0.1, 'first')])
+    before = original.resolved_config_hash()
+    original.with_layer(_min_confidence_layer(0.2, 'second')).ensure_loaded()
+    assert original.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert original.resolved_config_hash() == before
+
+
+def test_with_layer_keeps_a_file_merged_into_the_original(tmp_path: Path) -> None:
+    """A user file merged by update_config survives in the derived configuration."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    original = Config()
+    original.update_config(user_path)
+    layer = Layer(
+        {'navigation': {'orchestrator': {'ensemble': {'agreement_sigma': 3.5}}}}, label='x'
+    )
+    derived = original.with_layer(layer)
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert derived.navigation.orchestrator.ensemble.agreement_sigma == 3.5
+    assert derived.override_paths == (str(user_path),)
+    derived.read_config(reread=True)
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert derived.navigation.orchestrator.ensemble.agreement_sigma == 3.5
+    assert derived.override_paths == (str(user_path),)
+
+
+def test_with_layer_refuses_what_is_not_a_layer() -> None:
+    """Anything but a Layer is refused at once, naming its type."""
+    with pytest.raises(TypeError, match='not dict'):
+        Config().with_layer({'navigation': {}})  # type: ignore[arg-type]
+
+
+def test_with_layer_refuses_a_bad_key_naming_the_layer() -> None:
+    """A bad key in the added layer is refused when the derived configuration is read."""
+    derived = Config().with_layer(
+        Layer({'navigation': {'orchestrator': {'ensemble': {'no_such_key': 1}}}}, label='my layer')
+    )
+    with pytest.raises(ValueError, match='my layer'):
+        derived.ensure_loaded()
+
+
+def test_with_layer_changes_the_hash() -> None:
+    """The derived configuration's hash covers the added layer."""
+    original = Config()
+    derived = original.with_layer(_min_confidence_layer(0.2, 'second'))
+    assert derived.resolved_config_hash() != original.resolved_config_hash()

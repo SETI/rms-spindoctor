@@ -42,6 +42,7 @@ import numpy as np
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.translate import nonzero_box, shifted_box, translate_box
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.shared.body_view import WHOLE_GRID_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -255,7 +256,9 @@ def body_canvas(
         center_u: The body center u in the frame (offset already applied).
         reach_v: How far the body, its relief, and its halo reach from its center
             along v, in render-grid pixels.
-        reach_u: How far they reach along u.
+        reach_u: How far they reach along u.  A reach of
+            :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` marks an image the camera
+            does not bound.  Its craters are laid out on the frame, whose size is finite.
         grid: The render grid the frame is on; every canvas edge lies on one of its
             detector pixel boundaries.
         frame_margin: How many render-grid pixels the image the body is painted into
@@ -298,8 +301,8 @@ def body_canvas(
         cols=_intersect(body_cols, read_cols),
         ref_center_v=ref_v,
         ref_center_u=ref_u,
-        plane_rows=_union(frame_rows, body_rows),
-        plane_cols=_union(frame_cols, body_cols),
+        plane_rows=frame_rows if reach_v >= WHOLE_GRID_PX else _union(frame_rows, body_rows),
+        plane_cols=frame_cols if reach_u >= WHOLE_GRID_PX else _union(frame_cols, body_cols),
         on_frame=False,
         frame_margin=frame_margin,
     )
@@ -472,6 +475,7 @@ def body_info(
     half_extent_v: float,
     half_extent_u: float,
     range_km: float | None,
+    extents: tuple[float, float, float, float] | None = None,
 ) -> dict[str, Any]:
     """The info a placed body returns with its mask.
 
@@ -484,6 +488,9 @@ def body_info(
         half_extent_u: Projected half-extent of the silhouette along u.
         range_km: The body's distance from the observer, recorded in the
             inventory.  None records 1.0.
+        extents: The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the center,
+            when it is not symmetric about the center, as a perspective view displaces it.
+            None gives the symmetric half-extents.
 
     Returns:
         The info: the name, the inventory item, the body's :class:`BodyCoverage` on the
@@ -498,6 +505,7 @@ def body_info(
             half_extent_v=half_extent_v,
             half_extent_u=half_extent_u,
             range_km=range_km,
+            extents=extents,
         ),
         'coverage': placed.coverage,
     }
@@ -684,6 +692,7 @@ def _inventory_item(
     half_extent_v: float,
     half_extent_u: float,
     range_km: float | None,
+    extents: tuple[float, float, float, float] | None = None,
 ) -> dict[str, float]:
     """The body's inventory entry: its unclipped bounding box, size, and range.
 
@@ -693,17 +702,24 @@ def _inventory_item(
         half_extent_v: Projected half-extent of the silhouette along v.
         half_extent_u: Projected half-extent of the silhouette along u.
         range_km: The body's distance from the observer, or None to record 1.0.
+        extents: The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the center,
+            or None for the symmetric half-extents.
 
     Returns:
         The inventory entry.
     """
+    v_lo, v_hi, u_lo, u_hi = (
+        (-half_extent_v, half_extent_v, -half_extent_u, half_extent_u)
+        if extents is None
+        else extents
+    )
     return {
-        'v_min_unclipped': center_v - half_extent_v,
-        'v_max_unclipped': center_v + half_extent_v,
-        'u_min_unclipped': center_u - half_extent_u,
-        'u_max_unclipped': center_u + half_extent_u,
-        'v_pixel_size': 2 * half_extent_v,
-        'u_pixel_size': 2 * half_extent_u,
+        'v_min_unclipped': center_v + v_lo,
+        'v_max_unclipped': center_v + v_hi,
+        'u_min_unclipped': center_u + u_lo,
+        'u_max_unclipped': center_u + u_hi,
+        'v_pixel_size': v_hi - v_lo,
+        'u_pixel_size': u_hi - u_lo,
         # The inventory mirrors the oops inventory contract for real frames,
         # whose distance key is named 'range'; the scene schema key is the
         # per-body 'range_km'.

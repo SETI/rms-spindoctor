@@ -60,7 +60,7 @@ def test_class_subdirectories_are_subset_of_declared(library: LibraryRoot) -> No
 
 def test_every_sidecar_validates(library: LibraryRoot) -> None:
     """Every ``.yaml`` sidecar must parse + validate against the schema."""
-    for sidecar_path in library.discover_sidecar_paths():
+    for sidecar_path in library.discover_all_sidecar_paths():
         try:
             load_sidecar(sidecar_path)
         except SidecarValidationError as exc:
@@ -69,7 +69,7 @@ def test_every_sidecar_validates(library: LibraryRoot) -> None:
 
 def test_primary_scene_tag_matches_directory(library: LibraryRoot) -> None:
     """``scene_tags[0]`` must equal the parent directory's basename."""
-    for sidecar_path in library.discover_sidecar_paths():
+    for sidecar_path in library.discover_all_sidecar_paths():
         sidecar = load_sidecar(sidecar_path)
         directory = sidecar_path.parent.name
         assert sidecar.primary_scene_tag == directory, (
@@ -81,7 +81,7 @@ def test_primary_scene_tag_matches_directory(library: LibraryRoot) -> None:
 def test_image_ids_are_unique(library: LibraryRoot) -> None:
     """No two sidecars may share an ``image_id``."""
     by_id: dict[str, Path] = {}
-    for sidecar_path in library.discover_sidecar_paths():
+    for sidecar_path in library.discover_all_sidecar_paths():
         sidecar = load_sidecar(sidecar_path)
         prior = by_id.get(sidecar.image_id)
         if prior is not None:
@@ -93,7 +93,7 @@ def test_image_ids_are_unique(library: LibraryRoot) -> None:
 
 def test_sidecar_filename_matches_image_id(library: LibraryRoot) -> None:
     """``<image_id>.yaml`` filename must match the ``image_id`` field."""
-    for sidecar_path in library.discover_sidecar_paths():
+    for sidecar_path in library.discover_all_sidecar_paths():
         sidecar = load_sidecar(sidecar_path)
         expected = f'{sidecar.image_id}.yaml'
         assert sidecar_path.name == expected, (
@@ -130,6 +130,19 @@ expected:
   techniques_must_run: [BodyLimbNav]
   techniques_must_skip: [StarFieldFromCatalogNav]
 """
+
+
+def test_a_realism_only_sidecar_is_found_only_by_the_realism_discovery(tmp_path: Path) -> None:
+    """A sidecar under realism_only/ joins the realism set and stays out of the regression set."""
+    (tmp_path / 'images' / 'star_dominated').mkdir(parents=True)
+    (tmp_path / 'realism_only' / 'star_dominated').mkdir(parents=True)
+    library_path = tmp_path / 'images' / 'star_dominated' / 'A.yaml'
+    realism_path = tmp_path / 'realism_only' / 'star_dominated' / 'B.yaml'
+    library_path.write_text('')
+    realism_path.write_text('')
+    root = LibraryRoot(root=tmp_path)
+    assert root.discover_sidecar_paths() == [library_path]
+    assert root.discover_all_sidecar_paths() == [library_path, realism_path]
 
 
 def test_load_sidecar_accepts_valid_yaml(tmp_path: Path) -> None:

@@ -536,7 +536,7 @@ def scene(monkeypatch: pytest.MonkeyPatch) -> type[_SceneBackplane]:
 
     monkeypatch.setattr(geometry_module, 'Meshgrid', _BoxMeshgrid)
     monkeypatch.setattr(geometry_module, 'Backplane', _Scene)
-    monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: _TITAN_RADIUS_KM)
+    monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: _TITAN_RADIUS_KM)
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', lambda *a, **k: [])
     return _Scene
 
@@ -799,6 +799,30 @@ def test_bbox_undersample_bounds_the_sampled_count() -> None:
     width, height = geometry_module._bbox_extent(bbox)
     sampled = math.ceil(width / stride) * math.ceil(height / stride)
     assert sampled <= cap
+
+
+@pytest.mark.parametrize('r_env_px', [0.4, 5.0, 24.9, 40.5, 77.3, 100.0, 313.6])
+@pytest.mark.parametrize('center_fraction', [0.0, 0.5])
+def test_envelope_stride_bound_is_never_below_the_search_stride(
+    r_env_px: float, center_fraction: float
+) -> None:
+    """The stride bound holds for the box that the envelope search builds around any center."""
+    cap = 1000
+    reach = r_env_px + geometry_module._MASK_BOX_SLOP_PX
+    center = 50.0 + center_fraction
+    bbox = (
+        math.floor(center - reach),
+        math.ceil(center + reach),
+        math.floor(center - reach),
+        math.ceil(center + reach),
+    )
+    bound = geometry_module.envelope_stride_bound_px(r_env_px, cap)
+    assert bound >= geometry_module._bbox_undersample(bbox, cap)
+
+
+def test_envelope_stride_bound_is_one_without_a_cap() -> None:
+    """A non-positive sample cap samples every pixel."""
+    assert geometry_module.envelope_stride_bound_px(500.0, 0) == 1
 
 
 def test_bbox_undersample_bounds_the_count_when_each_axis_rounds_up() -> None:
@@ -1223,6 +1247,8 @@ class _FakeStar:
         self.v = v
         self.u = u
         self.vmag = vmag
+        self.johnson_mag_v = vmag
+        self.johnson_mag_b = vmag
 
 
 def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
@@ -1236,8 +1262,18 @@ def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
         return [s for s in stars if mag_min <= s.vmag < mag_max]
+
+    monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
+
+
+def _install_saturation_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
+    """Serve every star in ``stars`` whatever its magnitude, as the saturation reference does."""
+
+    def _fake_query(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[_FakeStar]:
+        return list(stars)
 
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
 
@@ -1269,8 +1305,25 @@ def test_faint_star_is_left_unmasked(
     assert geometry.contaminant_mask is None
 
 
-def _record_star_queries(
+def test_star_kept_by_the_saturation_reference_is_not_masked_past_the_limit(
     scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A star the catalog query returns but that is fainter than the mask limit is left unmasked."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _install_saturation_catalog(monkeypatch, [_FakeStar(v=60.0, u=95.0, vmag=8.2)])
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.contaminant_mask is None
+
+
+def _record_star_queries(
+    scene: type[_SceneBackplane],
+    monkeypatch: pytest.MonkeyPatch,
+    nav_config_with: NavConfigWith,
+    *,
+    vmag_limit: float | None = None,
 ) -> list[tuple[str, float, float]]:
     """Run the geometry and return the ``(catalog, mag_min, mag_max)`` queries it made."""
     queried: list[tuple[str, float, float]] = []
@@ -1283,7 +1336,9 @@ def _record_star_queries(
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
+        assert position_only is True
         queried.append((catalog_name, mag_min, mag_max))
         return []
 
@@ -1292,7 +1347,17 @@ def _record_star_queries(
     scene.ring_radius_at_u = None
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', _record)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
-    _geometry(obs, _titan_only_config(nav_config_with))
+    config = _titan_only_config(nav_config_with)
+    if vmag_limit is not None:
+        config = nav_config_with(
+            {
+                'sky': {
+                    'satellites': {'SATURN': ['TITAN']},
+                    'titan': {'navigation': {'star_mask_vmag_limit': vmag_limit}},
+                }
+            }
+        )
+    _geometry(obs, config)
     return queried
 
 
@@ -1307,6 +1372,36 @@ def test_star_mask_queries_exactly_the_photometry_catalogs(
     """
     queried = _record_star_queries(scene, monkeypatch, nav_config_with)
     assert queried == [('ybsc', -2.0, 6.5), ('tycho2', 6.5, 8.0)]
+
+
+def test_star_mask_caps_the_bright_catalog_at_the_configured_limit(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A limit under the catalog split caps the bright catalog and skips the faint one."""
+    queried = _record_star_queries(scene, monkeypatch, nav_config_with, vmag_limit=5.0)
+    assert queried == [('ybsc', -2.0, 5.0)]
+
+
+def test_star_mask_ignores_an_empty_star_catalog_list(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A real frame's mask reads both photometry catalogs when the star model lists none."""
+    queried: list[str] = []
+
+    def _record(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[_FakeStar]:
+        queried.append(catalog_name)
+        return []
+
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    monkeypatch.setattr(geometry_module, 'stars_in_extfov', _record)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    config = nav_config_with(
+        {'sky': {'satellites': {'SATURN': ['TITAN']}, 'stars': {'catalogs': []}}}
+    )
+    _geometry(obs, config)
+    assert queried == ['ybsc', 'tycho2']
 
 
 def test_star_mask_never_queries_ucac4(
@@ -1364,7 +1459,7 @@ def _degenerate_geometry_feature(
     scene.occluder_center_vu = None
     scene.ring_radius_at_u = None
     if radius_km is not None:
-        monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: radius_km)
+        monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: radius_km)
     entry = _inventory_entry((60.5, 60.5), 26.0, 1.2e6 if range_km is None else range_km)
     if bbox_fill is not None:
         for key in (
@@ -1475,7 +1570,7 @@ def test_sub_stride_body_with_no_surface_intercept_keeps_its_radii(
     for such a body: the axis is degenerate and the radii stay as measured.
     """
     _all_masked_scene(scene)
-    monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: _SUB_STRIDE_RADIUS_KM)
+    monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: _SUB_STRIDE_RADIUS_KM)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     geometry = _geometry(obs, _titan_only_config(nav_config_with))
     assert geometry.axis_degenerate is True

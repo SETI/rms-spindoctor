@@ -15,7 +15,7 @@ def _gaussian(
     yy, xx = np.meshgrid(np.arange(v), np.arange(u), indexing='ij')
     dv = yy - (cv + ov)
     du = xx - (cu + ou)
-    return np.exp(-(dv**2 + du**2) / (2.0 * sigma**2))
+    return np.asarray(np.exp(-(dv**2 + du**2) / (2.0 * sigma**2)), dtype=np.float64)
 
 
 def _estimate_dy(usfac: int, region: int) -> float:

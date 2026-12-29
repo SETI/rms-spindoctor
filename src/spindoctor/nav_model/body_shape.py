@@ -3,7 +3,7 @@
 The body extractor's covariance and emission gates consult the per-body
 shape, albedo, and SPICE-residual quantities returned by
 :func:`load_body_shape`.  The lookup takes each value from three tiers in
-turn: the body's entry in the ``body_shape`` section of the configuration
+turn: the body's entry in the ``sky.bodies.shape`` table of the configuration
 (``config_140_sky_body_shape.yaml``), then the hard-coded ``BODY_SHAPE_TABLE``
 profile for a value the entry leaves out, and finally ``DEFAULT_BODY_SHAPE``
 for a body without a profile.
@@ -162,7 +162,7 @@ def load_body_shape(body_name: str, config: Config | None = None) -> BodyShape:
 
     Merges three sources, in priority order:
 
-    1. ``config.sky.body_shape[<BODY>]`` -- operator-curated entry from
+    1. ``config.sky.bodies.shape[<BODY>]`` -- operator-curated entry from
        ``config_140_sky_body_shape.yaml``.  Each key it sets overrides
        the hard-coded baseline.
     2. ``BODY_SHAPE_TABLE[<BODY>]`` -- hard-coded per-class profile, for
@@ -180,7 +180,7 @@ def load_body_shape(body_name: str, config: Config | None = None) -> BodyShape:
     """
     upper = body_name.upper()
     baseline = BODY_SHAPE_TABLE.get(upper, DEFAULT_BODY_SHAPE)
-    entry = (DEFAULT_CONFIG if config is None else config).sky.body_shape.get(upper)
+    entry = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape.get(upper)
     if entry is None:
         return baseline
     return BodyShape(

@@ -22,8 +22,16 @@ from typing import Any, get_args, get_type_hints
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    pixels_to_km,
+    ring_frame_scene,
+    ring_system_block,
+    star_entry,
+)
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
@@ -35,19 +43,26 @@ from spindoctor.support.types import NDArrayFloatType
 # A key path into a scene: mapping keys, and 0 for the first entry of a list.
 Path = tuple[str | int, ...]
 
+# The range at which one ring-plane pixel spans 1 km, so a ring length in km is a length in
+# pixels.  The base scene reads out at binning 2, and the wide-angle camera case below changes
+# the camera, so each has its own.
+_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+_BASE_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 2)
+_WAC_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_wac', 2)
+
 _RINGLET = {
     'name': 'P',
     'kind': 'ringlet',
     'tau': 2.0,
-    'width_px': 4.0,
-    'orbit': {'a_px': 20.0, 'ae_px': 3.0, 'long_peri_deg': 20.0, 'rate_peri_deg_per_day': 15.0},
+    'width_km': 4.0,
+    'orbit': {'a_km': 20.0, 'ae_km': 3.0, 'long_peri_deg': 20.0, 'rate_peri_deg_per_day': 15.0},
 }
 
 # Every key with a declared default is set here to another value, and every key that
 # decides whether such a key matters (a ghost's amplitude, a star in view) is on.
-_BASE = frame_scene(
+_BASE = ring_frame_scene(
     size=48,
-    exposure_sec=0.5,
+    exposure_sec=0.1,
     time=864000.0,
     ring_epoch=345600.0,
     offset_v=1.3,
@@ -56,6 +71,7 @@ _BASE = frame_scene(
     star_catalog_scatter_px=0.4,
     star_smear=[1.5, -0.8],
     oversample=1,
+    camera_projection='perspective',
     bodies=[disc_body(30.0, 18.0, 6.0, range_km=1.0e6)],
     stars=[
         star_entry(
@@ -71,7 +87,7 @@ _BASE = frame_scene(
         ),
         star_entry(40.0, 40.0, 8.0),
     ],
-    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=2.0e6),
+    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=_BASE_RING_RANGE_KM),
     spk_error={'dv_px': 0.8, 'du_px': -0.6, 'reference_range_km': 1.0e6},
     optics={
         'psf': {
@@ -116,9 +132,10 @@ _BODY_BASE = frame_scene(
             'name': 'B',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 20.0,
-            'semi_b_px': 16.0,
-            'semi_c_px': 14.0,
+            'semi_a_km': 20.0,
+            'range_km': 166000.0,
+            'semi_b_km': 16.0,
+            'semi_c_km': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
             'crater_fill': 0.5,
@@ -134,7 +151,7 @@ _BODY_BASE = frame_scene(
             'minnaert_k': 0.8,
             'normal_albedo': 0.6,
             'opposition_surge': {'amplitude': 0.5, 'width_deg': 10.0},
-            'albedo_texture': {'rms': 0.1, 'corr_px': 8.0, 'spots': [dict(_MARK)]},
+            'albedo_texture': {'rms': 0.1, 'corr_km': 8.0, 'spots': [dict(_MARK)]},
             'disc_texture': {
                 'band_amplitude': 0.2,
                 'band_wavenumber': 5.0,
@@ -143,14 +160,14 @@ _BODY_BASE = frame_scene(
             },
             'transits': [
                 {
-                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_px': 4.0, 'albedo_factor': 0.6},
-                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_px': 3.0, 'darkness': 0.5},
+                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_km': 4.0, 'albedo_factor': 0.6},
+                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_km': 3.0, 'darkness': 0.5},
                 }
             ],
             'atmosphere': {
-                'scale_height_px': 2.0,
+                'scale_height_km': 2.0,
                 'tau_ref': 1.0,
-                'ref_altitude_px': 1.0,
+                'ref_altitude_km': 1.0,
                 'g': 0.3,
                 'albedo': 0.4,
                 'interior_ramp_amplitude': 0.05,
@@ -175,7 +192,7 @@ _NAVIGATOR_ONLY_BODY_KEYS = frozenset({'navigable'})
 # that the plane's depth scale decides which side of the ring hides the body.  The
 # ringlet carries every key the features share; the edge and the ramp each take a side
 # other than their kind's default.
-_RING_BASE = frame_scene(
+_RING_BASE = ring_frame_scene(
     size=64,
     oversample=1,
     time=864000.0,
@@ -189,21 +206,21 @@ _RING_BASE = frame_scene(
                 'name': 'R',
                 'kind': 'ringlet',
                 'tau': 0.5,
-                'width_px': 3.0,
+                'width_km': 3.0,
                 'orbit': {
-                    'a_px': 9.0,
-                    'ae_px': 1.0,
+                    'a_km': 9.0,
+                    'ae_km': 1.0,
                     'long_peri_deg': 20.0,
                     'rate_peri_deg_per_day': 15.0,
                     'modes': [
-                        {'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
+                        {'m': 3, 'amp_km': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
                     ],
                     'inclination_modes': [
-                        {'m': 2, 'amp_px': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
+                        {'m': 2, 'amp_km': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
                     ],
                     'edge_wave': {
-                        'amp_px': 0.8,
-                        'wavelength_px': 6.0,
+                        'amp_km': 0.8,
+                        'wavelength_km': 6.0,
                         'edge_wave_damping_deg': 60.0,
                         'lam0_deg': 30.0,
                     },
@@ -211,11 +228,11 @@ _RING_BASE = frame_scene(
                 'albedo': 0.8,
                 'phase_g': 0.3,
                 'orbit_error': {
-                    'delta_a_px': 0.5,
-                    'delta_ae_px': 0.3,
+                    'delta_a_km': 0.5,
+                    'delta_ae_km': 0.3,
                     'delta_long_peri_deg': 10.0,
                     'extra_modes': [
-                        {'m': 7, 'amp_px': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
+                        {'m': 7, 'amp_km': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
                     ],
                 },
                 'shape_error': {'delta_tau': 0.2},
@@ -224,7 +241,7 @@ _RING_BASE = frame_scene(
                     'lon_end_deg': 250.0,
                     'lon_taper_deg': 10.0,
                     'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
-                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_km': 0.4}],
                     'azimuthal': {
                         'modulation': {
                             'amplitude': 0.3,
@@ -233,47 +250,47 @@ _RING_BASE = frame_scene(
                         },
                         'spokes': {
                             'count': 2,
-                            'r_inner_px': 6.0,
-                            'r_outer_px': 12.0,
+                            'r_inner_km': 6.0,
+                            'r_outer_km': 12.0,
                             'contrast': 0.4,
                             'width_deg': 10.0,
                         },
                     },
                 },
             },
-            {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
+            {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_km': 24.0}},
             {
                 'name': 'P',
                 'kind': 'ramp',
                 'tau': 0.4,
-                'width_px': 4.0,
+                'width_km': 4.0,
                 'side': 'in',
-                'orbit': {'a_px': 16.0},
+                'orbit': {'a_km': 16.0},
             },
-            {'name': 'G', 'kind': 'gap', 'tau': 0.1, 'width_px': 1.0, 'orbit': {'a_px': 20.0}},
+            {'name': 'G', 'kind': 'gap', 'tau': 0.1, 'width_km': 1.0, 'orbit': {'a_km': 20.0}},
             {
                 'name': 'W',
                 'kind': 'wave',
                 'tau': 0.1,
-                'wavelength_px': 2.0,
-                'density_wave_damping_px': 4.0,
-                'orbit': {'a_px': 5.0},
+                'wavelength_km': 2.0,
+                'density_wave_damping_km': 4.0,
+                'orbit': {'a_km': 5.0},
             },
             {
                 'name': 'H',
                 'kind': 'envelope',
                 'tau': 0.1,
-                'fwhm_px': 6.0,
-                'orbit': {'a_px': 9.0},
+                'fwhm_km': 6.0,
+                'orbit': {'a_km': 9.0},
             },
         ],
         opening_deg_obs=40.0,
         node_deg=20.0,
-        range_km=1.0e6,
+        range_km=_RING_RANGE_KM,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
         },
-        moonlets=[{'a_px': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_px': 2.0}],
+        moonlets=[{'a_km': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_km': 2.0}],
     ),
 )
 
@@ -283,9 +300,10 @@ _MESH_BODY = {
     'name': 'B',
     'center_v': 32.0,
     'center_u': 32.0,
-    'semi_a_px': 20.0,
-    'semi_b_px': 16.0,
-    'semi_c_px': 14.0,
+    'semi_a_km': 20.0,
+    'range_km': 166000.0,
+    'semi_b_km': 16.0,
+    'semi_c_km': 14.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
@@ -308,10 +326,35 @@ _JITTER_STEPS = {
     ]
 }
 
+# The semi-axes, in km, of a body that spans 22 px at the base's 1.0e6 km range, seen by the
+# wide-angle camera in the base's binning of 2.
+_WAC_BODY_KM = pixels_to_km(22.0, 1.0e6, instrument='coiss_wac', binning=2)
+
 # The keys a key needs set before the render reads it, where the base cannot set them
 # for every key at once.  The contour step is read only by the contour quantization, and
 # the ramp direction only by the linear stray-light model.
 _CONTEXT: dict[Path, dict[Path, Any]] = {
+    # A wide-angle camera and a body of 22 px.  The perspective drawing moves the body by a
+    # visible part of a pixel while auto keeps the orthographic one.
+    ('camera_projection',): {
+        ('instrument',): 'coiss_wac',
+        ('ring_system', 'range_km'): _WAC_RING_RANGE_KM,
+        ('bodies', 1, 'range_km'): _WAC_RING_RANGE_KM,
+        ('bodies', 0, 'semi_a_km'): _WAC_BODY_KM,
+        ('bodies', 0, 'semi_b_km'): _WAC_BODY_KM,
+        ('bodies', 0, 'semi_c_km'): _WAC_BODY_KM,
+        ('bodies', 0, 'center_v'): 40.0,
+        # The ring planet at 1 km, so its perspective shift stays below the auto threshold
+        # and the body alone decides the projection.
+        ('bodies', 1, 'semi_a_km'): 1.0,
+        ('bodies', 1, 'semi_b_km'): 1.0,
+        ('bodies', 1, 'semi_c_km'): 1.0,
+    },
+    # The cover is closed on a camera that states one.
+    ('detector', 'optics_cover'): {
+        ('instrument',): 'gossi',
+        ('detector', 'optics_cover'): True,
+    },
     ('detector', 'contour_step'): {
         ('detector', 'quantization'): 'contour_8bit',
         ('detector', 'contour_step'): 5,
@@ -419,9 +462,26 @@ def _without(scene: dict[str, Any], path: Path) -> dict[str, Any]:
     return copied
 
 
+def _pole_on_ring_pole(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of the scene whose ring planet has its pole on the ring pole.
+
+    The pole's rotation_z is 180 degrees less the ring's node angle.  A test of the node
+    angle changes the angle between its scenes.
+    """
+    ring = scene.get('ring_system')
+    if ring is None or 'planet' not in ring:
+        return scene
+    scene = copy.deepcopy(scene)
+    node_deg = scene['ring_system']['geometry'].get('node_deg', 0.0)
+    for body in scene['bodies']:
+        if body.get('name') == scene['ring_system']['planet']:
+            body['rotation_z'] = (180.0 - node_deg) % 360.0
+    return scene
+
+
 def _render(scene: dict[str, Any]) -> tuple[NDArrayFloatType, str]:
     """The frame a scene renders, and its star records written out."""
-    image, truth = render_scene(scene, source='defaults')
+    image, truth = render_scene(_pole_on_ring_pole(scene), source='defaults')
     records = repr([vars(star) for star in truth['stars']]) + repr(truth['star_info'])
     return image, records
 
@@ -440,7 +500,7 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
     features = scene['ring_system']['features']
     band = copy.deepcopy(features[position])
     outer = copy.deepcopy(features[0]['orbit'])
-    outer['a_px'] = band['orbit']['a_px'] + band.pop('width_px')
+    outer['a_km'] = band['orbit']['a_km'] + band.pop('width_km')
     band['outer_orbit'] = outer
     return _with(scene, ('ring_system', 'features', position), band)
 
@@ -450,8 +510,8 @@ def _with_hidden_edge_wave(scene: dict[str, Any]) -> dict[str, Any]:
     features = copy.deepcopy(scene['ring_system']['features'])
     del features[0]['orbit']['edge_wave']
     features[0]['orbit_error']['edge_wave'] = {
-        'amp_px': 0.9,
-        'wavelength_px': 5.0,
+        'amp_km': 0.9,
+        'wavelength_km': 5.0,
         'edge_wave_damping_deg': 50.0,
         'lam0_deg': 40.0,
     }
@@ -464,19 +524,44 @@ def _with_profile_errors(scene: dict[str, Any]) -> dict[str, Any]:
         'name': 'T',
         'kind': 'envelope',
         'tau': 0.5,
-        'orbit': {'a_px': 9.0},
+        'orbit': {'a_km': 9.0},
         'profile': [
-            {'offset_px': -3.0, 'level': 0.0},
-            {'offset_px': 0.0, 'level': 1.0},
-            {'offset_px': 3.0, 'level': 0.0},
+            {'offset_km': -3.0, 'level': 0.0},
+            {'offset_km': 0.0, 'level': 1.0},
+            {'offset_km': 3.0, 'level': 0.0},
         ],
-        'shape_error': {'profile_errors': [{'delta_offset_px': 0.4, 'delta_level': 0.3}, {}, {}]},
+        'shape_error': {'profile_errors': [{'delta_offset_km': 0.4, 'delta_level': 0.3}, {}, {}]},
     }
     return _with(scene, ('ring_system', 'features', 0), envelope)
 
 
+# The base of the turn about the pole: a lit triaxial ellipsoid turned about its pole, which
+# refuses the keys a turned body does not draw, so the body base cannot carry the turn.
+_TURNED_BODY_BASE = frame_scene(
+    size=64,
+    oversample=1,
+    sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
+    bodies=[
+        {
+            'name': 'T',
+            'center_v': 32.0,
+            'center_u': 32.0,
+            'semi_a_km': 14.0,
+            'range_km': 166000.0,
+            'semi_b_km': 22.0,
+            'semi_c_km': 12.0,
+            'rotation_z': 20.0,
+            'sub_observer_lat_deg': 15.0,
+            'sub_observer_lon_deg': 40.0,
+        }
+    ],
+)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
+    if path == ('bodies', 0, 'sub_observer_lon_deg'):
+        return _TURNED_BODY_BASE
     bases = {
         'bodies': _BODY_BASE,
         'ring_system': _RING_BASE,
@@ -551,7 +636,7 @@ def _left_out_matches(base: dict[str, Any], path: Path, value: Any, *, other: An
 
 def test_a_left_out_semi_axis_c_renders_as_the_smaller_of_a_and_b() -> None:
     """A body without semi-axis c draws it as the smaller of semi-axes a and b."""
-    path: Path = ('bodies', 0, 'semi_c_px')
+    path: Path = ('bodies', 0, 'semi_c_km')
     _left_out_matches(_BODY_BASE, path, 16.0, other=10.0)
 
 
@@ -571,7 +656,7 @@ def test_a_left_out_mesh_pose_renders_as_no_turn() -> None:
 
 def test_a_left_out_cloud_center_renders_at_the_body_center() -> None:
     """A cloud without a center is drawn at the body center."""
-    cloud: dict[str, Any] = {'sigma_px': 3.0, 'amplitude': 0.3}
+    cloud: dict[str, Any] = {'sigma_km': 3.0, 'amplitude': 0.3}
     base = _with(
         _BODY_BASE, ('bodies', 0, 'atmosphere', 'cloud_blobs'), [{**cloud, 'center_vu': [1.0, 1.0]}]
     )

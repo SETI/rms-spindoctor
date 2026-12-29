@@ -32,7 +32,7 @@ from util.sim_realism.artifact_rates import (
     ArtifactRates,
     measure_artifact_rates,
 )
-from util.sim_realism.dynamic_range import frame_dynamic_range
+from util.sim_realism.dynamic_range import covered_pixel_mask, frame_dynamic_range
 from util.sim_realism.noise import (
     SkyPatch,
     find_uniform_patches,
@@ -146,8 +146,26 @@ class FrameSettings:
             product, in the frame's shape, or None when the reader cannot tell.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which adds block artifacts to its sky that the matched frame does not draw.
-        silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
-            real silhouettes use in place of the radii the frame's kernels give.
+        silhouette_radii_km: Radii in km, longest first, keyed by body name, used by the
+            real silhouettes in place of the radii from the frame's kernels.
+        bias_subtracted_dn: The bias, in DN, subtracted from the product: 0 for a
+            product that carries its bias, NaN for a bias-subtracted product whose bias
+            is unrecorded.  The product's full scale is the camera's less this.
+        sun_distance_au: The frame's distance from the Sun in AU, used by a camera whose
+            surface scale follows it to render the matched scene, or None to take
+            the instrument's default distance.
+        bias_dn: The frame's bias in raw DN, which its matched scene states, or None to
+            take the instrument's bias.  A vidicon frame's bias is its raw dark level, and
+            the pixel noise of an entry that sets a slope follows it.
+        calibrated_sky_dn: The frame's far-sky level in raw DN, measured on the frame,
+            which the matched scene takes as its calibrated sky level on a camera that
+            states its sky level in DN; None leaves the level to the camera's draw.
+        calibrated_sky_if: The same level in I/F, at the frame's own DN per unit I/F, or
+            None when the level is None.  The realism match takes it off the real disc's
+            I/F before measuring the disc's albedo.
+        excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
+            whose label gives a filter without a measured scale for the instrument is
+            left out, since its twin could not render in that filter.
     """
 
     filter_name: str | None = None
@@ -156,6 +174,12 @@ class FrameSettings:
     clipped: NDArrayBoolType | None = None
     lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
+    bias_subtracted_dn: float = 0.0
+    sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
+    calibrated_sky_if: float | None = None
+    excluded_reason: str | None = None
 
 
 # A reader of a real frame's commanded settings: it takes the real observation and
@@ -214,7 +238,7 @@ class FrameSky:
         floor: The frame's floor (1st percentile) in native units.
         psd_freq: The spatial-frequency grid of the sky power spectra.
         psd_tiles: ``(cells, unit-total power)`` for up to four 64-px tiles, where
-            ``cells`` are the four sky patches that make up the tile.
+            ``cells`` are the four near-uniform patches that make up the tile.
     """
 
     patches: list[SkyPatch]
@@ -295,28 +319,30 @@ def _sky_and_signal_patches(image: NDArrayFloatType) -> tuple[list[SkyPatch], li
 
 
 def _sky_psd_tiles(
-    image: NDArrayFloatType, sky: list[SkyPatch]
+    image: NDArrayFloatType, patches: list[SkyPatch]
 ) -> list[tuple[tuple[SkyPatch, ...], NDArrayFloatType]]:
-    """Sky power spectra from up to four 64-px tiles made wholly of sky patches.
+    """Sky power spectra from up to four 64-px tiles of near-uniform patches.
 
     The patches lie on a 32-px grid, so each 64-px tile covers four of them.  A
-    tile is a candidate only when all four are sky patches, so that light from a
-    ring or a limb beside one patch never reaches the spectrum.  The candidates
+    tile is a candidate when all four are noisy near-uniform patches.  The candidates
     are ranked by their brightest patch, and up to four of the darkest are
     measured.  Each spectrum is normalized to unit total power, because sky_sigma
-    measures the amplitude.
+    measures the amplitude.  :func:`add_sky_samples` keeps a tile only when its
+    brightest patch is no more than the kept patches' robust scatter above the
+    brightest kept patch.  This keeps most light from a ring or a limb beside one patch
+    out of the spectrum.
 
     Parameters:
         image: The frame in its native units.
-        sky: The frame's sky patches.
+        patches: The frame's noisy near-uniform patches, sky and signal strata alike.
 
     Returns:
         ``(cells, unit-total power)`` per measured tile, where ``cells`` are the
-        tile's four sky patches.
+        tile's four patches.
     """
-    by_corner = {(p.v0, p.u0): p for p in sky}
+    by_corner = {(p.v0, p.u0): p for p in patches}
     candidates: list[tuple[SkyPatch, ...]] = []
-    for p in sky:
+    for p in patches:
         corners = ((p.v0, p.u0), (p.v0, p.u0 + 32), (p.v0 + 32, p.u0), (p.v0 + 32, p.u0 + 32))
         if all(corner in by_corner for corner in corners):
             candidates.append(tuple(by_corner[corner] for corner in corners))
@@ -338,6 +364,7 @@ def extract_pixel_samples(
     *,
     exposure_stratum: str,
     saturation_level: float,
+    marker_value: float | None,
 ) -> tuple[FrameSamples, ArtifactRates]:
     """FOM 1, 5, and 6 samples from raw frame pixels.
 
@@ -353,6 +380,11 @@ def extract_pixel_samples(
         saturation_level: Full-scale value in the frame's units, or NaN
             when the cohort's units do not define one (calibrated I/F
             products); the saturated fraction is then not measured.
+        marker_value: The camera's missing-data marker, possibly NaN, for a
+            calibrated product.  None for raw counts, where the marker value is valid
+            data.  The frame's floor and dynamic-range statistics leave out the
+            resample border (the marker region that reaches the frame's edge).  They
+            take every pixel when this is None.
 
     Returns:
         ``(samples, rates)``: the frame's samples, plus the raw
@@ -371,11 +403,12 @@ def extract_pixel_samples(
     # runner has tested them against the matched frame's.  Only patches on
     # comparable content enter the pooled sky statistics (see
     # :func:`add_sky_samples`).
-    frame_floor = float(np.percentile(arr[np.isfinite(arr)], 1.0)) if arr.size else 0.0
+    covered = arr[covered_pixel_mask(arr, marker_value) & np.isfinite(arr)]
+    frame_floor = float(np.percentile(covered, 1.0)) if covered.size else 0.0
     sky, signal = _sky_and_signal_patches(arr)
     if sky:
         out.add('signal_sigma', [p.sigma for p in signal])
-        psd_tiles = _sky_psd_tiles(arr, sky)
+        psd_tiles = _sky_psd_tiles(arr, [*sky, *signal])
         freq, _ = radial_power_spectrum(arr[:64, :64], n_bins=16)
         out.sky = FrameSky(patches=sky, floor=frame_floor, psd_freq=freq, psd_tiles=psd_tiles)
         sky_sigma = float(np.median([p.sigma for p in sky]))
@@ -384,7 +417,9 @@ def extract_pixel_samples(
 
     # FOM 5: dynamic range within the exposure stratum.
     level = saturation_level if np.isfinite(saturation_level) else float('inf')
-    stats = frame_dynamic_range(arr, saturation_level=level, noise_sigma=sky_sigma)
+    stats = frame_dynamic_range(
+        arr, saturation_level=level, noise_sigma=sky_sigma, marker_value=marker_value
+    )
     if np.isfinite(saturation_level):
         out.add(f'frac_saturated_{exposure_stratum}', [stats.frac_saturated])
     out.add(f'frac_near_floor_{exposure_stratum}', [stats.frac_near_floor])
@@ -403,7 +438,11 @@ def extract_pixel_samples(
 
 
 def add_sky_samples(
-    frame: FrameSamples, patches: list[SkyPatch], *, with_level: bool = True
+    frame: FrameSamples,
+    patches: list[SkyPatch],
+    *,
+    with_level: bool = True,
+    eligible: Callable[[SkyPatch], bool] | None = None,
 ) -> None:
     """Add a frame's FOM 1 sky samples from the sky patches kept for its pair.
 
@@ -411,10 +450,17 @@ def add_sky_samples(
         frame: The frame, whose ``sky`` holds its floor and power spectra.
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
-            frame-averaged sky spectrum only when all four of its patches were kept.
+            frame-averaged sky spectrum only when its brightest patch lies at or below
+            the brightest kept patch plus the robust scatter of the kept patches' means
+            (1.4826 times their median absolute deviation) and each of its four
+            cells is eligible.
         with_level: Whether the patches' levels above the frame's floor enter the
             pool.  A frame whose sky level is left out of the comparison adds its
             noise and spectrum only.
+        eligible: The test applied to each cell of a tile to count it as sky for the
+            pair: the instrument's dark-sky ceiling and the code step of a companding
+            table.  A tile enters only when every cell passes.  None accepts every
+            cell.
     """
     sky = frame.sky
     if sky is None or not patches:
@@ -422,8 +468,16 @@ def add_sky_samples(
     frame.add('sky_sigma', [p.sigma for p in patches])
     if with_level:
         frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
-    kept = set(patches)
-    psd_curves = [power for cells, power in sky.psd_tiles if all(c in kept for c in cells)]
+    means = np.array([p.mean for p in patches])
+    # A cell no more than the kept patches' robust scatter above the brightest kept patch
+    # is sky.
+    ceiling = float(means.max() + 1.4826 * np.median(np.abs(means - np.median(means))))
+    psd_curves = [
+        power
+        for cells, power in sky.psd_tiles
+        if max(c.mean for c in cells) <= ceiling
+        and (eligible is None or all(eligible(c) for c in cells))
+    ]
     if psd_curves:
         with warnings.catch_warnings():
             # A frequency bin empty in every tile is legitimately NaN.
@@ -464,8 +518,8 @@ def largest_body(
 def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
     """The name of the model a simulated frame emitted for one body.
 
-    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
-    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+    A simulated body is built by the production model, ``body:NAME``, whatever shape the
+    renderer draws it with.
 
     Parameters:
         model_metadata: Per-model metadata of the frame, keyed by model name.
@@ -477,10 +531,9 @@ def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -
     Raises:
         ValueError: If the frame holds no model for the body.
     """
-    for prefix in ('body', 'body_sim'):
-        name = f'{prefix}:{body_name}'
-        if name in model_metadata:
-            return name
+    name = f'body:{body_name}'
+    if name in model_metadata:
+        return name
     raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
 
 
@@ -510,8 +563,7 @@ def prepare_frame_features(
     # applying them here would leave the matched high-phase and small-body
     # scenes with no sim-side limb geometry -- their FOM 3 strata would
     # silently compare different scene mixtures.  Gates off, every body model
-    # of a simulated frame (the production ellipsoid model and the simulated
-    # mesh model alike) emits the lit geometric limb.  A real frame keeps the
+    # of a simulated frame emits the lit geometric limb.  A real frame keeps the
     # gates on, so the real side is what the navigator emits.
     if isinstance(obs, ObsSim):
         for model in models:

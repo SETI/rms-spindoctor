@@ -48,6 +48,8 @@ _WITHOUT_IMAGE_LOGGER = [
     ('sd_consolidate_metadata', ['coiss_saturn']),
     ('sd_create_bundle', ['labels', 'coiss_saturn']),
     ('sd_create_bundle', ['summary', 'coiss_saturn']),
+    # The twin writer does not open a per-image log; one twin is one scene file.
+    ('sd_create_sim_twin', ['coiss_saturn', '--output-dir', '.']),
     # The results index processes documents rather than images, but a partial or
     # failed pass has to appear in a run log rather than only in an exit code --
     # and that is true of every one of its subcommands, each of which builds a

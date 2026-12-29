@@ -28,10 +28,19 @@ from scipy.ndimage import (
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'COSMIC_RAY_MIN_READ_NEIGHBORS',
     'cosmic_ray_mask',
     'grow_cosmic_ray_hits',
     'saturation_mask',
 ]
+
+
+COSMIC_RAY_MIN_READ_NEIGHBORS: int = 5
+"""Fewest read pixels a 3x3 neighborhood needs for its median to flag a cosmic ray.
+
+Five of nine is a majority, the fewest for which the median is robust to the pixel's own
+spike; a pixel with fewer read neighbors is never flagged.
+"""
 
 
 def saturation_mask(image: NDArrayFloatType, *, full_well_dn: float) -> NDArrayBoolType:
@@ -58,7 +67,7 @@ def cosmic_ray_mask(
     *,
     image_noise_sigma: float,
     k_sigma: float = 5.0,
-    missing_mask: NDArrayBoolType | None = None,
+    unread_mask: NDArrayBoolType | None = None,
 ) -> NDArrayBoolType:
     """Boolean mask flagging single-pixel spikes above a sigma threshold.
 
@@ -68,16 +77,18 @@ def cosmic_ray_mask(
     pre-detection step that prevents single hot pixels from masquerading
     as star detections in pattern matching.
 
-    Missing pixels have no measurement.  The median beside them is taken over
-    the pixels that are not missing, so a read line between lost lines is not
-    measured against their fill, and a missing pixel is never flagged.
+    Unread pixels have no measurement, and no value one holds is used.  The median
+    beside them is taken over the read pixels of the 3x3 neighborhood, and a pixel with
+    fewer than ``COSMIC_RAY_MIN_READ_NEIGHBORS`` read pixels in it (itself included) is
+    never flagged, because a median of fewer is not robust.  An unread pixel is never
+    flagged.
 
     Parameters:
         image: 2-D float input array.
         image_noise_sigma: Global MAD-based noise sigma (DN units); typically
             from ``estimate_image_noise_sigma``.
         k_sigma: Multiplier on ``image_noise_sigma`` (default 5).
-        missing_mask: ``True`` where a pixel is missing, of the same shape as
+        unread_mask: ``True`` where a pixel is unread, of the same shape as
             ``image``; ``None`` when none is.
 
     Returns:
@@ -91,20 +102,24 @@ def cosmic_ray_mask(
         raise TypeError(f'cosmic_ray_mask requires a 2-D image; got ndim={image.ndim}')
     if image_noise_sigma <= 0.0:
         raise ValueError(f'image_noise_sigma must be positive; got {image_noise_sigma}')
-    a = image.astype(np.float64)
+    unread = np.zeros(image.shape, dtype=bool) if unread_mask is None else unread_mask
+    a = np.where(unread, 0.0, image).astype(np.float64)
     med = median_filter(a, size=3, mode='reflect')
-    if missing_mask is not None and missing_mask.any():
-        # Re-take the median over the present pixels wherever the 3x3 neighborhood holds
-        # a missing one.  numpy's 'symmetric' padding is scipy's 'reflect'.
-        beside = binary_dilation(missing_mask, structure=np.ones((3, 3), bool)) & ~missing_mask
+    thin = np.zeros(image.shape, dtype=bool)
+    if unread.any():
+        # Re-take the median over the read pixels wherever the 3x3 neighborhood holds an
+        # unread one.  numpy's 'symmetric' padding is scipy's 'reflect'.
+        beside = binary_dilation(unread, structure=np.ones((3, 3), bool)) & ~unread
         rows, cols = np.nonzero(beside)
-        present = np.pad(np.where(missing_mask, np.nan, a), 1, mode='symmetric')
+        present = np.pad(np.where(unread, np.nan, a), 1, mode='symmetric')
         windows = sliding_window_view(present, (3, 3))[rows, cols].reshape(-1, 9)
-        med[rows, cols] = np.nanmedian(windows, axis=1)
+        counts = np.count_nonzero(~np.isnan(windows), axis=1)
+        enough = counts >= COSMIC_RAY_MIN_READ_NEIGHBORS
+        med[rows[enough], cols[enough]] = np.nanmedian(windows[enough], axis=1)
+        thin[rows[~enough], cols[~enough]] = True
     threshold = k_sigma * image_noise_sigma
     mask: NDArrayBoolType = (a - med) > threshold
-    if missing_mask is not None:
-        mask &= ~missing_mask
+    mask &= ~unread & ~thin
     return mask
 
 
@@ -116,6 +131,7 @@ def grow_cosmic_ray_hits(
     floor: float,
     fraction: float,
     max_region_px: int,
+    unread_mask: NDArrayBoolType | None = None,
 ) -> NDArrayBoolType:
     """Grow flagged cosmic-ray pixels along the bright structure they sit in.
 
@@ -142,12 +158,17 @@ def grow_cosmic_ray_hits(
             needs to be grown into.
         max_region_px: The largest bright region, in pixels, that is grown; a larger
             region is a body and its flags are left as they are.
+        unread_mask: ``True`` where a pixel is unread, of the same shape as ``image``;
+            ``None`` when none is.  An unread pixel is never part of a bright region, and
+            ``background`` must be taken over the read pixels.
 
     Returns:
         Boolean mask of the same shape as ``image``, holding ``hits`` and the grown
         pixels.
     """
     excess = np.asarray(image, np.float64) - background
+    if unread_mask is not None:
+        excess = np.where(unread_mask, -np.inf, excess)
     regions, count = label(excess > floor, structure=np.ones((3, 3), bool))
     sizes = np.bincount(regions.ravel(), minlength=count + 1)
     seeded = np.unique(regions[hits & (regions > 0)])

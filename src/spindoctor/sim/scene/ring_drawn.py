@@ -19,7 +19,6 @@ from spindoctor.schema import RuleError
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized_ring import RingEnvelopePoint
-from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingFeatureOrbitError,
@@ -32,7 +31,6 @@ from spindoctor.sim.shared.ring import (
     RingOrbitMode,
     compute_orbit_radii,
     longitude_sigma,
-    ring_length_px,
     ring_orbit,
 )
 from spindoctor.support.types import NDArrayFloatType
@@ -56,7 +54,7 @@ _MAX_RING_SAMPLES = 200_000
 
 
 def _orbit_with_error(
-    orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
+    orbit: RingOrbit, error: RingFeatureOrbitError | None, *, km_per_pixel: float
 ) -> RingOrbit:
     """The catalog orbit with the planted per-feature ephemeris error applied.
 
@@ -65,14 +63,13 @@ def _orbit_with_error(
     therefore misplaced relative to the model (and to each other), as real ring features
     are by ephemeris error.  The drawn eccentric amplitude is clamped at zero, so the
     catalog ``ae`` clamps at a circular edge (a negative radial amplitude is not
-    physical).  The error is in the catalog orbit's unit, and an error in km is turned
-    into ring-plane pixels by the ring system's scale.  The error's extra modes follow the
+    physical).  The error is in km, and is turned into ring-plane pixels by the ring
+    system's scale.  The error's extra modes follow the
     catalog's modes, and its edge wave replaces the catalog's.
 
     Parameters:
         orbit: The parsed catalog orbit, in ring-plane pixels.
         error: The feature's planted orbit error, or None.
-        unit: The unit of the catalog orbit; the error is in the same unit.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
@@ -80,10 +77,7 @@ def _orbit_with_error(
     """
     if error is None:
         return orbit
-    delta_a, delta_ae = error.deltas(unit)
-    if unit == 'km':
-        delta_a /= km_per_pixel
-        delta_ae /= km_per_pixel
+    delta_a, delta_ae = (delta / km_per_pixel for delta in error.deltas())
     drawn = replace(
         orbit,
         a=orbit.a + delta_a,
@@ -96,7 +90,8 @@ def _orbit_with_error(
                 m=int(mode.m),
                 amp=float(
                     value_or(
-                        ring_length_px(mode.amp_px, mode.amp_km, km_per_pixel=km_per_pixel), 0.0
+                        None if mode.amp_km is None else mode.amp_km / km_per_pixel,
+                        0.0,
                     )
                 ),
                 peri=float(declared_value(mode, 'peri_deg')),
@@ -110,8 +105,8 @@ def _orbit_with_error(
         drawn = replace(
             drawn,
             edge_wave=RingEdgeWave(
-                amp=float(declared_value(wave, 'amp_px')),
-                wavelength=float(wave.wavelength_px),
+                amp=float(declared_value(wave, 'amp_km')) / km_per_pixel,
+                wavelength=wave.wavelength_km / km_per_pixel,
                 damp=math.radians(float(wave.edge_wave_damping_deg)),
                 lam0=float(declared_value(wave, 'lam0_deg')),
             ),
@@ -146,17 +141,15 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
     if not _outer_edge_gives_width(feature, error):
         changes['shape_error'] = None
     for stem in ('width', 'fwhm'):
-        for unit in ('px', 'km'):
-            delta = getattr(error, f'delta_{stem}_{unit}')
-            if delta is None or _band_outer_gives_width(feature, stem, unit):
-                continue
-            changes[f'{stem}_{unit}'] = getattr(feature, f'{stem}_{unit}') + delta
+        delta = getattr(error, f'delta_{stem}_km')
+        if delta is None or _band_outer_gives_width(feature, stem):
+            continue
+        changes[f'{stem}_km'] = getattr(feature, f'{stem}_km') + delta
     profile = getattr(feature, 'profile', None)
     if error.profile_errors is not None and profile is not None:
         changes['profile'] = tuple(
             RingEnvelopePoint(
-                offset_px=_shifted(point.offset_px, delta.delta_offset_px),
-                offset_km=_shifted(point.offset_km, delta.delta_offset_km),
+                offset_km=point.offset_km + float(declared_value(delta, 'delta_offset_km')),
                 level=point.level + float(declared_value(delta, 'delta_level')),
             )
             for point, delta in zip(profile, error.profile_errors, strict=True)
@@ -167,17 +160,15 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
 def _outer_edge_gives_width(feature: RingFeatureEntry, error: Any) -> bool:
     """Whether the shape error carries a width change drawn on the feature's outer orbit."""
     return any(
-        getattr(error, f'delta_{stem}_{unit}') is not None
-        and _band_outer_gives_width(feature, stem, unit)
+        getattr(error, f'delta_{stem}_km') is not None and _band_outer_gives_width(feature, stem)
         for stem in ('width', 'fwhm')
-        for unit in ('px', 'km')
     )
 
 
-def _band_outer_gives_width(feature: RingFeatureEntry, stem: str, unit: str) -> bool:
-    """Whether the feature's outer orbit, not its own ``stem_unit`` key, sets its width."""
+def _band_outer_gives_width(feature: RingFeatureEntry, stem: str) -> bool:
+    """Whether the feature's outer orbit, not its own ``stem_km`` key, sets its width."""
     return (
-        getattr(feature, f'{stem}_{unit}') is None
+        getattr(feature, f'{stem}_km', None) is None
         and getattr(feature, 'outer_orbit', None) is not None
     )
 
@@ -189,18 +180,10 @@ def _outer_edge_shift(feature: RingFeatureEntry, *, km_per_pixel: float) -> floa
         return 0.0
     shift = 0.0
     for stem in ('width', 'fwhm'):
-        for unit in ('px', 'km'):
-            delta = getattr(error, f'delta_{stem}_{unit}')
-            if delta is not None and _band_outer_gives_width(feature, stem, unit):
-                shift += delta / km_per_pixel if unit == 'km' else delta
+        delta = getattr(error, f'delta_{stem}_km')
+        if delta is not None and _band_outer_gives_width(feature, stem):
+            shift += delta / km_per_pixel
     return shift
-
-
-def _shifted(offset: float | None, delta: float | None) -> float | None:
-    """A profile sample's offset moved by its error; None stays None, the unit it is not in."""
-    if offset is None:
-        return None
-    return offset + (0.0 if delta is None else delta)
 
 
 def drawn_orbit(
@@ -226,9 +209,7 @@ def drawn_orbit(
     Returns:
         The orbit actually rendered, in ring-plane pixels.
     """
-    orbit = _orbit_with_error(
-        catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
-    )
+    orbit = _orbit_with_error(catalog, feature.orbit_error, km_per_pixel=km_per_pixel)
     if outer:
         orbit = replace(orbit, a=orbit.a + _outer_edge_shift(feature, km_per_pixel=km_per_pixel))
     structure = feature.structure
@@ -238,9 +219,7 @@ def drawn_orbit(
         RingKink(
             lam=math.radians(float(kink.lam_deg) % 360.0),
             sigma=longitude_sigma(kink.fwhm_deg),
-            amp=float(
-                value_or(ring_length_px(kink.amp_px, kink.amp_km, km_per_pixel=km_per_pixel), 0.0)
-            ),
+            amp=float(declared_value(kink, 'amp_km')) / km_per_pixel,
         )
         for kink in structure.kinks
     )
@@ -348,7 +327,6 @@ def check_drawn_orbits(
             catalogs.append((outer, True))
         worst_radius = math.inf
         worst_lam = 0.0
-        unit = feature.orbit.unit
         for catalog, is_outer in catalogs:
             orbit = drawn_orbit(
                 ring_orbit(catalog, km_per_pixel=km_per_pixel),
@@ -385,10 +363,8 @@ def check_drawn_orbits(
             if float(radii[worst]) < worst_radius:
                 worst_radius = float(radii[worst])
                 worst_lam = float(lam[worst])
-                unit = catalog.unit
         if worst_radius > 0.0:
             continue
-        scale = km_per_pixel if unit == 'km' else 1.0
         listed_structure = listed_features[index].structure
         from_population = listed_structure is not None and (
             listed_structure.kink_population is not None
@@ -417,14 +393,14 @@ def check_drawn_orbits(
         )
         longitude = math.degrees(worst_lam) % 360.0
         raise RuleError(
-            f'moves the orbit to a radius of {worst_radius * scale:.3g} {unit} at '
+            f'moves the orbit to a radius of {worst_radius * km_per_pixel:.3g} km at '
             f'longitude {longitude:.4g} degrees at the scene time; the kinks, the modes, the '
             'planted extra modes, and the edge wave must leave the drawn orbit, and the band '
             'outside it, at a '
             f'positive radius{hint}',
             at=('features', index, *sources[0]),
             reads=(
-                ('features', index, 'orbit', f'a_{unit}'),
+                ('features', index, 'orbit', 'a_km'),
                 *(('features', index, *source) for source in sources),
             ),
         )

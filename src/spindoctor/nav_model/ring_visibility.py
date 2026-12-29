@@ -292,7 +292,7 @@ def ring_disc_view(
         obs.extfov_u_max - obs.extfov_u_min + 1, obs.extfov_v_max - obs.extfov_v_min + 1
     )
 
-    center = obs.uv_from_path(planet)
+    center = obs.uv_from_path(obs.oops_surface_key(planet))
     center_uv = np.asarray(center.vals, dtype=np.float64).reshape(-1)
     if bool(np.any(center.mask)) or not bool(np.all(np.isfinite(center_uv))):
         center_in_frame = True

@@ -60,6 +60,7 @@ from typing import Any
 
 import numpy as np
 import scipy.ndimage
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism.albedo import disc_normal_albedo
 from util.sim_realism.disc_profile import (
     LunarLambertFit,
@@ -159,6 +160,13 @@ class StudyFrame:
         filter_name: Its filter combination, or None.
         gain_state: Its gain state, or None.
         quantization: Its downlink quantization, or None.
+        sun_distance_au: Its distance from the Sun in AU, or None.
+        bias_dn: Its bias in raw DN, which its twins state, or None to take the
+            instrument's bias.  A vidicon frame's bias is its raw dark level.
+        calibrated_sky_dn: Its far-sky level in raw DN, which its twins state, or None
+            for twins that take their camera's sky level.
+        calibrated_sky_if: The same level in I/F, which comes off a real disc's I/F
+            before the disc's albedo is measured, or None to take the I/F as it is.
     """
 
     image_id: str
@@ -169,6 +177,10 @@ class StudyFrame:
     filter_name: str | None = None
     gain_state: int | None = None
     quantization: str | None = None
+    sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
+    calibrated_sky_if: float | None = None
 
 
 @dataclass
@@ -634,9 +646,16 @@ def _twins(
         match its brightness.
     """
     phase_rad = math.radians(disc.phase_deg)
+    sky_if = disc.frame.calibrated_sky_if
     albedos = {
         law: disc_normal_albedo(
-            disc.intensity, disc.mu0, disc.mu, law=law, phase_angle=phase_rad, minnaert_k=minnaert_k
+            disc.intensity,
+            disc.mu0,
+            disc.mu,
+            law=law,
+            phase_angle=phase_rad,
+            minnaert_k=minnaert_k,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         for law in laws
     }
@@ -725,21 +744,23 @@ def _render_twin(
         diameter_px=disc.diameter_px,
         phase_angle_deg=disc.phase_deg,
         normal_albedo=normal_albedo,
+        illumination_deg=disc.illumination_deg,
+        body_center_vu=disc.center_vu,
         filter_name=frame.filter_name,
         gain_state=frame.gain_state,
         quantization=frame.quantization,
+        sun_distance_au=frame.sun_distance_au,
+        bias_dn=frame.bias_dn,
+        calibrated_sky_dn=frame.calibrated_sky_dn,
     )
     body = scene['bodies'][0]
-    radius = disc.diameter_px / 2.0
+    radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
     body.update(
-        center_v=disc.center_vu[0],
-        center_u=disc.center_vu[1],
-        semi_a_px=radius,
-        semi_b_px=radius,
-        semi_c_px=radius,
+        semi_a_km=radius_km,
+        semi_b_km=radius_km,
+        semi_c_km=radius_km,
         photometric_law=law,
     )
-    scene['sun']['illumination_angle'] = disc.illumination_deg
     if law == 'minnaert':
         body['minnaert_k'] = minnaert_k
     scene['stars'] = []
@@ -775,9 +796,7 @@ def _twin_limb_peak(
     offset, with the reason, when its limb is refused, and when its offset falls in
     another limb bin than the real one.
     """
-    image, features, model_metadata = prepare_frame_features(
-        obs, only_models=['body:*', 'body_sim:*']
-    )
+    image, features, model_metadata = prepare_frame_features(obs, only_models=['body:*'])
     features = [f for f in features if isinstance(f.geometry, LimbPolyline)]
     model = twin_body_model(model_metadata, scene['bodies'][0]['name'])
     frame = extract_feature_samples(

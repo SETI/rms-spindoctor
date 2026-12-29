@@ -15,7 +15,7 @@ dependencies = [
   "elementpath>=5.0.4",
   "lxml>=6.0.4",
   "matplotlib",
-  "numpy>=2.2.0",
+  "numpy>=2.4.0,!=2.5.0",
   "pydantic>=2.12,<3",
   "PyQt6<6.12",
   "rms-cloud-tasks>=0.2.0",
@@ -182,6 +182,13 @@ timeout_method = "thread"
 addopts = ["--strict-markers", "--strict-config", "-m", "not integration and not postgres"]
 filterwarnings = [
   "error",
+  # The unit tier loads no SPICE kernels, so a Cassini scene that states a time takes the
+  # Sun-distance table's mean and the resolver warns.  A test of the warning uses pytest.warns.
+  "ignore:the scene states a time, but SPICE does not give the distance:UserWarning",
+  # Committed ring scenes put an undrawn Saturn at zero phase, outside its measured Minnaert
+  # curves' range, and the render holds the end value and warns.  A test of the warning uses
+  # pytest.warns.
+  "ignore:.*has no measured disc photometry at a phase:UserWarning",
   # Astropy's FITS reader can leave a file handle open while the cache
   # owns the underlying path; the resulting unraisable exception is
   # outside our control.  Allow it through as a non-fatal warning.
@@ -216,7 +223,7 @@ markers = [
 
 [tool.codespell]
 # Two dictionaries: the default typo list, and the British-to-American list that
-# enforces `.cursor/rules/doc_python.mdc`'s spelling rule.
+# enforces the spelling rule in `.claude/rules/doc_python.md`.
 builtin = "clear,en-GB_to_en-US"
 # The builtin British list carries a base word but not every inflection, so it
 # catches `catalogue` and lets `catalogued` through.  `.codespell-dictionary.txt`
@@ -239,7 +246,7 @@ regex = "[a-zA-Z]+"
 # one would mean the cache no longer matches what `validate` checks against.
 # The build writes `_version.py` from the commit hash, so a hash fragment such as
 # `daa` would otherwise fail the gate with no tracked file changed.
-skip = "*_version.py,*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*/tests/integration/sim_baselines/*,*/tests/integration/baselines/*,*/util/sim_realism/realism_results/*,*/experiments/backplanes/*.json,*/pds4/check/schemas/*,*render_identity/*.json"
+skip = "*_version.py,*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*tests/integration/sim_baselines/*,*tests/integration/baselines/*,*util/sim_realism/realism_results/*,*experiments/backplanes/*.json,*/pds4/check/schemas/*,*render_identity/*.json"
 # Words the dictionaries flag that are right here.  Each is a term of art, an
 # identifier, or a spelling both dictionaries accept -- not an exception granted
 # to avoid a fix.
@@ -324,6 +331,7 @@ sd_offset = "spindoctor.cli.sd_offset:main"
 sd_offset_cloud_tasks = "spindoctor.cli.sd_offset_cloud_tasks:main"
 sd_consolidate_metadata = "spindoctor.cli.sd_consolidate_metadata:main"
 sd_create_simulated_image = "spindoctor.cli.sd_create_simulated_image:main"
+sd_create_sim_twin = "spindoctor.cli.sd_create_sim_twin:main"
 sd_backplanes = "spindoctor.cli.sd_backplanes:main"
 sd_backplanes_cloud_tasks = "spindoctor.cli.sd_backplanes_cloud_tasks:main"
 sd_backplane_viewer = "spindoctor.cli.sd_backplane_viewer:main"

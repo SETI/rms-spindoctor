@@ -16,6 +16,9 @@ from functools import lru_cache
 import numpy as np
 
 from spindoctor.sim.render.radiance.stars import (
+    CoreBroadening,
+    LateDeposit,
+    broadening_reach,
     deposit_reach,
     point_deposit,
     total_flux_for_vmag,
@@ -25,12 +28,12 @@ from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['clear_sky_caches', 'faint_sky_cutoff_mag', 'render_sky_counts']
+__all__ = ['SKY_BRIGHT_CUTOFF_MAG', 'clear_sky_caches', 'faint_sky_cutoff_mag', 'render_sky_counts']
 
 # The brightest magnitude the sky-count inverse-CDF samples down from.  A star
 # this bright is astronomically rare at the modeled counts (b > 0 weights the
 # distribution toward faint stars), so the exact value only bounds the sampler.
-_SKY_BRIGHT_CUTOFF_MAG = -2.0
+SKY_BRIGHT_CUTOFF_MAG = -2.0
 
 # The side of the square tiles the sky beyond the frame is drawn in, in detector
 # pixels.  Each tile draws from its own stream, so a star there stays the same
@@ -78,6 +81,7 @@ def _render_sky_counts_cached(
     density_factor: float,
     fov_deg2: float,
     faint_cutoff_mag: float,
+    bright_limit_mag: float | None,
     zero_point: float,
     exposure_sec: float,
     grid: RenderGrid,
@@ -86,19 +90,35 @@ def _render_sky_counts_cached(
     margin: int,
     shift_v: float,
     shift_u: float,
-) -> NDArrayFloatType:
+    broadening: CoreBroadening | None,
+    hold_broadened: bool,
+) -> tuple[NDArrayFloatType, tuple[LateDeposit, ...]]:
     """Internal cached function to compute the background-sky star field.
 
     The plane is the frame on ``grid``, whose field of view is ``fov_deg2``, and
-    extends ``margin`` pixels past the frame on each side.
+    extends ``margin`` pixels past the frame on each side.  With ``hold_broadened`` the
+    deposits of the broadened stars are returned, held back, instead of made.
     """
     size_v, size_u = grid.shape
     plane = np.zeros((size_v + 2 * margin, size_u + 2 * margin), dtype=np.float64)
-    # Cumulative count per square degree down to the faint cutoff, scaled to the
-    # frame's field of view and the local-density multiplier.
-    n_expected = 10.0 ** (a + b * faint_cutoff_mag) * density_factor * fov_deg2
+    # Cumulative count per square degree down to the faint cutoff, less the count to the
+    # bright limit when the scene sets one, scaled to the frame's field of view and the
+    # local-density multiplier.
+    counted = 10.0 ** (a + b * faint_cutoff_mag)
+    if bright_limit_mag is None:
+        bright_mag = SKY_BRIGHT_CUTOFF_MAG
+    else:
+        bright_mag = bright_limit_mag
+        if b != 0.0:
+            counted -= 10.0 ** (a + b * bright_limit_mag)
+        elif bright_limit_mag >= faint_cutoff_mag:
+            # A flat law puts every star at the cutoff: a limit at or fainter than it
+            # removes them all, and a brighter one removes none.
+            counted = 0.0
+    n_expected = counted * density_factor * fov_deg2
+    held: list[LateDeposit] = []
     if n_expected <= 0.0:
-        return plane
+        return plane, ()
     rng = np.random.default_rng(seed)
     n_stars = int(rng.poisson(n_expected))
     # The draw is a uniform pixel corner position over the frame of this grid,
@@ -115,6 +135,7 @@ def _render_sky_counts_cached(
         (0.0, float(size_v)),
         (0.0, float(size_u)),
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
     )
     vs -= PIXEL_CENTER_TO_CORNER_PX
@@ -129,18 +150,20 @@ def _render_sky_counts_cached(
         seed=seed,
         star_density=n_expected / (grid.to_detector(size_v) * grid.to_detector(size_u)),
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
         rotation_deg=rotation_deg,
         grid=grid,
         psf_sigma=psf_sigma,
         margin=margin,
         shift=(shift_v, shift_u),
+        light=(broadening, zero_point, exposure_sec),
     )
-    deposit = point_deposit(grid, psf_sigma)
+    deposit = point_deposit(grid, psf_sigma, broadening, late=held if hold_broadened else None)
     for mag, v, u in zip(mags.tolist(), vs.tolist(), us.tolist(), strict=True):
         total = total_flux_for_vmag(float(mag), zero_point=zero_point, exposure_sec=exposure_sec)
         deposit(plane, v, u, total=total * grid.block_size, margin=margin)
-    return plane
+    return plane, tuple(held)
 
 
 def _draw_sky_stars(
@@ -150,6 +173,7 @@ def _draw_sky_stars(
     u_range: tuple[float, float],
     *,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Draw sky stars' magnitudes and their uniform positions over a box.
@@ -165,12 +189,13 @@ def _draw_sky_stars(
         v_range: The box's ``(low, high)`` v bounds, in pixel corner coordinates.
         u_range: The box's ``(low, high)`` u bounds.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
 
     Returns:
         The magnitudes and the v and u positions, in pixel corner coordinates.
     """
-    lo = 10.0 ** (b * _SKY_BRIGHT_CUTOFF_MAG)
+    lo = 10.0 ** (b * bright_mag)
     hi = 10.0 ** (b * faint_cutoff_mag)
     u_draw = rng.uniform(lo, hi, size=n_stars)
     mags = np.log10(u_draw) / b if b != 0.0 else np.full(n_stars, faint_cutoff_mag)
@@ -191,12 +216,14 @@ def _sky_beyond_the_frame(
     seed: int,
     star_density: float,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
     rotation_deg: float,
     grid: RenderGrid,
     psf_sigma: float,
     margin: int,
     shift: tuple[float, float],
+    light: tuple[CoreBroadening | None, float, float] = (None, 0.0, 0.0),
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """The sky field with the stars beyond the frame, turned by the roll and shifted.
 
@@ -207,17 +234,20 @@ def _sky_beyond_the_frame(
     star beyond the frame is therefore the same whichever tiles are drawn, so a wider
     margin adds the stars of its extra pixels and leaves every other star as it was.
 
-    A star is kept when its bilinear deposit puts light on the plane, the frame and
-    its margin: its position then lies less than one cell past the plane's outermost
-    cell centers, because the deposit shares its flux among the cells on either side
-    of the position (see ``deposit_reach`` for the cell).  Such a star lights the
-    frame's edge through the optics, and a wider margin keeps the same star and more.
-    The tiles drawn are those that meet that range carried back by the shift, or, under
-    a roll, those that meet a square about the frame center wide enough to hold it at
-    any angle and shift.  Every star turns about the frame center and then moves by the
-    shift, so the rolled sky is the unrolled sky turned with the frame, and with the
-    shift the radiance stage passes, the planted offset turned by the roll, it turns
-    about the boresight.
+    A star is kept when its deposit puts light on the plane, which is the frame and its
+    margin.  Such a star lights the frame's edge through the optics, and a wider margin
+    keeps the same star and more.  The deposit shares its flux among the cells on either
+    side of the star's position (see ``deposit_reach`` for the cell).  A kept star
+    therefore lies no farther past the plane's outermost cell centers than one cell plus
+    the reach of its broadening (``broadening_reach``), which spreads a bright star's
+    light further.
+    The tiles drawn are those that meet that range, widened by the reach of the brightest
+    star's broadening and carried back by the shift.  Under a roll, the tiles drawn are
+    those that meet a square about the frame center wide enough to hold that range at any
+    angle and shift.
+    Every star turns about the frame center and then moves by the shift, so the rolled
+    sky is the unrolled sky turned with the frame.  The radiance stage passes the planted
+    offset turned by the roll as the shift, so the sky turns about the boresight.
     The draw does not depend on the roll or the shift, which decide only where each
     star lands and so whether it is kept.  A roll too small to carry any star across
     the plane's edge draws the stars the unrolled plane holds and no others, each
@@ -230,6 +260,7 @@ def _sky_beyond_the_frame(
         seed: The sky realization's seed.
         star_density: The expected number of stars per square detector pixel.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
         rotation_deg: The roll in degrees, from ``+v`` toward ``+u``.
         grid: The render grid of the plane.
@@ -237,6 +268,9 @@ def _sky_beyond_the_frame(
         margin: How many render-grid pixels the plane extends past the frame.
         shift: The ``(v, u)`` shift applied to every star after the roll, on the
             render grid.
+        light: The camera's broadening of a bright star's core (or None), the flux
+            deposited per second by a magnitude-0 star, and the exposure in seconds,
+            which together give each star's broadening.
 
     Returns:
         The magnitudes and pixel centric v and u positions, measured from the
@@ -245,12 +279,20 @@ def _sky_beyond_the_frame(
     size_v, size_u = size
     shift_v, shift_u = shift
     reach_low, reach_high = deposit_reach(grid, psf_sigma)
+    broadening, zero_point, exposure_sec = light
+
+    def spread_of(mag: float) -> float:
+        """How far past the bare deposit the light of a star of this magnitude reaches."""
+        flux = total_flux_for_vmag(mag, zero_point=zero_point, exposure_sec=exposure_sec)
+        return broadening_reach(grid, psf_sigma, broadening, flux)
+
+    # The tiles must hold every star that can reach the plane, the brightest too.
     reach_v, reach_u = _tile_reach(
         size,
         rotation_deg=rotation_deg,
         margin=margin,
         shift=shift,
-        reach=max(reach_low, reach_high),
+        reach=max(reach_low, reach_high) + spread_of(bright_mag),
     )
     tile_stars = _tile_stars(
         size,
@@ -260,6 +302,7 @@ def _sky_beyond_the_frame(
         seed=seed,
         n_tile=star_density * _SKY_TILE_DETECTOR_PX**2,
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
     )
     all_mags = np.concatenate([frame_stars[0], tile_stars[0]])
@@ -274,13 +317,36 @@ def _sky_beyond_the_frame(
     # deposit at ``p`` shares its flux between the cells ``floor(p)`` and
     # ``floor(p) + 1``, so it reaches the plane when
     # ``-margin - reach_low < p < size + margin + reach_high``.
+    spread = np.zeros(len(all_mags))
+    for index in np.flatnonzero(all_mags < _faintest_broadened_mag(light)):
+        spread[index] = spread_of(float(all_mags[index]))
     in_plane = (
-        (turned_v > -margin - reach_low)
-        & (turned_v < size_v + margin + reach_high)
-        & (turned_u > -margin - reach_low)
-        & (turned_u < size_u + margin + reach_high)
+        (turned_v > -margin - reach_low - spread)
+        & (turned_v < size_v + margin + reach_high + spread)
+        & (turned_u > -margin - reach_low - spread)
+        & (turned_u < size_u + margin + reach_high + spread)
     )
     return all_mags[in_plane], turned_v[in_plane], turned_u[in_plane]
+
+
+def _faintest_broadened_mag(light: tuple[CoreBroadening | None, float, float]) -> float:
+    """The magnitude below which a star's core is broadened (the brighter stars).
+
+    Parameters:
+        light: The camera's broadening, the flux deposited per second by a magnitude-0
+            star, and the exposure in seconds.
+
+    Returns:
+        The magnitude at the broadening's onset, ``-inf`` for a camera that does not
+        broaden its stars.
+    """
+    broadening, zero_point, exposure_sec = light
+    if broadening is None or zero_point * exposure_sec <= 0.0:
+        return -math.inf
+    onset_flux = broadening.onset_peak_dn / broadening.peak_dn_per_flux
+    if onset_flux <= 0.0:
+        return math.inf
+    return -2.5 * math.log10(onset_flux / (zero_point * exposure_sec))
 
 
 def _tile_reach(
@@ -335,6 +401,7 @@ def _tile_stars(
     seed: int,
     n_tile: float,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Draw the sky's stars beyond the frame, tile by tile, over a range.
@@ -350,6 +417,7 @@ def _tile_stars(
         seed: The sky realization's seed.
         n_tile: The expected number of stars per tile.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
 
     Returns:
@@ -372,6 +440,7 @@ def _tile_stars(
                 (float(row * tile), float((row + 1) * tile)),
                 (float(col * tile), float((col + 1) * tile)),
                 b=b,
+                bright_mag=bright_mag,
                 faint_cutoff_mag=faint_cutoff_mag,
             )
             outside = (vs < 0.0) | (vs >= size_v) | (us < 0.0) | (us >= size_u)
@@ -425,22 +494,25 @@ def render_sky_counts(
     diffuse_flux_per_px: float,
     grid: RenderGrid,
     psf_sigma: float,
+    bright_limit_mag: float | None = None,
     rotation_deg: float = 0.0,
     margin: int = 0,
     shift_v: float = 0.0,
     shift_u: float = 0.0,
+    broadening: CoreBroadening | None = None,
+    late: list[LateDeposit] | None = None,
 ) -> None:
     """Render the background-sky star field (and optional diffuse floor) in place.
 
     The star count is drawn from ``log10 N(<m) = a + b*m`` per square degree,
     scaled by the frame's field of view (the detector pixel count times the
     angular pixel scale squared) and the ``density_factor`` multiplier, down to
-    the faint cutoff.  Every star renders through the same flux/point-mass path
-    as a catalog star, so the scene PSF shapes it.  A non-zero diffuse floor adds
-    a flat pedestal (the box-mean downsample leaves a constant unchanged, so it
-    is a per-detector-pixel level).  A camera roll turns the field about the frame
-    center, filling the corners the turn brings into view from beyond the unrolled
-    frame, and the shift then moves every star.
+    the faint cutoff, and from the bright limit when the scene sets one.  Every star
+    renders through the same flux/point-mass path as a catalog star, so the scene PSF
+    shapes it.  A non-zero diffuse floor adds a flat pedestal (the box-mean downsample
+    leaves a constant unchanged, so it is a per-detector-pixel level).  A camera roll
+    turns the field about the frame center, filling the corners the turn brings into
+    view from beyond the unrolled frame, and the shift then moves every star.
 
     A plane with a margin past the frame gets sky there too, at the same density
     and with the same floor.  The stars beyond the frame come from fixed tiles, each
@@ -461,6 +533,9 @@ def render_sky_counts(
             disables it).
         grid: The render grid of ``point_plane``.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+        bright_limit_mag: The magnitude of the brightest star drawn, so that the count
+            integral runs from there to the faint cutoff; None starts it at the
+            sampler's own bright bound, which leaves the law's bright stars in.
         rotation_deg: Camera-roll angle in degrees, from ``+v`` toward ``+u``.
         margin: How many pixels the plane extends past the frame on each side.
         shift_v: V shift (render-grid units) applied to every star after the roll.
@@ -469,17 +544,24 @@ def render_sky_counts(
             turns the field about the boresight.
         shift_u: U shift (render-grid units) applied to every star after the roll,
             the u component of the same R d.
+        broadening: The camera's broadening of a bright star's core, or None for a camera
+            that does not broaden its stars (see
+            :class:`~spindoctor.sim.render.radiance.stars.CoreBroadening`).
+        late: A list that takes the deposit of every broadened star instead of the plane,
+            for the caller to make after the foreground has dimmed the plane.  None
+            deposits them here.
     """
     det_v, det_u = grid.detector_shape
     deg_per_px = float(pixel_scale_arcsec) / 3600.0
     fov_deg2 = det_v * det_u * deg_per_px**2
-    plane = _render_sky_counts_cached(
+    plane, held = _render_sky_counts_cached(
         seed=seed,
         a=float(a),
         b=float(b),
         density_factor=float(density_factor),
         fov_deg2=fov_deg2,
         faint_cutoff_mag=float(faint_cutoff_mag),
+        bright_limit_mag=None if bright_limit_mag is None else float(bright_limit_mag),
         zero_point=float(zero_point),
         exposure_sec=float(exposure_sec),
         grid=grid,
@@ -488,7 +570,11 @@ def render_sky_counts(
         margin=int(margin),
         shift_v=float(shift_v),
         shift_u=float(shift_u),
+        broadening=broadening,
+        hold_broadened=late is not None,
     )
+    if late is not None:
+        late.extend(held)
     point_plane += plane
     if diffuse_flux_per_px > 0.0:
         # A flat pedestal survives the box-mean downsample as a constant, so the

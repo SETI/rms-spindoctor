@@ -374,6 +374,7 @@ def split_sloped_pixels(
     grid: RingGrid,
     unclipped_tau: NDArrayFloatType,
     render_grid: RenderGrid,
+    km_per_pixel: float,
     curved: CurvedPixels,
     epoch: float = 0.0,
     time: float = 0.0,
@@ -393,6 +394,7 @@ def split_sloped_pixels(
         grid: The ring-plane coordinates of the pixel centers.
         unclipped_tau: The summed optical depth at every pixel center, before clipping.
         render_grid: The render grid, which converts the scene's pixel lengths.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         curved: The pixels integrated over their squares.  A sloped one is integrated by
             :data:`CURVED_CELLS` cells, because its cells weigh unequally.
         epoch: Ring epoch in TDB seconds.
@@ -417,6 +419,7 @@ def split_sloped_pixels(
         moonlets,
         grid=grid,
         render_grid=render_grid,
+        km_per_pixel=km_per_pixel,
         curved=curved,
         epoch=epoch,
         time=time,
@@ -474,6 +477,7 @@ def _curved_cells(
     *,
     grid: RingGrid,
     render_grid: RenderGrid,
+    km_per_pixel: float,
     curved: CurvedPixels,
     epoch: float,
     time: float,
@@ -530,7 +534,9 @@ def _curved_cells(
     for moonlet in moonlets:
         propeller = moonlet.propeller
         if propeller is not None:
-            center, reach = propeller_radial_reach(moonlet, propeller, grid=render_grid)
+            center, reach = propeller_radial_reach(
+                moonlet, propeller, grid=render_grid, km_per_pixel=km_per_pixel
+            )
             hit = np.abs(radius - center) <= reach + footprint_reach
             cells[hit] = CURVED_CELLS
     return cells
@@ -647,6 +653,7 @@ def integrate_footprints(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    km_per_pixel: float,
     squares: CurvedPixels,
     epoch: float,
     time: float,
@@ -667,6 +674,7 @@ def integrate_footprints(
         grid: The ring-plane coordinates of the pixel centers.
         photometry: The viewing geometry.
         render_grid: The render grid, which converts the scene's pixel lengths.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         squares: The pixels whose footprint is their square's distribution of radius.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
@@ -709,6 +717,7 @@ def integrate_footprints(
             grid=grid,
             photometry=photometry,
             render_grid=render_grid,
+            km_per_pixel=km_per_pixel,
             squares=squares,
             epoch=epoch,
             time=time,
@@ -753,6 +762,7 @@ def _integrate_batch(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    km_per_pixel: float,
     squares: CurvedPixels,
     epoch: float,
     time: float,
@@ -775,6 +785,7 @@ def _integrate_batch(
         grid=grid,
         photometry=photometry,
         render_grid=render_grid,
+        km_per_pixel=km_per_pixel,
         squares=squares,
         epoch=epoch,
         time=time,
@@ -796,6 +807,7 @@ def _cell_integrals(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    km_per_pixel: float,
     squares: CurvedPixels,
     epoch: float,
     time: float,
@@ -827,7 +839,12 @@ def _cell_integrals(
         lobes = moonlet.propeller
         if lobes is not None:
             factor = propeller_tau_factor(
-                moonlet, lobes, r=r_point, lam=lam_point, grid=render_grid
+                moonlet,
+                lobes,
+                r=r_point,
+                lam=lam_point,
+                grid=render_grid,
+                km_per_pixel=km_per_pixel,
             )
             tau *= factor
             signed *= factor

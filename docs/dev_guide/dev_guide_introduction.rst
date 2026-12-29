@@ -33,7 +33,7 @@ The repo is a standard ``src``-layout Python package:
      README.md                   # PyPI-facing summary
      CONTRIBUTING.md             # contributor checklist
      scripts/
-       run-all-checks.sh         # parallel wrapper: ruff + mypy + pytest + sphinx + pymarkdown
+       run-all-checks.sh         # parallel wrapper: ruff + mypy + pytest + sphinx + codespell + pymarkdown + prose
      src/
        nav/                      # importable top-level package (`import spindoctor`)
          config/                 # YAML loader + DEFAULT_CONFIG + logger + path helpers
@@ -187,8 +187,11 @@ postgres"]``, so a plain ``pytest`` runs the default tier alone; pass ``-m ""``
    pytest tests/spindoctor/reproj/test_bodies.py::test_foo  # one test
    pytest --cov                                # with coverage
 
-``pytest-xdist`` must run with ``--dist=loadfile`` — the default scheduling
-crashes PyQt6 workers when tests from one file split across processes. Run it
+``pytest-xdist`` must run with ``--dist=loadfile``, which keeps each test file on one
+worker. Setup that a file shares across its tests, such as the SPICE kernel pool and the
+C-matrix cache, is then built once. The default
+scheduling builds it again on every worker that runs part of the file, which costs time
+and memory. Run it
 at ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts first:
 
 .. code-block:: bash
@@ -228,7 +231,8 @@ Lint, types, formatter
    ruff check src tests              # lint
    ruff format --check src tests     # format check (CI uses --check; local: drop --check)
    mypy src tests                    # type-check (strict mode is on)
-   pymarkdown scan docs/ .cursor/ README.md CONTRIBUTING.md  # markdown lint
+   pymarkdown scan docs/ README.md CONTRIBUTING.md  # markdown lint
+   pymarkdown --config .claude/pymarkdown.json scan -r .claude/rules .claude/skills  # markdown lint of the rules and skills
 
 Project conventions: line length 100, single-quoted strings, three-group import
 order (stdlib / third-party / local), Google-style docstrings with
@@ -241,7 +245,7 @@ The all-in-one wrapper:
 
 .. code-block:: bash
 
-   ./scripts/run-all-checks.sh        # ruff + mypy + pytest + sphinx + pymarkdown, parallel
+   ./scripts/run-all-checks.sh        # ruff + mypy + pytest + sphinx + codespell + pymarkdown + prose, parallel
    ./scripts/run-all-checks.sh -i     # same, but include integration tests
 
 Building the documentation

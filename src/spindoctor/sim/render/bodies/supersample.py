@@ -40,8 +40,12 @@ from spindoctor.sim.render.bodies.placement import (
 from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
-from spindoctor.sim.scene.truth_body import Body
-from spindoctor.sim.shared.ellipsoid import outline_semi_a, supersampling_scale
+from spindoctor.sim.scene.truth_body import LitBody
+from spindoctor.sim.shared.ellipsoid import (
+    oriented_geometry,
+    outline_semi_a,
+    supersampling_scale,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -97,7 +101,7 @@ halo makes the box so large that the cap holds the factor down.
 FinePlacer = Callable[..., PlacedBody]
 
 
-def _outline_semi_axes(body: Body) -> tuple[float, float]:
+def _outline_semi_axes(body: LitBody) -> tuple[float, float]:
     """The largest and the shortest semi-axis of a body's outline on the image.
 
     An ellipsoid's outline has semi-axis b and the semi-axis the pole projects to, which
@@ -112,15 +116,26 @@ def _outline_semi_axes(body: Body) -> tuple[float, float]:
     Returns:
         Tuple of (largest, shortest), in render pixels.
     """
-    semi_a, semi_b, semi_c = body.semi_axes_px()
+    semi_a, semi_b, semi_c = body.drawn_semi_axes_px()
     if body.shape_model == 'polyhedral_mesh':
         return max(semi_a, semi_b, semi_c), min(semi_a, semi_b, semi_c)
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    sub_observer_lon = math.radians(value_or(body.sub_observer_lon_deg, 0.0))
+    if sub_observer_lon != 0.0:
+        geometry, _outline_turn = oriented_geometry(
+            semi_a,
+            semi_b,
+            semi_c,
+            sub_observer_lat=sub_observer_lat,
+            sub_observer_lon=sub_observer_lon,
+        )
+        outline = geometry.outline_semi_axes
+        return max(outline), min(outline)
     projected_a = outline_semi_a(semi_a, semi_c, sub_observer_lat)
     return max(projected_a, semi_b), min(projected_a, semi_b)
 
 
-def outline_semi_axis(body: Body) -> float:
+def outline_semi_axis(body: LitBody) -> float:
     """The largest semi-axis of a body's outline on the image.
 
     Parameters:
@@ -133,7 +148,7 @@ def outline_semi_axis(body: Body) -> float:
     return _outline_semi_axes(body)[0]
 
 
-def is_small_body(body: Body) -> bool:
+def is_small_body(body: LitBody) -> bool:
     """Whether a body is drawn on a fine grid of its own.
 
     Parameters:
@@ -163,7 +178,7 @@ def _block_mean(plane: NDArrayFloatType, factor: int) -> NDArrayFloatType:
 
 
 def place_supersampled(
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -240,7 +255,7 @@ def place_supersampled(
 
 def _draw_fine(
     *,
-    body: Body,
+    body: LitBody,
     center_v: float,
     center_u: float,
     reach_px: float,
@@ -283,16 +298,14 @@ def _draw_fine(
     )
     box_shape = (rows.stop - rows.start, cols.stop - cols.start)
     fine_grid = RenderGrid((box_shape[0] // step, box_shape[1] // step), step * factor)
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     fine_center_v = (center_v - rows.start) * factor
     fine_center_u = (center_u - cols.start) * factor
     fine_body = replace(
         body,
         center_v=fine_center_v,
         center_u=fine_center_u,
-        semi_a_px=semi_a_px * factor,
-        semi_b_px=semi_b_px * factor,
-        semi_c_px=semi_c_px * factor,
+        km_per_pixel=body.km_per_pixel / factor,
+        view=None if body.view is None else body.view.scaled(factor),
     )
     fine = place(
         fine_body,

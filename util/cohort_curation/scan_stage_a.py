@@ -31,9 +31,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 import pdsmeta as pm
+import yaml
 
 HERE = Path(__file__).parent
 REPO = HERE.parent.parent
@@ -296,7 +295,7 @@ def app_diam_px(target: str, center_res: float | None) -> float | None:
     return 2.0 * r / center_res
 
 
-def resolved(t: pm.SummaryTable, row: list[str]) -> bool:
+def resolved(t: pm.SummaryTable, row: int) -> bool:
     """True when the summary row carries surface lat/lon coverage."""
     return (t.num(row, 'MINIMUM_PLANETOCENTRIC_LATITUDE') is not None
             and t.num(row, 'MINIMUM_IAU_LONGITUDE') is not None)
@@ -379,12 +378,12 @@ def scan_coiss() -> dict[str, list[dict]]:
     # restricted to COISS_2xxx.  main_ring_span is the radius window that
     # decides whether visible main rings are in frame.
     volsets = [
-        dict(volset='COISS_2xxx', dataset='coiss_saturn',
-             planet_kind='saturn_summary', ring_classes=True,
-             main_ring_span=(70000.0, 145000.0)),
-        dict(volset='COISS_1xxx', dataset='coiss_cruise',
-             planet_kind='jupiter_summary', ring_classes=False,
-             main_ring_span=(100000.0, 132000.0)),
+        {'volset': 'COISS_2xxx', 'dataset': 'coiss_saturn',
+             'planet_kind': 'saturn_summary', 'ring_classes': True,
+             'main_ring_span': (70000.0, 145000.0)},
+        {'volset': 'COISS_1xxx', 'dataset': 'coiss_cruise',
+             'planet_kind': 'jupiter_summary', 'ring_classes': False,
+             'main_ring_span': (100000.0, 132000.0)},
     ]
     for vs in volsets:
         for volume in pm.volumes(vs['volset']):
@@ -429,7 +428,7 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
     def key(fs: str | None) -> str:
         return (fs or '').rsplit('.', 1)[0]
 
-    moon_rows: dict[str, list[list[str]]] = defaultdict(list)
+    moon_rows: dict[str, list[int]] = defaultdict(list)
     for row in moon.rows:
         moon_rows[key(moon.get(row, 'FILE_SPECIFICATION_NAME'))].append(row)
     ring_rows = ({key(ring.get(r, 'FILE_SPECIFICATION_NAME')): r
@@ -581,7 +580,8 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
             if 1080 <= d <= 1500 and not rings_visible:
                 out['body_partial_overflow'].append(cand(
                     'body_partial_overflow', volset, volume, filespec=filespec,
-                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)), selection=sel,
+                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)),
+                    selection=sel,
                     needs_visual=True))
             # 1700 <= d <= 2200: body ~2x the frame, so roughly half
             # is off-screen with a limb arc in frame.  Batch-3 votes:
@@ -591,13 +591,15 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
                     and lat_range is not None and 25 <= lat_range < 120):
                 out['body_mostly_offscreen'].append(cand(
                     'body_mostly_offscreen', volset, volume, filespec=filespec,
-                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)), selection=sel,
+                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)),
+                    selection=sel,
                     needs_visual=True))
             if (regular and ph is not None and ph >= 95
                     and 100 <= d <= 700 and not rings_visible):
                 out['high_phase_terminator'].append(cand(
                     'high_phase_terminator', volset, volume, filespec=filespec,
-                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)), selection=sel,
+                    mission='COISS', camera=camera, dataset=dataset, strata=(tgt, phase_bin(ph)),
+                    selection=sel,
                     needs_visual=True))
 
         # ---- multi_body: >=2 separable resolved bodies
@@ -636,9 +638,9 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
                 and texp is not None and texp > 0
                 and camera == 'NAC'):
             star_frame_pool.append(
-                dict(filespec=filespec, volset=volset, volume=volume,
-                     dataset=dataset, camera=camera,
-                     texp=texp, ra=ra, dec=dec, filt=filt, year=time))
+                {'filespec': filespec, 'volset': volset, 'volume': volume,
+                     'dataset': dataset, 'camera': camera,
+                     'texp': texp, 'ra': ra, 'dec': dec, 'filt': filt, 'year': time})
 
         if (len(res_moons) == 1 and not rings_visible and not planet_disc
                 and ra is not None and dec is not None
@@ -648,10 +650,10 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
             tgt, d, mr = res_moons[0]
             ph = moon.num(mr, 'CENTER_PHASE_ANGLE')
             body_star_pool.append(
-                dict(filespec=filespec, volset=volset, volume=volume,
-                     dataset=dataset, camera=camera,
-                     texp=texp, ra=ra, dec=dec, filt=filt, year=time,
-                     target=tgt, diam=d, phase=ph))
+                {'filespec': filespec, 'volset': volset, 'volume': volume,
+                     'dataset': dataset, 'camera': camera,
+                     'texp': texp, 'ra': ra, 'dec': dec, 'filt': filt, 'year': time,
+                     'target': tgt, 'diam': d, 'phase': ph})
 
         # ---- negative: tiny distant body, no rings
         if (mrows and not rings_visible and not planet_disc
@@ -660,10 +662,10 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
                 and all(d < 6 for _, d in all_diams)
                 and not res_moons and camera == 'NAC'):
             tiny_pool.append(
-                dict(filespec=filespec, volset=volset, volume=volume,
-                     dataset=dataset, camera=camera,
-                     texp=texp, ra=ra, dec=dec, filt=filt, year=time,
-                     bodies={t: round(d, 2) for t, d in all_diams}))
+                {'filespec': filespec, 'volset': volset, 'volume': volume,
+                     'dataset': dataset, 'camera': camera,
+                     'texp': texp, 'ra': ra, 'dec': dec, 'filt': filt, 'year': time,
+                     'bodies': {t: round(d, 2) for t, d in all_diams}})
 
 
 def _coiss_star_passes(out: dict[str, list[dict]], *,
@@ -697,22 +699,26 @@ def _coiss_star_passes(out: dict[str, list[dict]], *,
         if n_bright == 2 and (len(vm) < 3 or vm[2] >= vm[1] + 1.5):
             out['two_bright_stars_no_body'].append(cand(
                 'two_bright_stars_no_body', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=(fr['year'],), selection=sel))
         elif n_bright == 1 and (len(vm) < 2 or vm[1] >= vm[0] + 1.5):
             out['one_bright_star_no_body'].append(cand(
                 'one_bright_star_no_body', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=(fr['year'],), selection=sel))
         elif n_bright >= 3:
             out['star_dominated'].append(cand(
                 'star_dominated', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=(fr['year'], min(n_bright, 8)), selection=sel))
         elif n_bright == 0 and fr['texp'] <= 3.0 and len(vm) == 0:
             out['negative_cases'].append(cand(
                 'negative_cases', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=('COISS', 'empty_sky'),
                 selection={'type': 'empty_sky', 'texp_s': fr['texp'],
                  'maglim': round(lim, 2), 'n_stars_within_2mag': len(vm),
@@ -725,7 +731,8 @@ def _coiss_star_passes(out: dict[str, list[dict]], *,
         if len(vm) >= 3:
             out['stars_plus_body'].append(cand(
                 'stars_plus_body', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=(fr['target'], phase_bin(fr['phase'])),
                 selection={'target': fr['target'],
                  'apparent_diameter_px': round(fr['diam'], 1),
@@ -742,7 +749,8 @@ def _coiss_star_passes(out: dict[str, list[dict]], *,
         if not vm:
             out['negative_cases'].append(cand(
                 'negative_cases', fr['volset'], fr['volume'],
-                filespec=fr['filespec'], mission='COISS', camera=fr['camera'], dataset=fr['dataset'],
+                filespec=fr['filespec'], mission='COISS', camera=fr['camera'],
+                dataset=fr['dataset'],
                 strata=('COISS', 'tiny_body'),
                 selection={'type': 'tiny_body_no_stars', 'bodies_px': fr['bodies'],
                  'texp_s': fr['texp'], 'maglim': round(lim, 2),
@@ -847,9 +855,8 @@ def scan_go() -> dict[str, list[dict]]:
         idx = pm.load_table(volset, volume, 'index')
         if not (idx and sky):
             continue
-        inv = pm.load_inventory(volset, volume)
 
-        body_rows: dict[str, list[list[str]]] = defaultdict(list)
+        body_rows: dict[str, list[int]] = defaultdict(list)
         if body:
             for row in body.rows:
                 body_rows[body.get(row, 'FILE_SPECIFICATION_NAME')].append(row)
@@ -886,10 +893,10 @@ def scan_go() -> dict[str, list[dict]]:
                 de0 = sky.num(skyrow, 'MINIMUM_DECLINATION')
                 de1 = sky.num(skyrow, 'MAXIMUM_DECLINATION')
                 if None not in (ra0, ra1, de0, de1):
-                    pool.append(dict(
-                        filespec=filespec, volume=volume, texp=texp,
-                        ra=(ra0 + ra1) / 2 if ra0 <= ra1 else ra1,
-                        dec=(de0 + de1) / 2, filt=filt, year=year, tgt=tgt))
+                    pool.append({
+                        'filespec': filespec, 'volume': volume, 'texp': texp,
+                        'ra': (ra0 + ra1) / 2 if ra0 <= ra1 else ra1,
+                        'dec': (de0 + de1) / 2, 'filt': filt, 'year': year, 'tgt': tgt})
 
             # stray-light candidates: Earth/Moon/Venus in inventory but
             # not resolved on disc (bright body near/behind the frame).
@@ -906,11 +913,11 @@ def scan_go() -> dict[str, list[dict]]:
                 de0 = sky.num(skyrow, 'MINIMUM_DECLINATION')
                 de1 = sky.num(skyrow, 'MAXIMUM_DECLINATION')
                 if None not in (ra0, ra1, de0, de1):
-                    stray_pool.append(dict(
-                        filespec=filespec, volume=volume, texp=texp,
-                        ra=(ra0 + ra1) / 2 if ra0 <= ra1 else ra1,
-                        dec=(de0 + de1) / 2,
-                        filt=filt, year=year, tgt=tgt))
+                    stray_pool.append({
+                        'filespec': filespec, 'volume': volume, 'texp': texp,
+                        'ra': (ra0 + ra1) / 2 if ra0 <= ra1 else ra1,
+                        'dec': (de0 + de1) / 2,
+                        'filt': filt, 'year': year, 'tgt': tgt})
 
     pool = sorted(pool, key=lambda c: c['filespec'])
     rng.shuffle(pool)
@@ -1037,9 +1044,9 @@ def scan_vgiss() -> dict[str, list[dict]]:
                                     and rawspec not in ring_specs)
                 if texp_s is None:
                     continue
-                rec = dict(filespec=filespec, volset=volset, volume=volume,
-                           texp=texp_s, filt=filt, year=year, tgt=tgt,
-                           camera=camera)
+                rec = {'filespec': filespec, 'volset': volset, 'volume': volume,
+                           'texp': texp_s, 'filt': filt, 'year': year, 'tgt': tgt,
+                           'camera': camera}
                 # Batch-2 lesson: scattered_light frames must contain
                 # navigable content; VGISS has no pointing columns for a
                 # star screen, so require resolved rings or a resolved
@@ -1069,7 +1076,8 @@ def scan_vgiss() -> dict[str, list[dict]]:
     for fr in neg_pool[:10]:
         out['negative_cases'].append(cand(
             'negative_cases', fr['volset'], fr['volume'], filespec=fr['filespec'],
-            mission='VGISS', camera=fr['camera'], dataset='vgiss', strata=('VGISS', 'empty_short_exp'),
+            mission='VGISS', camera=fr['camera'], dataset='vgiss', strata=('VGISS',
+            'empty_short_exp'),
             selection={'type': 'empty_short_exposure', 'target': fr['tgt'],
              'texp_s': fr['texp'], 'filter': fr['filt'],
              'year': fr['year']},

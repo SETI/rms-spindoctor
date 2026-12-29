@@ -4,15 +4,15 @@ A ring feature's kind decides its radial layout: whether it spans a band from it
 out to a widened orbit, which side of its orbit a one-sided feature fills, where its
 optical depth steps or bends, which of its boundaries the navigator fits, and how far
 from its orbit its optical depth can reach.  The image-side renderer
-(``spindoctor.sim.render.rings``) and the navigator-side predicted-ring renderer
-(``spindoctor.nav_model.simulated.predicted_ring``) both read the layout from
+(``spindoctor.sim.render.rings``) and the catalog writer
+(``spindoctor.sim.scene.ring_catalog``) both read the layout from
 :func:`ring_feature_layout`, so the kinds are told apart in one place: a table keyed by
 kind, with one builder per kind.
 
 Every length in a layout is in the caller's radial unit.  The builder scales the
-feature's ring-plane pixel keys by its ``scale`` argument: the oversampling factor on
+feature's lengths by its ``scale`` argument: the oversampling factor on
 the image side, which draws on the render grid, and 1 on the navigator side, which
-predicts on the detector grid.  A length given in km is first divided by the ring
+predicts on the detector grid.  A length in km is first divided by the ring
 system's ``km_per_pixel``.  The radii themselves come from the feature's orbit
 (:func:`spindoctor.sim.shared.ring.compute_orbit_radii`), and the outer edge of a band
 from :func:`band_outer_orbit`.  Each radius in a layout is a :data:`RingRadius`, which
@@ -26,11 +26,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
-from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, orbit_radial_bounds, ring_orbit
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
@@ -58,6 +59,8 @@ __all__ = [
     'RingWave',
     'band_outer_orbit',
     'ring_feature_layout',
+    'ring_height_shift',
+    'ring_system_reach_px',
 ]
 
 WAVE_UNDERFLOW_DAMPINGS: float = 750.0
@@ -202,8 +205,9 @@ def _width(
     km_per_pixel: float,
 ) -> float | None:
     """Return a band's width in the caller's unit, or None for a band with an outer orbit."""
-    width = ring_length_px(feature.width_px, feature.width_km, km_per_pixel=km_per_pixel)
-    return None if width is None else width * scale
+    if feature.width_km is None:
+        return None
+    return feature.width_km / km_per_pixel * scale
 
 
 def _band(
@@ -306,7 +310,7 @@ def _wave_layout(
 
     The navigator fits the launch radius as the wave's single catalog boundary.
     """
-    damping = float(feature.density_wave_damping_px) * scale
+    damping = feature.density_wave_damping_km / km_per_pixel * scale
     return RingFeatureLayout(
         profile='wave',
         tau=float(feature.tau),
@@ -314,7 +318,10 @@ def _wave_layout(
         side=None,
         width=None,
         slope=None,
-        wave=RingWave(wavelength=float(feature.wavelength_px) * scale, damping=damping),
+        wave=RingWave(
+            wavelength=feature.wavelength_km / km_per_pixel * scale,
+            damping=damping,
+        ),
         breakpoints=(),
         edges=(RingEdgeLayout('edge', widened=False),),
         inward_reach=0.0,
@@ -332,9 +339,7 @@ def _envelope_layout(
     """
     tau = float(feature.tau)
     if feature.profile is None:
-        fwhm = cast(
-            float, ring_length_px(feature.fwhm_px, feature.fwhm_km, km_per_pixel=km_per_pixel)
-        )
+        fwhm = cast(float, feature.fwhm_km) / km_per_pixel
         sigma = fwhm * scale / (2.0 * math.sqrt(2.0 * math.log(2.0)))
         envelope = RingEnvelope(sigma=sigma)
         inward = outward = ENVELOPE_GAUSSIAN_SIGMAS * sigma
@@ -342,14 +347,7 @@ def _envelope_layout(
         peak = max(point.level for point in feature.profile)
         envelope = RingEnvelope(
             sigma=None,
-            offsets=tuple(
-                cast(
-                    float,
-                    ring_length_px(point.offset_px, point.offset_km, km_per_pixel=km_per_pixel),
-                )
-                * scale
-                for point in feature.profile
-            ),
+            offsets=tuple(point.offset_km / km_per_pixel * scale for point in feature.profile),
             levels=tuple(point.level / peak for point in feature.profile),
         )
         inward = max(0.0, -envelope.offsets[0])
@@ -435,3 +433,69 @@ def band_outer_orbit(
     if layout.width is None:
         return None
     return orbit.widened(layout.width)
+
+
+def ring_height_shift(opening_deg_obs: float, focal_px: float) -> tuple[float, float]:
+    """How a height shows as a radial shift, for the reach that selects a projection.
+
+    The shift is that of the perspective view at the focal length, which holds the
+    orthographic view's shift.
+
+    Parameters:
+        opening_deg_obs: The observer's ring opening angle in degrees.
+        focal_px: The focal length in ring-plane pixels.
+
+    Returns:
+        ``(p, q)`` as in :meth:`RingProjection.height_shift`, or ``(0, 0)`` for an edge-on
+        view, where a height does not shift the radius.
+    """
+    if math.sin(math.radians(opening_deg_obs)) == 0.0:
+        return 0.0, 0.0
+    distance = focal_px if math.isfinite(focal_px) and focal_px > 0.0 else None
+    return RingProjection(opening_deg_obs, 0.0, distance=distance).height_shift()
+
+
+def ring_system_reach_px(
+    features: tuple[IdealizedRingFeatureEntry, ...],
+    *,
+    km_per_pixel: float,
+    height_shift: tuple[float, float] = (0.0, 0.0),
+) -> float:
+    """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
+
+    The reach of a feature is the farthest radius that its catalog orbit, or its band's
+    outer edge, can take at any longitude and epoch.  It includes the eccentricity, the
+    radial modes, the edge wave, and the height of the edge as the view shifts it.  It
+    adds the outward reach of the feature's profile (an envelope's tail, a density
+    wave's train) to the orbit's largest radius.  The drawn feature's planted orbit error
+    and kinks are not part of the catalog orbit, so the reach leaves them out.  The
+    renderer and the navigator both read the catalog orbit and the layout.  Both pick the
+    same projection.
+
+    Parameters:
+        features: The ring system's features.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        height_shift: The view's ``(p, q)`` of :func:`ring_height_shift`, which turns the
+            inclination modes' heights into radial shifts.
+
+    Returns:
+        The largest radius, infinite when a feature's profile has no outer end, or 0 for a
+        system without a feature.
+    """
+    reach = 0.0
+    for feature in features:
+        orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda edge: edge
+        )
+        # The profile drawn about the orbit reaches the layout's outward reach past the
+        # orbit's largest radius.  A sheet that fills outward has an infinite reach.
+        profile_reach = layout.outward_reach
+        for edge, extra in ((orbit, profile_reach), (outer, 0.0)):
+            if edge is not None:
+                shifted = replace(
+                    edge, height_to_radius=height_shift[0], height_per_radius=height_shift[1]
+                )
+                reach = max(reach, orbit_radial_bounds(shifted)[1] + extra)
+    return reach

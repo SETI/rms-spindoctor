@@ -1,0 +1,509 @@
+# Published surface albedo of each body, in sky.bodies.albedo.  Schema (the
+# type is BodyAlbedoEntry, in spindoctor/config/sections_models.py):
+#
+#   <BODY_NAME>:                     # the body's SPICE name in upper case
+#     quantity: geometric_albedo | normal_albedo
+#     value: float                   # the published number, as the source gives it
+#     band: str                      # the filter or band, as the source calls it
+#     wavelength_nm: float           # only when the source read states one
+#     source: str                    # authors, year, journal, table or passage
+#     phase_curve:                   # optional: a published disc-integrated phase curve
+#       form: quadratic_akimov       # pixel I/F = Akimov disk function * (a0 + a1 g + a2 g**2)
+#       a0: float                    # equigonal albedo at zero phase
+#       a1: float                    # per degree of phase g
+#       a2: float                    # per square degree of phase g
+#       sigma_a0: float              # the source's uncertainty of each coefficient
+#       sigma_a1: float
+#       sigma_a2: float
+#       band: str                    # the band the curve was fitted in
+#       wavelength_nm: float
+#       phase_min_deg: float         # the phase range the fit covers
+#       phase_max_deg: float
+#       source: str                  # authors, year, journal, table
+#     minnaert_curves:              # optional: measured Minnaert laws, in place of a phase_curve
+#       - minnaert_k: float         # the exponent every bin's coefficient was fitted with
+#         bins:                     # in increasing phase, without overlap
+#           - phase_min_deg: float  # the bin's lower edge
+#             phase_max_deg: float  # the bin's upper edge
+#             normal_albedo: float  # the coefficient K of I/F = K mu0**k mu**(k - 1) for the bin
+#             frames: int           # how many frames the value comes from
+#         measured_phase_min_deg: float  # the smallest phase of any frame used, in the first bin
+#         measured_phase_max_deg: float  # the largest phase of any frame used, in the last bin
+#         band: str                 # the filter and camera of the frames
+#         wavelength_nm: float      # the effective wavelength of the passband of the frames
+#         cameras: [str]            # the sim cameras the frames come from (provenance only)
+#         source: str               # the measurement, its frame set, and its masking
+#         default: bool             # optional, false: exactly one curve of a row sets it true
+#
+# A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
+# key, and one whose smallest phase is not below its largest, with the file and the path.  It
+# refuses a minnaert_curves list with no curve, a curve with no bin, a bin whose lower edge is
+# not below its upper edge, bins that overlap, a measured range that is not inside the first
+# and last bins, a row with no default curve or with two, a row with two curves of one
+# wavelength, and a row that carries both kinds of curve.
+#
+# A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
+# brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
+# there (see spindoctor.sim.shared.albedo.phase_curve_disc_reflectance).  The law spreads
+# it over the disc.  A phase outside phase_min_deg to phase_max_deg takes the value at the
+# nearest end of the range.  The navigator reads only quantity and value.
+#
+# A simulated body whose name is a row here and that leaves out normal_albedo takes the
+# normal albedo derived from its row by the simulator's photometric law (see
+# spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
+# normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
+#
+# A simulated body whose row has minnaert_curves takes the curve whose wavelength_nm is nearest
+# the effective wavelength of its scene's camera and filter (spindoctor.sim.instruments
+# .passbands.effective_wavelength_nm); a scene that sets no filter takes its camera's clear
+# combination.  A scene whose camera has no passband table takes the default curve.  Each key the body states
+# (photometric_law, minnaert_k, normal_albedo) is used as stated.  A body that leaves
+# photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
+# A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's
+# exponent takes the curve's coefficient at the scene's phase: linear between the bins'
+# centers, and the end bins' values beyond the outermost centers.  A phase outside
+# measured_phase_min_deg to measured_phase_max_deg takes the value at the nearest end of that
+# range and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
+# drawn with another law or exponent takes the normal albedo derived from its row's value.  A
+# polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
+# navigator reads only quantity and value.
+#
+# The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
+# scales a body's brightness by the geometric albedo of its row.  That is the published
+# value for a geometric_albedo row, and the value derived by the same law for a
+# normal_albedo row (spindoctor.sim.shared.albedo.derive_geometric_albedo).  A body that
+# is not a row is not scaled.
+#
+# Every value was read from the document named in its source during the session that
+# populated the table, with these exceptions.  The five Verbiscer et al. values were read
+# through a later paper that quotes them, and Phoebe's from the published abstract.
+# Hyperion's row was taken from a secondary source that quotes Verbiscer et al. 2018.  The
+# Janus row was taken from a secondary source that cites Verbiscer et al. 2007.  The primary
+# source of each was not read (operator choice 2026-12-15, #1652).  The Epimetheus row was
+# read in Ciarniello et al. 2024, which quotes Verbiscer et al. 2007.  The Pan, Atlas,
+# Prometheus, and Calypso rows were taken from the infobox of each moon's Wikipedia page,
+# which cites Verbiscer et al. 2018 (Pan, Atlas, Prometheus) and Verbiscer et al. 2007
+# (Calypso); no primary source of these four was read (#1683).  The Callirrhoe row was
+# read in its primary source.
+#
+# The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
+# 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
+# the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
+# body's own geometric albedo, as a stand-in.  Saturn's row carries one measured Minnaert
+# curve for each of three filter combinations (below).  Every other row keeps the law at one
+# normal albedo at every phase.  No published curve was read for Epimetheus, Prometheus,
+# Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
+#
+# Bodies without a row, because none of the sources read covers them: Titan (the
+# simulator draws its haze, not a surface) and Iapetus.  Iapetus has two terrains, a leading
+# hemisphere about a tenth as bright as the trailing one, and the table holds one value per
+# body.  The albedo texture key is a noise field with spots, not a map, so it cannot carry a
+# published Iapetus map.  The sources read give the contrast only as a ratio of about 10
+# (Spencer and Denk 2010, Science 327, 432, abstract as quoted by the ESA Cassini archive;
+# Tamayo, Burns, and Hamilton 2011, Icarus 215, 260, abstract).  No readable source gave
+# the hemisphere values of a geometric or normal albedo, so none is stated (#1683).
+
+sky:
+  bodies:
+    albedo:
+      SATURN:
+        quantity: geometric_albedo
+        value: 0.499
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+        minnaert_curves:
+          - minnaert_k: 0.85
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.605
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.549
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.5
+              frames: 5
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.486
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.47
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.475
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.498
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.546
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.63
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 0.88
+              frames: 3
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.144
+              frames: 5
+            - phase_min_deg: 147.5
+              phase_max_deg: 152.5
+              normal_albedo: 1.372
+              frames: 4
+            - phase_min_deg: 152.5
+              phase_max_deg: 157.5
+              normal_albedo: 2.413
+              frames: 5
+            - phase_min_deg: 157.5
+              phase_max_deg: 162.5
+              normal_albedo: 2.438
+              frames: 5
+            measured_phase_min_deg: 3.6
+            measured_phase_max_deg: 160.4
+            band: Cassini ISS CL1+GRN, narrow-angle and wide-angle cameras
+            wavelength_nm: 568.21414
+            cameras: [coiss_nac, coiss_wac]
+            source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees. The wavelength is the effective wavelength of the wide-angle CL1+GRN pair, 568.21414 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 569.23560 nm in na_effwl.tab.'
+          - minnaert_k: 0.88
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.63
+              frames: 4
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.553
+              frames: 3
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.55
+              frames: 4
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.499
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.551
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.494
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.524
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.567
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.634
+              frames: 4
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.067
+              frames: 3
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.217
+              frames: 5
+            measured_phase_min_deg: 12.45
+            measured_phase_max_deg: 146.06
+            band: Cassini ISS CL1+CL2, wide-angle camera
+            wavelength_nm: 633.81717
+            cameras: [coiss_wac]
+            default: true
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 48 in all, at phase 12.45 to 146.06 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. Clear-combination exposures longer than 20 ms saturate the lit disc, so only frames of 20 ms or less are used. k is 0.88, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.77 to 1.00, 38 frames). A bin needs at least 3 usable frames and a curve does not span an empty bin: 147.5 to 152.5 degrees has 1 usable frame (K 1.29), 152.5 to 162.5 degrees has none, so the curve ends at 146.06 degrees. The wavelength is the effective wavelength of the wide-angle CL1+CL2 pair, 633.81717 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 651.05671 nm in na_effwl.tab.'
+          - minnaert_k: 0.75
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.393
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.372
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.329
+              frames: 4
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.306
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.296
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.294
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.312
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.341
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.384
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 0.593
+              frames: 5
+            measured_phase_min_deg: 13.07
+            measured_phase_max_deg: 141.49
+            band: Cassini ISS CL1+BL1, wide-angle camera
+            wavelength_nm: 462.86494
+            cameras: [coiss_wac]
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 49 in all, at phase 13.07 to 141.49 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. k is 0.75, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 43 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.49 degrees. The wavelength is the effective wavelength of the wide-angle CL1+BL1 pair, 462.86494 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency).'
+      # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
+      # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
+      # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the
+      # geometric albedo p.  The text read does not give the band or wavelength.
+      MIMAS:
+        quantity: geometric_albedo
+        value: 0.96
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.649537
+          a1: -0.00595072
+          a2: 1.42732e-05
+          sigma_a0: 0.0413843
+          sigma_a1: 0.00227855
+          sigma_a2: 3.12055e-05
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2 (Mimas photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      ENCELADUS:
+        quantity: geometric_albedo
+        value: 1.38
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.887595
+          a1: -0.00197692
+          a2: -3.33943e-05
+          sigma_a0: 0.0275526
+          sigma_a1: 0.000854473
+          sigma_a2: 6.51879e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .3 (Enceladus photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      TETHYS:
+        quantity: geometric_albedo
+        value: 1.23
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.736281
+          a1: -0.00310144
+          a2: -1.41087e-05
+          sigma_a0: 0.0308483
+          sigma_a1: 0.000910277
+          sigma_a2: 5.96401e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .4 (Tethys photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      DIONE:
+        quantity: geometric_albedo
+        value: 1.00
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.649476
+          a1: -0.00356622
+          a2: -6.79378e-06
+          sigma_a0: 0.025856
+          sigma_a1: 0.000799496
+          sigma_a2: 5.56309e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .5 (Dione photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      RHEA:
+        quantity: geometric_albedo
+        value: 0.95
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.596226
+          a1: -0.00310465
+          a2: -4.49371e-06
+          sigma_a0: 0.0470739
+          sigma_a1: 0.0012707
+          sigma_a2: 8.18182e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .6 (Rhea photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      PALLENE:
+        quantity: geometric_albedo
+        value: 0.47
+        band: Cassini ISS NAC CL1-CL2
+        wavelength_nm: 611
+        source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
+      # Hyperion: three published values disagree (Verbiscer et al. 2018, geometric albedo
+      # 0.44 +- 0.13; Thomas and Veverka 1985, normal reflectance 0.21 in the clear filter;
+      # Tholen and Zellner 1983, geometric albedo 0.19 to 0.25).  None was read.  The row
+      # takes the Verbiscer et al. value, the same group as the five midsize moons, until a
+      # primary source is read (#1652).
+      HYPERION:
+        quantity: geometric_albedo
+        value: 0.44
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), as quoted by a secondary source; quoted uncertainty 0.13; primary source not read'
+        # The phase curve is Rhea's published curve (Filacchione et al. 2022), the nearest of
+        # the five midsize moons in orbit, used as a stand-in for a Hyperion curve.  Every
+        # coefficient and uncertainty is Rhea's times 0.44 / 0.95, the ratio of the two
+        # geometric albedos.  A Hyperion curve replaces it when its primary source is read.
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.276147
+          a1: -0.00143794
+          a2: -2.0813e-06
+          sigma_a0: 0.0218026
+          sigma_a1: 0.000588535
+          sigma_a2: 3.78947e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Rhea curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .6, the 549 nm row, with each coefficient multiplied by 0.44 / 0.95; a stand-in for a Hyperion curve, primary Hyperion curve not read; the fitted phase range from sections 3 and 4'
+      # Janus: the geometric albedo 0.71 +- 0.02, as a secondary source quotes it from
+      # Verbiscer et al. 2007.  The primary source was not read (#1652).  The phase curve is
+      # Mimas's published curve (Filacchione et al. 2022), the nearest of the five midsize
+      # moons in orbit, used as a stand-in for a Janus curve.  Every coefficient and
+      # uncertainty is Mimas's times 0.71 / 0.96, the ratio of the two geometric albedos, so
+      # the curve has Mimas's shape at Janus's albedo.  A Janus curve replaces it when its
+      # primary source is read.
+      JANUS:
+        quantity: geometric_albedo
+        value: 0.71
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer et al. 2007, as cited by the Wikipedia infobox of Janus (moon), band not stated; quoted uncertainty 0.02; primary source not read'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.480387
+          a1: -0.00440105
+          a2: 1.05562e-05
+          sigma_a0: 0.0306071
+          sigma_a1: 0.00168518
+          sigma_a2: 2.30791e-05
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Mimas curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2, the 549 nm row, with each coefficient multiplied by 0.71 / 0.96; a stand-in for a Janus curve, primary Janus curve not read; the fitted phase range from sections 3 and 4'
+      # Epimetheus: the geometric albedo 0.73 +- 0.03 of Verbiscer et al. 2007, read in
+      # Ciarniello et al. 2024 (Space Science Reviews 220, 72, open access), section 6.1,
+      # which quotes it.  The band is not stated there.  The primary source was not read.
+      EPIMETHEUS:
+        quantity: geometric_albedo
+        value: 0.73
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Ciarniello et al. 2024, Space Science Reviews 220, 72, section 6.1, which quotes it; quoted uncertainty 0.03'
+      # Pan, Atlas, and Prometheus: the geometric albedos of Verbiscer et al. 2018, as the
+      # infobox of each moon's Wikipedia page quotes them (page 325 of the chapter).  The
+      # chapter was not read, and the infobox states no band.  Ciarniello et al. 2024, Table 2,
+      # gives whole-disk albedos at 10 degrees of phase (Cassini ISS CL1/CL2, 610 nm) that
+      # are lower: Pan 0.52, Atlas 0.49, Prometheus 0.67.  That quantity is not a row of
+      # this table, so those values are not used.
+      PAN:
+        quantity: geometric_albedo
+        value: 0.86
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Pan (moon) quotes it; quoted uncertainty 0.07; primary source not read'
+      ATLAS:
+        quantity: geometric_albedo
+        value: 0.82
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Atlas (moon) quotes it; quoted uncertainty 0.13; primary source not read'
+      PROMETHEUS:
+        quantity: geometric_albedo
+        value: 1.05
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Prometheus (moon) quotes it; quoted uncertainty 0.11; primary source not read'
+      # Calypso: the geometric albedo 1.34 +- 0.10 that the Wikipedia infobox of Calypso (moon)
+      # cites from Verbiscer et al. 2007, supporting table S1.  The primary source was not read.
+      CALYPSO:
+        quantity: geometric_albedo
+        value: 1.34
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815, supporting table S1, as the Wikipedia infobox of Calypso (moon) quotes it; quoted uncertainty 0.10; primary source not read'
+      # Callirrhoe, an irregular moon of Jupiter in the New Horizons LORRI library frames: the
+      # visible geometric albedo from the thermal fit of NEOWISE photometry, read in the
+      # primary source.
+      CALLIRRHOE:
+        quantity: geometric_albedo
+        value: 0.052
+        band: visible (band not stated in the passage read)
+        source: 'Grav et al. 2015, ApJ 809, 3 (arXiv:1505.07820), Table 3 (visible albedo 5.2 +- 1.6 percent) and section 4.9'
+      PHOEBE:
+        quantity: geometric_albedo
+        value: 0.0856
+        band: V
+        source: 'Miller, Verbiscer, Chanover, Holtzman, and Helfenstein 2011, Icarus 212, 819, abstract (V-band geometric albedo 0.0856 +- 0.0023, from the 2005 opposition)'
+      # The four Galilean moons: Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467),
+      # Table 5.  Each constant term is the fitted phase curve at zero phase, which they
+      # define as the geometric albedo.  Cassini ISS CL1/GRN, effective wavelength 568 nm
+      # for the wide-angle camera (569 nm for the narrow-angle camera, their Table 2).
+      IO:
+        quantity: geometric_albedo
+        value: 0.621452
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      EUROPA:
+        quantity: geometric_albedo
+        value: 0.660793
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      GANYMEDE:
+        quantity: geometric_albedo
+        value: 0.428328
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      CALLISTO:
+        quantity: geometric_albedo
+        value: 0.182535
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'

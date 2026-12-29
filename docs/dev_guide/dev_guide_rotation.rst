@@ -129,8 +129,8 @@ its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
 the mean of the predicted centers of the discs that show on read pixels, the weighted
 mean of the blobs' predicted centers, the centroid of the annulus template's pixels that
-land on read pixels, Titan's predicted center, the star's predicted position, or the
-centroid of the limb's or terminator's vertices.
+land on read pixels, Titan's predicted center, the star's predicted position, the fitted
+center of the limb's outline, or the centroid of the terminator's vertices.
 As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
 fitted one, the solvers, each weighted by the inverse of its angle variance. Like the
 ensemble, it sets an at-edge result aside while any result is inside the search window,
@@ -140,11 +140,25 @@ could not measure a roll with it
 (:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`). This happens
 before the pass-1 ensemble checks which results agree. Unconverted, a shift measured
 500 px from the boresight differs from the offset by about 9 px under a 1 degree roll,
-and the ensemble would report a conflict that is not there. A converted result keeps
-its own angle, ``0.0``, and its sentinel; only its shift and the shift's covariance
-change. A pass-2 result that could not measure a roll is converted with the same angle
-before the final ensemble. When no solver measured an angle, every result is used as it
-stands.
+and the ensemble would report a conflict that is not there. The agreed angle's
+uncertainty moves the converted offset by the measured point's distance from the
+boresight times the angle, so the conversion carries the angle's variance into the
+shift's covariance. The variance used is the weighted mean of the solvers' sigmas,
+squared, with the weights used for the combined angle. This bounds the combined angle's
+variance however the solvers' errors are correlated. Solvers often read the same
+features, as the star techniques read the same stars, and combining their variances as
+independent would count one measurement as several. A converted result keeps its own
+angle, ``0.0``, and its unobservable angle variance; only its shift and the shift's
+covariance change. A pass-2 result that could
+not measure a roll is converted with the same angle before the final ensemble.
+
+When rotation fitting is on and no solver measured an angle, the roll is unknown, and a
+shift measured away from the boresight is not the offset. The orchestrator
+then converts each such result with an angle of 0 and the camera's ``max_rotation_deg``
+as its 1-sigma uncertainty, the same bound under which a combined angle counts as
+measured. A shift measured 500 px from the boresight then carries about 44 px of
+uncertainty along its arc under a 5 degree limit, which is what the frame can say
+about the offset there.
 
 The agreed angle also goes to pass 2, on the pass-2 context
 (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad`).

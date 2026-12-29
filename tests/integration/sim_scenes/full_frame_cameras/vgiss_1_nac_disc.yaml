@@ -7,17 +7,21 @@ random_seed: 7
 exposure_sec: 0.24
 # A Voyager 1 narrow angle GEOMED frame of a large icy moon, modeled on
 # C1630824 (VGISS_5115, Ganymede at Jupiter, CLEAR, 0.24 s): the disc is 197 px
-# across at a phase of 32 deg, lit from the lower left, and the frame
-# navigates on the disc correlation and the limb fit (fused confidence 0.99,
-# the two 0.3 px apart).  Of the 444 Voyager 1 narrow angle frames of a moon
-# 100 to 400 px across in the metadata indexes of VGISS_5101 to 6121, 375 show a
-# Galilean satellite or Titan, and 90% were exposed 0.24 to 3.8 s.
+# across at a phase of 32 deg, lit from the lower left.  The scene navigates on
+# the disc correlation and the limb fit (see the draws below).  Of the 444
+# Voyager 1 narrow angle frames of a moon 100 to 400 px across in the metadata
+# indexes of VGISS_5101 to 6121, 375 show a Galilean satellite or Titan, and 90%
+# were exposed 0.24 to 3.8 s.
 # instrument_defaults turns on the camera's vidicon chain: the line and pixel
 # read noise, the banding, and the PSF and distortion residual.
 #
-# A Voyager frame renders in I/F, and the simulator's vidicon DN scale has no
-# exposure term (#907), so the exposure does not change the disc.  The body
-# shades with the default lunar-Lambert law, and its normal albedo of 0.357
+# A Voyager frame renders in I/F.  The vidicon's DN scale follows the filter
+# and the exposure and scales with the inverse square of the Sun distance.  The
+# scene states C1630824's, 5.266 AU, the spacecraft's distance at the frame's
+# midtime, and its CLEAR filter at 0.24 s gives 102.5 raw DN per unit I/F at the
+# 9.5 AU reference and 333.5 at that distance, so the disc's peak of 0.430 I/F
+# reads 142 DN above the sky.  The body shades with the default
+# lunar-Lambert law, and its normal albedo of 0.357
 # puts the brightest 1% of the disc where the real frame's is: 0.41 I/F above
 # the sky on C1630824.  Both frames are measured the same way, from the image
 # alone: the sky is the image median, the disc is the largest region of the
@@ -27,8 +31,9 @@ exposure_sec: 0.24
 # albedo as the realism match measures it is not available, because the match
 # does not measure this frame; both frames are in I/F, so the image alone
 # gives the brightness.  At a normal albedo of 1 the disc peaked at I/F 1.56,
-# three times the real frame's 0.5; it now peaks at 0.44, far below the 1.85
-# I/F of the camera's 255 DN clip.
+# three times the real frame's 0.5; it peaks at 0.430, below the 0.709 I/F of
+# the camera's 255 DN clip at this scale (255 less the 20 DN bias, over 333.5 DN
+# per I/F, plus the 0.0045 I/F sky residual).
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
 # the image library's Voyager frames.  No Voyager 1 twist is measured, since no
@@ -40,29 +45,34 @@ exposure_sec: 0.24
 # and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
 # by far more than the placeholder.  Roll fitting is off, as the camera ships.
 #
-# The fused answer lands 0.26 to 0.84 px off over 24 distinct draws, at medium
-# tier with confidence 0.99 on every one, from the disc correlation (0.32 to
-# 0.92 px off), the limb fit (0.14 to 0.66 px), and the blob (0.90 to 1.48
-# px).  The navigator's Lambert template pulls the disc and limb answers toward
-# the Sun on the lunar-Lambert body (#1110): on a Lambert surface the answer
-# lands 0.04 to 0.58 px off, the disc 0.08 to 0.61, the limb 0.03 to 0.57, and
-# the blob 0.05 to 0.55.  The random_seed draws spread far wider than the
-# noise_seed draws (0.62 to 0.63 px), so the spread comes from the streams only
-# random_seed reaches.  Measured on a Lambert surface, the committed draw lands
-# 0.25 px off without the roll and 0.24 px with it.  The disc correlation
-# searches the camera's 400 px window, so the frame takes about 45 s to render
-# and navigate on a quiet machine and about 140 s on a busy one.
+# The fused answer lands 0.24 to 0.83 px off over 24 distinct draws, at medium
+# tier, from the disc correlation (0.27 to 0.87 px off), the limb fit (0.21 to
+# 0.74 px), and the blob (0.24 to 0.95 px).  On 20 draws the disc and limb
+# answers fuse at confidence 0.99.  On the other 4, the committed draw among
+# them, the fused answer is the disc correlation's own at its confidence of 0.81.
+# On the committed draw the sky pattern moves the disc and limb answers by less
+# than 0.001 px, and without the pattern they fuse at 0.99.  The pattern moves
+# the blob's answer by 0.26 px, and the ensemble drops the blob either way.  The
+# navigator's Lambert template pulls the disc and limb answers toward the Sun on
+# the lunar-Lambert body (#1110): on a Lambert surface the answer lands 0.08 to
+# 0.59 px off, the disc 0.04 to 0.59, the limb 0.11 to 0.53, and the blob 1.10
+# to 1.65.  The random_seed draws spread far wider (0.59 px) than the noise_seed
+# draws (0.02 px), so the spread comes from the streams only random_seed
+# reaches.  Measured on a Lambert surface, the committed draw lands 0.23 px off
+# without the roll and 0.25 px with it.  The disc correlation searches the
+# camera's 400 px window, so the frame takes about 45 s to render and navigate
+# on a quiet machine and about 140 s on a busy one.
 artifacts:
   instrument_defaults: true
+  despike: {probability: 1.0}
 bodies:
   - name: GANYMEDE
     center_v: 610.0
     center_u: 330.0
-    semi_a_px: 98.6
-    semi_b_px: 98.6
-    semi_c_px: 98.6
+    range_km: 3400654.7503261403
     normal_albedo: 0.357
 sun:
+  distance_au: 5.266
   illumination_angle: 250.0
   phase_angle: 32.0
 offset_v: 33.71
@@ -73,5 +83,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the 24 distinct draws, measured as sim_truth.py describes.
-  known_offset_error_px: 0.536
-  known_offset_error_tol_px: 0.408
+  known_offset_error_px: 0.533
+  known_offset_error_tol_px: 0.415

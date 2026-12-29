@@ -59,6 +59,19 @@ class SweepDraw(NamedTuple):
     seed: int | None
 
 
+def angle_difference_deg(fitted_deg: float, planted_deg: float) -> float:
+    """Return the shortest absolute angle between two rotations, in degrees.
+
+    Parameters:
+        fitted_deg: The fitted rotation, in degrees.
+        planted_deg: The planted rotation, in degrees, which may lie outside one turn.
+
+    Returns:
+        The distance in ``[0, 180]`` between the two orientations.
+    """
+    return abs((fitted_deg - planted_deg + 180.0) % 360.0 - 180.0)
+
+
 def _make_sweep_draws() -> tuple[SweepDraw, ...]:
     """Build the 24 draws: the committed one, 15 random seeds, and 8 noise seeds."""
     draws = [SweepDraw('committed', None)]
@@ -535,7 +548,9 @@ def run_sweep_steps(
                 offset_error = math.hypot(
                     recovered_offset[0] - planted_v, recovered_offset[1] - planted_u
                 )
-            rotation_error = None if recovered_rot is None else abs(recovered_rot - planted_rot)
+            rotation_error = (
+                None if recovered_rot is None else angle_difference_deg(recovered_rot, planted_rot)
+            )
             rows.append(
                 SweepRow(
                     value=value,

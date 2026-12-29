@@ -9,6 +9,8 @@ line per frame to the output file:
 - every per-technique result: confidence, spurious/at_edge flags, the
   technique's own offset error and reported sigma, and its full typed
   diagnostics dict -- the (x_i, error) pairs the sigmoid fit consumes
+- for a ring scene whose models ran, ``ring_edges``: the number of ring edges the
+  production ring model emitted, gated or not
 
 Run (from an activated project venv; ``source /seti/newnav/setup.sh``):
 
@@ -89,6 +91,7 @@ def _sigma_max_px(covariance: Any) -> float | None:
 def _navigate_one(task: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
     """Worker: navigate one scene and return its calibration row."""
     scene_id, family, sim_params = task
+    from spindoctor.feature.feature_type import NavFeatureType
     from spindoctor.nav_model import build_models_for_obs
     from spindoctor.nav_orchestrator import NavOrchestrator
     from spindoctor.obs.obs_inst_sim import ObsSim
@@ -113,6 +116,14 @@ def _navigate_one(task: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
         row['error'] = f'{type(exc).__name__}: {exc}'
         return row
 
+    if family == 'ring' and result.model_metadata:
+        # The generator checks a ring scene's edges by geometry alone; the count records
+        # what the production ring model emitted, gated or not.  A result failed before the
+        # models ran, or by an internal error, carries no inventory and no model metadata,
+        # and its row leaves the count out.
+        row['ring_edges'] = sum(
+            entry.feature_type == NavFeatureType.RING_EDGE for entry in result.feature_inventory
+        )
     if result.offset_px is None:
         fused_err = None
     else:
@@ -189,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     start = time.monotonic()
     done = 0
     failed = 0
+    no_edge = 0
     with args.out.open('w') as out:
         out.write(
             json.dumps(
@@ -210,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
                 done += 1
                 if 'error' in row:
                     failed += 1
+                if row.get('ring_edges') == 0:
+                    no_edge += 1
                 if done % 100 == 0:
                     elapsed = time.monotonic() - start
                     rate = done / elapsed
@@ -221,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
                     )
     elapsed = time.monotonic() - start
     print(f'Wrote {done} rows ({failed} errors) to {args.out} in {elapsed / 60:.1f} min')
+    if no_edge:
+        print(f'{no_edge} ring scenes gave the ring model no edge (ring_edges 0 in their rows)')
     return 0
 
 

@@ -13,9 +13,11 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 from util.star_photometry import voyager_iss_star_limits
+from util.star_photometry.frame_measure import FrameInput
 from util.star_photometry.star_field import KernelStarFit, fit_kernel_star, kernel_star_image
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
+    _priority,
     _raw_cutouts_guarded,
     cleaned_cores,
     extract_raw_cutouts,
@@ -388,3 +390,54 @@ def test_a_star_with_a_cleaned_pixel_beyond_its_core_is_not_flagged() -> None:
 def test_a_star_off_the_tiepoint_mesh_is_not_flagged() -> None:
     """A star whose raw position is NaN has no core in the frame."""
     assert _cleaned_flags((20, 20), (math.nan, math.nan)) == [False]
+
+
+def _target_frame(image_id: str, target: str, texp: float) -> FrameInput:
+    """Return a frame of a target and exposure.
+
+    Parameters:
+        image_id: The frame's ID.
+        target: The index's target name.
+        texp: Exposure in seconds.
+
+    Returns:
+        The frame.
+    """
+    return FrameInput(
+        image_id=image_id,
+        path=f'{image_id}.IMG',
+        camera='NAC',
+        filter_name='CLEAR',
+        gain_state='LOW',
+        mode='1:1',
+        texp=texp,
+        extra={'target': target},
+    )
+
+
+def test_a_sky_frame_is_measured_before_a_body_target_frame() -> None:
+    frames = [_target_frame('A', 'IO', 9.0), _target_frame('B', 'SKY', 1.0)]
+    assert [f.image_id for f in sorted(frames, key=_priority)] == ['B', 'A']
+
+
+def test_a_longer_exposure_is_measured_first() -> None:
+    frames = [_target_frame('A', 'SKY', 1.0), _target_frame('B', 'SKY', 5.0)]
+    assert [f.image_id for f in sorted(frames, key=_priority)] == ['B', 'A']
+
+
+def test_a_width_star_with_a_fit_is_checked_at_its_fitted_center() -> None:
+    star = {'v': 10.0, 'u': 20.0, 'psf': {'center_v': 12.0, 'center_u': 21.0}}
+    positions = voyager_iss_star_limits._core_positions([star], width_stars=True)
+    assert positions.tolist() == [[12.0, 21.0]]
+
+
+def test_a_width_star_without_a_fit_is_checked_at_its_prediction() -> None:
+    star: dict[str, Any] = {'v': 10.0, 'u': 20.0}
+    positions = voyager_iss_star_limits._core_positions([star], width_stars=True)
+    assert positions.tolist() == [[10.0, 20.0]]
+
+
+def test_a_strict_fix_star_is_checked_at_its_prediction() -> None:
+    star = {'v': 10.0, 'u': 20.0, 'psf': {'center_v': 12.0, 'center_u': 21.0}}
+    positions = voyager_iss_star_limits._core_positions([star], width_stars=False)
+    assert positions.tolist() == [[10.0, 20.0]]

@@ -1,6 +1,6 @@
 import math
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from psfmodel import PSF, GaussianPSF
 from starcat import Star
@@ -12,14 +12,6 @@ from spindoctor.support.types import PathLike
 if TYPE_CHECKING:
     from spindoctor.obs import Obs
 
-ModelSource = Literal['scene_view', 'spice']
-"""The two kinds of input a navigation model can predict the scene from.
-
-``'spice'`` is SPICE geometry with the star, body, and ring catalogs, which is what a
-real camera's image provides.  ``'scene_view'`` is the navigator's view of a simulated
-scene.  An observation provides one of them, and each navigation model class uses one.
-"""
-
 
 class ObsInst(ABC):
     """Mix-in class for instrument models representing spacecraft cameras.
@@ -27,33 +19,6 @@ class ObsInst(ABC):
     This class provides default functionality for methods related to instruments
     and abstract methods for instrument-specific functionality.
     """
-
-    model_source: ClassVar[ModelSource]
-    """The input this observation provides to its navigation models.
-
-    Only the model classes whose ``inputs`` matches it are built for the image.
-    """
-
-    _abstract: ClassVar[bool] = True
-    """Set to True in the body of a class that is only a shared base, so that it need
-    not set ``model_source``."""
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Require every concrete observation class to set ``model_source``.
-
-        Raises:
-            TypeError: If a concrete subclass does not set ``model_source`` in its own
-                class body.  Inheriting it does not count, so each instrument's
-                choice is written where the instrument is defined.
-        """
-        super().__init_subclass__(**kwargs)
-        if cls.__dict__.get('_abstract', False):
-            return
-        if 'model_source' not in cls.__dict__:
-            raise TypeError(
-                f"{cls.__qualname__} must set model_source ('spice' or 'scene_view') "
-                'in its class body'
-            )
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -199,6 +164,7 @@ class ObsInst(ABC):
         gain_state: str,
         mode: str,
         filter_name: str | None,
+        throughput: float = 1.0,
     ) -> float:
         """Return the faintest camera magnitude of a catalog star, from the star photometry.
 
@@ -210,7 +176,8 @@ class ObsInst(ABC):
         deposits ``min_detectable_dn[mode]`` DN, or ``min_detectable_dn[mode][gain_state]``
         when the mode's entry is a table by gain state, and the limit is its magnitude plus
         ``search_depth_mag`` (see :class:`~spindoctor.config.sections_camera.StarPhotometry`).
-        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none).
+        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none),
+        and the deposit is multiplied by ``throughput``.
 
         Parameters:
             texp: The commanded exposure in seconds; positive.
@@ -220,6 +187,8 @@ class ObsInst(ABC):
             mode: The image's readout mode, as the mode tables spell it.
             filter_name: The image's filter, as ``filter_mag_offset`` spells it, or None
                 for a camera whose reader does not read a filter.
+            throughput: The fraction of a star's light that reaches the detector beyond
+                what the rate and the filter offset account for, in (0, 1].
 
         Returns:
             The limiting magnitude, or ``-inf`` when the exposure does not exceed the shutter
@@ -249,7 +218,7 @@ class ObsInst(ABC):
         collecting_sec = texp - (photometry.shutter_offset_sec or 0.0)
         if collecting_sec <= 0.0:
             return -math.inf
-        signal = photometry.flux_per_s_vmag0 * collecting_sec
+        signal = photometry.flux_per_s_vmag0 * collecting_sec * throughput
         dn_vmag0 = signal / gain if photometry.flux_unit == 'electrons' else signal * gain
         # A table by gain state gives every gain state of the gain table.
         threshold = photometry.min_detectable_dn[mode]

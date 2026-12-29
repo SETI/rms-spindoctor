@@ -45,23 +45,33 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim.render.bodies.photometry import (
+    DiscMeanNotReproducibleError,
+    effective_normal_albedo,
+)
+from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
+from spindoctor.sim.scene.fields import (
+    ELLIPSOID_UNSUPPORTED_KEYS,
+    MESH_UNSUPPORTED_KEYS,
+    body_albedo_row,
+)
 from spindoctor.sim.scene.idealized import (
     BODY_SHAPE_KEYS,
-    DEFAULT_SHAPE_MODEL,
     IdealizedBody,
     body_km_per_pixel,
-    body_range_km,
+    frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
-from spindoctor.sim.scene.truth import scene_readout
+from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
-    DEFAULT_TRANSIT_RADIUS_PX,
+    DEFAULT_SHAPE_MODEL,
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
@@ -76,6 +86,8 @@ __all__ = [
     'body_range_info',
     'body_ranges_km',
     'body_unavailable',
+    'new_body_semi_axes_km',
+    'new_transit_entry',
 ]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
@@ -87,11 +99,12 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'shape_model',
             'center_v',
             'center_u',
-            'semi_a_px',
-            'semi_b_px',
-            'semi_c_px',
+            'semi_a_km',
+            'semi_b_km',
+            'semi_c_km',
             'rotation_z',
             'sub_observer_lat_deg',
+            'sub_observer_lon_deg',
             'range_km',
             'anti_aliasing',
         ),
@@ -148,16 +161,61 @@ _MESH_ONLY_KEYS = (
     'mesh_n_lat',
     'mesh_n_lon',
     'mesh_seed',
-    'pose_euler_deg',
     *ELLIPSOID_UNSUPPORTED_KEYS,
 )
-# The keys read only for an ellipsoid body: the in-plane rotation, which a mesh's pose
-# replaces, and the keys that validation refuses on a mesh.
-_ELLIPSOID_ONLY_KEYS = ('rotation_z', *MESH_UNSUPPORTED_KEYS)
+# The keys read only for an ellipsoid body: the keys refused by validation on a mesh,
+# the in-plane rotation among them.
+_ELLIPSOID_ONLY_KEYS = MESH_UNSUPPORTED_KEYS
 _MESH_REASON = 'A polyhedral_mesh body does not use this key.'
 _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 # The keys of the scene's bodies whose controls hold names.
 _NAME_PATHS = ('name', 'nav_override.name')
+
+
+def _rendered_photometry(scene: Scene, index: int) -> tuple[str, float, float | None]:
+    """The law, exponent, and normal albedo the render uses for a body.
+
+    The body is placed as the render places it: its named haze resolved, its roll and the
+    planted offset applied, and its photometry resolved for the scene's camera, filter, and Sun.
+
+    Parameters:
+        scene: The typed scene.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        The law's name, the Minnaert exponent, and the body's normal albedo: its own, or the
+        value the render derives from the albedo table for the scene's phase and the body's
+        disc.  The albedo is None when the render derives it from a drawing that the editor
+        cannot reproduce (a mesh body, a small body, a body with limb relief, or a body whose
+        canvas follows its position).
+    """
+    grid = resolve_render_settings(scene, preview=False).grid
+    pointing = scene_pointing(scene, grid)
+    placed = place_scene_body(scene, index, grid=grid, preview=False, pointing=pointing)
+    lit = placed.body
+
+    def disc_mean() -> float:
+        if lit.shape_model == 'polyhedral_mesh':
+            raise DiscMeanNotReproducibleError('A mesh body is drawn at a pose of its own.')
+        return ellipsoid_body_disc_mean(
+            lit,
+            grid=grid,
+            shift_v=pointing.shift_v,
+            shift_u=pointing.shift_u,
+            interactive=True,
+        )
+
+    law, minnaert_k = lit.photometry.law, lit.photometry.minnaert_k
+    try:
+        albedo = effective_normal_albedo(
+            lit,
+            phase_angle=math.radians(lit.phase_angle),
+            law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
+            disc_mean=disc_mean,
+        )
+    except DiscMeanNotReproducibleError:
+        albedo = None
+    return law, minnaert_k, albedo
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -179,14 +237,21 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
     if index >= len(bodies):
         return {}
     body = bodies[index]
+    semi_a_km, semi_b_km, semi_c_km = body.semi_axes_km()
     values: dict[str, Any] = {
+        'semi_a_km': semi_a_km,
+        'semi_b_km': semi_b_km,
+        'semi_c_km': semi_c_km,
         'name': body.name_at(index),
         'center_v': typed.size_v / 2.0,
         'center_u': typed.size_u / 2.0,
-        'semi_c_px': body.semi_axes_px()[2],
-        'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
+    law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
+    if body.effective_shape_model() != 'polyhedral_mesh':
+        values['photometric_law'], values['minnaert_k'] = law, minnaert_k
+    if normal_albedo is not None:
+        values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
         value = getattr(body, item.name)
@@ -198,11 +263,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
 
 def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
-    """The range at which the renderer draws each of a scene's bodies.
+    """The range at which each of a scene's bodies is drawn.
 
-    A body that leaves its range out is drawn at the range resolved from the frame's scale.
-    While validation refuses the scene, the entry of such a body is NaN, since the
-    frame's scale cannot be resolved.
+    A body that has not yet been given its required range has NaN.
 
     Parameters:
         scene: A scene mapping.
@@ -210,25 +273,21 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
     Returns:
         The ranges in km, one per entry of the scene's ``bodies`` list.
     """
-    listed = scene.get('bodies') or []
-    if not listed:
-        return []
-    try:
-        typed = parse_scene(scene)
-    except SimSceneValidationError:
-        return [
-            float(body['range_km']) if body.get('range_km') is not None else math.nan
-            for body in listed
-        ]
-    readout = scene_readout(typed)
-    return [body_range_km(typed, index, readout) for index in range(len(listed))]
+    return [
+        float(body['range_km']) if body.get('range_km') is not None else math.nan
+        for body in scene.get('bodies') or []
+    ]
+
+
+#: The radius, in pixels, of the shadow given to a new transit.
+NEW_TRANSIT_RADIUS_PX = 5.0
 
 
 def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     """The size that a body's range gives, in words, for the label beside its range.
 
-    The text gives the km that one pixel spans at the range.  A body named in the
-    body-shape table also gets its diameter in pixels, from the mean of the table's radii.
+    The text gives the body's apparent radius in pixels, from the mean of its semi-axes, and
+    the km spanned by one pixel at the range.
 
     Parameters:
         scene: A scene mapping.
@@ -245,13 +304,49 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     if index >= len(bodies):
         return ''
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
-    text = f'{km_per_pixel:.4g} km per pixel'
-    name = bodies[index].name
-    entry = None if name is None else DEFAULT_CONFIG.sky.body_shape.get(name.upper())
-    if entry is not None and entry.radii_km is not None:
-        diameter_px = 2.0 * sum(entry.radii_km) / len(entry.radii_km) / km_per_pixel
-        text = f'diameter {diameter_px:.4g} px, {text}'
-    return text
+    radius_px = sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
+    return f'radius {radius_px:.4g} px, {km_per_pixel:.4g} km per pixel'
+
+
+def new_transit_entry(scene: Mapping[str, Any], index: int) -> dict[str, Any] | None:
+    """The transit entry given to a new transit: a shadow 5 pixels in radius at the body.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        A shadow entry whose radius is 5 pixels times the body's km per pixel, or None
+        when validation refuses the scene, so that the entry's keys stay unset.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return None
+    if index >= len(typed.bodies or ()):
+        return None
+    km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
+    return {'shadow': {'radius_km': NEW_TRANSIT_RADIUS_PX * km_per_pixel}}
+
+
+def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
+    """The semi-axes given to a new body: 50 by 40 pixels at the range.
+
+    Parameters:
+        scene: A scene mapping, which gives the frame's plate scale when it validates.
+        range_km: The new body's range, in km.
+
+    Returns:
+        Semi-axes a and b, in km.  A scene refused by validation gives the plate scale of
+        one arcsecond per pixel.
+    """
+    try:
+        typed = parse_scene(scene)
+        rad_per_px = frame_rad_per_px(typed, scene_readout(typed))
+    except SimSceneValidationError:
+        rad_per_px = math.radians(1.0 / 3600.0)
+    km_per_pixel = range_km * rad_per_px
+    return 50.0 * km_per_pixel, 40.0 * km_per_pixel
 
 
 def _reasons(
@@ -267,8 +362,9 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
 
     A key or block that the body's shape model does not draw, the Minnaert exponent
     under another law, the haze column's keys under a named haze model, and the
-    body-shape keys of a body without a name are not used.  The navigator's override
-    follows the shape model that it gives the navigator.
+    body-shape keys of a body without a name are not used.  The navigator's override of a
+    mesh body leaves out the ellipsoid-only keys, because the navigator orients a mesh body by its
+    pose.
 
     Parameters:
         body: One entry of a scene's ``bodies`` list, which validation may refuse.
@@ -280,16 +376,19 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
     shape = body.get('shape_model') or DEFAULT_SHAPE_MODEL
     override = body.get('nav_override')
     override = override if isinstance(override, Mapping) else {}
-    for prefix, model in (('', shape), ('nav_override.', override.get('shape_model') or shape)):
-        if model == 'polyhedral_mesh':
-            _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix=prefix)
-        else:
-            _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix=prefix)
-    if (body.get('photometric_law') or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
+    if shape == 'polyhedral_mesh':
+        _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='')
+        _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='nav_override.')
+    else:
+        _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix='')
+        _reasons(reasons, ELLIPSOID_UNSUPPORTED_KEYS, _ELLIPSOID_REASON, prefix='nav_override.')
+    row = body_albedo_row(body.get('name'))
+    row_law = 'minnaert' if row is not None and row.minnaert_curves is not None else None
+    if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')
     if isinstance(atmosphere, Mapping) and atmosphere.get('haze_model') is not None:
-        named = (*HAZE_MODEL_KEYS, 'detached_px')
+        named = (*HAZE_MODEL_KEYS, 'detached_km')
         _reasons(reasons, named, 'The named haze_model sets this key.', prefix='atmosphere.')
     if body.get('name') is None and override.get('name') is None:
         unnamed = "The navigator reads this key by the body's name. Set the name first."
@@ -345,9 +444,9 @@ class BodyPanel:
         self.delete_button = QPushButton('Delete body')
         self.delete_button.clicked.connect(lambda: on_delete(self))
         layout.addWidget(self.delete_button)
-        #: The size that the body's range gives, shown beside the range's row.
+        #: The size given by the body's range, shown beside the range's row.
         self.range_info = QLabel()
-        self.range_info.setToolTip('The size that the range gives at the plate scale of the frame.')
+        self.range_info.setToolTip('The size given by the range at the plate scale of the frame.')
         range_layout = self.rows()['range_km'].layout()
         assert range_layout is not None
         range_layout.addWidget(self.range_info)
@@ -361,8 +460,10 @@ class BodyPanel:
         )
         for row in self.rows().values():
             row.before_set = self._refresh
-        transits = self.groups['Textures'].lists['transits']
-        transits.new_entry = {'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}
+        # A new transit takes the radius of the scene as it stands when Add is clicked.
+        self.groups['Textures'].lists['transits'].new_entry = lambda: new_transit_entry(
+            self._scene(), self.index
+        )
 
     @property
     def widget(self) -> QWidget:
@@ -393,7 +494,7 @@ class BodyPanel:
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's body in the controls."""
         self._load_body(self._body(scene))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def block(self) -> dict[str, Any]:
         """The body the controls describe, with each loaded key that no control edits."""
@@ -409,7 +510,7 @@ class BodyPanel:
     def show_effective(self, scene: Mapping[str, Any]) -> None:
         """Show the renderer's value of each unset key, and the size that the range gives."""
         self._show_values(body_effective_values(scene, self.index))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def _show_values(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's values in the unset rows."""
@@ -436,11 +537,15 @@ class BodyPanel:
         for controls in self.groups.values():
             controls.mark_refused(reasons)
 
+    def _show_scene_size(self, scene: Mapping[str, Any]) -> None:
+        """Show the size given by the range."""
+        self.range_info.setText(body_range_info(scene, self.index))
+
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         scene = self._scene()
         values = body_effective_values(scene, self.index)
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
         if values:
             self._show_values(values)
         else:

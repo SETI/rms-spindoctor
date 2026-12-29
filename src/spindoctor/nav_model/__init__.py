@@ -21,9 +21,6 @@ Modules:
     ``nav_model_titan``
         ``NavModelTitan`` -- haze-envelope model for a body whose opaque
         atmosphere hides its surface.
-    ``simulated``
-        The simulated sibling of each model above, built from the filtered
-        navigator view of a synthetic frame's scene.
     ``titan_geometry``
         Observation-side geometry extraction feeding ``NavModelTitan``.
     ``stars``
@@ -33,36 +30,29 @@ Modules:
 from spindoctor.nav_model.nav_model import NavModel, build_models_for_obs
 
 # Each model registers when its module is imported, and build_models_for_obs builds
-# models in registration order.  The blocks below fix that order: each model family
-# registers its real model and then its simulated sibling, where it has one.
+# models in registration order.  The blocks below fix that order.
 from spindoctor.nav_model.stars import NavModelStars
 
 # isort: split
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_body_base import NavModelBodyBase
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 
 # isort: split
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_rings_base import NavModelRingsBase
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 
 # isort: split
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
-from spindoctor.nav_model.simulated.titan import NavModelTitanSimulated
 from spindoctor.nav_model.titan_geometry import TitanGeometryInputs
 
 __all__ = [
     'NavModel',
     'NavModelBody',
     'NavModelBodyBase',
-    'NavModelBodySimulated',
     'NavModelRings',
     'NavModelRingsBase',
-    'NavModelRingsSimulated',
     'NavModelStars',
     'NavModelTitan',
-    'NavModelTitanSimulated',
     'TitanGeometryInputs',
     'build_models_for_obs',
 ]

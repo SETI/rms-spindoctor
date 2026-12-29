@@ -134,9 +134,9 @@ Per-model annotation contributions
 - **Star** —
   :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.to_annotations`
   emits a per-star marker plus an optional per-star magnitude label.
-- **Simulated body / rings** — the simulated NavModels reuse their
-  catalog-driven counterparts' annotation helpers, so a simulated
-  scene's PNG overlay is visually indistinguishable from a real scene's.
+- **Simulated body / rings** — a simulated frame is navigated by the same
+  models as a real one, so a simulated scene's PNG overlay is visually
+  indistinguishable from a real scene's.
 - **Titan** —
   :meth:`~spindoctor.nav_model.nav_model_titan.NavModelTitan.to_annotations`
   emits the predicted haze envelope circle, the symmetry axis, the sunward

@@ -11,15 +11,14 @@ Registered concrete subclasses:
 
 - :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` — catalog-driven body navigation; one
   instance per body whose :meth:`~spindoctor.obs.obs_snapshot.ObsSnapshot.inventory_body_in_extfov`
-  predicate fires. Documented at :doc:`dev_guide_navigation_models_body`.
-- :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated` — simulated-image GUI
-  variant; emits a single :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` feature
-  carrying the rendered template.
+  predicate fires. A simulated frame registers each body of its scene in oops as an ellipsoid, so
+  this model predicts a simulated body as it predicts a real one. Documented at
+  :doc:`dev_guide_navigation_models_body`.
 - :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` — Titan is a body, but its opaque
   haze hides the surface, so it emits a haze-envelope
   :data:`~spindoctor.feature.feature_type.NavFeatureType.TITAN_LIMB` feature instead of shape
-  features. Documented at :doc:`dev_guide_navigation_models_titan`; its simulated-image sibling
-  is :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`.
+  features. Documented at :doc:`dev_guide_navigation_models_titan`. A simulated Titan is navigated by
+  the same model.
 
 Per-body shape, albedo, and SPK-residual quantities consumed by the covariance and emission
 gates live in :mod:`spindoctor.nav_model.body_shape`. The runtime lookup
@@ -32,6 +31,4 @@ gates live in :mod:`spindoctor.nav_model.body_shape`. The runtime lookup
    :maxdepth: 4
 
    dev_guide_navigation_models_body
-   dev_guide_navigation_models_body_simulated
    dev_guide_navigation_models_titan
-   dev_guide_navigation_models_titan_simulated

@@ -232,6 +232,7 @@ class DetectorOverride:
         signal_full_scale_frac: The fraction of the well a signal of 1.0 fills.
         exposure_ref_sec: The reference exposure.
         filter: The filter combination.
+        optics_cover: Whether the camera's protective optics cover was closed.
         quantization: How the frame is quantized to DN.
         downlink_table: The downlink table the ``sqrt_lut`` quantization decodes
             through.
@@ -239,6 +240,9 @@ class DetectorOverride:
         missing_data_rate: The fraction of the pixels lost in the downlink.
         star_color_mag_per_bv: How many magnitudes brighter each star renders per
             magnitude of its B-V above 0.65.
+        calibrated_sky_dn: The frame's calibrated sky level, in raw DN, or None to draw it
+            from the camera's distribution when the scene turns on the camera's noise
+            group and to take the camera's median otherwise.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -309,6 +313,14 @@ class DetectorOverride:
         'which must catalog it.',
         when_absent="the camera's nominal signal scale",
     )
+    optics_cover: Bool | None = optional(
+        'truth',
+        "Whether the camera's protective optics cover was closed. The cover dims the "
+        "surfaces and the stars by the camera's "
+        "published factor for the scene's filter. Only a camera whose instrument entry "
+        'states the cover takes it.',
+        default=False,
+    )
     quantization: QuantizationMode | None = optional(
         'truth',
         'How the ADC quantizes the frame to DN.',
@@ -345,6 +357,15 @@ class DetectorOverride:
         ),
         label='Star color (mag per B-V)',
     )
+    calibrated_sky_dn: Float | None = optional(
+        'truth',
+        "The frame's calibrated sky level, in raw DN, on a camera whose vidicon chain states "
+        "its sky level in DN. The frame's DN scale turns it into the I/F of its sky. The "
+        'level is signed, because a real calibrated sky can lie below 0.',
+        when_absent="a level drawn from the camera's frame-to-frame distribution when the "
+        "scene turns on the camera's noise, else the camera's median level",
+        label='Calibrated sky level (DN)',
+    )
 
     def __post_init__(self) -> None:
         """Refuse settings the detector chain cannot honor together."""
@@ -362,11 +383,4 @@ class DetectorOverride:
                 'filter and exposure_ref_sec both set the signal scale. Set only one of them.',
                 at='filter',
                 reads=('filter', 'exposure_ref_sec'),
-            )
-        if self.detector_model == 'vidicon':
-            raise RuleError(
-                'filter sets the CCD signal scale. The vidicon detector model does not use a '
-                'reference exposure.',
-                at='filter',
-                reads=('filter', 'detector_model'),
             )

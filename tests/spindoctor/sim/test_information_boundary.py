@@ -14,7 +14,8 @@ import math
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, star_entry
+from tests.packaged_sections import NavConfigWith
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
@@ -28,9 +29,8 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
-from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -59,8 +59,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'bias_dn': 12.0,
         'saturation_dn': 4000.0,
         'full_well_dn': 3900.0,
-        'signal_full_scale_frac': 0.4,
-        'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
         'star_color_mag_per_bv': 0.3,
@@ -72,6 +70,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'hot_pixels': {'pixel_fraction': 0.001, 'rate_e_per_sec': 40000.0},
     },
     'spk_error': {'dv_px': 0.8, 'du_px': -0.4, 'reference_range_km': 100000.0},
+    'real_frame': {'dataset': 'coiss_saturn', 'image': 'N1497129020'},
     'star_catalog_scatter_px': 3.0,
     'bodies.crater_fill': 0.4,
     'bodies.crater_min_radius': 0.06,
@@ -87,7 +86,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.opposition_surge': {'amplitude': 0.5, 'width_deg': 5.0},
     'bodies.albedo_texture': {
         'rms': 0.15,
-        'corr_px': 12.0,
+        'corr_km': 12.0,
         'spots': [{'lat_deg': 45.0, 'lon_deg': 20.0, 'radius_deg': 8.0, 'albedo_factor': 0.6}],
     },
     'bodies.disc_texture': {
@@ -98,8 +97,8 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     },
     'bodies.transits': [
         {
-            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_px': 3.0, 'albedo_factor': 1.5},
-            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_px': 3.0, 'darkness': 0.8},
+            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_km': 3.0, 'albedo_factor': 1.5},
+            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_km': 3.0, 'darkness': 0.8},
         }
     ],
     # The atmosphere block is ONE truth key, so the parametrized reachability
@@ -108,25 +107,31 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     # listed, and ``test_atmosphere_sample_covers_every_key`` fails when the
     # block's inventory grows without this sample growing with it.
     'bodies.atmosphere': {
-        'scale_height_px': 2.0,
+        'scale_height_km': 2.0,
         'tau_ref': 1.5,
-        'ref_altitude_px': 1.0,
+        'ref_altitude_km': 1.0,
         'g': 0.6,
         'g2': -0.2,
         'g2_fraction': 0.1,
-        'detached_px': 5.0,
+        'detached_km': 5.0,
         'albedo': 0.4,
         'interior_ramp_amplitude': 0.2,
         'ns_asymmetry_amplitude': 0.3,
         'ns_falloff_ratio': 1.8,
         'axis_tilt_deg': 12.0,
         'sector_sharpness_gradient': 0.5,
-        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_px': 2.5, 'amplitude': 0.35}],
+        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_km': 2.5, 'amplitude': 0.35}],
     },
+    'bodies.shape_model': 'polyhedral_mesh',
+    'bodies.mesh_lumpiness': 0.4,
+    'bodies.mesh_n_lat': 24,
+    'bodies.mesh_n_lon': 48,
+    'bodies.mesh_seed': 3,
+    'bodies.mesh_detail_octaves': 1,
     'bodies.shading': 'gouraud',
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
-    'bodies.nav_override': {'mesh_lumpiness': 0.0},
+    'bodies.nav_override': {'semi_a_km': 17.0},
     'bodies.navigable': False,
     'stars.catalog_error_v': 1.2,
     'stars.catalog_error_u': -0.8,
@@ -137,27 +142,27 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'ring_system.features.thickness_km': 0.3,
     'ring_system.thickness_km': 0.2,
     'ring_system.features.orbit_error': {
-        'delta_a_px': 1.5,
-        'delta_ae_px': 0.4,
+        'delta_a_km': 1.5,
+        'delta_ae_km': 0.4,
         'delta_long_peri_deg': 10.0,
-        'extra_modes': [{'m': 7, 'amp_px': 0.2, 'peri_deg': 10.0}],
-        'edge_wave': {'amp_px': 0.1, 'wavelength_px': 2.0, 'edge_wave_damping_deg': 30.0},
+        'extra_modes': [{'m': 7, 'amp_km': 0.2, 'peri_deg': 10.0}],
+        'edge_wave': {'amp_km': 0.1, 'wavelength_km': 2.0, 'edge_wave_damping_deg': 30.0},
     },
-    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_px': 0.5},
+    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_km': 0.5},
     'ring_system.features.structure': {
         'lon_start_deg': 20.0,
         'lon_end_deg': 200.0,
         'lon_taper_deg': 15.0,
         'clumps': [{'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
-        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_km': 0.4}],
         'clump_population': {'count': 4, 'fwhm_deg': [5.0, 9.0], 'tau_gain': [0.1, 0.6]},
-        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_px': [-0.3, 0.3]},
+        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_km': [-0.3, 0.3]},
         'azimuthal': {
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 10.0},
             'spokes': {
                 'count': 2,
-                'r_inner_px': 3.0,
-                'r_outer_px': 6.0,
+                'r_inner_km': 3.0,
+                'r_outer_km': 6.0,
                 'contrast': 0.4,
                 'width_deg': 10.0,
             },
@@ -167,29 +172,31 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
         'spokes': {
             'count': 3,
-            'r_inner_px': 3.0,
-            'r_outer_px': 6.0,
+            'r_inner_km': 3.0,
+            'r_outer_km': 6.0,
             'contrast': -0.4,
             'width_deg': 12.0,
         },
     },
     'ring_system.moonlets': [
         {
-            'a_px': 6.0,
+            'a_km': 6.0,
             'lam_deg': 45.0,
-            'radius_px': 1.0,
+            'radius_km': 1.0,
             'amplitude': 0.4,
-            'propeller': {'length_deg': 20.0, 'width_px': 1.0, 'contrast': -0.6},
+            'propeller': {'length_deg': 20.0, 'width_km': 1.0, 'contrast': -0.6},
         }
     ],
 }
 
-# The true (rendered) values nav_override hides from the navigator.
 # The atmosphere block that names a published haze instead of stating its column;
 # the explicit sample above cannot carry it, since a block may not do both.
 _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
-_TRUE_MESH_LUMPINESS = 0.4
+_TRUE_SEMI_A_KM = 15.0
+
+# The probe mesh body's pose, carried by the navigator's view to orient the ellipsoid.
+_POSE_EULER_DEG = [10.0, 20.0, 30.0]
 
 # The probe scene's body that is drawn but withheld from the navigator.
 _WITHHELD_BODY = 'HIDDEN'
@@ -211,15 +218,19 @@ def _truth_exercising_scene() -> dict[str, Any]:
         'bodies': [
             {
                 'name': 'LUMPY',
-                'shape_model': 'polyhedral_mesh',
+                'shape_model': _TRUTH_SAMPLES['bodies.shape_model'],
                 'center_v': 40.0,
                 'center_u': 40.0,
-                'semi_a_px': 15.0,
-                'semi_b_px': 13.0,
-                'semi_c_px': 13.0,
+                'semi_a_km': _TRUE_SEMI_A_KM,
+                'semi_b_km': 13.0,
+                'semi_c_km': 13.0,
                 'range_km': 500000.0,
-                'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
-                'mesh_seed': 3,
+                'mesh_lumpiness': _TRUTH_SAMPLES['bodies.mesh_lumpiness'],
+                'mesh_n_lat': _TRUTH_SAMPLES['bodies.mesh_n_lat'],
+                'mesh_n_lon': _TRUTH_SAMPLES['bodies.mesh_n_lon'],
+                'mesh_seed': _TRUTH_SAMPLES['bodies.mesh_seed'],
+                'mesh_detail_octaves': _TRUTH_SAMPLES['bodies.mesh_detail_octaves'],
+                'pose_euler_deg': list(_POSE_EULER_DEG),
                 'shading': _TRUTH_SAMPLES['bodies.shading'],
                 'pose_scatter': dict(_TRUTH_SAMPLES['bodies.pose_scatter']),
                 'anti_aliasing': _TRUTH_SAMPLES['bodies.anti_aliasing'],
@@ -233,9 +244,9 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': 'ROUND',
                 'center_v': 70.0,
                 'center_u': 24.0,
-                'semi_a_px': 10.0,
-                'semi_b_px': 9.0,
-                'semi_c_px': 9.0,
+                'semi_a_km': 10.0,
+                'semi_b_km': 9.0,
+                'semi_c_km': 9.0,
                 'range_km': 800000.0,
                 'crater_fill': _TRUTH_SAMPLES['bodies.crater_fill'],
                 'crater_min_radius': _TRUTH_SAMPLES['bodies.crater_min_radius'],
@@ -259,8 +270,8 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': _WITHHELD_BODY,
                 'center_v': 20.0,
                 'center_u': 76.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
                 'range_km': 600000.0,
                 'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },
@@ -293,17 +304,17 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     'name': 'F1',
                     'kind': 'ringlet',
                     'tau': 1.2,
-                    'width_px': 3.0,
+                    'width_km': 3.0,
                     'navigable': True,
                     'orbit': {
-                        'a_px': 4.0,
-                        'ae_px': 0.0,
+                        'a_km': 4.0,
+                        'ae_km': 0.0,
                         'long_peri_deg': 0.0,
                         'rate_peri_deg_per_day': 0.0,
                     },
                     'declared_orbit_sigma': {
-                        'sigma_a_px': 0.5,
-                        'sigma_ae_px': 0.25,
+                        'sigma_a_km': 0.5,
+                        'sigma_ae_km': 0.25,
                         'sigma_long_peri_deg': 2.0,
                     },
                     'albedo': _TRUTH_SAMPLES['ring_system.features.albedo'],
@@ -321,7 +332,19 @@ def _truth_exercising_scene() -> dict[str, Any]:
     }
     for key in TOP_LEVEL_TRUTH_KEYS:
         scene[key] = _TRUTH_SAMPLES[key]
-    return validate_sim_params(scene, source='boundary_probe')
+    return validate_sim_params(with_ring_planet(scene), source='boundary_probe')
+
+
+def _simulated_probe_scene() -> dict[str, Any]:
+    """The probe scene without its real frame, for the probe's simulated observation.
+
+    A scene that sets a ``real_frame`` loads as that frame's own observation, whose
+    navigator never sees the scene; that boundary is tested with the twin loader.  The
+    probe observation here is the simulated one, built from every other truth key.
+    """
+    scene = _truth_exercising_scene()
+    scene.pop('real_frame')
+    return scene
 
 
 def _nav(scene: dict[str, Any]) -> NavigatorScene:
@@ -454,7 +477,7 @@ def test_nav_override_is_overlaid_not_exposed() -> None:
     """The navigator sees the believed value; the true value never crosses."""
     nav = _nav(_truth_exercising_scene())
     body = (nav.bodies or ())[0]
-    assert body.mesh_lumpiness == 0.0
+    assert body.semi_a_km == _TRUTH_SAMPLES['bodies.nav_override']['semi_a_km']
     assert not hasattr(body, 'nav_override')
 
 
@@ -464,10 +487,11 @@ def test_idealized_keys_survive_the_filter() -> None:
     assert nav.ring_epoch == 50.0
     assert nav.time == 100.0
     assert (nav.bodies or ())[0].range_km == 500000.0
+    assert (nav.bodies or ())[0].pose_euler_deg == tuple(_POSE_EULER_DEG)
     star = (nav.stars or ())[0]
     assert star.vmag == 4.0
     assert nav.ring_system is not None
-    assert (nav.ring_system.features or ())[0].orbit.a_px == 4.0
+    assert (nav.ring_system.features or ())[0].orbit.a_km == 4.0
 
 
 def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
@@ -489,10 +513,10 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert features[0].name == 'F1'
     assert features[0].kind == 'ringlet'
     assert features[0].orbit == RingFeatureOrbit(
-        a_px=4.0, ae_px=0.0, long_peri_deg=0.0, rate_peri_deg_per_day=0.0
+        a_km=4.0, ae_km=0.0, long_peri_deg=0.0, rate_peri_deg_per_day=0.0
     )
     assert features[0].declared_orbit_sigma == RingFeatureOrbitSigma(
-        sigma_a_px=0.5, sigma_ae_px=0.25, sigma_long_peri_deg=2.0
+        sigma_a_km=0.5, sigma_ae_km=0.25, sigma_long_peri_deg=2.0
     )
     assert features[0].navigable is True
 
@@ -510,8 +534,8 @@ def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
         'name': 'CONFOUNDER',
         'kind': 'ringlet',
         'tau': 2.0,
-        'width_px': 2.0,
-        'orbit': {'a_px': 8.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 2.0,
+        'orbit': {'a_km': 8.0, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
     }
     with_confounder = _truth_exercising_scene()
     with_confounder['ring_system']['features'] = [
@@ -537,8 +561,8 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
         'name': 'HALO',
         'kind': 'envelope',
         'tau': 1.0,
-        'fwhm_px': 6.0,
-        'orbit': {'a_px': 8.0},
+        'fwhm_km': 6.0,
+        'orbit': {'a_km': 8.0},
     }
     with_halo['ring_system']['features'] = [*with_halo['ring_system']['features'], halo]
     validate_sim_params(with_halo, source='boundary_probe')
@@ -565,7 +589,7 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
 
 def test_obs_sim_exposes_only_the_navigator_view() -> None:
     """ObsSim publishes nav_params and no renderer star records."""
-    obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_truth_exercising_scene())
+    obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_simulated_probe_scene())
     for truth_key in TRUTH_KEYS:
         if '.' in truth_key:
             objects, leaf = _addressed_values(obs.nav_params, truth_key)
@@ -617,7 +641,7 @@ def _navigator_side() -> tuple[dict[str, Any], list[object]]:
         The full scene, and the observation followed by every model the production
         factory builds for it.
     """
-    scene = _truth_exercising_scene()
+    scene = _simulated_probe_scene()
     obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene)
     return scene, [obs, *build_models_for_obs(obs)]
 
@@ -686,13 +710,13 @@ def test_star_limit_is_independent_of_scene_noise() -> None:
     that plants noise different from the published values gets a
     detection limit that does not match the scene's noise, by design.
     """
-    scene_quiet = _truth_exercising_scene()
-    scene_noisy = _truth_exercising_scene()
+    scene_quiet = _simulated_probe_scene()
+    scene_noisy = _simulated_probe_scene()
     scene_noisy['noise'] = {
         'poisson': False,
         'read_noise_dn': 250.0,
     }
-    scene_noisy['detector'] = {'bias_dn': 0.0, 'signal_full_scale_frac': 0.01}
+    scene_noisy['detector'] = {'bias_dn': 0.0}
     obs_quiet = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene_quiet)
     obs_noisy = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene_noisy)
     assert obs_noisy.star_max_usable_vmag() == obs_quiet.star_max_usable_vmag()
@@ -864,7 +888,7 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
 def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
     """A body set ``navigable: false`` is absent from the navigator view's bodies."""
     names = {body.name for body in _nav(_truth_exercising_scene()).bodies or ()}
-    assert names == {'LUMPY', 'ROUND'}
+    assert names == {'LUMPY', 'ROUND', 'SATURN'}
 
 
 def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
@@ -875,24 +899,14 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
                 'navigable': False,
                 'center_v': 20.0,
                 'center_u': 20.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
             },
-            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0},
+            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_km': 5.0, 'semi_b_km': 5.0},
         ]
     )
     view = _nav(scene)
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
-
-
-def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
-    """A body without a range keeps the default range of its scene position."""
-    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
-    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
-    scene = frame_scene(bodies=[withheld, body])
-    typed = parse_scene(scene, source='boundary_probe')
-    expected = body_range_km(typed, 1, scene_readout(typed))
-    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
 
 
 def test_a_withheld_body_is_drawn() -> None:
@@ -961,8 +975,8 @@ def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() ->
 def test_the_navigator_view_cannot_be_changed() -> None:
     """The navigator view is frozen, so navigator code cannot change the scene through it."""
     body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
-    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
-        body.semi_a_px = 999.0  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_km'):
+        body.semi_a_km = 999.0  # type: ignore[misc]
 
 
 def _ringlet(**keys: Any) -> dict[str, Any]:
@@ -977,29 +991,31 @@ def _ringlet(**keys: Any) -> dict[str, Any]:
     return {
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 3.0,
-        'orbit': {'a_px': 4.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 3.0,
+        'orbit': {'a_km': 4.0, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
         **keys,
     }
 
 
 def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
     """An unnamed ring feature keeps the name of its scene position behind a withheld one."""
-    scene = frame_scene(
-        ring_system={
-            'geometry': {
-                'center_v': 12.0,
-                'center_u': 12.0,
-                'opening_deg_obs': 30.0,
-                'node_deg': 25.0,
-            },
-            'range_km': 300000.0,
-            'features': [
-                _ringlet(name='A'),
-                _ringlet(navigable=True),
-                _ringlet(navigable=True, name='RING-FEATURE-1'),
-            ],
-        }
+    scene = with_ring_planet(
+        frame_scene(
+            ring_system={
+                'geometry': {
+                    'center_v': 12.0,
+                    'center_u': 12.0,
+                    'opening_deg_obs': 30.0,
+                    'node_deg': 25.0,
+                },
+                'range_km': 300000.0,
+                'features': [
+                    _ringlet(name='A'),
+                    _ringlet(navigable=True),
+                    _ringlet(navigable=True, name='RING-FEATURE-1'),
+                ],
+            }
+        )
     )
     ring_system = _nav(scene).ring_system
     assert ring_system is not None
@@ -1007,3 +1023,44 @@ def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> 
         'RING-FEATURE-2',
         'RING-FEATURE-1',
     ]
+
+
+def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
+    """A rename to an uncataloged name leaves the axes omitted by the override at the original's."""
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'CUSTOM'}})
+    entry = scene['bodies'][0]
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        entry.pop(key, None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.name == 'CUSTOM'
+    assert body.semi_axes_km() == pytest.approx((762.4, 765.0, 763.1))
+
+
+def test_nav_override_rename_to_a_cataloged_name_keeps_the_original_axes() -> None:
+    """An uncataloged body keeps its own axes when renamed to a cataloged body."""
+    scene = body_scene(
+        body={
+            'name': 'MYSTERY',
+            'range_km': 500000.0,
+            'semi_a_km': 20.0,
+            'semi_b_km': 30.0,
+            'nav_override': {'name': 'RHEA'},
+        }
+    )
+    scene['bodies'][0].pop('semi_c_km', None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((20.0, 30.0, 20.0))
+
+
+def test_nav_override_rename_keeps_the_axes_of_the_active_configuration(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A rename to the same name keeps the radii given to the body by the active configuration."""
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
+    )
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'RHEA'}})
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        scene['bodies'][0].pop(key, None)
+    body = (build_nav_params(parse_scene(scene, source='boundary_probe'), config).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((70.0, 90.0, 80.0))

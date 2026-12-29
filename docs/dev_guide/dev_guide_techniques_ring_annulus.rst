@@ -126,8 +126,17 @@ Restrictions and assumptions
 ----------------------------
 
 - The orchestrator must populate
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` and
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`.
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext`,
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`, and
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. Only
+  the pixels that were read take part in the correlation: no value of a lost line, of the
+  extended-FOV padding, or of an unreliable edge column reaches the result. The correlator
+  holds to this at every stage that sees the image. Its coarse levels blur the image from
+  the read pixels alone, each coarse pixel taking the mean of the read pixels under its
+  Gaussian, and count a coarse pixel as read where at least half of the Gaussian's weight
+  fell on read pixels. Its NCC sums run over read pixels, its sub-pixel refinement and
+  covariance use only read pixels. Changing the value of any unread pixel leaves the
+  result unchanged.
 - The composite template must have non-empty support in the search window. An empty
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.
@@ -177,8 +186,8 @@ isotropically, since which direction the nonlinear acquisition locks is exactly 
 be predicted. The effective sigma is echoed on
 :attr:`~spindoctor.nav_technique.diagnostics.RingAnnulusDiagnostics.sigma_orbit_radial_px`.
 
-When the chosen peak sits within the at-edge tolerance of any axis bound the
-result is flagged
+When the chosen peak is on the slope of a higher peak beyond the search window, or the
+refined offset reaches an axis bound, the result is flagged
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the hard-zero
 gate forces confidence to zero. The pyramid consistency check flags peaks that drift across
 levels as :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.

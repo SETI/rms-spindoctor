@@ -930,7 +930,9 @@ class BodyMosaicWindow(QMainWindow):
         """Blend ``tint`` toward gray using ``self._colorby_alpha`` (or pass through)."""
         if tint is None or self._colorby_alpha >= 1.0:
             return tint
-        return (self._colorby_alpha * tint + (1.0 - self._colorby_alpha)).astype(np.float32)
+        return np.asarray(
+            (self._colorby_alpha * tint + (1.0 - self._colorby_alpha)).astype(np.float32)
+        )
 
     def _compute_color_tint(self, key: str, dd: BodyDisplayData) -> np.ndarray | None:
         """Return per-pixel RGB tint (n_rows, n_cols, 3) float32, or None for grayscale.

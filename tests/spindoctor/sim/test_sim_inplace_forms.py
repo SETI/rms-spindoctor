@@ -33,8 +33,9 @@ from spindoctor.sim.render.bodies.photometry import (
 )
 from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFraction
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.plane import GRID_STRIP_ROWS, RingDrawing, ring_plane
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
-from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
@@ -122,13 +123,13 @@ def _orbit() -> RingOrbit:
     """An orbit with two m-modes and an edge wave."""
     return _ring_orbit(
         {
-            'a_px': 300.3,
-            'ae_px': 3.7,
+            'a_km': 300.3,
+            'ae_km': 3.7,
             'long_peri_deg': 10.1,
-            'modes': [{'m': 3, 'amp_px': 0.53, 'peri_deg': 20.7}, {'m': 5, 'amp_px': 0.21}],
+            'modes': [{'m': 3, 'amp_km': 0.53, 'peri_deg': 20.7}, {'m': 5, 'amp_km': 0.21}],
             'edge_wave': {
-                'amp_px': 1.3,
-                'wavelength_px': 40.1,
+                'amp_km': 1.3,
+                'wavelength_km': 40.1,
                 'edge_wave_damping_deg': 50.0,
                 'lam0_deg': 30.0,
             },
@@ -158,19 +159,19 @@ def _plain_reflection(tau: Any, mu: Any, mu0: Any, *, lit: bool) -> Any:
 _WAVE: dict[str, Any] = {
     'kind': 'wave',
     'tau': 0.83,
-    'wavelength_px': 12.3,
-    'density_wave_damping_px': 30.7,
+    'wavelength_km': 12.3,
+    'density_wave_damping_km': 30.7,
 }
 _WAVE_LAYOUT = ring_feature_layout(
-    typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}}), scale=3.0, km_per_pixel=1.0
+    typed_ring_feature({**_WAVE, 'orbit': {'a_km': 1.0}}), scale=3.0, km_per_pixel=1.0
 )
 
 
 def _plain_wave(r: Any, r_edge: Any, *, os: int) -> Any:
     """The density wave's damped sine at radii ``r``."""
     x = np.clip(r - r_edge, 0.0, None)
-    damping = _WAVE['density_wave_damping_px'] * os
-    wavelength = _WAVE['wavelength_px'] * os
+    damping = _WAVE['density_wave_damping_km'] * os
+    wavelength = _WAVE['wavelength_km'] * os
     return _WAVE['tau'] * np.exp(-x / damping) * np.sin(2.0 * math.pi * x / wavelength)
 
 
@@ -264,10 +265,19 @@ def test_ring_radial_scale_is_its_plain_expression() -> None:
 
 def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
     """Mapped a strip of rows at a time, the grid has the whole-grid mapping's bits."""
-    shape = (_GRID_STRIP_ROWS + 37, 41)
+    shape = (GRID_STRIP_ROWS + 37, 41)
     view = RingProjection(23.7, 11.3)
-    r, lam, radial_scale, xy = _ring_plane_grid(
-        shape, center_v=150.3, center_u=20.7, projection=view, with_xy=True
+    plane = ring_plane(
+        RingDrawing(
+            shape=shape,
+            center_v=150.3,
+            center_u=20.7,
+            projection=view,
+            grid=RenderGrid(shape),
+            km_per_pixel=1.0,
+            epoch=0.0,
+            time=0.0,
+        )
     )
     v_grid, u_grid = np.meshgrid(
         np.arange(shape[0], dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX,
@@ -278,9 +288,9 @@ def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
         v_grid - 150.3, u_grid - 20.7, projection=view
     )
     scale_all = _plain_ring_radial_scale(r_all, x_all, y_all, projection=view)
-    assert xy is not None
     _assert_all_identical(
-        (r, lam, radial_scale, xy[0], xy[1]), (r_all, lam_all, scale_all, x_all, y_all)
+        (plane.r, plane.lam, plane.radial_scale, plane.x, plane.y),
+        (r_all, lam_all, scale_all, x_all, y_all),
     )
 
 

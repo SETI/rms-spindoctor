@@ -39,8 +39,9 @@ chosen by catalog magnitude, never by measured flux: UCAC4 stars with an APASS V
 at a provisional rate reaches ``MIN_PREDICTED_SNR`` and whose predicted peak stays under
 ``MAX_PEAK_FRACTION`` of saturation.  Frames are left out as the navigator's rate fit leaves
 them out: a frame whose catalog query reached its star budget (``budget_reached``), and a
-frame centered within ``MIN_GALACTIC_LATITUDE_DEG`` of the galactic plane, where crowding
-and dust reddening bias the stars.  :func:`util.star_photometry.star_zero_point.fit_star_rates`
+frame centered within ``MIN_GALACTIC_LATITUDE_DEG`` (in
+:mod:`util.star_photometry.frame_measure`) of the galactic plane, where crowding and dust
+reddening bias the stars.  :func:`util.star_photometry.star_zero_point.fit_star_rates`
 gives the rate of a star of B - V ``REFERENCE_COLOR`` on the navigator's color term for the
 camera, held fixed, and tests the residuals against gain state, readout mode, exposure,
 magnitude, and field position.
@@ -78,6 +79,8 @@ from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
     deep_config,
+    elongation_reason,
+    fix_reason,
     measure_frame,
     run_frames,
 )
@@ -146,24 +149,6 @@ SATURATED_FRACTION = 0.9
 #: Stars predicted to move further than this during the exposure (frame pixels) are smeared.
 MAX_SMEAR_PX = 1.0
 
-#: A frame whose fitted stars' median ratio of major to minor PSF axis exceeds this is
-#: smeared, whatever the predicted motion says: the reconstructed attitude can miss a drift.
-MAX_ELONGATION = 1.5
-
-#: The fewest fitted stars the elongation test needs.
-MIN_ELONGATION_STARS = 3
-
-#: The smallest number of agreeing stars of a frame's pointing fix used in the fit.
-MIN_FIX_AGREE = 5
-
-#: The largest RMS of a pointing fix's agreeing stars used in the fit (frame pixels).
-MAX_FIX_SPREAD_PX = 0.7
-
-#: Frames centered closer to the galactic plane than this (degrees) are left out, as the
-#: navigator's Cassini rate fit leaves them out (operator ruling, #1334): crowding and
-#: dust reddening bias their stars.
-MIN_GALACTIC_LATITUDE_DEG = 5.0
-
 #: The smallest flux SNR within ``2r`` of a star used for the aperture correction and the
 #: peak fraction: the recorded ``flux_big`` over ``flux_big_sigma``, whose noise is the
 #: sky's alone.  On full NAC frames the ratio rises as the SNR falls, to 1.08 at SNR 50 to
@@ -179,6 +164,9 @@ PROVISIONAL_RATE = {'NAC': 2.3e8, 'WAC': 2.1e7}
 
 #: Passes of the selection, each starting from the previous pass's rate.
 SELECTION_PASSES = 3
+
+# The fewest stars from which the table's reference Sun distance is fitted.
+MIN_DISTANCE_FIT_STARS = 20
 
 #: Kilometers per astronomical unit.
 _KM_PER_AU = 1.495978707e8
@@ -524,6 +512,28 @@ def measure(frame: FrameInput) -> dict[str, Any]:
 
 
 @dataclass
+class ReferenceDistanceFit:
+    """The Sun distance at which the simulator's throughput table holds.
+
+    Attributes:
+        reference_sun_distance_au: The fitted reference Sun distance, in AU.
+        fractional_scatter: The robust scatter of one star's implied distance, as a
+            fraction of the fitted value.
+        standard_error_au: The standard error of the fitted distance, in AU, from
+            resampling whole frames; None with fewer than ``MIN_DISTANCE_FIT_FRAMES`` frames,
+            which give no frame-to-frame variation to resample.
+        n_stars: The stars fitted.
+        n_frames: The frames those stars lie on.
+    """
+
+    reference_sun_distance_au: float
+    fractional_scatter: float
+    standard_error_au: float | None
+    n_stars: int
+    n_frames: int
+
+
+@dataclass
 class CameraFit:
     """One camera's measured zero point.
 
@@ -534,6 +544,8 @@ class CameraFit:
         aperture_correction: Raw ``2r``-to-``r`` light ratio by readout mode.
         aperture_correction_3r: Raw ``3r``-to-``2r`` light ratio by readout mode.
         excluded: Stars each selection step removed, in order.
+        reference_sun_distance: The fit of the table's reference Sun distance, or None
+            with too few stars.
     """
 
     camera: str
@@ -542,6 +554,7 @@ class CameraFit:
     aperture_correction: dict[str, float]
     aperture_correction_3r: dict[str, float]
     excluded: dict[str, int]
+    reference_sun_distance: ReferenceDistanceFit | None = None
 
 
 @dataclass
@@ -682,25 +695,12 @@ def _usable_frame(record: dict[str, Any], stars: list[dict[str, Any]]) -> str:
         ``'frame_near_galactic_plane'`` for a frame centered within
         ``MIN_GALACTIC_LATITUDE_DEG`` of the galactic plane, else ``''``.
     """
-    if record['budget_reached']:
-        return 'frame_budget_reached'
-    if abs(record['galactic_latitude']) < MIN_GALACTIC_LATITUDE_DEG:
-        return 'frame_near_galactic_plane'
-    fix = record['fix']
-    if not fix['accepted'] or fix['n_agree'] < MIN_FIX_AGREE:
-        return 'frame_fix_refused'
-    if fix['spread_px'] > MAX_FIX_SPREAD_PX:
-        return 'frame_fix_loose'
+    reason = fix_reason(record)
+    if reason:
+        return reason
     if record['frame']['extra']['conversion'] != '12BIT':
         return 'frame_not_12_bit'
-    axes = [
-        s['psf']['sigma_major'] / s['psf']['sigma_minor']
-        for s in stars
-        if s.get('psf') is not None and s['psf']['sigma_minor'] > 0.0
-    ]
-    if len(axes) >= MIN_ELONGATION_STARS and float(np.median(axes)) > MAX_ELONGATION:
-        return 'frame_elongated'
-    return ''
+    return elongation_reason(stars)
 
 
 def _star_offset_s(record: dict[str, Any], star: dict[str, Any]) -> float:
@@ -934,8 +934,68 @@ def fit_camera(
         aperture_correction=selected.aperture_correction,
         aperture_correction_3r=selected.aperture_correction_3r,
         excluded=selected.excluded,
+        reference_sun_distance=fit_reference_sun_distance(selected.rows),
     )
     return fit, selected.rows
+
+
+#: The fewest frames whose resampling gives a standard error of the reference Sun distance.
+MIN_DISTANCE_FIT_FRAMES = 2
+
+#: The frame resamplings behind the standard error of the reference Sun distance.
+N_DISTANCE_BOOTSTRAP = 1000
+
+
+def fit_reference_sun_distance(rows: list[dict[str, Any]]) -> ReferenceDistanceFit | None:
+    """Fit the Sun distance at which the throughput table holds, from the stars' two rates.
+
+    CISSCAL divides a frame by the sunlight at the frame's Sun distance ``d``, so a star's
+    calibrated rate is its raw rate times ``(d / d_ref) ** 2``, where ``d_ref`` is the
+    Sun distance at which the table's throughput gives a surface of I/F 1.0 the
+    rate the sunlight does.  Each star gives ``d_ref`` as ``d`` over the square root of
+    the ratio of its two rates.  The fit is the median over the stars, with the median
+    absolute deviation as the scatter.  The standard error resamples whole frames, because
+    the stars of a frame share its Sun distance, gain, exposure, and calibration errors.
+    The fit absorbs any constant offset between the aperture photometry and the table, so
+    it is an effective distance.
+
+    Parameters:
+        rows: The fitting rows from :func:`star_rows`.
+
+    Returns:
+        The fit, or None with fewer than ``MIN_DISTANCE_FIT_STARS`` stars.
+    """
+    by_frame: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if row.get('rate', 0.0) > 0.0 and row.get('rate_cal', 0.0) > 0.0:
+            by_frame[str(row['image_id'])].append(
+                row['sun_distance_au'] / math.sqrt(row['rate_cal'] / row['rate'])
+            )
+    implied = np.array([value for frame in sorted(by_frame) for value in by_frame[frame]])
+    if implied.size < MIN_DISTANCE_FIT_STARS:
+        return None
+    center = float(np.median(implied))
+    scatter = 1.4826 * float(np.median(np.abs(implied - center)))
+    frames = [np.array(by_frame[frame]) for frame in sorted(by_frame)]
+    standard_error: float | None = None
+    if len(frames) >= MIN_DISTANCE_FIT_FRAMES:
+        rng = np.random.default_rng(130)
+        medians = [
+            float(
+                np.median(
+                    np.concatenate([frames[k] for k in rng.integers(0, len(frames), len(frames))])
+                )
+            )
+            for _ in range(N_DISTANCE_BOOTSTRAP)
+        ]
+        standard_error = float(np.std(medians))
+    return ReferenceDistanceFit(
+        reference_sun_distance_au=center,
+        fractional_scatter=scatter / center,
+        standard_error_au=standard_error,
+        n_stars=int(implied.size),
+        n_frames=len(frames),
+    )
 
 
 def _color_slope(camera: str) -> float:

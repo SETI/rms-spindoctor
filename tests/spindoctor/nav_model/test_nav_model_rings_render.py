@@ -726,6 +726,8 @@ def test_a_simulated_frame_asks_the_planet_calls_with_its_registered_names(
             obs, 'oops_key', lambda name: ('SIM1_LIGHT<', 'SIM1_BODY0'), raising=False
         )
         monkeypatch.setattr(obs, 'oops_surface_key', lambda name: 'SIM1_BODY0', raising=False)
+        # The planet's frame position is read from its registered path, not its SPICE name.
+        obs.path_uv['SIM1_BODY0'] = obs.path_uv['SATURN']
         monkeypatch.setattr(
             obs, 'oops_ring_event_key', lambda planet: ('SIM1_RING_LIGHT<', _TARGET), raising=False
         )

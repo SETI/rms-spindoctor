@@ -19,13 +19,21 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.sim.scenes import frame_scene
+
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.detector import noise_effective_values, noise_unused_keys
+from spindoctor.ui.sim_editor.detector import (
+    detector_unused_keys,
+    noise_effective_values,
+    noise_unused_keys,
+)
 from spindoctor.ui.sim_editor.field_row import refusal_reasons
+from spindoctor.ui.sim_editor.global_fields import sun_effective_values
 
 
 def _table_paths(block: type, prefix: str = '') -> list[str]:
@@ -248,7 +256,6 @@ _DETECTOR_BLOCK: dict[str, Any] = {
     'bias_dn': 18.5,
     'saturation_dn': 4090.0,
     'full_well_dn': 3000.0,
-    'signal_full_scale_frac': 0.25,
     'filter': 'CL1+GRN',
     'quantization': 'sqrt_lut',
     'downlink_table': 'table_12_to_8',
@@ -261,6 +268,17 @@ _COISS_NAC: dict[str, Any] = {
     'size_u': 64,
     'random_seed': 1,
 }
+
+
+# A camera whose entry states its own signal scale, so the scene may set the keys that a
+# filter table and a Sun distance set for a Cassini camera.
+_NHLORRI: dict[str, Any] = {**_COISS_NAC, 'instrument': 'nhlorri'}
+_SCALE_KEYS = ('signal_full_scale_frac', 'exposure_ref_sec')
+
+
+def _scene_for(key: str) -> dict[str, Any]:
+    """A scene whose camera lets the scene set the detector key."""
+    return _NHLORRI if key in _SCALE_KEYS else _COISS_NAC
 
 
 def _shown(model: Any, key: str) -> str:
@@ -354,21 +372,35 @@ def test_an_unset_filter_is_blank(model: Any) -> None:
     assert combo.currentText() == ''
 
 
-def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -> None:
-    """The vidicon chain ignores detector.exposure_ref_sec, so its row is grayed out."""
+def test_the_reference_exposure_is_grayed_out_on_a_voyager_camera(model: Any) -> None:
+    """A Voyager camera sets its scale by the exposure and the Sun distance, so it is grayed."""
     model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert row.unavailable == (
-        'This scene uses the vidicon detector model. That model ignores this key.'
+        "The camera's DN scale for the filter, the exposure, and the scene's Sun distance set "
+        'the surface scale. Set the filter, the exposure, or the Sun distance instead.'
     )
+
+
+def test_the_filter_is_offered_on_a_voyager_camera(model: Any) -> None:
+    """A Voyager camera catalogs the filters it has a measured DN scale for."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model._detector_panel.show_effective(model.sim_params)
+    assert model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 
 
 def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> None:
     """The CCD chain reads detector.exposure_ref_sec, so its row is available."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_NHLORRI)
     model._detector_panel.show_effective(model.sim_params)
     assert model._detector_panel.controls.rows['exposure_ref_sec'].unavailable is None
+
+
+def test_the_signal_fraction_is_used_on_a_vidicon_override_of_a_cassini_camera() -> None:
+    """A vidicon chain scales its signal by the fraction, which leaves the row available."""
+    scene = {**_COISS_NAC, 'detector': {'detector_model': 'vidicon'}}
+    assert 'signal_full_scale_frac' not in detector_unused_keys(scene)
 
 
 # The detector keys whose row a coiss_nac scene can check without a cross-field rule
@@ -389,7 +421,7 @@ _CHECKABLE_KEYS = (
 
 
 # The detector parameters that only the vidicon chain reads.
-_VIDICON_ONLY = ('full_well_dn', 'signal_full_scale_frac')
+_VIDICON_ONLY = ('full_well_dn', 'vidicon_dn_per_if')
 
 
 def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:
@@ -409,7 +441,7 @@ def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize('key', _CHECKABLE_KEYS)
 def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str) -> None:
     """Checking a row writes the value used by the renderer, so the frame stays the same."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_scene_for(key))
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)
     assert key in model.sim_params['detector']
@@ -445,7 +477,7 @@ def test_checking_the_star_color_row_writes_its_effective_value(model: Any) -> N
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
 def test_a_detector_number_at_either_end_validates(model: Any, key: str, end: str) -> None:
     """A detector number set to its smallest or largest value is written and validates."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_scene_for(key))
     row = model._detector_panel.controls.rows[key]
     row.set_check.setChecked(True)
     limit = getattr(row.editor, end)()
@@ -472,7 +504,7 @@ def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
 
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
     """A camera that catalogs no filters grays the filter row out."""
-    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'nhlorri'})
     model._detector_panel.show_effective(model.sim_params)
     assert not model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 
@@ -497,6 +529,15 @@ def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     row.set_check.setChecked(False)
     model.display.update_image()
     assert model._detector_panel.refusal.isHidden()
+
+
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_scale_row_is_grayed_out_on_a_camera_with_a_filter_table(model: Any, key: str) -> None:
+    """A Cassini camera's surface scale follows its filter table, so the scale rows are grayed."""
+    model.apply_scene(_COISS_NAC)
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows[key]
+    assert (row.set_check.isEnabled(), 'Sun distance' in row.label.toolTip()) == (False, True)
 
 
 def _show_refusal(model: Any) -> None:
@@ -654,7 +695,7 @@ def test_an_unrelated_refusal_keeps_the_noise_keys_the_chain_ignores_grayed(mode
         {
             **_COISS_NAC,
             'spk_error': {'dv_px': 1.0},
-            'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
+            'bodies': [{'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0}],
         }
     )
     assert not row.label.isEnabled()
@@ -762,3 +803,72 @@ def test_clearing_the_field_of_view_removes_the_plate_scale(model: Any) -> None:
     row.set_check.setChecked(True)
     row.set_check.setChecked(False)
     assert model.sim_params['detector'] == {'binning': 2, 'bias_dn': 5.0}
+
+
+def test_checking_the_sun_distance_row_takes_the_resolved_distance(model: Any) -> None:
+    """On a NAC scene the Sun distance row takes the camera's body distance, not a minimum."""
+    model.apply_scene(_COISS_NAC)
+    expected = sun_effective_values(model.sim_params)['distance_au']
+    model._sun_panel.controls.rows['distance_au'].set_check.setChecked(True)
+    assert model.sim_params['sun']['distance_au'] == pytest.approx(expected)
+
+
+def test_a_voyager_scene_without_a_sun_block_shows_the_vidicon_reference_distance() -> None:
+    """The editor reports the distance taken by the renderer: the vidicon chain's reference."""
+    scene = frame_scene(instrument='vgiss_1_nac')
+    chain = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert chain is not None
+    assert sun_effective_values(scene)['distance_au'] == chain.reference_sun_distance_au
+
+
+def test_checking_the_sun_distance_body_row_takes_the_cameras_body(model: Any) -> None:
+    """The Sun distance body row takes the camera's default body, not an empty string."""
+    model.apply_scene(_COISS_NAC)
+    model._sun_panel.controls.rows['distance_body'].set_check.setChecked(True)
+    assert (
+        model.sim_params['sun']['distance_body']
+        == sun_effective_values(model.sim_params)['distance_body']
+    )
+
+
+def test_the_sun_distance_rows_are_grayed_out_on_a_camera_without_a_sun_scaled_surface(
+    model: Any,
+) -> None:
+    """A scene that the validator refuses a Sun distance for grays out both rows."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'nhlorri'})
+    model._sun_panel.show_effective(model.sim_params)
+    rows = model._sun_panel.controls.all_rows()
+    assert (rows['distance_au'].unavailable is None, rows['distance_body'].unavailable is None) == (
+        False,
+        False,
+    )
+
+
+def test_a_stated_sun_distance_grays_out_the_body_row(model: Any) -> None:
+    """A scene that states distance_au leaves distance_body unavailable, and the reverse."""
+    model.apply_scene({**_COISS_NAC, 'sun': {'distance_au': 9.0}})
+    model._sun_panel.show_effective(model.sim_params)
+    rows = model._sun_panel.controls.all_rows()
+    assert (rows['distance_au'].unavailable is None, rows['distance_body'].unavailable is None) == (
+        True,
+        False,
+    )
+
+
+def test_a_set_filter_keeps_the_sun_scale_explanation_of_the_exposure(model: Any) -> None:
+    """On a camera whose surface scale follows the Sun distance, the exposure row's reason
+    names the Sun distance and does not offer to clear the filter: clearing it would leave the
+    row disabled."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows['exposure_ref_sec']
+    tooltip = row.label.toolTip()
+    assert 'Sun distance' in tooltip
+    assert 'Clear the filter' not in tooltip
+
+
+def test_checking_the_time_row_writes_zero_tdb_seconds(model: Any) -> None:
+    """An unset time reads 0 TDB seconds for a ring edge, and the row takes that value."""
+    model.apply_scene(_COISS_NAC)
+    model._general_panel.controls.rows['time'].set_check.setChecked(True)
+    assert model.sim_params['time'] == 0.0

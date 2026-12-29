@@ -1,8 +1,8 @@
 """Minimal PDS3 metadata-table access for cohort curation (Stage A).
 
-Parses .lbl column definitions (authoritative per volume set, since layouts
-differ between missions) and reads the comma-separated .tab geometry tables
-and inventory .csv files under $PDS3_HOLDINGS_DIR/metadata/<VOLSET>/<VOLUME>/.
+Reads the geometry and index tables under
+$PDS3_HOLDINGS_DIR/metadata/<VOLSET>/<VOLUME>/ with :class:`pdstable.PdsTable`, which takes
+each table's layout, data types, and missing-value constants from its label.
 
 Not part of the spindoctor package; workflow tooling for
 plans/COHORT_CURATION_PLAN.md Stage A.
@@ -10,133 +10,153 @@ plans/COHORT_CURATION_PLAN.md Stage A.
 
 from __future__ import annotations
 
-import csv
 import os
 import re
 from pathlib import Path
+from typing import Any
+
+import numpy as np
+from pdsparser import Pds3Label
+from pdstable import PdsTable
 
 # Derived from the same environment variable the pipeline uses (set by
 # /seti/newnav/setup.sh); the literal fallback matches the operator host.
-METADATA_ROOT = (
-    Path(os.environ.get('PDS3_HOLDINGS_DIR', '/mnt/ganymede/PDS/holdings'))
-    / 'metadata'
-)
-
-_NAME_RE = re.compile(r'^\s*NAME\s*=\s*"?([A-Za-z0-9_]+)"?')
-_ITEMS_RE = re.compile(r'^\s*ITEMS\s*=\s*(\d+)')
+METADATA_ROOT = Path(os.environ.get('PDS3_HOLDINGS_DIR', '/mnt/ganymede/PDS/holdings')) / 'metadata'
 
 
-def parse_label_columns(lbl_path: Path) -> dict[str, int]:
-    """Return {COLUMN_NAME: 0-based field index} from a PDS3 table label.
+def _as_list(values: Any) -> list[Any]:
+    """Return a column's values as a list, keeping each value's own type.
 
-    Columns are laid out in file order; a column with ITEMS = n (vector
-    columns, e.g. SC_*_POSITION_VECTOR in the Cassini index) occupies n
-    consecutive CSV fields, so field indices are cumulative -- do NOT use
-    COLUMN_NUMBER, which counts columns, not fields.
+    A numeric column with an unparseable field reads as a list mixing numbers and
+    strings; converting it to an array would turn every value into text.
+
+    Parameters:
+        values: A column of :attr:`pdstable.PdsTable.column_values` or ``column_masks``.
+
+    Returns:
+        The values as a list (a vector column as a list per row).
     """
-    cols: dict[str, int] = {}
-    field = 0
-    in_col = False
-    name: str | None = None
-    items = 1
-    for raw in lbl_path.read_text(errors='replace').splitlines():
-        line = raw.strip()
-        if re.match(r'^OBJECT\s*=\s*COLUMN\s*$', line):
-            in_col, name, items = True, None, 1
-        elif line.startswith('END_OBJECT') and in_col:
-            if name is not None:
-                cols[name] = field
-            field += items
-            in_col = False
-        elif in_col:
-            m = _NAME_RE.match(line)
-            if m and name is None:
-                name = m.group(1)
-            m = _ITEMS_RE.match(line)
-            if m:
-                items = int(m.group(1))
-    return cols
+    if isinstance(values, np.ndarray):
+        return list(values.tolist())
+    return list(values)
+
+
+_FORMAT_WIDTH = re.compile(r'^[AIFE](\d+)')
+
+
+def _label_widened_to_formats(label_path: Path) -> Pds3Label:
+    """Parse a table label, widening each scalar column its FORMAT says is wider.
+
+    Some archive index labels declare a column narrower than its own ``FORMAT`` and the
+    data: the Voyager ISS indexes give ``EXPOSURE_DURATION`` ``BYTES = 7`` for an ``F9.4``
+    field, so a reader that follows ``BYTES`` drops the last two digits.  A column is
+    widened to its ``FORMAT`` width only when that still ends before the next column
+    starts.
+
+    Parameters:
+        label_path: The .lbl label of the table.
+
+    Returns:
+        The parsed label, with any such column widened.
+    """
+    label = Pds3Label(label_path, method='fast')
+    for obj in label.dict.values():
+        if not isinstance(obj, dict) or not str(obj.get('OBJECT', '')).endswith('TABLE'):
+            continue
+        columns = sorted(
+            (v for v in obj.values() if isinstance(v, dict) and v.get('OBJECT') == 'COLUMN'),
+            key=lambda c: int(c['START_BYTE']),
+        )
+        for column, following in zip(columns, [*columns[1:], None], strict=True):
+            match = _FORMAT_WIDTH.match(str(column.get('FORMAT', '')).strip('"'))
+            if match is None or 'ITEMS' in column:
+                continue
+            width = int(match.group(1))
+            end = (
+                int(following['START_BYTE']) - 1
+                if following is not None
+                else int(obj.get('ROW_BYTES', 0))
+            )
+            if width > int(column['BYTES']) and int(column['START_BYTE']) + width - 1 <= end:
+                column['BYTES'] = width
+    return label
 
 
 class SummaryTable:
-    """One <VOLUME>_<kind>.tab with named-column access."""
+    """One <VOLUME>_<kind>.lbl table with named-column access.
 
-    def __init__(self, tab_path: Path, lbl_path: Path) -> None:
-        """Parse the label's column layout and read every table row.
+    A row is its index into the table; pass the values of :attr:`rows` to
+    :meth:`get` and :meth:`num`.
+    """
+
+    def __init__(self, label_path: Path) -> None:
+        """Read the table described by the label.
 
         Parameters:
-            tab_path: The comma-separated .tab data file.
-            lbl_path: The .lbl label defining the column layout.
+            label_path: The .lbl label of the table.
         """
-        self.path = tab_path
-        self.cols = parse_label_columns(lbl_path)
-        with open(tab_path, errors='replace', newline='') as f:
-            self.rows = [
-                [field.strip() for field in row]
-                for row in csv.reader(f)
-                if row
-            ]
+        self.table = PdsTable(label_path, label_contents=_label_widened_to_formats(label_path))
+        self.rows = list(range(self.table.rows))
+        self._columns: dict[str, tuple[list[Any], list[Any]]] = {}
 
-    def get(self, row: list[str], name: str, *alt_names: str) -> str | None:
-        """String value of the first matching column, or None.
+    def _column(self, name: str) -> tuple[list[Any], list[Any]] | None:
+        """Return a column's values and null flags as lists, or None if it is absent."""
+        if name not in self._columns:
+            if name not in self.table.column_values:
+                return None
+            self._columns[name] = (
+                _as_list(self.table.column_values[name]),
+                _as_list(self.table.column_masks[name]),
+            )
+        return self._columns[name]
+
+    def get(self, row: int, name: str, *alt_names: str) -> str | None:
+        """Stripped text of the first matching column, or None.
 
         Parameters:
-            row: One row as returned in :attr:`rows`.
+            row: One value of :attr:`rows`.
             name: Primary column name.
             alt_names: Fallback column names (layouts differ by mission).
 
         Returns:
-            The stripped field value, or None when no listed column
-            exists in this table (or the row is too short).
+            The stripped value (the first item of a vector column), or None when no
+            listed column exists in this table.
         """
         for n in (name, *alt_names):
-            idx = self.cols.get(n)
-            if idx is not None and idx < len(row):
-                return row[idx]
+            column = self._column(n)
+            if column is not None:
+                val = column[0][row]
+                # A vector column (ITEMS = n) reads as its first item.
+                return str(val[0] if isinstance(val, (list, tuple)) else val).strip()
         return None
 
-    def num(self, row: list[str], name: str, *alt_names: str) -> float | None:
-        """Numeric value or None when missing or a -999-family sentinel."""
-        val = self.get(row, name, *alt_names)
-        if val is None:
-            return None
-        try:
-            x = float(val)
-        except ValueError:
-            return None
-        # Sentinels: -999 family (COISS/GO) and -99.9999 (VGISS exposure).
-        if x <= -99.0:
-            return None
-        return x
+    def num(self, row: int, name: str, *alt_names: str) -> float | None:
+        """Numeric value, or None when missing or a -99-or-lower sentinel."""
+        for n in (name, *alt_names):
+            column = self._column(n)
+            if column is None:
+                continue
+            val = column[0][row]
+            masked = column[1][row]
+            # A vector column (ITEMS = n) reads as its first item.
+            if isinstance(val, (list, tuple)):
+                val = val[0]
+                masked = masked[0] if isinstance(masked, (list, tuple)) else masked
+            if masked or not isinstance(val, (int, float)):
+                return None
+            # Sentinels beyond the labels' own null constants: -999 family
+            # (COISS/GO) and -99.9999 (VGISS exposure).
+            return None if val <= -99.0 else float(val)
+        return None
 
 
 def load_table(volset: str, volume: str, kind: str) -> SummaryTable | None:
     """Load e.g. ('COISS_2xxx', 'COISS_2001', 'moon_summary'); None if absent."""
     d = METADATA_ROOT / volset / volume
-    tab = d / f'{volume}_{kind}.tab'
     lbl = d / f'{volume}_{kind}.lbl'
-    if not tab.exists() or not lbl.exists():
+    if not lbl.exists() or not (d / f'{volume}_{kind}.tab').exists():
         return None
-    return SummaryTable(tab, lbl)
-
-
-def load_inventory(volset: str, volume: str) -> dict[str, list[str]]:
-    """Return {FILE_SPECIFICATION_NAME: [body, ...]} from <VOLUME>_inventory.csv."""
-    path = METADATA_ROOT / volset / volume / f'{volume}_inventory.csv'
-    out: dict[str, list[str]] = {}
-    if not path.exists():
-        return out
-    with open(path, errors='replace', newline='') as f:
-        for row in csv.reader(f):
-            if len(row) < 3:
-                continue
-            filespec = row[1].strip()
-            # Layouts differ: COISS has an OPUS_ID third field, Galileo does not.
-            rest = [x.strip() for x in row[2:]]
-            if rest and ('-' in rest[0] and rest[0].islower()):
-                rest = rest[1:]
-            out[filespec] = [b for b in rest if b]
-    return out
+    return SummaryTable(lbl)
 
 
 def volumes(volset: str) -> list[str]:
@@ -145,6 +165,8 @@ def volumes(volset: str) -> list[str]:
     root = METADATA_ROOT / volset
     if not root.exists():
         return []
-    return sorted(p.name for p in root.iterdir()
-                  if p.is_dir() and not p.name.startswith('.')
-                  and not p.name.endswith('999'))
+    return sorted(
+        p.name
+        for p in root.iterdir()
+        if p.is_dir() and not p.name.startswith('.') and not p.name.endswith('999')
+    )

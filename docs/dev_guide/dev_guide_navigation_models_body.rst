@@ -23,9 +23,12 @@ a few pixels, falling back to the point-like
 :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_BLOB` (see *Feature emission gates*
 below).
 
-A simulated-image sibling (:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`)
-renders a body from operator-supplied ellipsoid parameters instead of SPICE prediction; both
-classes share the silhouette / annotation helpers on
+A simulated frame registers each body of its scene in oops as an ellipsoid, so this model
+predicts a simulated body as it predicts a real one, from the body-shape table or the scene's
+semi-axes in km. A body drawn by the renderer as an irregular mesh is predicted as the
+ellipsoid of those semi-axes, because the navigator's shape model is the ellipsoid and
+holds no irregular mesh. The
+silhouette and annotation helpers live on
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`. Per-body shape, albedo, and SPICE
 ephemeris-residual quantities feed in from
 :func:`~spindoctor.nav_model.body_shape.load_body_shape`, which overlays an operator-curated YAML on top
@@ -404,7 +407,7 @@ Configuration
 The model's runtime knobs are split across two YAML files: the rendering / extraction
 parameters live under ``bodies`` in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed
 by the model itself plus its annotation helpers and the reprojection pipeline); per-body
-shape, albedo, and SPK-residual values live under ``body_shape`` in
+shape, albedo, and SPK-residual values live under ``bodies.shape`` in
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` (consumed via the
 :func:`~spindoctor.nav_model.body_shape.load_body_shape` lookup chain). Module-level Python
 constants in :mod:`spindoctor.nav_model.nav_model_body` set the emission-gate thresholds that are
@@ -413,8 +416,11 @@ not exposed to YAML.
 bodies block
 ------------
 
-Every key under ``bodies`` is listed below, with the class that reads it. Several keys
-are read by classes other than
+Every key that ``config_130_sky_bodies.yaml`` sets under ``bodies`` is listed below, with the
+class that reads it. The section also holds two tables keyed by body. The albedo table,
+``bodies.albedo``, is set in ``config_145_sky_body_albedo.yaml``. The shape table,
+``bodies.shape``, is set in ``config_140_sky_body_shape.yaml``. Both tables are described in
+:doc:`dev_guide_config_and_static_data`. Several keys are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
 into :class:`~spindoctor.config.sections_models.BodiesSection`. Its fields give each key's
 type and range, and a key it does not declare is refused. The grep
@@ -441,11 +447,15 @@ returns 18 keys, which matches the 18 bullets here.
   that clipping alone produces reaches the centroid bias budget in the blob covariance
   (see `Feature emission gates`_). A value outside ``[0, 1]`` is refused at load. Consumed
   by :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
-- ``geometric_albedo`` — dict[str, float], per-body table (dimensionless). Per-body
-  geometric albedo applied to the rendered brightness image when ``use_albedo`` is enabled,
-  keyed by the body's SPICE name in upper case; a key in lower case is refused at load.
-  Entries default to bright icy moons (0.6-1.0); Phoebe (0.08), Iapetus (0.275), and Saturn
-  (0.342) are the notable dark exceptions. Consumed by
+- ``albedo`` — dict[str, :class:`~spindoctor.config.sections_models.BodyAlbedoEntry`],
+  per-body table of published albedos, keyed by the body's SPICE name in upper case; a key
+  in lower case is refused at load. The same table is read by the simulator. The body model
+  scales the rendered brightness image by the geometric albedo of a body's row when
+  ``use_albedo`` is enabled: the published value for a ``geometric_albedo`` row, and the
+  value that
+  :func:`~spindoctor.sim.shared.albedo.derive_geometric_albedo` derives under the default
+  photometric law for a ``normal_albedo`` row. The sources of the rows are in
+  :ref:`config-body-albedo-table`. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``use_lambert`` — bool, default ``true`` (dimensionless). When true the predicted
   brightness image is the per-pixel Lambert cosine of the incidence angle plus a small floor
@@ -453,8 +463,8 @@ returns 18 keys, which matches the 18 bullets here.
   the silhouette is rendered as a flat disc, each pixel holding the share of it the body
   covers. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
-- ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has an
-  entry in ``geometric_albedo``, the rendered brightness is multiplied by that albedo.
+- ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has a
+  row in ``albedo``, the rendered brightness is multiplied by that row's geometric albedo.
   Distinguishes bright icy moons from dark bodies in multi-body composites. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``label_mask_enlarge`` — int, default ``10`` px. Pixels around a body to avoid for label
@@ -490,7 +500,7 @@ Body-shape catalog
 --------------------
 
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` carries the per-body
-:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
+:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under the ``sky.bodies.shape`` mapping keyed by
 upper-case SPICE body name. The loader parses each entry into a
 :class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
 subset of ``ellipsoid_rms_residual_km``, ``crater_scale_km``, ``albedo_variation``,
@@ -622,7 +632,7 @@ covariance and emission gates:
   logs and reviewer-facing diagnostics.
 
 The public entry point is :func:`~spindoctor.nav_model.body_shape.load_body_shape`,
-which reads the body's entry from the configuration's ``body_shape`` section, overlays
+which reads the body's entry from the configuration's ``sky.bodies.shape`` table, overlays
 the keys it sets onto the hard-coded baseline, and returns the merged
 :class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
 
@@ -639,7 +649,7 @@ Annotation helpers
 Two helpers live there:
 
 - ``_compute_limb_mask_from_body_mask`` — computes the limb mask from the body mask via
-  discrete neighbor shifts. Used by the simulated body model.
+  discrete neighbor shifts.
 - ``_create_annotations`` — builds the body-label
   :class:`~spindoctor.annotation.annotations.Annotations` collection for the summary PNG. Consumes
   the ``label_*`` and ``outline_thicken`` keys documented above.
@@ -703,8 +713,8 @@ Call path traced through
    and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
    as a flat disc holding each pixel's covered share; a body that has no lit pixel is rendered as
    a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
-   true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
-   the albedo.
+   true and the body has an ``albedo`` row, the brightness image is multiplied by
+   the row's geometric albedo.
 5. Discrete masks are walked by the private polyline-sampler helper to produce per-vertex
    polylines (vertex position, outward normal, incidence, km-per-pixel). The lit-and-in-FOV
    pixels are counted to compute ``visible_lit_fraction`` and ``overflow_fraction``.

@@ -11,6 +11,7 @@ from scipy.ndimage import binary_erosion, distance_transform_edt, gaussian_filte
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
+    CROSS_POWER_WINDOW_HALF_WIDTH_PX,
     HIGHPASS_SIGMA_PX,
     NCC_QUADRATIC_MAX_SHIFT_PX,
     SUBPIXEL_REFINEMENTS,
@@ -18,12 +19,23 @@ from spindoctor.support.correlate_subpixel import (
     ncc_quadratic_vertex,
     ncc_vertex_window_steps,
 )
+from spindoctor.support.filters import read_weighted_blur
 from spindoctor.support.image import crop_center, normalize_array, pad_top_left, real_ifft2
 from spindoctor.support.misc import mad_std
 from spindoctor.support.types import NDArrayBoolType, NDArrayComplexType, NDArrayFloatType
 
 # Floor for masked NCC denominators and weight sums (avoid divide-by-zero).
 _NCC_EPS = 1e-12
+
+# The smallest fraction of a Gaussian's weight that must fall on read pixels for a
+# blurred value to count.  Below it the blurred value rests on too little data and is
+# unread.  The pyramid's decimated grid uses 0.5: a coarse pixel is read when at least
+# half of its footprint is.  The sub-pixel refinement's filters use 0.25, which keeps
+# a read pixel half a sigma inside a read region while still dropping one whose
+# neighbors are almost all unread.  correlate.py has no configuration section of its
+# own, so these two are module constants.
+_PYRAMID_READ_WEIGHT_MIN = 0.5
+_REFINE_READ_WEIGHT_MIN = 0.25
 
 # ==============================================================
 # Small utilities
@@ -419,7 +431,10 @@ def _masked_ncc_bidir(
     margin.  Shifts with small overlap or degenerate variance are set to
     ``-inf`` so that peak finding does not chase floating-point noise.
     """
-    image = np.asarray(image, np.float64)
+    # The sums below assume the image is zero outside the data mask, so that is
+    # enforced here rather than left to each caller (a downsampled pyramid
+    # level or a window's nonzero exterior fill would otherwise leak in).
+    image = np.where(data_mask, np.asarray(image, np.float64), 0.0)
     model = np.asarray(model, np.float64)
     mask_f = mask.astype(np.float64)
     dmask_f = data_mask.astype(np.float64)
@@ -449,7 +464,7 @@ def _masked_ncc_bidir(
     w_min = max(math.ceil(_NCC_BIDIR_W_FRAC_MIN * w_d_max), 1)
     overlap_ok = w_d >= w_min
 
-    # Shift-wise sums.  ``image`` is already zero outside data_mask, so the
+    # Shift-wise sums.  ``image`` has been zeroed outside data_mask, so the
     # I*mask and I^2*mask sums are equivalent to dmask*I*mask and
     # dmask*I^2*mask respectively.
     # The squared-image spectrum goes first and is dropped before the image's
@@ -695,9 +710,10 @@ def nms_topk(
             ``|dU| < max_offset_vu[1]`` are eligible (strict inequality:
             peaks at the exact window boundary are excluded because they
             signal a clipped search and cannot be trusted; the pyramid
-            driver additionally marks a final peak one pixel inside the
-            boundary, and any final result within 2 pixels of it, as
-            spurious). Signed offsets are derived from the
+            driver additionally marks a final peak as at the edge when a
+            higher neighbor lies on or beyond the boundary; a higher
+            neighbor inside the window does not count).
+            Signed offsets are derived from the
             FFT-convention wrap-around used by :func:`int_to_signed`.
 
     The surface is circular, so the suppression distance is taken around its edges:
@@ -753,7 +769,9 @@ def nms_topk(
 _MIN_EFFECTIVE_SAMPLES: float = 4.0
 
 
-def _residual_correlation_area(resid: NDArrayFloatType) -> float:
+def _residual_correlation_area(
+    resid: NDArrayFloatType, read: NDArrayBoolType | None = None
+) -> float:
     """Estimate the residual's spatial correlation area in pixels.
 
     The matched-filter Cramer-Rao bound assumes white (per-pixel
@@ -772,34 +790,57 @@ def _residual_correlation_area(resid: NDArrayFloatType) -> float:
     the first non-positive lag).  A white residual yields ``A_c ~ 1``; a
     residual correlated over ``L`` pixels per axis yields ``A_c ~ L**2``.
 
+    Only read pixels enter.  The mean is taken over them, and each lag's
+    autocorrelation sums the products of read pairs and divides by the number of
+    read pairs at that lag, so a gap in the image neither adds a zero residual to
+    the statistic nor shortens the correlation length.  A lag with no read pair
+    ends the lobe.
+
     Parameters:
-        resid: 2-D residual field (image minus aligned model), any scale.
+        resid: 2-D residual field (image minus aligned model), any scale.  Its
+            values at unread pixels are not used.
+        read: Where ``resid`` was read, the shape of ``resid``, or ``None`` when
+            every pixel was.
 
     Returns:
         Correlation area in pixels, floored at ``1.0``.
     """
     r = np.asarray(resid, np.float64)
-    r = r - float(r.mean())
-    if r.size == 0 or float(np.mean(r * r)) <= 1e-30:
+    if read is None:
+        read = np.ones(r.shape, bool)
+    read_count = int(np.count_nonzero(read))
+    if read_count == 0:
         return 1.0
+    r = np.where(read, r - float(r[read].mean()), 0.0)
+    if float(np.sum(r * r)) / read_count <= 1e-30:
+        return 1.0
+    read_f = read.astype(np.float64)
+
+    def _lagged_sum(field: NDArrayFloatType, axis: int) -> NDArrayFloatType:
+        """Return the circular autocorrelation sum over lags, summed along the other axis."""
+        n = field.shape[axis]
+        spec = rfft(field, axis=axis)
+        power = (spec * np.conj(spec)).real
+        return cast(NDArrayFloatType, irfft(power, n=n, axis=axis).sum(axis=1 - axis))
 
     def _axis_length(axis: int) -> float:
         n = r.shape[axis]
         if n < 3:
             return 1.0
-        spec = rfft(r, axis=axis)
-        power = (spec * np.conj(spec)).real
-        autocorr = irfft(power, n=n, axis=axis)
-        # Collapse the perpendicular axis so the 1-D autocorrelation is the
-        # per-lag average across the other axis's lines.
-        autocorr_1d = autocorr.mean(axis=1 - axis)
-        zero_lag = float(autocorr_1d[0])
+        # The per-lag average over the read pairs: the sum of the products of every
+        # read pair at the lag, over the number of read pairs at it.
+        autocorr_1d = _lagged_sum(r, axis)
+        pairs = np.rint(_lagged_sum(read_f, axis))
+        if pairs[0] <= 0.0:
+            return 1.0
+        zero_lag = float(autocorr_1d[0]) / float(pairs[0])
         if zero_lag <= 0.0:
             return 1.0
-        rho = autocorr_1d / zero_lag
         length = 1.0
         for k in range(1, n // 2):
-            rho_k = float(rho[k])
+            if pairs[k] <= 0.0:
+                break
+            rho_k = float(autocorr_1d[k]) / float(pairs[k]) / zero_lag
             if rho_k <= 0.0:
                 break
             length += 2.0 * rho_k
@@ -808,7 +849,7 @@ def _residual_correlation_area(resid: NDArrayFloatType) -> float:
     area = _axis_length(0) * _axis_length(1)
     # Never claim fewer than a handful of independent samples: cap the area
     # so the effective count N_pixels / A_c stays at or above the floor.
-    max_area = max(r.size / _MIN_EFFECTIVE_SAMPLES, 1.0)
+    max_area = max(read_count / _MIN_EFFECTIVE_SAMPLES, 1.0)
     return float(min(max(area, 1.0), max_area))
 
 
@@ -817,6 +858,7 @@ def matched_filter_covariance(
     sigma_n: float,
     *,
     correlation_area: float = 1.0,
+    read: NDArrayBoolType | None = None,
 ) -> NDArrayFloatType:
     """Peak-curvature (matched-filter) covariance of a 2-D translation fit.
 
@@ -850,6 +892,9 @@ def matched_filter_covariance(
         correlation_area: Residual correlation area in pixels (``>= 1``);
             multiplies the covariance.  Default ``1.0`` reproduces the
             white-noise Cramer-Rao bound.
+        read: Where the image was read, the shape of ``model_aligned``, or ``None`` when
+            every pixel was.  Only the read pixels carry information about the shift,
+            so the gradient sums run over them.
 
     Returns:
         The ``2x2`` translation covariance in pixels squared.  A degenerate
@@ -858,6 +903,9 @@ def matched_filter_covariance(
     """
     sy = np.gradient(model_aligned, axis=0)
     sx = np.gradient(model_aligned, axis=1)
+    if read is not None:
+        sy = np.where(read, sy, 0.0)
+        sx = np.where(read, sx, 0.0)
     Sxx = float(np.sum(sx * sx))
     Syy = float(np.sum(sy * sy))
     Sxy = float(np.sum(sx * sy))
@@ -880,6 +928,7 @@ def refinement_cross_spectrum(
     image_pad: NDArrayFloatType,
     model_pad: NDArrayFloatType,
     mask_pad: NDArrayBoolType,
+    read_pad: NDArrayBoolType,
     *,
     lowpass_sigma_px: float = 0.0,
     highpass_sigma_px: float = 0.0,
@@ -890,6 +939,13 @@ def refinement_cross_spectrum(
     the inputs.  It is the same for every candidate peak of one correlation, so it is
     built once and handed to :func:`evaluate_candidate` for each.
 
+    No value of an unread pixel reaches the spectrum.  The image is zero wherever it
+    was not read, so those pixels add nothing to any product with the model.  The
+    low-pass and the high-pass are normalized convolutions over the read pixels (see
+    :func:`read_weighted_blur`): a blurred pixel is the mean of the read pixels around
+    it, and a pixel with less than a quarter of its Gaussian's weight on read pixels
+    is dropped to zero, as is every pixel that was not read itself.
+
     When the coarse peak is found on gradient-magnitude surfaces, pass the
     raw-intensity image and model here: the Sobel *magnitude* rectifies the signal,
     so its cross-power peak is non-smooth at the apex and the upsampled-DFT sub-pixel
@@ -897,9 +953,11 @@ def refinement_cross_spectrum(
     reaches the upsample-factor resolution.
 
     Parameters:
-        image_pad: Zero-padded image.
+        image_pad: Zero-padded image.  Its values at unread pixels are not used.
         model_pad: Zero-padded model, the same shape as ``image_pad``.
         mask_pad: Zero-padded model mask, the same shape as ``image_pad``.
+        read_pad: Where ``image_pad`` holds a read pixel, the same shape as
+            ``image_pad``.  The padding is not read.
         lowpass_sigma_px: Sigma in pixels of the Gaussian low-pass applied to the
             image and to the masked model before the transform; ``0.0`` applies none.
         highpass_sigma_px: Sigma in pixels of the Gaussian blur subtracted from the
@@ -910,7 +968,8 @@ def refinement_cross_spectrum(
     Returns:
         The complex cross-power spectrum, of the inputs' shape.
     """
-    refine_image = image_pad
+    read = np.asarray(read_pad, bool)
+    refine_image = np.where(read, np.asarray(image_pad, np.float64), 0.0)
     refine_model_masked = model_pad * mask_pad
     # Band-limit both surfaces before the cross-power.  The sub-pixel peak of two
     # sharp, anti-aliased (but non-PSF-blurred) surfaces with differing edge
@@ -923,14 +982,24 @@ def refinement_cross_spectrum(
     # support edge is not re-sharpened by the mask afterwards.  Default 0.0 is a
     # no-op.
     if lowpass_sigma_px > 0.0:
-        refine_image = gaussian_filter(refine_image, lowpass_sigma_px)
+        refine_image, weight = read_weighted_blur(
+            refine_image, read, lowpass_sigma_px, weight_min=_REFINE_READ_WEIGHT_MIN
+        )
+        # A blurred pixel counts only where the pixel itself was read and enough of
+        # its Gaussian was; no value is made up at an unread pixel.
+        read = read & (weight >= _REFINE_READ_WEIGHT_MIN)
+        refine_image = np.where(read, refine_image, 0.0)
         refine_model_masked = gaussian_filter(refine_model_masked, lowpass_sigma_px)
     # Subtracting each surface's own blur removes light that varies slowly across the
     # body, such as stray light or a sloped background the model leaves out, which
     # otherwise drags the cross-power maximum away from the edges that carry the
     # alignment (#791).
     if highpass_sigma_px > 0.0:
-        refine_image = refine_image - gaussian_filter(refine_image, highpass_sigma_px)
+        smooth, weight = read_weighted_blur(
+            refine_image, read, highpass_sigma_px, weight_min=_REFINE_READ_WEIGHT_MIN
+        )
+        read = read & (weight >= _REFINE_READ_WEIGHT_MIN)
+        refine_image = np.where(read, refine_image - smooth, 0.0)
         refine_model_masked = refine_model_masked - gaussian_filter(
             refine_model_masked, highpass_sigma_px
         )
@@ -978,26 +1047,30 @@ def replace_outside_light(
     The model's footprint is ``mask`` moved by the whole-pixel shift ``peak_vu``, the
     ``(dv, du)`` lag that carries the model onto the image.  Every pixel farther than
     ``margin_px`` from that footprint takes the sky level, which is the median of the
-    sensor pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
+    read pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
     The pixels within ``margin_px`` keep their values, so the limb and the sky just
-    beyond it stay as they were, and so do the pixels outside ``data_mask``.  The
-    footprint may reach past the image edge, and its pixels there count toward the
-    distances.  When no sensor pixel lies in that band, the sky level is ``0.0``.
+    beyond it stay as they were.  A pixel outside ``data_mask`` was not read and
+    becomes ``0.0`` wherever it lies, so its value reaches nothing.  The footprint may
+    reach past the image edge, and its pixels there count toward the distances.  When
+    no read pixel lies in that band, the sky level is ``0.0``.
 
     Parameters:
         image: The image, unpadded.
         mask: The model's mask, at least the shape of ``image``.
         peak_vu: The whole-pixel shift of the model, as a signed ``(v, u)`` lag.
-        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
-            ``None`` when every pixel does.
+        data_mask: Where ``image`` was read, the shape of ``image``, or ``None`` when
+            every pixel was.
         margin_px: The distance in pixels from the footprint within which the image
             keeps its values.
         sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
             is the sky level.
 
     Returns:
-        A new array of the shape of ``image``.
+        A new array of the shape of ``image``, ``0.0`` at the pixels outside
+        ``data_mask``.
     """
+    if data_mask is not None:
+        image = np.where(data_mask, image, 0.0)
     image_h, image_w = image.shape
     mask_h, mask_w = mask.shape
     shift_v, shift_u = peak_vu
@@ -1018,10 +1091,10 @@ def replace_outside_light(
     if data_mask is not None:
         band &= data_mask
     sky = float(np.median(image[band])) if band.any() else 0.0
-    keep = distance <= margin_px
+    result = np.where(distance <= margin_px, image, sky)
     if data_mask is not None:
-        keep |= ~data_mask
-    return cast(NDArrayFloatType, np.where(keep, image, sky))
+        result = np.where(data_mask, result, 0.0)
+    return cast(NDArrayFloatType, result)
 
 
 def evaluate_candidate(
@@ -1081,6 +1154,12 @@ def evaluate_candidate(
         ``corr``).  The ``offset`` is the ``(dv, du)`` displacement that carries the
         model onto the image.  A displacement is a difference of two positions, so it
         belongs to no pixel coordinate system and crosses between them unchanged.
+        ``window_stopped_vu`` is a ``(v, u)`` pair of booleans, each True when the
+        refinement stopped at the border of its search window on that axis: the
+        maximum of the upsampled cross-power lies on the border of the grid, or the
+        NCC quadratic fit is limited to ``NCC_QUADRATIC_MAX_SHIFT_PX``.  The flag
+        marks a sampled maximum on the border; it does not bound where the true
+        maximum lies.
 
     Raises:
         ValueError: If ``refinement`` is not one of the names above, or when it is
@@ -1119,6 +1198,10 @@ def evaluate_candidate(
             )
         dy = dy_i + vertex[0]
         dx = dx_i + vertex[1]
+        window_stopped = (
+            abs(vertex[0]) >= NCC_QUADRATIC_MAX_SHIFT_PX,
+            abs(vertex[1]) >= NCC_QUADRATIC_MAX_SHIFT_PX,
+        )
     else:
         if refine_spectrum is None:
             raise ValueError(f'the {refinement} refinement needs a refine_spectrum')
@@ -1128,9 +1211,10 @@ def evaluate_candidate(
         # factor.  Using upsample_factor here caused increasing bias for large
         # factors.  Use a region size that scales with upsample_factor so the true
         # peak (which can be ~0.5*upsample_factor samples from center) is inside the
-        # window.
-        region_v = upsample_factor + 1
-        region_u = upsample_factor + 1
+        # window.  The grid has an odd number of samples so that it reaches as far on
+        # each side of its center; an even one would stop on one side a step sooner.
+        region_v = 2 * int(CROSS_POWER_WINDOW_HALF_WIDTH_PX * upsample_factor) + 1
+        region_u = region_v
         oy = region_v // 2
         ox = region_u // 2
         # The window's center, in steps of 1 / upsample_factor px.  The NCC picked the
@@ -1153,6 +1237,13 @@ def evaluate_candidate(
         upy, upx = np.unravel_index(np.argmax(np.abs(Up)), Up.shape)
         dy = center_v / upsample_factor + (upy - oy) / upsample_factor
         dx = center_u / upsample_factor + (upx - ox) / upsample_factor
+        # A maximum on the grid's border is where the search stopped, not a maximum
+        # found inside it.  A grid with no interior (an upsample factor of 1 gives a
+        # single sample) does not refine, so it never stops.
+        window_stopped = (
+            region_v > 2 and upy in (0, region_v - 1),
+            region_u > 2 and upx in (0, region_u - 1),
+        )
 
     # Quality metric
     peak_val = corr[p, q]
@@ -1183,7 +1274,46 @@ def evaluate_candidate(
         'peak_quality': float(peak_quality.real),
         'peak_val': float(peak_val.real),
         'rc': (int(p), int(q)),
+        'window_stopped_vu': window_stopped,
     }
+
+
+def _higher_neighbor_beyond_window(
+    corr: NDArrayFloatType, rc: tuple[int, int], max_offset_vu: tuple[int, int] | None
+) -> bool:
+    """Tell whether a cell beside a peak, beyond the search window, is higher.
+
+    The surface is circular, so a neighbor past an edge of the array is read from the
+    opposite edge.  A neighbor is beyond the window when its signed lag reaches
+    ``max_offset_vu`` on either axis, the cells :func:`nms_topk` never offers.  A higher
+    neighbor inside the window is another candidate's slope, not a clipped peak, and
+    does not count.  An invalid lag reads ``-inf`` and a NaN compares False, so neither
+    counts as higher.
+
+    Parameters:
+        corr: The circular correlation surface.
+        rc: Row and column of the peak.
+        max_offset_vu: The search window's ``(max_dV, max_dU)``, or None for no window.
+
+    Returns:
+        True when a neighbor beyond the search window is higher; always False without a
+        window.
+    """
+    if max_offset_vu is None:
+        return False
+    corr_v, corr_u = corr.shape
+    peak_val = corr[rc]
+    for dv in (-1, 0, 1):
+        for du in (-1, 0, 1):
+            row = (rc[0] + dv) % corr_v
+            col = (rc[1] + du) % corr_u
+            beyond = (
+                abs(int_to_signed(row, corr_v)) >= max_offset_vu[0]
+                or abs(int_to_signed(col, corr_u)) >= max_offset_vu[1]
+            )
+            if beyond and corr[row, col] > peak_val:
+                return True
+    return False
 
 
 def _candidate_covariance(
@@ -1193,6 +1323,7 @@ def _candidate_covariance(
     offset: tuple[float, float],
     model_shape: tuple[int, int],
     image_shape: tuple[int, int],
+    read: NDArrayBoolType | None = None,
 ) -> NDArrayFloatType:
     """Matched-filter covariance of a candidate at its refined offset.
 
@@ -1201,7 +1332,12 @@ def _candidate_covariance(
     residual noise is the MAD standard deviation of their difference (its plain
     standard deviation, at least ``1e-6``, when that is ``1e-12`` or less), and the
     covariance is :func:`matched_filter_covariance` of the normalized model at that
-    noise, inflated by the residual's :func:`_residual_correlation_area`.
+    noise, inflated by the residual's :func:`_residual_correlation_area`.  Every
+    statistic, the normalizations, the noise, the correlation area, and the gradient
+    sums, runs over the read pixels only.  The normalized image is 0.0 at unread pixels
+    (so no unread image value reaches a statistic), but the normalized model keeps its
+    true values there, so the model's central-difference gradient at a read pixel beside
+    an unread one sees the model and not a false step to zero.
 
     Parameters:
         image_pad: The padded image; its top-left ``image_shape`` block is the image.
@@ -1210,6 +1346,8 @@ def _candidate_covariance(
         offset: The candidate's refined ``(dv, du)`` offset.
         model_shape: The shape of the model.
         image_shape: The shape of the image.
+        read: Where the image was read, the shape of the image, or ``None`` when every
+            pixel was.
 
     Returns:
         The ``2x2`` translation covariance in pixels squared.
@@ -1224,19 +1362,65 @@ def _candidate_covariance(
     # the residual noise and the template gradients that feed the
     # matched-filter covariance share one intensity scale (a raw-DN
     # template would otherwise shrink the covariance by its own variance).
-    model_norm = normalize_array(model_crop)
-    resid = normalize_array(image_crop) - model_norm
-    sigma_n = mad_std(resid)
+    if read is None:
+        read = np.ones((image_h, image_w), bool)
+    if not read.any():
+        return np.diag([1e6, 1e6])
+    model_norm = _normalize_whole_by_read(model_crop, read)
+    resid = _normalize_over(image_crop, read) - np.where(read, model_norm, 0.0)
+    sigma_n = mad_std(resid[read])
     if sigma_n <= 1e-12:
         # Near-perfect match (or a constant residual): fall back to the plain
         # std so the covariance stays finite rather than dividing by zero.
-        sigma_n = max(resid.std(), 1e-6)
+        sigma_n = max(float(resid[read].std()), 1e-6)
     # Inflate the white-noise bound by the residual correlation area: the
     # residual is spatially correlated (PSF, anti-alias / refine low-pass,
     # and coherent silhouette / photometric model error), so its pixels are
     # not independent samples.
-    correlation_area = _residual_correlation_area(resid)
-    return matched_filter_covariance(model_norm, sigma_n, correlation_area=correlation_area)
+    correlation_area = _residual_correlation_area(resid, read)
+    return matched_filter_covariance(
+        model_norm, sigma_n, correlation_area=correlation_area, read=read
+    )
+
+
+def _normalize_whole_by_read(values: NDArrayFloatType, read: NDArrayBoolType) -> NDArrayFloatType:
+    """Normalize a whole array by the mean and standard deviation of its read pixels.
+
+    Parameters:
+        values: The array; it must be finite everywhere.
+        read: Where ``values`` was read, the shape of ``values``, with at least one
+            ``True``.
+
+    Returns:
+        The array minus the mean of its read pixels, divided by their standard
+        deviation (all zeros when that is below ``1e-12``, as
+        :func:`~spindoctor.support.image.normalize_array`).  Unread pixels keep their true
+        values, normalized the same way.
+    """
+    arr = np.asarray(values, np.float64)
+    read_values = arr[read]
+    std = float(read_values.std())
+    if std < 1e-12:
+        return np.zeros(arr.shape, np.float64)
+    return cast(NDArrayFloatType, (arr - read_values.mean()) / std)
+
+
+def _normalize_over(values: NDArrayFloatType, read: NDArrayBoolType) -> NDArrayFloatType:
+    """Normalize an array to zero mean and unit standard deviation over its read pixels.
+
+    Parameters:
+        values: The array.  Its values at unread pixels are not used.
+        read: Where ``values`` was read, the shape of ``values``, with at least one
+            ``True``.
+
+    Returns:
+        The array normalized by the mean and standard deviation of its read pixels (see
+        :func:`~spindoctor.support.image.normalize_array`), and ``0.0`` at the unread
+        pixels.
+    """
+    normalized = np.zeros(values.shape, np.float64)
+    normalized[read] = normalize_array(np.asarray(values, np.float64)[read])
+    return normalized
 
 
 def navigate_single_scale_kpeaks(
@@ -1279,11 +1463,11 @@ def navigate_single_scale_kpeaks(
             Typically set to the extended-FOV margins so that offsets
             outside the physically-plausible range are never evaluated.
         data_mask: Optional boolean mask (same shape as ``image``) that
-            is True where the image contains real sensor data and False
-            inside the zero-padded extended-FOV margin.  When provided,
-            the NCC is computed in its bi-directional form so that the
-            model extending into the padded margin does not bias the
-            peak toward ``|dV| = margin_v``.
+            is True where the image was read and False where it was not: missing
+            pixels and the extended-FOV margin.  When provided, the NCC is computed in
+            its bi-directional form so that the model extending into the padded margin
+            does not bias the peak toward ``|dV| = margin_v``, and no value of an
+            unread pixel reaches the NCC, the sub-pixel refinement, or the covariance.
         use_gradient: When True, replace ``image`` and ``model`` with their
             Sobel gradient magnitudes before the NCC, the image's measured only
             from sensor data (:func:`sensor_gradient_magnitude`). Use this when the
@@ -1308,14 +1492,18 @@ def navigate_single_scale_kpeaks(
         ``peak_quality``, ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
         ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
-        whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
+        whole-pixel peak as a signed ``(v, u)`` lag before refinement, and
+        ``peak_on_slope``, True when a cell next to that peak and beyond the search
+        window holds a higher correlation.  Each candidate and the winner have
+        ``window_stopped_vu`` (see :func:`evaluate_candidate`).  With
         ``outside_light`` given and a cross-power refinement, it has
         ``outside_light_shift_px``, the distance in pixels the winner's offset moves;
         without them, or when no peak survives, that key is absent.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
         ``sigma_xy``, the square roots of its diagonal; the other candidates carry no
         covariance.  When no peak survives, the offset is ``(0.0, 0.0)``, the quality
-        ``-inf``, ``peak_vu`` ``(0, 0)``, ``all_candidates`` empty, and the covariance
+        ``-inf``, ``peak_vu`` ``(0, 0)``, ``peak_on_slope`` and each ``window_stopped_vu``
+        False, ``all_candidates`` empty, and the covariance
         (when requested) ``1e6`` on each axis.
 
     Raises:
@@ -1328,6 +1516,8 @@ def navigate_single_scale_kpeaks(
     # normalization, and using normalized-and-then-padded images biases the
     # unnormalized numerator surface used in refinement.
     image_raw = np.asarray(image, np.float64)
+    if data_mask is not None:
+        image_raw = np.where(data_mask, image_raw, 0.0)
     model_raw = np.asarray(model, np.float64)
     ncc_data_mask = data_mask
     if use_gradient:
@@ -1382,6 +1572,8 @@ def navigate_single_scale_kpeaks(
             'peak_val': 0.0,
             'rc': (0, 0),
             'peak_vu': (0, 0),
+            'peak_on_slope': False,
+            'window_stopped_vu': (False, False),
             'all_candidates': [],
         }
         if covariance:
@@ -1398,6 +1590,13 @@ def navigate_single_scale_kpeaks(
     # same arrays, so the refinement is unchanged.  The NCC quadratic refinement
     # reads only ``corr``, so it is spared the spectrum's two full-period transforms.
     refine_spectrum: NDArrayComplexType | None = None
+    # The refinement reads the raw intensity, whose read pixels are those of
+    # ``data_mask`` (the whole image without one); the padding is not read.
+    refine_read_pad = pad_top_left(
+        np.ones((image_h, image_w), bool) if data_mask is None else data_mask.astype(bool),
+        padded_h,
+        padded_w,
+    )
     if refinement in ('cross_power', 'highpass_cross_power'):
         if use_gradient:
             refine_image_pad = pad_top_left(image_raw, padded_h, padded_w)
@@ -1409,6 +1608,7 @@ def navigate_single_scale_kpeaks(
             refine_image_pad,
             refine_model_pad,
             mask_pad[:padded_h, :padded_w],
+            refine_read_pad,
             lowpass_sigma_px=refine_lowpass_sigma_px,
             highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
         )
@@ -1464,6 +1664,9 @@ def navigate_single_scale_kpeaks(
         int_to_signed(winner['rc'][0], corr_v),
         int_to_signed(winner['rc'][1], corr_u),
     )
+    # Whether the winner is only the best cell inside the search window, on the slope
+    # of a higher peak beyond it.
+    result['peak_on_slope'] = _higher_neighbor_beyond_window(corr, winner['rc'], max_offset_vu)
     if outside_light is not None and refine_spectrum is not None:
         # The refinement reads the image some pixels beyond the model's footprint,
         # through its low-pass and high-pass filters and through the shifts it tries.
@@ -1487,6 +1690,7 @@ def navigate_single_scale_kpeaks(
             ),
             pad_top_left(model_raw, padded_h, padded_w),
             mask_pad[:padded_h, :padded_w],
+            refine_read_pad,
             lowpass_sigma_px=refine_lowpass_sigma_px,
             highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
         )
@@ -1518,6 +1722,7 @@ def navigate_single_scale_kpeaks(
             offset=winner['offset'],
             model_shape=(model_h, model_w),
             image_shape=(image_h, image_w),
+            read=ncc_data_mask,
         )
         result['cov'] = cov
         result['sigma_xy'] = (float(np.sqrt(cov[0, 0])), float(np.sqrt(cov[1, 1])))
@@ -1693,12 +1898,16 @@ def navigate_with_pyramid_kpeaks(
         - quality: The quality of the navigation.
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
-        - spurious: True if the navigation is spurious, False otherwise.
         - spurious: True if the navigation is spurious, False otherwise.  It is
           True when the quality is below ``quality_thresh`` or NaN, when the
           consistency exceeds ``consistency_tol``, or when ``at_edge`` is True.
-        - at_edge: True if the winning peak lies at the search window's edge, or
-          within 2 pixels of it.
+        - at_edge: True if the winning peak may be only the best cell inside the
+          search window: a cell next to its whole-pixel peak, which can lie beyond the
+          window, has a higher correlation, or the refined offset reaches the
+          window's bound on an axis.  Always False without ``max_offset_vu``.
+        - window_stopped_vu: A ``(v, u)`` pair of booleans, each True when the final
+          pass's sub-pixel refinement stopped at the border of its search window on
+          that axis (see :func:`evaluate_candidate`).
         - prior_overruled: True if a final-pass candidate farther than
           ``consistency_tol`` from the winner has the higher quality before the
           prior penalty, so the full-resolution surface prefers a different answer
@@ -1881,9 +2090,20 @@ def navigate_with_pyramid_kpeaks(
     coarser_prior_fullres: tuple[float, float] | None = None
     for lvl in range(pyramid_levels, 0, -1):
         s = 2 ** (lvl - 1)
-        # Anti-alias the image prior to decimation to avoid peak shifts at coarse levels
-        image_blurred = gaussian_filter(image, sigma=s / 2.0)
-        image_downsampled = image_blurred[::s, ::s]
+        # Anti-alias the image prior to decimation to avoid peak shifts at coarse levels.
+        # With a data mask the blur is a normalized convolution over the read pixels,
+        # so an unread pixel contributes to no coarse pixel, and a coarse pixel is
+        # read where at least half of its Gaussian footprint was.
+        data_mask_downsampled: NDArrayBoolType | None = None
+        if data_mask is None:
+            image_blurred = gaussian_filter(image, sigma=s / 2.0)
+            image_downsampled = image_blurred[::s, ::s]
+        else:
+            image_blurred, read_weight = read_weighted_blur(
+                image, data_mask, s / 2.0, weight_min=_PYRAMID_READ_WEIGHT_MIN
+            )
+            image_downsampled = image_blurred[::s, ::s]
+            data_mask_downsampled = read_weight[::s, ::s] >= _PYRAMID_READ_WEIGHT_MIN
 
         # Downsample model & mask with anti-aliasing
         # First blur them both with an appropriate Gaussian kernel so that simple downsampling
@@ -1893,11 +2113,6 @@ def navigate_with_pyramid_kpeaks(
         mask_blurred = gaussian_filter(mask.astype(float), sigma=sigma)
         model_downsampled = model_blurred[::s, ::s]
         mask_downsampled = mask_blurred[::s, ::s] > 0.5
-
-        data_mask_downsampled: NDArrayBoolType | None = None
-        if data_mask is not None:
-            data_mask_blurred = gaussian_filter(data_mask.astype(float), sigma=sigma)
-            data_mask_downsampled = data_mask_blurred[::s, ::s] > 0.5
 
         # Scale the full-res prior down to the current pyramid level's coordinates.
         prior_at_scale: tuple[float, float] | None = (
@@ -1993,21 +2208,16 @@ def navigate_with_pyramid_kpeaks(
 
     at_edge = False
     if max_offset_vu is not None:
-        # The integer NMS argmax can land at |signed| = max - 1, one row inside the
-        # strict-inequality exclusion: a boundary peak, which cannot be trusted.  The
-        # refinement then moves the reported offset from that whole pixel by up to
-        # 0.5 px with the raw cross-power, 1 px with the NCC quadratic fit, and 1.5 px
-        # with the high-pass cross-power, whose half-pixel window is centered up to
-        # 1 px from the whole pixel (#791).  So the whole-pixel peak itself is tested
-        # against the edge, and any reported offset within 2 px of the boundary is
-        # flagged as well.  For the two refinements that move at most 1 px, the offset
-        # test alone already catches every boundary peak.
-        peak_v, peak_u = result['peak_vu']
-        at_edge = (
-            abs(peak_v) >= max_offset_vu[0] - 1
-            or abs(peak_u) >= max_offset_vu[1] - 1
-            or abs(result['offset'][0]) >= max_offset_vu[0] - 2.0
-            or abs(result['offset'][1]) >= max_offset_vu[1] - 2.0
+        # The search window ends where the model stops: the surface just beyond it is
+        # computed but the candidates are drawn only from inside.  The result is at
+        # the edge when the answer cannot be the surface's maximum: a higher cell
+        # beside the whole-pixel peak and beyond the window, or a refined offset that
+        # reaches the window's bound.  A peak that is the surface's local maximum is
+        # kept even one pixel inside the window.
+        at_edge = bool(
+            result['peak_on_slope']
+            or abs(result['offset'][0]) >= max_offset_vu[0]
+            or abs(result['offset'][1]) >= max_offset_vu[1]
         )
     # Written so a NaN quality fails it: the PSR is NaN when every valid shift lies
     # within the peak's guard radius, as on a tiny frame or template.  Such a peak
@@ -2031,8 +2241,8 @@ def navigate_with_pyramid_kpeaks(
     spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge
     if at_edge:
         logger.debug(
-            'Correlation peak at the max-offset window edge, or within 2 pixels of it; '
-            'marking result spurious'
+            'Correlation peak on the slope of a higher peak beyond the max-offset window, '
+            'or refined offset at its bound; marking result spurious'
         )
 
     # Surface the per-peak telemetry from the final-pass single-scale
@@ -2077,6 +2287,7 @@ def navigate_with_pyramid_kpeaks(
         'consistency': consistency,
         'spurious': bool(spurious),
         'at_edge': bool(at_edge),
+        'window_stopped_vu': result['window_stopped_vu'],
         'prior_overruled': bool(prior_overruled),
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,

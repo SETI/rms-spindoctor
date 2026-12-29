@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
+from filecache import FCPath
 from scipy import ndimage
 from util.sim_realism.filter_photometry import (
     _MAX_BAND_PIXELS,
@@ -23,6 +25,7 @@ from util.sim_realism.sim_realism_filter_survey import (
     _pick_moons,
     _pointing_moon,
     _spread_in_time,
+    _summary_candidates,
     merge_cohort,
 )
 
@@ -422,3 +425,101 @@ def test_pointing_moon_of_a_cohort_frame_is_its_largest_moon_in_the_frame() -> N
         ('RHEA', {'u_pixel_size': 300, 'v_pixel_size': 300}),
     ]
     assert _pointing_moon('cohort', reach, {'DIONE', 'RHEA'}) == 'RHEA'
+
+
+_SUMMARY_FIELDS = (
+    ('FILE_SPECIFICATION_NAME', 'CHARACTER', 40),
+    ('TARGET_NAME', 'CHARACTER', 10),
+    ('CENTER_RESOLUTION', 'ASCII_REAL', 10),
+    ('CENTER_PHASE_ANGLE', 'ASCII_REAL', 10),
+    ('MINIMUM_INCIDENCE_ANGLE', 'ASCII_REAL', 10),
+    ('MAXIMUM_INCIDENCE_ANGLE', 'ASCII_REAL', 10),
+)
+
+
+def _write_summary(
+    directory: Path, kind: str, rows: list[tuple[str, str, float, float, float, float]]
+) -> None:
+    """Write a PDS3 geometry summary table and its label for volume COISS_9999."""
+    lines = []
+    starts = []
+    for spec, target, resolution, phase, lowest, highest in rows:
+        cells = [
+            f'"{spec:<40}"',
+            f'"{target:<10}"',
+            f'{resolution:10.3f}',
+            f'{phase:10.3f}',
+            f'{lowest:10.3f}',
+            f'{highest:10.3f}',
+        ]
+        lines.append(','.join(cells) + '\r\n')
+        offsets = [0]
+        for cell in cells[:-1]:
+            offsets.append(offsets[-1] + len(cell) + 1)
+        starts = [
+            offset + (2 if cell.startswith('"') else 1)
+            for offset, cell in zip(offsets, cells, strict=True)
+        ]
+    (directory / f'COISS_9999_{kind}_summary.tab').write_text(''.join(lines))
+    columns = []
+    for number, ((name, data_type, width), start) in enumerate(
+        zip(_SUMMARY_FIELDS, starts, strict=True), start=1
+    ):
+        null = '    NULL_CONSTANT = -999.\n' if data_type == 'ASCII_REAL' else ''
+        columns.append(
+            f'  OBJECT = COLUMN\n    COLUMN_NUMBER = {number}\n    NAME = {name}\n'
+            f'    DATA_TYPE = {data_type}\n    START_BYTE = {start}\n    BYTES = {width}\n'
+            f'{null}  END_OBJECT = COLUMN\n'
+        )
+    row_bytes = len(lines[0])
+    label = (
+        'PDS_VERSION_ID = PDS3\nRECORD_TYPE = FIXED_LENGTH\n'
+        f'RECORD_BYTES = {row_bytes}\nFILE_RECORDS = {len(lines)}\n'
+        f'^PLANET_GEOMETRY_TABLE = "COISS_9999_{kind}_summary.tab"\n'
+        'OBJECT = PLANET_GEOMETRY_TABLE\n  INTERCHANGE_FORMAT = ASCII\n'
+        f'  ROWS = {len(lines)}\n  ROW_BYTES = {row_bytes}\n  COLUMNS = {len(_SUMMARY_FIELDS)}\n'
+        + ''.join(columns)
+        + 'END_OBJECT = PLANET_GEOMETRY_TABLE\nEND\n'
+    )
+    (directory / f'COISS_9999_{kind}_summary.lbl').write_text(label)
+
+
+def test_summary_candidates_keep_a_planet_frame_that_covers_a_lit_disc(tmp_path: Path) -> None:
+    """A Saturn frame with incidence from 3 to 88 degrees is kept, with its size and phase."""
+    _write_summary(
+        tmp_path,
+        'saturn',
+        [('data/1_2/N1_1.LBL', 'SATURN', 120.0, 40.0, 3.0, 88.0)],
+    )
+    found = _summary_candidates(FCPath(tmp_path), 'COISS_9999')
+    assert found['N1_1']['kind'] == 'planet'
+    assert found['N1_1']['size_px'] == 502.2
+    assert found['N1_1']['phase_deg'] == 40.0
+
+
+@pytest.mark.parametrize(
+    ('lowest', 'highest'),
+    [(35.0, 88.0), (3.0, 55.0), (-999.0, -999.0)],
+    ids=['no_sub_solar_region', 'no_terminator_region', 'planet_not_in_frame'],
+)
+def test_summary_candidates_leave_out_a_planet_frame_that_misses_part_of_the_range(
+    tmp_path: Path, lowest: float, highest: float
+) -> None:
+    """A Saturn frame whose incidence range stops short of a lit disc's is left out."""
+    _write_summary(
+        tmp_path,
+        'saturn',
+        [('data/1_2/N1_1.LBL', 'SATURN', 120.0, 40.0, lowest, highest)],
+    )
+    assert _summary_candidates(FCPath(tmp_path), 'COISS_9999') == {}
+
+
+def test_summary_candidates_do_not_test_a_moon_frame_for_incidence(tmp_path: Path) -> None:
+    """A Rhea frame that shows only part of the disc is kept."""
+    _write_summary(
+        tmp_path,
+        'moon',
+        [('data/1_2/N2_1.LBL', 'RHEA', 5.0, 60.0, 50.0, 85.0)],
+    )
+    found = _summary_candidates(FCPath(tmp_path), 'COISS_9999')
+    assert found['N2_1']['kind'] == 'moon'

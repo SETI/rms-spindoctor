@@ -9,11 +9,18 @@ pixels, the instrument PSF kernel shrinks by ``b``, and an uncataloged mode is a
 validation error.
 """
 
+import copy
 from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    give_bodies_a_range,
+    settings_for,
+    star_entry,
+)
 
 from spindoctor.sim.instruments.resolvers import (
     binning_for_frame_size,
@@ -34,9 +41,10 @@ from spindoctor.sim.scene.validate import validate_sim_params
 def _scene(instrument: str, binning: int | None = None, **extra: Any) -> dict[str, Any]:
     """A minimal scene on ``instrument``, binned by ``binning`` when given."""
     scene = frame_scene(instrument=instrument, exposure_sec=1.0)
-    scene.update(extra)
+    scene.update(copy.deepcopy(extra))
     if binning is not None:
         scene['detector'] = {'binning': binning}
+    give_bodies_a_range(scene)
     return scene
 
 
@@ -238,7 +246,7 @@ _LIT_BODY: dict[str, Any] = {
     'bodies': [disc_body(32.0, 32.0, 20.0)],
     'noise': {'poisson': False},
     # Short enough that four native pixels' charge stays below the ADC clip.
-    'exposure_sec': 0.2,
+    'exposure_sec': 0.0085,
 }
 
 
@@ -305,8 +313,9 @@ def test_binned_psf_kernel_scales_only_the_power_law_radii() -> None:
 
 def test_a_calibrated_frame_keeps_its_i_over_f_when_summed() -> None:
     """Summing collects four times the charge and calibrates back to the same I/F."""
-    native, _meta = render_scene(_scene('coiss_calib_nac', **_LIT_BODY))
-    summed, _meta = render_scene(_scene('coiss_calib_nac', 2, **_LIT_BODY))
+    lit = {**_LIT_BODY, 'exposure_sec': 0.02}
+    native, _meta = render_scene(_scene('coiss_calib_nac', **lit))
+    summed, _meta = render_scene(_scene('coiss_calib_nac', 2, **lit))
     assert float(summed[32, 32]) == pytest.approx(float(native[32, 32]), rel=1e-3)
 
 
@@ -317,7 +326,7 @@ def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     well; the lowest gain state keeps that charge below the ADC clip.  The
     tolerance is one DN of the native frame's 236 DN disc.
     """
-    bright: dict[str, Any] = {**_LIT_BODY, 'exposure_sec': 1.0}
+    bright: dict[str, Any] = {**_LIT_BODY, 'exposure_sec': 0.0426}
     native_scene = _scene('coiss_calib_nac', **bright)
     # The bias is the scene's own: no real frame used state 0 unbinned, so the
     # catalog lists no bias for the native frame.
@@ -334,8 +343,11 @@ def test_a_wac_frame_reads_dn_in_inverse_proportion_to_its_gain_state(
     state: int, gain: float
 ) -> None:
     """The DN above bias of a lit disc scales as the state 2 gain over the state's gain."""
-    reference = _scene('coiss_wac', **_LIT_BODY)
-    selected = _scene('coiss_wac', **_LIT_BODY)
+    # The wide angle camera's surface rate is about ten times the narrow angle camera's.
+    # The exposure is shorter, and longer than its shutter offset.
+    lit = {**_LIT_BODY, 'exposure_sec': 0.004}
+    reference = _scene('coiss_wac', **lit)
+    selected = _scene('coiss_wac', **lit)
     selected['detector'] = {'gain_state': state}
     base, _meta = render_scene(reference)
     image, _meta = render_scene(selected)

@@ -54,10 +54,10 @@ def test_scene_matches_expected_outcome(path: Path) -> None:
     assert_expected_outcome(scene, navigate_scene(scene))
 
 
-def _threshold_expected(tier: str | None) -> ExpectedOutcome:
-    """A threshold-adjacent outcome with a 0.5 px limit and the given tier floor."""
+def _threshold_expected(tier: str | None, status: str | None = None) -> ExpectedOutcome:
+    """A threshold-adjacent outcome with a 0.5 px limit, the given tier floor, and status."""
     return ExpectedOutcome(
-        status=None,
+        status=status,
         confidence_tier=None,
         status_reason=None,
         known_offset_error_px=None,
@@ -69,7 +69,12 @@ def _threshold_expected(tier: str | None) -> ExpectedOutcome:
 
 def _result(status: str, tier: str, offset: tuple[float, float] | None) -> NavResult:
     """A stand-in for the fields of a NavResult the threshold check reads."""
-    fake: Any = SimpleNamespace(status=status, confidence_rank=tier, offset_px=offset)
+    fake: Any = SimpleNamespace(
+        status=status,
+        confidence_rank=tier,
+        offset_px=offset,
+        status_reason=SimpleNamespace(value='ok'),
+    )
     return cast(NavResult, fake)
 
 
@@ -110,3 +115,14 @@ def test_threshold_adjacent_holds_a_success_at_the_tier_floor() -> None:
     """A success at the tier floor is held to the limit."""
     with pytest.raises(AssertionError, match=r'confidently wrong'):
         _check(_threshold_expected('medium'), _result('success', 'medium', (3.0, 2.0)))
+
+
+def test_threshold_adjacent_with_a_success_status_refuses_a_failed_result() -> None:
+    """A threshold-adjacent scene that requires a success rejects a failed result."""
+    with pytest.raises(AssertionError, match=r"edge.*expected status 'success', got 'failed'"):
+        _check(_threshold_expected(None, 'success'), _result('failed', 'failed', None))
+
+
+def test_threshold_adjacent_with_a_success_status_accepts_any_tier() -> None:
+    """A threshold-adjacent scene that requires a success leaves the tier free."""
+    _check(_threshold_expected(None, 'success'), _result('success', 'medium', (1.2, 2.1)))

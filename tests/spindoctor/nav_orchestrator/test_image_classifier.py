@@ -224,3 +224,37 @@ def test_classifier_uses_sensor_mask() -> None:
     # Saturation fraction is computed on the sensor area only (zero saturated).
     assert result.saturation_frac == 0.0
     assert result.image_class == 'clean'
+
+
+def test_classifier_bare_call_finds_a_nonzero_marker_before_taking_the_peak() -> None:
+    """A bare call reads the peak of the pixels read, so marker pixels cannot raise it."""
+    image = np.full((64, 64), 1.0, np.float64)
+    image[:8, :] = 20.0  # The marker, above the blank limit; the pixels read peak at 1.
+    classifier = NavImageClassifier(
+        thresholds=raw_thresholds(missing_data_marker_dn=20.0, blank_max_dn=5.0)
+    )
+    result = classifier.classify(image)
+    assert result.image_class == 'blank'
+
+
+def test_classifier_background_gradient_of_flat_sky_ignores_the_lines_never_read() -> None:
+    """A flat sky above zero-filled lines scores low, not as the step down to the fill."""
+    rng = np.random.default_rng(seed=5)
+    image = 100.0 + rng.normal(0.0, 2.0, size=(128, 128))
+    image[64:, :] = 0.0
+    classifier = NavImageClassifier(thresholds=raw_thresholds(missing_data_marker_dn=0.0))
+    result = classifier.classify(image)
+    assert result.background_gradient_score is not None
+    assert result.background_gradient_score < 2.0
+
+
+def test_classifier_background_gradient_of_a_ramp_ignores_the_lines_never_read() -> None:
+    """A ramp over the lines that were read still clears the scattered-light threshold."""
+    rng = np.random.default_rng(seed=5)
+    yy, _xx = np.mgrid[0:128, 0:128]
+    image = 100.0 + 0.3 * yy + rng.normal(0.0, 2.0, size=(128, 128))
+    image[64:, :] = 0.0
+    classifier = NavImageClassifier(thresholds=raw_thresholds(missing_data_marker_dn=0.0))
+    result = classifier.classify(image)
+    assert result.background_gradient_score is not None
+    assert result.background_gradient_score > 5.0

@@ -4,7 +4,14 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.22
+# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+# full-resolution NAC frame of Janus at about 2.6 km per pixel, matched to the scene's
+# phase of 40 degrees, within a window of 0 to 100 degrees. Among 486 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
+# broadband combination and 0.22 s is its median exposure.
+detector:
+  filter: CL1+CL2
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn semi-axes
 # keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled to a
 # mean of 35 px, so the stated range of 429,000 km and the NAC plate scale of 6.0 urad
@@ -12,9 +19,17 @@ exposure_sec: 1.0
 # the navigator's 3 px limit, and the navigator emits a limb and a disc for it, as it
 # would for a real Janus frame at that scale.  The navigator withholds the limb and disc
 # of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
-# case real frames never produce.  The fused answer blends the disc correlation (0.05 px
-# off) with the limb fit (0.48 to 0.51 px off), so it sits 0.09 to 0.10 px off; the blob
-# (0.76 px off) is dropped from the fusion.
+# case real frames never produce.
+#
+# The navigator has no shape model, so it predicts Janus as an ellipsoid of the semi-axes
+# the scene states, with those axes along the mesh's, as a real frame takes a body's
+# orientation from the kernels.  The image draws a lumpy mesh (mesh_lumpiness 0.4, a 5%
+# RMS relief), so the relief is the shape mismatch the scene measures.  The disc
+# correlation locks onto it and lands 2.07 to 2.14 px off (2.12 px on the committed draw),
+# the blob 2.12 px off, and the limb fit flags itself spurious on 23 of the 24 draws
+# sim_truth describes.  The fused answer is a success 2.07 to 2.14 px off, 1.42 to 1.66
+# times its reported sigma, at 0.73 to 0.95 confidence.  The shape-lock veto does not
+# catch it (#790).
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -26,9 +41,9 @@ bodies:
     range_km: 429000.0
     center_v: 64.0
     center_u: 64.0
-    semi_a_px: 39.4
-    semi_b_px: 35.9
-    semi_c_px: 29.7
+    semi_a_km: 101.4165147249616
+    semi_b_km: 92.40743346766806
+    semi_c_km: 76.44848952617664
 sun:
   illumination_angle: 25.0
   phase_angle: 40.0
@@ -40,7 +55,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
-    # and limb scenes carry a known error instead (see KNOWN_ERRORS).
+    # The disc correlation locks onto the mismatched shape, and the fused answer lands
+    # 2.07 to 2.14 px off (#790).
     fused:
-      tolerance: {error_px: 0.088, worst_px: 0.098, spread_px: 0.009, margin_px: 0.05}
+      known_error: {smallest: 2.071, largest: 2.141, margin: 0.05, low: 2.021, high: 2.191}
+      sigma_band: {smallest: 1.418, largest: 1.664, margin: 0.1, low: 1.318, high: 1.764}

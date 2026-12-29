@@ -3,11 +3,11 @@ Best Practices
 ==============
 
 Project conventions for all new and modified code live in
-``.cursor/rules/python.mdc`` (with peer files for
-``dependency_management``, ``doc_python``, ``environment``,
-``git_workflow``, ``pull_request``, ``python_testing``, and
-``security``). That file is the
-authoritative standard; this page lists the rules that come up most often.
+``.claude/rules/python.md``. Its peer rules in ``.claude/rules/`` cover
+dependency management, documentation and its prose, the development environment,
+file access, logging, testing, and security. Procedures such as commits and pull
+requests are skills in ``.claude/skills/``. These files are the authoritative
+standard. This page lists the rules that come up most often.
 
 Code style
 ----------
@@ -65,8 +65,8 @@ Testing
 -------
 
 * Use ``pytest`` with ``pytest-xdist``; the canonical command is
-  ``pytest -n 4 --dist=loadfile`` (the ``--dist=loadfile`` flag is
-  required because PyQt6 workers crash under default xdist scheduling).
+  ``pytest -n 4 --dist=loadfile``. The ``--dist=loadfile`` flag keeps each test
+  file on one worker, so the setup that a file shares across its tests is built once.
   Use ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts
   before running::
 

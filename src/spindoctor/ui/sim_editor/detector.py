@@ -30,6 +30,8 @@ from spindoctor.sim.instruments.resolvers import (
     cataloged_filters,
     default_downlink_table_name,
     downlink_table_names,
+    has_optics_cover,
+    has_surface_scale,
     resolve_data_units,
     resolve_detector_defaults,
     resolve_detector_model,
@@ -188,10 +190,12 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     values: dict[str, Any] = {key: getattr(detector, key) for key in _SAME_NAME_DETECTOR_KEYS}
     if detector.detector_model == 'ccd':
         values['full_well_dn'] = detector.full_well_e / detector.gain_e_per_dn
-        values['signal_full_scale_frac'] = detector.signal_full_scale_e / detector.full_well_e
+        if not has_surface_scale(typed.instrument):
+            values['signal_full_scale_frac'] = detector.signal_full_scale_e / detector.full_well_e
     else:
         values['full_well_dn'] = detector.full_well_dn
-        values['signal_full_scale_frac'] = detector.signal_full_scale_frac
+        if not has_surface_scale(typed.instrument, detector_model=detector.detector_model):
+            values['signal_full_scale_frac'] = detector.vidicon_dn_per_if / detector.full_well_dn
     values['downlink_table'] = default_downlink_table_name(typed.instrument)
     values['contour_step'] = detector.quantization_contour_step
     values['star_color_mag_per_bv'] = declared_value(
@@ -222,6 +226,7 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         chain = resolve_detector_model(instrument, detector)
         has_tables = bool(downlink_table_names(instrument))
         has_filters = bool(cataloged_filters(instrument))
+        has_scale = has_surface_scale(instrument, detector_model=chain)
     except ValueError:
         return {}
     quantization = detector.get('quantization') or defaults.quantization
@@ -236,11 +241,31 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         reasons['downlink_table'] = 'The camera does not list any downlink tables.'
     if not has_filters:
         reasons['filter'] = 'The camera does not list any filters.'
+    if not has_optics_cover(instrument):
+        reasons['optics_cover'] = 'The camera does not state an optics cover.'
+    elif chain != 'ccd':
+        reasons['optics_cover'] = (
+            f'This scene uses the {chain} detector model. The cover scales only the CCD chain.'
+        )
     if chain not in EXPOSURE_REF_READERS:
         reasons['exposure_ref_sec'] = (
             f'This scene uses the {chain} detector model. That model ignores this key.'
         )
-    if detector.get('filter') is not None:
+    if has_scale:
+        if chain == 'vidicon':
+            scale_reason = (
+                "The camera's DN scale for the filter, the exposure, and the scene's Sun "
+                'distance set the surface scale. Set the filter, the exposure, or the Sun '
+                'distance instead.'
+            )
+        else:
+            scale_reason = (
+                "The camera's filter table, and the scene's Sun distance, set the surface "
+                'scale. Set the filter or the Sun distance instead.'
+            )
+        reasons['exposure_ref_sec'] = scale_reason
+        reasons['signal_full_scale_frac'] = scale_reason
+    if not has_scale and detector.get('filter') is not None:
         reasons['exposure_ref_sec'] = (
             'The scene sets a filter. The filter gives the reference exposure. '
             'Clear the filter to set the exposure here.'

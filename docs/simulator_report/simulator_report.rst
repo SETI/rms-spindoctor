@@ -13,12 +13,13 @@ simulated frames, mostly Cassini NAC frames with a few Voyager ISS ones, and non
 real-frame accuracy. A recovery on a clean frame is a self-consistency floor, except where
 a body shades differently from the navigator's template (see below); a sweep that plants a
 deliberate mismatch (a shape, a ring orbit, a PSF, a haze altitude) measures sensitivity
-to that one mismatch. On a simulated frame the navigator's ring and mesh-body models are
-simulated counterparts that share the renderer's geometry, point-spread function, and ring
-projection; the production models that navigate real frames never run for them. An
-ellipsoid body is the exception: the production body model navigates it. The star model
-is the production one, which reads the scene's stars from a simulated star catalog
-and smears them by the scene's star smear. The navigator's body and ring models do not
+to that one mismatch. On a simulated frame the production body, ring, haze, and star models
+navigate through the observation, which supplies the geometry that a real frame takes from
+SPICE. A polyhedral-mesh body is registered in oops as the ellipsoid of its semi-axes, so the
+production body model predicts it as it predicts every body. The star model reads the
+scene's stars from a simulated star catalog and smears them by the scene's star smear.
+Every ring system of a scene states its planet and its range, which the production ring
+model reads. The navigator's body and ring models do not
 share the renderer's body shading. A body renders with the lunar-Lambert law unless its
 scene states another, and the navigator's body template shades with the Lambert law. Below
 about 104 degrees phase the two laws differ, so there a clean recovery measures the
@@ -106,9 +107,9 @@ navigation costs ~35 s -- and sweep to the measured per-technique ceiling:
      - ~48 px
      - extfov margin
    * - RingEdgeNav
-     - ``planted_offset_ring`` (ringlet)
-     - ~48 px
-     - extfov margin
+     - ``planted_offset_ring`` (A ring edges at 20 km/px)
+     - ~24 px
+     - edge overlap
    * - BodyLimbNav
      - ``planted_offset_limb`` (130 px sphere)
      - ~40 px
@@ -175,7 +176,7 @@ Realism match against real cohorts
 ==================================
 
 The recovery-error and model-mismatch curves in the sections that follow are
-taken on frames the simulator rendered and navigated with the simulated models,
+taken on frames the simulator rendered and navigated through the observation seams,
 so they are reproducibility results on synthetic input.  Whether a simulated
 frame looks like a real one is a precondition for reading any of them as a
 statement about real frames, and this section measures it, per instrument,
@@ -198,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``f9a1f93a`` on 2026-12-14. A separate tool
+The current record was made at commit ``d67fd8c2c`` on 2026-12-29. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -212,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-14 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-29 record, 102 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -253,22 +254,38 @@ smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
      - unsupported
      - supported
      - supported
+   * - Voyager 1 ISS NA (GEOMED)
+     - 5
+     - limited
+     - limited
+     - limited
+     - unsupported
+     - limited
+     - limited
    * - Voyager 1 ISS WA (GEOMED)
-     - 2
-     - limited
-     - unsupported
-     - unsupported
-     - unsupported
+     - 9
+     - supported
      - limited
      - limited
+     - unsupported
+     - supported
+     - supported
    * - Voyager 2 ISS NA (GEOMED)
-     - 1
+     - 8
+     - supported
+     - limited
+     - limited
      - unsupported
+     - supported
+     - supported
+   * - Voyager 2 ISS WA (GEOMED)
+     - 8
+     - supported
+     - limited
+     - limited
      - unsupported
-     - unsupported
-     - unsupported
-     - unsupported
-     - unsupported
+     - supported
+     - supported
    * - New Horizons LORRI (sci)
      - 2
      - unsupported
@@ -343,20 +360,31 @@ instrument's value and where it comes from.
      - The vidicon chain carries no hot-pixel stage, so hot pixels are absent
        by construction.  Its cosmic-ray stage deposits hits on the stored
        target image with the CCD's per-pixel-per-second meaning, and the rate
-       is a retained zero: the 3-frame GEOMED cohort measures a 3.5e-5
-       transient fraction, mostly interpolated away by reseau-anchored
-       resampling, so it cannot say how many hits the target took.  Unblocked
-       by more Voyager frames.  (The vidicon read noise itself is tuned to the
-       published low-gain range against this cohort.)
+       is a retained zero.  The GEOMED cohort measures a mean per-frame transient
+       spike fraction of 2.93e-4, 2.37e-4, 1.34e-5, and 1.9e-5 on the Voyager 1
+       narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2
+       wide angle cameras, with stationary spikes set apart.  The reseau-anchored
+       resampling interpolates most hits away, so the fraction cannot say how many
+       hits the target took.  Raw or CALIB Voyager frames, read before the
+       resampling, would give that count.  The vidicon read noise is measured on
+       each camera's own frames.  The pixel component is 0.52, 0.61, 0.61, and
+       0.57 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
+       Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
+       Voyager 2 wide angle cameras.  On the two wide angle cameras the pixel
+       component is that of a frame at the camera's bias, the camera's median raw
+       dark level rounded to a whole DN.  The pixel variance rises with a frame's raw
+       dark level.  The realism match sets each matched scene's bias to its real
+       frame's level.
+
+       .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
      - 0.0
-     - 0.0
+     - 1.24e-6
      - Hot pixels are disabled: the instrument's PDS hot-pixel maps are zeroes.
-       Cosmic-ray rate is a retained zero: the measured 3.36e-4 transient
-       fraction comes from two 4x4-binned star frames, where a binned faint
-       star is indistinguishable from a single-pixel transient, so the rate is
-       not adoptable.  Unblocked by any non-star LORRI frame entering the
-       library.
+       The cosmic-ray rate is a lower bound from the two 4x4-binned star frames:
+       13 transient events above 200 DN away from the catalog stars in two 5 s
+       frames, with a Poisson uncertainty of 3.6 events (28%).  The rate is per
+       native pixel.
 
 Cassini match quality
 ---------------------
@@ -366,7 +394,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-14; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-29; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -382,21 +410,21 @@ real IQR):
    * - sky noise sigma (FOM 1)
      - 2.0e-4 I/F
      - 10.0
-     - 1.16 [#table]_
+     - 1.44 [#table]_
      - 4205
-     - 5767
+     - 5923
    * - sky level above floor (FOM 1)
      - 3.5e-4 I/F
      - 13.9
-     - 2.57 [#tail]_
+     - 3.23 [#tail]_
      - 4205
-     - 5767
+     - 5923
    * - noise at signal (FOM 1)
      - 2.8e-4 I/F
      - 13.8
-     - 1.46
+     - 1.34
      - 15700
-     - 34128
+     - 36347
    * - star EE50 (FOM 2)
      - 0.80 px
      - 1.09
@@ -412,19 +440,19 @@ real IQR):
    * - limb rise width, co-populated strata (FOM 3)
      - 2.59 px
      - -- [#copop]_
-     - 0.14
+     - 0.17
      - 3052
-     - 2633
+     - 3047
    * - ring-edge rise width (FOM 4)
      - 3.34 px
      - 0.47
-     - 0.47
+     - 0.18
      - 3166
-     - 22335
+     - 17442
    * - near-floor fraction, 0.05-0.5 s (FOM 5)
-     - 0.107
+     - 0.119
      - 0.76
-     - 0.70
+     - 0.69
      - 27
      - 27
    * - p99 - p50 stretch, 0.05-0.5 s (FOM 5)
@@ -436,7 +464,7 @@ real IQR):
    * - spike fraction (FOM 6)
      - 1.1e-4
      - 11.0
-     - 0.87
+     - 0.58
      - 58
      - 58
 
@@ -450,7 +478,7 @@ real IQR):
    NAC frame pairs, all of them 12-bit frames.  The 12-bit frames keep 28
    of 32: 3 are dropped because one of the two frames has no patch on dark
    sky, and 1 has no real sky patch.  Their per-frame ratio of simulated to
-   real median sky sigma has a median of 0.87 (quartiles 0.82-1.05).  None
+   real median sky sigma has a median of 0.97 (quartiles 0.92-1.18).  None
    of the 26 TABLE frames is compared: 24 have no tile where the table's
    code step is small against the noise, and 2 are lossy-compressed.  So
    the pooled sky statistics hold only 12-bit frames.  The TABLE frames'
@@ -472,7 +500,7 @@ real IQR):
    Whether the simulator's TABLE path is too quiet remains an open
    question.
 
-.. [#tail] The pooled medians are 4.8e-4 simulated and 3.5e-4 I/F real.
+.. [#tail] The pooled medians are 5.4e-4 simulated and 3.5e-4 I/F real.
    In the 2026-11-07 record the W1/IQR was 31.4, carried by a tail of
    simulated sky patches near bright content in body- and ring-bearing
    frames.  The dark-sky test leaves such patches out.
@@ -491,7 +519,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-29; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -505,49 +533,49 @@ The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
      - n real
      - n sim
    * - p0 r0
-     - 0.44
+     - 0.43
      - 2.87
-     - 2.43
+     - 2.38
      - 522
      - 540
    * - p0 r1
-     - 0.65
+     - 0.64
      - 2.63
-     - 2.87
+     - 2.82
      - 200
-     - 200
+     - 199
    * - p0 r2
-     - 0.59
+     - 0.55
      - 3.09
-     - 3.48
+     - 3.46
      - 733
-     - 630
+     - 695
    * - p1 r0
-     - 0.37
+     - 0.39
      - 2.19
-     - 2.12
+     - 2.13
      - 226
      - 229
    * - p1 r1
-     - 0.45
+     - 0.39
      - 2.35
-     - 2.28
+     - 2.30
      - 623
-     - 624
+     - 627
    * - p1 r2
-     - 0.72
+     - 0.79
      - 2.58
-     - 3.04
+     - 3.09
      - 525
-     - 195
+     - 541
    * - p2 r0
-     - 0.98
+     - 0.92
      - 1.75
-     - 1.67
+     - 1.66
      - 70
-     - 63
+     - 64
    * - p2 r1
-     - 0.22
+     - 0.21
      - 1.75
      - 1.75
      - 153
@@ -594,7 +622,7 @@ of the body its matched frame renders, and only when both frames measured it:
      - no
    * - p1 r0
      - -0.00
-     - +0.11
+     - +0.08
      - --
      - 2
      - 2
@@ -608,7 +636,7 @@ of the body its matched frame renders, and only when both frames measured it:
      - yes
    * - p1 r2
      - -0.65
-     - +0.10
+     - +0.11
      - --
      - 1
      - 1
@@ -628,65 +656,70 @@ of the body its matched frame renders, and only when both frames measured it:
      - 1
      - --
 
-Each matched body takes the real body's brightness, measured from the real disc's
-I/F, is shaded with the lunar-Lambert law, and is lit from the direction the real
-body's light comes from.  Each real limb is measured against a silhouette whose radii,
-for the mid-sized Saturnian moons, are the IAU values; the Cassini kernels give older
-radii, which put four of the five real Tethys limbs inside their matched limbs by 0.24%
-to 0.35% of the radius.  Every limb is read along each point's direction from the
-body's center, so the result does not change as a limb turns in the image.  A real limb
-point counts only when nothing but its body and the sky lies along its track: another
-moon in front or behind, the planet, the planet's main rings in front of the body or
-beside it, and the planet's shadow over the body are kept out, and so are the rise
-widths whose profiles reach them.  The widths come only from the body the matched frame
-renders, and the matched frame's limb and widths are measured over the same stretch of
-limb as the real ones.  A real limb whose remaining arc is too short to tell a radial
-offset from a shift of the whole limb, or whose offset is known to worse than 0.2 px,
-is left out with its reason.  Four real NAC limbs are left out this way.  A Dione limb
-that runs off the frame keeps too short an arc (128 degrees).  Three give too imprecise
-an offset: a Rhea limb that runs off the frame, a Dione limb mostly off the frame, and
-the Dione limb in front of Rhea, of which 38 points on a 41 degree arc remain.
+Each matched body takes the real body's brightness, measured from the real disc's I/F, is
+shaded with the lunar-Lambert law, and is lit at the real body's phase angle from the
+direction the real body's light comes from.  Each real limb is measured against a
+silhouette whose radii, for the mid-sized Saturnian moons, are the IAU values.  The
+Cassini kernels give older radii, and the IAU radii are used because they are the later
+fits, made to the images of Cassini's nominal mission.  Each matched limb is measured
+against the outline of its sphere as the renderer draws it.  Every limb is read along each
+point's direction from the body's center, so the result does not change as a limb turns in
+the image.  A real limb point is left out when its track crosses another moon in front or
+behind, the planet, the planet's main rings in front of the body or beside it, or the
+planet's shadow over the body.  So is each rise width whose profile reaches one of them.
+The widths come only from the body drawn in the matched frame, and the matched frame's
+limb and widths are measured over the same stretch of limb as the real ones.  A real limb
+whose remaining arc is too short to tell a radial offset from a shift of the whole limb,
+or whose offset is known to worse than 0.2 px, is left out with its reason.  Four real NAC
+limbs are left out this way.  A Dione limb that runs off the frame keeps too short an arc
+(128 degrees).  Three give too imprecise an offset: a Rhea limb that runs off the frame, a
+Dione limb mostly off the frame, and the Dione limb in front of Rhea, of which 38 points
+on a 41 degree arc remain.
 
-In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase,
-lie from 0.06 px inside the silhouette to 0.10 px outside it, with a median 0.09 px
-outside, and their matched limbs give 0.09 px: the two medians differ by 0.003 px.  The
-10 real limbs of bodies under 400 px across are the r0 and r1 rows of the table, which
-gives each row's medians.  p0 r2 lies outside its band: two of its three real limbs are
-Enceladus limbs, 869 and 789 px across, that peak 0.83 and 1.17 px outside their
-shape model's silhouette, while the matched spheres peak within 0.05 px of theirs.  At
-those scales a pixel is 0.58 to 0.64 km, so the difference between Enceladus's shape model
-and its true shape is a large part of a pixel, and a sphere cannot show it.  The
-record keeps the bin as a finding.  Three real NAC discs are clipped at
-the camera's full scale; they have no real limb and no albedo, and their matched bodies
-render white.  Prometheus and Pan have no limb in the real frames, because the
-navigator places none on their shapes, so their matched limbs are not measured.  Of the
-23 matched bodies with an unclipped real disc, one still overflows the detector's full
-well, an Enceladus at 21 degrees phase (11,878 pixels, at up to 1.13 times the full
-well), where the law brightens the limb above the disc interior the albedo is measured
-on.  The bins without a verdict are set by one or two limbs, such as a 377 px Mimas
-whose real limb peaks 1.63 px outside.  The WAC cohort's one limb peaks -0.12 px real
-against +0.08 px matched.
+In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase, lie
+from 0.05 px inside the silhouette to 0.10 px outside it, with a median 0.09 px outside.
+Their matched limbs give 0.09 px, and the two medians differ by 0.004 px.  The 10 real
+limbs of bodies under 400 px across are the r0 and r1 rows of the table, which gives each
+row's medians.  p0 r2 lies outside its band.  Two of its three real limbs are Enceladus
+limbs, 869 and 789 px across, that peak 0.83 and 1.17 px outside their shape model's
+silhouette, while the bin's three matched spheres have a median peak 0.06 px outside their
+silhouettes.  At those scales a pixel is 0.58 to 0.64 km, so the difference between
+Enceladus's shape model and its true shape is a large part of a pixel, and a sphere cannot
+show it.  The record keeps the bin as a finding.  Three real NAC discs are clipped at the
+camera's full scale; they have no real limb and no albedo, and their matched bodies render
+white.  Prometheus and Pan have no limb in the real frames, because the navigator does not
+place a limb on their shapes, so their matched limbs are not measured.  Of the 23 matched
+bodies with an unclipped real disc, one overflows the detector's full well, an Enceladus
+at 21 degrees phase (11,878 pixels, at up to 1.13 times the full well), where the law
+brightens the limb above the disc interior on which the albedo is measured.  The bins
+without a verdict are set by one or two limbs, such as a 377 px Mimas whose real limb
+peaks 1.63 px outside.  The WAC cohort's one limb peaks -0.12 px real against +0.09 px
+matched.
 
 The record also holds the photometric-law study
 (:ref:`sim-realism-law-study`).  For every moon the cohort shows resolved, whatever its
 frame's scene class, the study renders a twin under each of the four laws the simulator
 offers and compares how the brightness falls across the disc, measured by the fitted
-Minnaert exponent.  It measured 27 discs on 23 frames between 1.5 and 136 degrees
-phase: Dione, Tethys, Mimas, Rhea, Enceladus, and Iapetus, whose dark and bright
-terrains are measured apart, each over a cap drawn inside it.  It left out 93 moons in
-view, each with its reason in the record: 70 under 10 px across, 9 of irregular shape,
-5 whose shape is not known, 3 clipped discs, 4 Iapetus terrain caps not lit on the side
-in view, and two that showed too little of the lit disc.  Each twin is a sphere, so the
-study does not pair one with a moon that is irregular or whose shape is not known.
+Minnaert exponent.  It measured 37 discs on 33 frames between 1.5 and 136 degrees
+phase: 27 discs of Saturn's moons on Cassini frames (Dione, Tethys, Mimas, Rhea,
+Enceladus, and Iapetus, whose dark and bright terrains are measured apart, each over a
+cap drawn inside it) and 10 discs on Voyager frames, of Ganymede, Callisto, Triton, Io,
+Europa, and Mimas.  It left out 93 moons in view, each with its reason in the record: 70
+under 10 px across, 9 of irregular shape, 5 whose shape is not known, 3 clipped discs, 4
+Iapetus terrain caps not lit on the side in view, and two that showed too little of the
+lit disc.  Each twin is a sphere, so the study does not pair one with a moon that is
+irregular or whose shape is not known.
 
 The study reads calibrated frames only, because its fits need each pixel in I/F, and it
 leaves out moons under 10 px across.  Each instrument chapter of the developer guide
 (:doc:`/dev_guide/instruments/instruments`) says whether its camera's frames enter the
 study, and so whether the body statistics (the limb peak, the rise width, the disc
-profile, and the law) are checked for that camera.  The default law is also untested on
-surfaces unlike the Saturnian icy moons, such as volcanic or rocky and icy ones; the one
-dark surface measured is Iapetus's dark terrain, on one frame.  The cohort does not hold a
-resolved frame of the Jovian moons, the Uranian and Neptunian moons, Charon, Phoebe,
+profile, and the law) are checked for that camera.  Nine of the Voyager discs show moons
+of Jupiter and Neptune, the only surfaces measured by the study that are not Saturn's.
+Six of them are in the bin below 60 degrees and three in the bin from 60 to 120 degrees.
+The one dark surface measured on a Cassini frame is Iapetus's dark terrain, on one frame.
+The study did not measure any moon of Jupiter other than Io, Europa, Ganymede, and
+Callisto, any moon of Uranus, any moon of Neptune other than Triton, or Charon, Phoebe,
 Janus, Helene, Telesto, or Daphnis.
 
 Each law's median distance of its twins' exponent from the real discs':
@@ -696,38 +729,49 @@ Each law's median distance of its twins' exponent from the real discs':
    :widths: 34 22 22 22
 
    * - Law
-     - below 60 deg (12 discs)
-     - 60 to 120 deg (13 discs)
+     - below 60 deg (19 discs)
+     - 60 to 120 deg (16 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.330
-     - 0.123
-     - 0.157
+     - 0.324
+     - 0.133
+     - 0.153
    * - Lommel-Seeliger
-     - 0.127
-     - 0.204
+     - 0.123
+     - 0.213
      - 0.086
    * - lunar-Lambert (the default)
-     - 0.022
-     - 0.051
-     - 0.157
+     - 0.045
+     - 0.056
+     - 0.153
    * - Minnaert, exponent from the real discs' trend
-     - 0.020
-     - 0.067
-     - 0.098
+     - 0.040
+     - 0.062
+     - 0.120
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.021 and 0.055).  Minnaert's law, whose exponent is fitted to the same real
-discs, does not separate from it.  The default's disc-profile check lies within its band
-in both narrow-angle bins with a verdict: -0.008 against 0.020 below 60 degrees, and
-+0.036 against 0.055 at 60 to 120 degrees.  Each band comes from the scatter of the
-same twin-and-real pairs it judges.  Iapetus's dark terrain follows the default (exponent
-0.85; the default misses by 0.04).  Two findings stand apart, both on too few frames for
-a verdict.  Iapetus's bright terrain at 81 degrees falls more steeply than every twin
-(exponent 1.10; Lambert misses by 0.09 and the default by 0.21).  The two discs above
-120 degrees, where the default is Lambert's, fall more gently than Lambert's law: over
-the pixels their twins also count, their exponents are 0.85 and 0.81, where the Lambert
-twins fit 0.98 and 0.97.
+it (bands 0.025 and 0.062).  Minnaert's law, whose exponent is fitted to the same real
+discs, does not separate from it in either bin, and Lambert's does not separate from it
+at 60 to 120 degrees.  On the Cassini narrow-angle camera's discs the
+default's disc-profile check lies within its band in both bins with a verdict: -0.010
+against 0.020 below 60 degrees (11 discs), and +0.036 against 0.055 at 60 to 120 degrees
+(13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
+degrees lie within their band (+0.067 against 0.242), and so do the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees (+0.035 against 0.052).  The
+two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
+comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
+follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
+apart.  The first two are on too few frames for a verdict.  Iapetus's bright terrain at 81
+degrees falls more steeply than every twin (exponent 1.10; Lambert misses by 0.09 and the
+default by 0.20).  The two discs above 120 degrees, where the default is Lambert's, fall
+more gently than Lambert's law: over the pixels also counted by their twins, their
+exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
+the Voyager discs of Triton and Callisto, which the default misses by more than it misses
+the Saturnian moons' discs.  The default's median distance is 0.19 on Triton's two discs,
+whose default twins fall more gently than the real discs.  Lambert's twins miss them by
+0.04 and 0.001.  On Callisto's two discs it is 0.13, and both default twins fall more
+steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
+0.08, 0.07, and 0.07.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1380,45 +1424,43 @@ amplitude defaults to 0 and its wavenumber to 8.  A scene sets either one. Of th
 filter listed without a value has too few frames or bodies for a fit, though its frames may be
 measured.  That is different from a measured amplitude of 0.
 
-The headline reading: each matched star frame now holds the catalog stars
-of its real frame's field, and the simulated star cutouts number 45, from 14
-of the matched frames, against 57 real cutouts from 12 frames.  The record
-before (2026-11-07) had 32 simulated cutouts, drawn from a made-up magnitude
-ladder.  The simulator draws NAC stars fainter than real stars of the same
-catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On those 45
-cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
+The headline reading: each matched star frame holds the catalog stars of its real frame's
+field, and the simulated star cutouts number 45, from 14 of the matched frames, against 57
+real cutouts from 12 frames.  The record before (2026-11-07) had 32 simulated cutouts,
+drawn from a made-up magnitude ladder.  The simulator draws NAC stars fainter than real
+stars of the same catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On
+those 45 cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
 and 1.66 px real (W1/IQR 0.87 and 0.35).  The kernel is the tuned one.  The isolated
-stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
-2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
-sides.  This comparison counts a spike only where no other spike of its frame lies
-within 6 px, and is a separate measurement from the committed record cited above,
-whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
-Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
-comes from the catalog's fitted cosmic-ray terms (see the measured-transients
-known gap).  Limb rise widths differ in the
-like-for-like pool (co-populated-strata medians 2.57 sim vs 2.59 px
-real, W1/IQR 0.14) with per-stratum divergences from 0.22 to 0.98.  The
-simulated limb measures narrower than the real one in five of the eight strata,
-by 0.003 to 0.45 px, and wider in three, by 0.24 to 0.46 px: the 100-400 and
-over 400 px bodies at low phase (2.87 and 3.48 px against 2.63 and 3.09 px) and
-the over 400 px bodies at 60 to 120 degrees phase (3.04 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law, which
-keeps more of the brightness near the limb than Lambert's does and so steepens the
-rise.  Ring-edge widths
-differ by 1.0 px (2.38 sim vs 3.34 px real, W1/IQR 0.47).  The sky-noise
-distribution has a W1/IQR of 1.16 (from 10.0 before the tuning pass), with the
-simulated median above the real one (2.3e-4 vs 2.0e-4 I/F).  Only patches on dark sky enter it, and the split by
-downlink format remains (the table's first footnote).  The record doesn't
-separate the causes of the differences in limb width.  Limb content may
-contribute (real topography, the smooth law's approximation), and so may
-the rendered PSF: the simulated star cutouts are wider than the
-real ones at both EE50 and EE80.  The curve *shapes* agree
-closer than the scalar samples: the density-W1 of the frame-averaged
-curves is 0.05 for the sky power spectrum, 0.10 for the star radial
-profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
-(axis units over the real IQR; ``curve_divergences`` in the summary).
-The sky power spectrum's distance fell from 0.29 in the 2026-11-07
-record.  A tile's spectrum now enters only when all four of its patches
-lie on dark sky, so light from a ring or a limb beside the tile stays out.
+stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against 2.7e-6
+simulated, with hot pixels recurring at fixed detector positions on both sides.  This
+comparison counts a spike only where no other spike of its frame lies within 6 px, and is
+a separate measurement from the committed record cited above, whose stationary fractions
+are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The Cassini ISS chapter
+<coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share comes from
+the catalog's fitted cosmic-ray terms (see the measured-transients known gap).  Limb rise
+widths differ in the like-for-like pool (co-populated-strata medians 2.73 sim vs 2.59 px
+real, W1/IQR 0.17) with per-stratum divergences from 0.21 to 0.92.  The simulated limb
+measures narrower than the real one in five of the eight strata, by 0.0004 to 0.50 px, and
+wider in three, by 0.19 to 0.51 px: the 100-400 and over 400 px bodies at low phase (2.82
+and 3.46 px against 2.63 and 3.09 px) and the over 400 px bodies at 60 to 120 degrees
+phase (3.09 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law,
+which keeps more of the brightness near the limb than Lambert's does and so steepens the
+rise.  Ring-edge widths differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The
+sky-noise distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
+simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky
+enter it, and the split by downlink format remains (the table's first footnote).  The
+record doesn't separate the causes of the differences in limb width.  Limb content may
+contribute (real topography, the smooth law's approximation), and so may the rendered PSF:
+the simulated star cutouts are wider than the real ones at both EE50 and EE80.  The curve
+*shapes* agree closer than the scalar samples: the density-W1 of the frame-averaged curves
+is 0.05 for the sky power spectrum, 0.09 for the star radial profile, 0.09 for the limb
+profile, and 0.09 for the ring radial profile (axis units over the real IQR;
+``curve_divergences`` in the summary).  The sky power spectrum's distance fell from 0.29
+in the 2026-11-07 record.  A tile's spectrum enters only when its brightest patch exceeds
+the brightest kept sky patch by no more than the patch-to-patch scatter.  The scatter is
+1.4826 times the median absolute deviation of the kept patches' means.  Each of the tile's
+four patches must also pass the instrument's dark-sky ceiling and, on a companded frame,
+the code step test.  That keeps most ring and limb light out of the spectrum.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured
@@ -1480,14 +1522,14 @@ The other instruments
 **Cassini WAC** (4 frames, limited).  The cohort's two star frames give
 9 usable real star cutouts that pin the tuned WAC kernel: cohort
 EE50/EE80 = 1.03/1.73 px against simulated 1.07/1.98 px over 9 real and 10 simulated cutouts,
-normalized W1 0.46 and 0.70.  The
+normalized W1 0.46 and 0.72.  The
 matched scenes render each frame's own filter, gain state, and downlink
 table and the calibration residual (see the calibrated-product known
 gap).  Two of the four frame pairs, the 12-bit ones, are compared.  Pooled,
-the simulated sky sigma sits at 3.1e-4 I/F against 1.8e-4 real (W1/IQR 0.59,
-from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.5 (from
-98), and the sky level above the floor at 7.1e-4 against 3.0e-4 I/F (W1/IQR
-0.91, from 2377).  Frame by frame:
+the simulated sky sigma sits at 3.6e-4 I/F against 1.8e-4 real (W1/IQR 0.72,
+from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
+98), and the sky level above the floor at 8.0e-4 against 3.0e-4 I/F (W1/IQR
+1.14, from 2377).  Frame by frame:
 
 .. list-table::
    :header-rows: 1
@@ -1515,26 +1557,26 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.5 (from
      - 12-bit
      - 209 of 209
      - 248 of 248
-     - 1.82
+     - 2.01
      - compared
    * - W1580760393
      - 26 s
      - CL1+CL2
      - 12-bit
      - 79 of 79
-     - 200 of 200
-     - 1.46
+     - 119 of 119
+     - 1.64
      - compared
    * - W1637520502
      - 5 ms
      - CL1+CL2
      - TABLE
      - 0 of 98
-     - 0 of 108
+     - 0 of 109
      - --
      - not compared
 
-The two 12-bit frames run 1.5 and 1.8 times noisier in the simulation.  The two
+The two 12-bit frames run 1.64 and 2.01 times noisier in the simulation.  The two
 TABLE frames are not compared, because the table's code step is large against the
 noise of their sky patches, as on the NAC.  W1637520502 is a full-frame view of
 Rhea.  The remaining WAC statistics rest on 1-2
@@ -1557,28 +1599,36 @@ frames have about a quarter of the real sky noise: 0.19 DN against 0.96 DN, over
 real sky patches (W1/IQR 8.5).  The real frames also carry an extended
 background glow the matched sky frames do not model (see the known gaps).
 
-**Voyager ISS** (3 frames, limited).  Each camera is compared with its own
-library frames, two for the Voyager 1 wide angle camera and one for the Voyager
-2 narrow angle camera.  The results for each camera are on the Voyager ISS page
-of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
+**Voyager ISS** (30 frames, limited to supported).  Each camera is compared with its own
+library frames: 5 for the Voyager 1 narrow angle camera, 9 for the Voyager 1 wide angle
+camera, 8 for the Voyager 2 narrow angle camera, and 8 for the Voyager 2 wide angle
+camera.  The one Titan frame, from the Voyager 1 narrow angle camera, is left out because
+its matched scene cannot draw Titan's haze.  In FOM 1 the sky of a frame pair is compared
+only on patches that lie on dark sky in both frames.  Of the 30 pairs, 29 are compared,
+and the Voyager 1 wide angle frame of Io through the SODIUM filter is dropped, because
+Io's light lifts its sky above the camera's dark-sky ceiling.  The results for each camera
+are on the Voyager ISS page of the developer guide
+(:doc:`/dev_guide/instruments/voyager_iss`).
 
 .. The LORRI wing is tracked as issue #1492.
 
 **New Horizons LORRI** (2 frames, limited).  Both frames are 4x4-binned
 star fields, and the matched frames render through the 4x4 readout mode,
-where the catalog's native kernel is rescaled to binned pixels.  Each
-matched frame holds its field's catalog stars, and the two sides give 16
-star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.65 vs 1.14 px;
-normalized W1 2.7 and 0.68), and the wing falls further short: the real
-profile carries far more energy between the two radii than the kernel's
-interim 1.2% wing allows, the signature the NAC kernel showed before its
-wing was tuned.  The frames' bright tail is short by the same mechanism
-(p99 - p50 stretch 15 vs 26.8 DN).  The 4x4 frames
-test the native kernel only through the rescaling, and say its wing is too
-weak; they say nothing separate about a 1x1 frame.  The sky statistics are
-pedestal-invariant by construction (the sci products are bias-subtracted;
-the sim raw chain is not).
+where the catalog's kernel is rescaled to binned pixels.  Each matched frame
+holds its field's catalog stars, and the two sides give 16 star cutouts each,
+from the same extraction.  The kernel's wing is the power law measured on 35
+LORRI stars, with the core held at the published widths.  Against the real
+frames, the simulated stars are narrower at EE50 (0.49 px simulated against
+0.54 px real; normalized W1 4.9) and at EE80 (0.91 px against 1.05 px;
+normalized W1 0.31).  The spike fraction is 1.3e-3 simulated against 1.1e-3 real.
+On frames of 5 s and longer, the p95 - p50 spread of the signal is 4.0 DN
+simulated against 4.5 DN real, and the p99 - p50 spread is 20.5 DN against 26.8 DN.
+The near-floor fraction on those frames is 0.13 simulated against 0.089 real, and
+the saturated fraction is 4.6e-5 against 8.4e-5.  The 4x4 frames reach the kernel
+only through the rescaling, so they say little about a 1x1 frame.  The sky
+statistics of FOM 1 are unsupported: the real frames hold one sky patch between
+them, and the matched frames hold none, so those statistics have a real side
+only.
 
 Technique diagnostics (read-only)
 ---------------------------------
@@ -1587,26 +1637,25 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-14 pairs:
+2026-12-29 pairs:
 
-- Star-field pairs behave comparably where both sides lock:
-  ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
-  LORRI star pair, with the simulated inlier residual tighter than the real
-  one (0.11 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
-  sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
-  against 0.26 px real on the WAC and 0.05 px against 0.12 px on LORRI --
-  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too, at
-  0.95 on 7 of 18 predicted stars real and 9 of 14 simulated, but there the
-  simulated inliers sit farther from their predictions (0.83 px against
-  0.39 px).
-- The Cassini ring pair separates on residual texture: ``RingEdgeNav``
-  reports 0.71 on the real frame versus 0.94 on its matched render.
-  The real frame's ring structure the renderer does not model leaves a
-  ~28 px mean per-edge DT residual (the matched render fits to ~1.3 px),
-  and the ring-vocabulary calibration prices that residual, so the sim
-  errs optimistic on ring-scene sharpness.
+- Star-field pairs behave comparably where both sides lock: ``StarFieldFromCatalogNav``
+  reports 0.95 confidence on both sides of the LORRI star pair, with the simulated inlier
+  residual tighter than the real one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports
+  0.80 on both sides of the WAC and LORRI pairs, with residuals of 0.12 px simulated
+  against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI -- the sim errs
+  optimistic on star sharpness.  The Voyager 1 wide angle and Voyager 2 narrow angle pairs
+  lock on both sides too: the wide angle pair at 0.94 on 7 of 15 predicted stars real and
+  0.95 on 9 of 12 simulated, and the narrow angle pair at 0.95 on 7 of 19 real and 0.94 on
+  8 of 8 simulated.  On the narrow angle pair the simulated inliers sit farther from their
+  predictions (0.54 px against 0.40 px).
+- The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
+  ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
+  both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
+  and 0.09 px simulated.  The simulated fit uses six edges and the real one uses
+  three, so the two residuals come from different edge sets.
 - Both limb pairs succeed on both sides, and on both the simulated fit is
-  the tighter.  On the NAC pair (0.67 real vs 0.80 sim) the DT RMS is 0.48
+  the tighter.  On the NAC pair (0.67 real vs 0.79 sim) the DT RMS is 0.49
   px simulated against 0.97 px real, and the simulated fit stops at its
   30-iteration limit without converging; on the WAC pair (0.76 real vs 0.81
   sim) it is 0.42 against 0.62 px.
@@ -1664,8 +1713,8 @@ cannot close, it is recorded here rather than force-fitted:
    FOM 1 leaves those frames out (the matched-frame content gap below).
    Voyager GEOMED products are resampled, which interpolates the values,
    dithers the quantization, and correlates neighboring pixels.  The
-   matched scenes don't turn on the simulator's resampling mode, so the
-   Voyager sky noise is not compared like for like (see
+   matched Voyager scenes are drawn on the camera's raw grid and resampled to
+   the GEOMED grid by bilinear interpolation, as the archive does (see
    :doc:`/dev_guide/instruments/voyager_iss`).
 2. **Matched-frame content limits.**  Simulated ring edges are sharp
    optical-depth steps and simulated matched bodies are relief-free
@@ -1697,11 +1746,12 @@ cannot close, it is recorded here rather than force-fitted:
    transient share is pulled up by a few frames that flag 900-2,400
    spikes from quantization steps and ring or body texture, so the
    mean-based split runs below it while the per-frame median matches.
-   And LORRI and Voyager keep a zero rate: both LORRI cohort frames are
-   binned star fields, where a faint star is indistinguishable from a
-   transient, and the Voyager GEOMED resampling interpolates most
-   transients away.  Each catalog entry records its measurement and, for
-   a zero, the unblocking condition.
+   And LORRI's rate is a lower bound from its two binned star fields, where a
+   faint star is indistinguishable from a transient, so only events above
+   200 DN away from the catalog stars count.  Voyager keeps a zero rate,
+   because the GEOMED resampling interpolates most transients away.  Each
+   catalog entry records its measurement and, for a zero, the unblocking
+   condition.
 
 4. **Brightness in a pixel cut by a ramp.**  The renderer reads the brightness
    of overlapping features once at the pixel center and averages only the
@@ -1835,10 +1885,10 @@ recovers the same offset as the full ensemble.
      - (1.01, -0.48) px
      - 0.44 px
    * - ``planted_offset_irregular``
-     - BodyDiscCorrelateNav (mesh)
+     - full ensemble (mesh, predicted as an ellipsoid)
      - (1.43, -0.61) px
-     - (1.43, -0.61) px
-     - 0.00 px
+     - (-0.63, -1.14) px
+     - 2.12 px
    * - ``planted_offset_blob``
      - BodyBlobNav
      - (1.43, -0.61) px
@@ -1862,8 +1912,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_ring``
      - RingEdgeNav
      - (1.43, -0.61) px
-     - (1.41, -0.63) px
-     - 0.03 px
+     - (1.34, -0.64) px
+     - 0.10 px
    * - ``planted_rotation_star_field``
      - StarFieldFromCatalogNav (roll)
      - (1.43, -0.61) px, 1.37 deg
@@ -1881,17 +1931,18 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement) the mesh disc recovers exactly, the ring
-  edge to ~0.03 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
+* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-25
+  measurement) the mesh disc lands 2.12 px off, because the navigator predicts the mesh as an
+  ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
   the template bias puts the disc 0.44 px and the limb 0.22 px toward the Sun, and
-  the blob centroid 0.27 px away from it. Each error varies by 0.02 px or less over
-  the noise seeds. At 120 deg phase the default law is Lambert's, and the crescent's
+  the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px over
+  the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the default law is Lambert's, and the crescent's
   blob centroid recovers to 0.01 px. The full ensemble on the limb scene fuses the
   limb fit with the disc correlation and lands 0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
-  sweep is 0.070 px, against 0.01 px on the phase sweeps; the
+  sweep is 0.057 px, against 0.03 px over the phase sweep's 0 to 90 deg steps; the
   table is a same-phase comparison and a correctness check, not the precision
   benchmark.
 
@@ -1920,28 +1971,28 @@ cliff:
      - Primary technique
    * - 1
      - success
-     - 0.00 px
-     - 0.84
+     - 0.06 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 4
      - success
-     - 0.00 px
-     - 0.84
+     - 0.06 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 8
      - success
-     - 0.00 px
-     - 0.84
+     - 0.05 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 16
      - success
-     - 0.00 px
-     - 0.84
+     - 0.06 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 32
      - success
-     - 0.00 px
-     - 0.84
+     - 0.06 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 64
      - **failed**
@@ -1949,7 +2000,7 @@ cliff:
      - 0.00
      - --
 
-The disc correlation is robust: the offset is recovered exactly until the read
+The disc correlation is robust: the offset is recovered to within 0.06 px until the read
 noise overwhelms the body signal, at which point the frame is classified
 unnavigable and navigation fails cleanly. The calibrated confidence is flat
 across the navigable range -- the correlation-quality diagnostics the formula
@@ -1973,42 +2024,42 @@ on the resolved sphere:
      - Primary technique
    * - 0
      - success
-     - 0.02 px
-     - 0.83
+     - 0.00 px
+     - 0.84
      - BodyDiscCorrelateNav
    * - 30
      - success
-     - 0.09 px
+     - 0.06 px
      - 0.82
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.03 px
+     - 0.02 px
      - 0.82
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.01 px
+     - 0.04 px
      - 0.81
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.39 px
-     - 0.69
+     - 0.47 px
+     - 0.76
      - BodyLimbNav
    * - 150
      - success
-     - 0.96 px
-     - 0.67
+     - 0.76 px
+     - 0.73
      - BodyLimbNav
 
-The resolved body navigates to success at every phase (2026-12-03 measurement, the
+The resolved body navigates to success at every phase (2026-12-15 measurement, the
 scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
-recovers the planted offset to within 0.09 px, including zero phase, where the blob
+recovers the planted offset to within 0.06 px, including zero phase, where the blob
 centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
 too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
-alone answers: 0.39 px off at 120 deg, and 0.69 to 0.97 px off at 150 deg over 9 noise
-draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
+alone answers: 0.47 px off at 120 deg and 0.76 px off at 150 deg. The confidence eases
+from 0.84 to 0.73 as the lit fraction shrinks.
 
 .. _simulator_report_limb_bias:
 
@@ -2342,7 +2393,9 @@ planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets alo
 Body-size (range) sweep
 -----------------------
 
-Shrinking ``bodies.0.semi_a_px``, ``semi_b_px``, and ``semi_c_px`` together from well-resolved to unnavigable.
+Moving the body away by raising ``bodies.0.range_km``, which shrinks its apparent size
+from well-resolved to unnavigable while its radii stay at the lengths in km stated by the
+scene.
 This is the technique ladder the range regime is meant to exercise:
 
 .. list-table:: Body-size response
@@ -2356,62 +2409,56 @@ This is the technique ladder the range regime is meant to exercise:
      - Primary technique
    * - 130
      - success
-     - 0.02 px
+     - 0.05 px
      - 0.99
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.00 px
-     - 0.84
+     - 0.06 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.00 px
-     - 0.83
+     - 0.04 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 40
      - success
-     - 0.00 px
-     - 0.83
+     - 0.03 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 20
      - success
-     - 0.01 px
-     - 0.40
-     - BodyBlobNav
+     - 0.42 px
+     - 0.69
+     - BodyLimbNav
    * - 12
      - success
-     - 0.00 px
+     - 0.11 px
      - 0.40
      - BodyBlobNav
    * - 6
      - success
-     - 0.00 px
-     - 0.63
-     - BodyDiscCorrelateNav
+     - 0.06 px
+     - 0.40
+     - BodyBlobNav
    * - 4
-     - success
-     - 0.00 px
-     - 0.60
-     - BodyDiscCorrelateNav
+     - **failed**
+     - --
+     - 0.00
+     - --
 
-Down to 12 px the primary technique transitions as resolution falls: a
+Down to 6 px the primary technique transitions as resolution falls: a
 well-resolved body (130 px) fuses the limb fit with the disc correlation at 0.99
 combined confidence (the disc ranks primary -- with the 2.61 px limb model-error
 floor priced into its covariance, the limb corroborates the fuse rather than
 leading it); a mid-size body (40-90 px) is carried by the disc correlation alone;
-and at 20 px and 12 px the disc correlation flags its peak as spurious, so the
-orientation-free blob centroid carries the frame. Below that the ladder does not
-hold. At 6 px and 4 px the disc correlation passes again and carries the frame at
-0.60-0.63 confidence, and the 4 px body, below the 5 px ``BODY_BLOB`` emission
-floor, navigates where it is meant to fail. On these bodies the overlap floor
-leaves only a handful of valid lags on the correlation surface, so the
-peak-to-sidelobe ratio that decides the spurious flag and the confidence is
-computed from 5 to 10 background cells. Every navigable step recovers the
-planted offset to within a few hundredths of a pixel, but the confidence on the
-two smallest bodies rests on too few cells to mean much.
-
-.. The missing minimum background size is tracked as issue #941.
+at 20 px the limb fit carries the frame at 0.69 confidence; and at 12 px and 6 px
+the orientation-free blob centroid carries it at the blob's 0.40 confidence cap.
+The 4 px body is below the 5 px ``BODY_BLOB`` emission floor. No technique has a
+feature to fit, and navigation fails cleanly. Every navigable step recovers the
+planted offset to within 0.42 px. The limb-carried 20 px step has the largest
+error, and the 12 px blob step has the next largest, 0.11 px.
 
 Offset accuracy by technique
 ============================
@@ -2427,8 +2474,8 @@ swept across the dense sub-pixel set and the wide range described under
 
    Recovered-offset error (log scale) vs planted sub-pixel offset, each technique
    pinned. The disc, blob, and star field sit at or below a few hundredths of a
-   pixel; the ring edge (~0.03 px) and the limb (~0.23 px) hold distance-transform
-   residuals.
+   pixel; the ring edge (median ~0.17 px) and the limb (~0.40 px) hold
+   distance-transform residuals.
 
 .. list-table:: Sub-pixel recovery error (px) over the dense fractional sweep
    :header-rows: 1
@@ -2439,21 +2486,21 @@ swept across the dense sub-pixel set and the wide range described under
      - median
      - max
    * - BodyDiscCorrelateNav
-     - 0.059
-     - 0.070
-     - 0.082
+     - 0.046
+     - 0.057
+     - 0.067
    * - BodyLimbNav
-     - 0.164
-     - 0.228
-     - 0.276
+     - 0.280
+     - 0.403
+     - 0.478
    * - RingEdgeNav
-     - 0.023
-     - 0.028
-     - 0.033
+     - 0.016
+     - 0.165
+     - 0.363
    * - BodyBlobNav
-     - 0.012
-     - 0.018
-     - 0.020
+     - 0.002
+     - 0.007
+     - 0.009
    * - StarFieldFromCatalogNav (dim field)
      - 0.0001
      - 0.0006
@@ -2463,28 +2510,29 @@ swept across the dense sub-pixel set and the wide range described under
      - 0.0013
      - 0.0023
    * - TitanHazeNav
-     - 0.972
-     - 0.996
-     - 1.007
+     - 0.944
+     - 0.975
+     - 0.994
 
-The wide sweep gives a median of 0.065 px for the disc (0.057 to 0.077 px), 0.019 px
-for the blob (0.016 to 0.020 px), 0.031 px for the ring edge (0.023 to 0.058 px), 0.22 px
-for the limb (0.17 to 0.27 px), and 0.98 px for the haze symmetry fit (0.95 to 1.00 px).
+The wide sweep gives a median of 0.050 px for the disc (0.047 to 0.062 px), 0.009 px
+for the blob (0.006 to 0.010 px), 0.17 px for the ring edge over its seven successful
+steps (0.05 to 0.45 px; the fit fails at offsets of 31 px and more),
+0.36 px for the limb (0.28 to 0.47 px),
+and 0.98 px for the haze symmetry fit (0.93 to 1.02 px).
 The limb sweep's body shades with the lunar-Lambert law, which the
 navigator's Lambert template does not match (see the invariant table above).
 
 The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
-- **The disc recovers to 0.06 to 0.08 px and the blob to 0.012 to 0.020 px** on the
+- **The disc recovers to 0.05 to 0.07 px and the blob to 0.002 to 0.009 px** on the
   dense fractional sweep, a steady error at every offset. A zero shift between identical
   frames recovers the disc exactly at ``(0, 0)``. That is a zero-shift baseline, the
   self-consistency floor (not accuracy); it does not bound recovery at other offsets.
-- **The ring edge holds a ~0.03 px residual** and **the limb a ~0.23 px residual**
-  across the dense sweep. Both are distance-transform effects that vary with the
-  sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
-  template's pull toward the Sun on the sweep's lunar-Lambert body adds about
-  0.02 px. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
+- **The ring edge holds a ~0.17 px median residual** (0.016 to 0.36 px) and **the limb a
+  ~0.40 px residual** across the dense sweep. Both are distance-transform effects that vary with the
+  sub-pixel phase. The limb sweep's lunar-Lambert body adds the Lambert
+  template's pull toward the Sun to the limb's residual. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
   mechanism.
 - **The haze symmetry fit holds a recovery error of about 1.0 px** across the dense
   sweep, the same at every step. The rendered haze limb is not the circle that the fit
@@ -2513,12 +2561,16 @@ The wide-range sweep confirms each technique recovers across the navigable range
    ring, limb, blob, and star each recover to their ceilings; the blob now tracks
    the body across the full window via its coarse acquisition.
 
-The disc, ring, limb, and star recover with the same accuracy out to their
-ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 1.0 px recovery error
+The disc, limb, and star recover with the same accuracy out to their ceilings
+(~48, ~40, ~20 px). The ring edge recovers out to a ceiling of ~24 px and fails at every
+planted offset of 31 px and more. Inside that ceiling its error is not flat: it ranges from
+0.05 px to 0.45 px. The failed step at 31.6 px keeps a 5.6 px error in the pinned
+technique's offset, with zero fused confidence, and is not a recovery. The haze
+symmetry fit holds its 1.0 px recovery error
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
-range too**: for the 20 px body it stays under ~0.02 px out to ~45 px, where it
+range too**: for the 20 px body it stays under ~0.01 px out to ~45 px, where it
 was previously a ~6 px small-offset technique (degrading to ~5.8 px at 20 px) --
 the blob-shaped-disc coarse acquisition re-centers the integration window on the
 body before the centroid, so the body no longer clips out of the predicted bbox.
@@ -2628,9 +2680,9 @@ intrinsic brightness, so the curves occupy different SNR bands.
    is a larger threat to the faint-feature techniques than read noise alone.
 
 The disc and ring sub-pixel residuals are off-grid effects, measured here against an
-off-grid planted offset. The sweeps of this section measure a steady disc error of 0.06
-to 0.08 px at every offset, so the zero crossings of the mechanism's offset curve
-do not appear in them. The mechanisms are documented in
+off-grid planted offset. The sweeps of this section measure a steady disc error of 0.05
+to 0.07 px at every offset. The zero crossings of the mechanism's offset curve
+therefore do not appear in them. The mechanisms are documented in
 :doc:`/dev_guide/dev_guide_techniques_body_disc` and
 :doc:`/dev_guide/dev_guide_techniques_ring_edge`.
 
@@ -2674,12 +2726,18 @@ slightly: at lumpiness 0.7 the volume-equivalent radius grows by about 1.1% and
 the volume centroid moves by about 1.1% of the radius (medians over 40 seeds,
 the centroid up to 2.3%). ``mesh_seed`` selects the realization, and the scenes
 below use a 64 by 128 tessellation so that no facets show (see
-:doc:`/dev_guide/dev_guide_simulator`). By default the
-navigator predicts the body from the same mesh and pose the renderer drew, so the
-recovery is exact by construction; the cases below also drive the navigator with a
-deliberately *wrong* shape or pose through the ``nav_override`` channel
-(:doc:`/dev_guide/dev_guide_simulator`), which is what makes a chaotic rotator's
-genuinely unknown orientation testable.
+:doc:`/dev_guide/dev_guide_simulator`).
+
+The navigator has no shape model, so it predicts every body, a mesh body included, as an
+ellipsoid: the radii of the body-shape table for a named body, as defaults that semi-axes
+stated by the scene or its ``nav_override`` replace, or, for a body absent from the table,
+the semi-axes stated by the scene. The predicted ellipsoid has its axes along the mesh's, because the mesh's pose
+reaches the navigator as a body's orientation reaches it on a real frame, from the kernels.
+The body model also withholds the limb, terminator, and
+disc of a resolved body of the highly irregular shape class, as it does on a real frame. A
+mesh scene therefore measures how far the ellipsoid of a body's radii lies from the body
+shown in the image, and what the navigator does when the two disagree
+(:doc:`/dev_guide/dev_guide_simulator`).
 
 .. list-table:: Mesh-body planted-offset recovery
    :header-rows: 1
@@ -2691,122 +2749,65 @@ genuinely unknown orientation testable.
      - Recovered
      - Error
    * - ``planted_offset_irregular``
-     - BodyDiscCorrelateNav (mesh = mesh)
+     - full ensemble (Janus, mesh 70 px)
      - (1.43, -0.61) px
-     - (1.43, -0.61) px
-     - 0.00 px
+     - (-0.63, -1.14) px
+     - 2.12 px
    * - ``planted_offset_limb_mesh``
-     - BodyLimbNav (mesh = mesh)
+     - BodyBlobNav (Janus, mesh 134 px)
      - (1.43, -0.61) px
-     - (1.51, -0.45) px
-     - 0.18 px
+     - (0.71, -0.80) px
+     - 0.75 px
    * - ``planted_offset_blob_mesh_crescent``
-     - BodyBlobNav (mesh, 120 deg)
+     - BodyBlobNav (Hyperion, mesh, 120 deg)
      - (1.43, -0.61) px
-     - (0.98, -0.42) px
-     - 0.49 px
-   * - ``planted_offset_shapemismatch``
-     - full ensemble (predict ellipsoid)
-     - (1.43, -0.61) px
-     - (1.47, -1.28) px
-     - 0.67 px
+     - (-18.30, 6.37) px
+     - 20.93 px
 
-When the predicted geometry matches the rendered mesh, these three scenes, the
-mesh disc, mesh limb, and mesh crescent, recover the planted offset to half a
-pixel or better (0.00-0.49 px; 2026-11-17 measurement, as is every number in
-this paragraph). Each renders one mesh shape, and other shapes spread around
-these figures, as the limb and crescent seed ranges below show. The limb row
-pins ``BodyLimbNav`` and reports its own fix; the full ensemble on the same
-scene fuses it with the disc correlation and recovers (1.50, -0.58), 0.08 px
-off, the offset the scene's regression baseline holds. The limb's 0.18 px is
-the fit's error on a lumpy silhouette, measured by varying one thing at a time.
-With the noise off it is 0.22 px, so on this noise draw the noise moves it by
-about 0.04 px, toward the planted offset. On the smooth (zero-lumpiness) mesh
-it is 0.11 px, so the relief adds about 0.07 px. Over mesh seeds 0 to 12 it
-ranges from 0.10 to 0.44 px, and this shape's 0.18 px is the median, so the
-shape is typical. Tessellation matters too: at the default 16 by 32 the same
-fit errs 0.50 px on this shape and 0.70 px on the smooth mesh, which is one
-reason the mesh scenes use 64 by 128. The mesh crescent is the loosest of the
-three at 0.49 px: its body is clearly irregular (``mesh_lumpiness`` 0.2), and only
-a thin lit sliver of it constrains the centroid. The ellipsoid crescent, which the
-default law shades Lambert at its 120 deg phase, errs 0.01 px. Over mesh seeds 0 to
-12 the same pinned blob errs 0.33 to 0.56 px
-(median 0.45 px), and 5 of the 13 shapes land above half a pixel, so this
-shape is typical and about half a pixel is the crescent's typical error, not a
-bound.
-The fourth row is the shape-mismatch case: the frame renders a
-mildly irregular mesh (``mesh_lumpiness`` 0.1, a 1.25% RMS non-ellipsoidal
-relief) but the navigator predicts its smooth (ellipsoidal) limit at the same
-pose, and the body still navigates. The disc correlation aligns the two filled
-silhouettes and recovers to about two thirds of a pixel.
+Every row is the committed draw, measured on 2026-12-25 over 24 draws: the committed one,
+15 draws of ``random_seed``, and 8 draws of ``noise_seed``. Each scene draws one mesh shape.
+The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS non-ellipsoidal relief,
+at a three-axis pose. The disc correlation locks onto the mismatched shape and lands 2.07 to
+2.14 px off, the blob lands 2.12 px off, and the limb fit flags itself spurious on 23 of the
+24 draws. The fused answer is a success 2.07 to 2.14 px off at 0.73 to 0.95 confidence, 1.4 to
+1.7 times its reported sigma, so the navigator reports a wrong answer as a success. The same
+scene with ``mesh_lumpiness`` 0, a smooth body at the same pose, recovers 0.03 px off on the
+committed draw, so the error is the cost of the relief. The shape-lock veto does not decline
+this frame.
 
-Shape mismatch vs irregularity
-------------------------------
+The mesh limb scene draws Janus 134 px across. The production body model withholds its limb
+and disc, because it reads the km-per-pixel scale at the limb 0.98 km/px where the frame's
+is 1.52 km/px, which puts the limb uncertainty at 3.57 px, over the navigator's 3 px limit. An
+ellipsoid Janus of the same size is withheld the same way. Only the blob returns a result: a
+low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22 times its reported sigma. The scene
+with ``mesh_lumpiness`` 0 gives the same blob 0.71 px off on the committed draw, so the blob's
+own error accounts for nearly all of it. The scene does not exercise the limb fit,
+because the limb is withheld on all 24 draws.
 
-Holding the navigator's prediction at the smooth (zero-relief) limit and walking
-the rendered mesh's surface relief up isolates the centroid bias an ellipsoidal
-model cannot remove -- the regime the navigator's ``phase_irregularity_factor``
-term is meant to capture.
+.. The limb scale is tracked as issue #1604.
 
-.. figure:: _figures/mesh_irregularity.png
-   :width: 100%
-   :alt: Shape-mismatch centroid bias and confidence vs mesh relief, one realization.
+The mesh crescent draws Hyperion at 120 deg phase. Hyperion is a highly irregular body, so the
+body model leaves out its limb, disc, and terminator, and the blob is the frame's only
+feature. The blob lands 20.93 px off on every one of the 24 draws, 6.97
+times its reported sigma, a low-tier success. The night-side pedestal of the body template
+pulls the predicted centroid toward the disc center, where the image's night side is black.
+The same scene with ``mesh_lumpiness`` 0 lands 18.17 px off on the committed draw, so the
+pedestal accounts for most of it.
 
-   Recovered-offset error (red) and fused confidence (blue) vs rendered mesh
-   lumpiness for one mesh realization (``mesh_seed`` 4), with the prediction
-   pinned to the zero-relief limit. On this shape the error grows from 0.06 px
-   to 5.2 px at lumpiness 0.7. It holds at 2.89 px from lumpiness 0.4 to 0.6
-   and rises at every other step. The confidence holds at 0.99 through
-   lumpiness 0.2, falls step by step from 0.82 to 0.74, and ends at 0.40, where
-   the blob carries a success. The shape-lock veto doesn't fire on this shape.
-   Which of these behaviors hold for other shapes is set out below the figure.
+.. The pedestal is tracked as issue #1382.
 
-The walk is a single realization. The scene's ``mesh_seed`` follows a rule fixed
-before any navigation: among seeds 0 to 12, the one whose silhouette at
-lumpiness 0.7 has the median mismatch with the predicted smooth silhouette (see
-the scene file). It is a typical shape, chosen without regard to how it
-navigates. On it the error is 0.06, 0.67, 1.26, 1.89, 2.89, 2.89, 2.89, and
-5.25 px at lumpiness 0.0 through 0.7 (2026-11-17 measurement). At lumpiness 0.6
-it falls by less than a thousandth of a pixel. The fused confidence is 0.99
-through lumpiness 0.2, a 1.3 px error, then 0.82, 0.79, 0.77, and 0.74, and it
-ends at 0.40 at 0.7. Every step reports ``success``. At 0.7 the disc and limb
-lock onto the mismatched shape and the pose-free blob carries the fused result.
+The shape-lock veto over a population of shapes is measured on the mesh disc scene at
+``mesh_lumpiness`` 0.7, an 8.75% RMS relief, for mesh seeds 0 to 12 on 25 noise draws
+(2026-12-25 measurement, 325 frames). It reports 1 to 2 of the 13 shapes vetoed
+(``conflicted`` with the ``body_shape_lock_suspect`` reason) per draw, 40 frames in all, on
+seeds 1, 4, and 10 (see
+:doc:`/dev_guide/dev_guide_orchestrator_ensemble`). Another 36 frames fail below the
+confidence threshold, and 249 succeed. No disc- or limb-carried success lands more than 7.5 px
+off, and the farthest is seed 10's, 7.42 px, on 12 draws. Seed 1 ends a success 6.1 px off at
+0.67 confidence on 23 draws, a known gap in the veto. The strict expected-failure
+test holds it on seed 1 until the veto catches it.
 
-The same walk over mesh seeds 0 to 12 separates what holds for every shape from
-what belongs to one realization (2026-11-17 measurement, one noise draw):
-
-- Every walk starts 0.06 px off and ends 2.7 to 12.7 px off at lumpiness 0.7.
-  The error never falls from one step to the next on 6 of the 13 shapes
-  (seeds 2, 5, 7, 9, 10, and 12). On the other 7 it rises and falls between
-  steps, and at about half of those falls the primary technique changes
-  among the disc, the limb, and the blob.
-- On 12 of the 13 walks the confidence dips at least 0.3 below the clean
-  step's 0.99 somewhere; the smallest of those dips is seed 9's, 0.37. Seed 7
-  dips only 0.10, to 0.89 at lumpiness 0.7, while 5.1 px off. Twelve of the
-  13 walks also report a confidence of 0.98 or more at some mismatched step,
-  so the confidence doesn't track the error step by step. On 6 of them every
-  such step is within 1.9 px of the planted offset. The other 6 (seeds 2, 3,
-  6, 7, 9, and 10) report such a confidence at a step 1.99 to 7.71 px off.
-- At lumpiness 0.7 the shape-lock veto reports 1 of the 13 shapes
-  ``conflicted`` (seed 5; see
-  :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). A second shape (seed 2)
-  also ends ``conflicted``, but because its disc and limb disagree with each
-  other, and the veto plays no part. The other 11 end in a ``success``. Eight
-  of them are carried by the blob at 0.40 confidence, and seed 9 ends at 0.62.
-  Seed 7 ends at 0.89, 5.1 px off. Seed 10 ends a 0.91-confidence success
-  12.7 px off: its blob is displaced along with the disc lock, so the blob
-  agrees with the shape-locked disc. This confident wrong result is a known
-  gap in the veto. The strict expected-failure test holds it on seed 10
-  at lumpiness 0.6, where the frame ends a 0.97-confidence success 10.9 px
-  off on every noise draw tried, until the veto catches it. On the noise draw before the simulator drew shot noise pixel
-  by pixel, the veto fired on 3 of the 13 shapes, so these counts are one
-  draw's measurement.
-
-  .. The veto gap is tracked as issue #790.
-
-``test_sim_irregularity_population`` asserts these population properties over the 13
-seeds, and ``test_sim_sweeps`` keeps the single-seed walk as a tripwire on its
-realization.
+.. The veto gap is tracked as issue #790.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius
@@ -2820,40 +2821,6 @@ and recalibrating the formula is a follow-up issue.
 
 .. The campaign rerun is tracked as issue #793.
 
-Pose disagreement
------------------
-
-For a body whose orientation we cannot trust, the useful question is what happens
-when the assumed pose is wrong. Rendering the mesh at its true pose and walking
-the navigator's *predicted* pose away from it degrades the orientation-dependent
-limb fit:
-
-.. figure:: _figures/mesh_pose_disagreement.png
-   :width: 100%
-   :alt: Mesh-limb recovery error vs predicted-pose disagreement.
-
-   Pinned-limb recovered-offset error vs the predicted pose's disagreement with
-   the true (rendered) pose (a tumble about the body's long axis). The limb's
-   error climbs from 0.17 px at the true pose to 5.4 px at a 75 deg disagreement.
-   At 10 and 55 deg (the dashed lines) the pinned limb self-flags spurious and
-   the frame fails, so no line joins the three points it does read.
-
-The limb error climbs from 0.17 px at the true pose through 1.26 px at 20 deg
-of disagreement to 5.39 px at 75 deg (2026-11-17 measurement), still reporting
-``success`` at 0.55-0.62 confidence. At 10 and 55 deg of disagreement the limb
-self-flags spurious and the frame fails, so the error there is not plotted.
-Which steps self-flag depends on the noise draw: on the draw before the
-simulator drew shot noise pixel by pixel, only the 55 deg step did.
-A wrong in-plane roll degrades the limb far more
-sharply: a 20 deg roll puts it 19.9 px off, and there it does self-flag
-spurious (2026-11-17 measurement). The pose-free blob centroid, by contrast,
-stays within 0.66 px on the same wrong-pose body. This body's relief is low (``mesh_lumpiness`` 0.1), so its
-shape is mostly the scene's triaxial ellipsoid, and its lit-weighted centroid
-barely moves under rotation. This is the behavior the ``test_sim_irregular_pose``
-per-technique test pins: on a wrong-pose body the
-system should demote from the confidently-wrong limb to the orientation-free
-blob.
-
 Camera-roll sensitivity and roll / translation separability
 ============================================================
 
@@ -2862,56 +2829,46 @@ and the separability floor:
 
 .. list-table:: Camera-roll recovery
    :header-rows: 1
-   :widths: 14 22 30
+   :widths: 14 30 30
 
    * - Planted roll
      - Full-ensemble error
-     - StarFieldFromCatalogNav alone
-   * - 0.25 deg
-     - --
-     - collapses to 0 (spurious)
+     - Fused status and tier
    * - 0.5 deg
-     - 0.03 deg (conflicted)
-     - collapses to 0 (spurious)
-   * - 0.75 deg
-     - --
-     - 0.69 deg (partial)
+     - 0.0003 deg
+     - success, high
    * - 1.0 deg
-     - 0.00 deg
-     - 1.04 deg
+     - 0.0004 deg
+     - success, high
    * - 1.5 deg
-     - 0.02 deg
-     - 1.51 deg
+     - 0.0001 deg
+     - success, high
    * - 2.0 deg
-     - 0.01 deg
-     - 1.89 deg
+     - 0.0004 deg
+     - success, high
+   * - -1.5 deg
+     - 0.0001 deg
+     - success, high
+   * - -2.0 deg
+     - 0.0008 deg
+     - success, high
 
-A small roll is not separable from a translation. ``StarFieldFromCatalogNav``'s
-RANSAC pattern matcher collapses a roll below ~0.75 deg toward zero (often with a
-spurious flag); a fitted roll below the configurable
-``rotation_separability_floor_deg`` (default 0.75 deg) is therefore reported with
-the rotation-unobservable sentinel variance and the
-``rotation_below_separability_floor`` diagnostics flag, never as a confident
-near-zero value.
-The two-star ``StarUniqueMatchNav`` path recovers down to ~0.5 deg, so at a
-0.5 deg roll the ensemble's roll estimate stays accurate (0.03 deg error) even
-though the fused status reports ``conflicted`` -- the roll-blind and
-roll-solving results disagree about the translation by more than the agreement
-budget, and under the 0.35 acceptance gate that disagreement surfaces instead
-of being averaged away.
-At exactly zero roll no technique reports a rotation. Above ~2-3 deg the inlier
-count falls below quorum. The usable window for the field matcher is therefore
-roughly 0.75-2 deg, widening to ~0.5 deg with the two-star path. See
+The sweep recovers every planted roll from 0.5 to 2 deg, in both directions, to within
+0.001 deg. ``StarFieldFromCatalogNav`` is not flagged spurious at any of them. A
+small roll is not separable from a translation by ``StarFieldFromCatalogNav``. A roll
+fitted by that technique below the configurable ``rotation_separability_floor_deg``
+(default 0.75 deg) is therefore reported with the rotation-unobservable sentinel variance
+and the ``rotation_below_separability_floor`` diagnostics flag, not as a confident
+near-zero value. The sweep does not plant a roll below 0.5 deg or above 2 deg. See
 :doc:`/dev_guide/dev_guide_techniques_star_field` and
 :doc:`/dev_guide/dev_guide_techniques_star_unique_match`.
 
 Small-body navigation floor
 ===========================
 
-The range sweep above navigates 20 px and 12 px bodies by ``BodyBlobNav``. Below
+The range sweep above navigates 12 px and 6 px bodies by ``BodyBlobNav``. Below
 5 px the model emits no ``BODY_BLOB`` feature at all, so the blob centroid cannot
-navigate a 4 px body; the disc correlation navigates it instead, on the
-few-cell peak-to-sidelobe ratio described under the body-size sweep. The blob
+navigate a 4 px body. The sweep reports a failure with no features extracted. The blob
 floor is set where the model stops emitting the feature (a sub-5-px silhouette
 covers so few pixels that the centroid is PSF- and noise-dominated), not by the
 feature's reliability: the ``BODY_BLOB`` reliability is driven by a measured
@@ -2934,13 +2891,13 @@ The realism match above compares exactly that path against the real
 calibrated cohorts.
 
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
-and Voyager GEOMED products do, and the calibration inverse adds a calibrated sky
-residual so a dark sky never reads as missing data: 0.0118 I/F on the four ``vgiss``
-cameras, above 0 as the GEOMED sky is, and 4.0e-5 I/F on the calibrated Cassini cameras,
-whose real sky scatters around 0. The disc scene with a planted (3, -2) px offset
-recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
-the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
-:doc:`/dev_guide/instruments/voyager_iss`).
+and Voyager GEOMED products do. The calibration inverse adds a calibrated sky
+residual and moves a pixel that lands exactly on 0 to the next float above it, so a
+dark sky never reads as missing data. Each camera's sky residual or sky level, and the
+real sky measurement behind it, is on its instrument page. The disc scene with a planted
+(3, -2) px offset recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac``
+alike: exactly on the noise-free floor, and to within 0.07 px under
+``instrument_defaults`` (see :doc:`/dev_guide/instruments/voyager_iss`).
 
 Model-mismatch sensitivity
 ==========================
@@ -2954,20 +2911,18 @@ section).  On a real frame the navigator always works against a model that diffe
 from the scene.  The sweeps here drive one render-vs-navigate mismatch at a
 time -- the axes cataloged below -- and report the recovery error as a function
 of that mismatch; the error-vs-mismatch curve is the product.  It measures
-sensitivity to that one mismatch, still on simulated frames navigated with the
-simulated models, so it isn't a real-frame accuracy either.
+sensitivity to that one mismatch, on simulated frames navigated through the
+observation seams, so it isn't a real-frame accuracy either.
 
 .. figure:: _figures/mismatch_axes.png
    :width: 100%
    :alt: recovery error versus model mismatch for the Section 8 axes
 
-   Recovery error vs model mismatch, one panel per axis.  Nine panels walk a
+   Recovery error vs model mismatch, one panel per axis.  Eight panels walk a
    single render-vs-navigate mismatch from the self-consistency floor -- the
    first point, drawn as a green star, where the render matches the navigator's
    model -- into the mismatched regime, and the recovery-error-vs-mismatch curve
-   is the product.  The haze-brightness panel has no floor point: its first value
-   leaves a blank frame, and its curve shows how bright the haze must be before
-   the body navigates on its edge.  A dashed line marks the navigability cliff, the mismatch at
+   is the product.  A dashed line marks the navigability cliff, the mismatch at
    which the fit fails.  The error axis is logarithmic, so an exact recovery is
    drawn at 1e-4 px.
 
@@ -2992,9 +2947,9 @@ the dedicated sweep or the scene class that drives it:
      - pure Gaussian (no wings)
      - sweep ``psf_limb_wings``
    * - Shape mismatch
-     - mesh relief / assumed pose
-     - ellipsoid / wrong-pose mesh
-     - sweeps ``irregularity_shape_mismatch``, ``pose_disagreement``
+     - mesh relief and pose
+     - ellipsoid of the body's radii
+     - scenes ``planted_offset_irregular``, ``planted_offset_limb_mesh``
    * - Photometric mismatch
      - Minnaert law, ``minnaert_k`` < 1
      - Lambert
@@ -3004,7 +2959,7 @@ the dedicated sweep or the scene class that drives it:
      - catalog center
      - sweeps disc/limb/blob/ring/star ``offset_fine`` and ``offset_wide``
    * - Ring ephemeris
-     - feature ``orbit_error`` ``delta_a_px``
+     - ``orbit_error`` ``delta_a_km`` on the A ring and Encke gap features
      - catalog orbit
      - sweep ``ring_orbit_error``
    * - Spacecraft ephemeris
@@ -3035,14 +2990,6 @@ the dedicated sweep or the scene class that drives it:
      - overlapping bodies
      - occlusion-aware limb arcs and disc templates
      - ``mutual_event`` scene class
-   * - Atmosphere
-     - ``atmosphere`` ``tau_ref`` haze
-     - hard limb at reference radius (haze-blind body navigation)
-     - sweep ``atmosphere_haze``
-   * - Haze brightness
-     - ``atmosphere`` ``albedo``
-     - hard limb at reference radius (haze-blind body navigation)
-     - sweep ``atmosphere_haze_albedo``
    * - Haze symmetry structure
      - ``atmosphere`` axis tilt, hemispheric and azimuthal falloff, interior
        ramp, cloud blobs
@@ -3058,15 +3005,20 @@ the dedicated sweep or the scene class that drives it:
      - not modeled
      - sweep ``artifact_missing_lines`` and ``artifact_sweep`` scene class
 
-Nine of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
+Eight of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
 ``photometric_minnaert_mismatch``, ``spk_parallax_error``, ``differential_smear``,
-``jitter_limb_mismatch``, ``jitter_star_steps``, ``ring_orbit_error``, and
-``atmosphere_haze`` -- each begin at a self-consistency floor:
+``jitter_limb_mismatch``, ``jitter_star_steps``, and ``ring_orbit_error`` -- each begin
+at a self-consistency floor:
 their first swept value plants no mismatch, so its recovery error is the floor
 (reproducibility), and the curve measures sensitivity to the mismatch from the second
-point on. The haze-brightness sweep, ``atmosphere_haze_albedo``, runs on a body whose
-surface is black, so its first value, a haze that adds no light, leaves a blank frame;
-its curve shows how bright the haze must be before the body navigates on its edge.
+point on.
+
+A generic haze over a body with a hard limb is not swept. The generic haze's scale
+height is 13% of the body's radius, far from the 0.1% of a giant planet's.
+Titan is navigated by its own haze model. A giant planet's limb is predicted from the
+silhouette of its 1-bar ellipsoid. The altitude of the optical limb above that surface
+depends on wavelength and aerosol loading, and the shape table carries it as an estimated
+shape uncertainty.
 
 Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
 track along v, walked from 0 to 3 px rms, raises the limb error from 0.30 to 0.52 px.
@@ -3085,17 +3037,18 @@ angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is a
 plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
 within about 0.000006 degrees of edge-on, so the thickness is not the axis needed by this sweep.
 
-Only the ring-edge fit answers on this scene. The ring annulus fit does not answer at any
-opening angle, and the fused result is a success at medium tier at every value.
+Only the ring annulus fit answers on this scene. It is flagged spurious at 0.5 degrees
+and below, where the fused result fails. At every larger opening angle it carries the
+fused result.
 
 .. figure:: _figures/ring_opening_angle.png
    :width: 100%
-   :alt: ring-edge offset error and confidence against the observer opening angle
+   :alt: ring annulus offset error and confidence against the observer opening angle
 
-   The ring-edge fit's error from the planted offset, and its confidence, against the
+   The ring annulus fit's error from the planted offset, and its confidence, against the
    observer's opening angle, one point per noise draw. The error axis is logarithmic.
 
-.. list-table:: Ring-edge answer against the observer's opening angle (four draws per value)
+.. list-table:: Ring annulus answer against the observer's opening angle (four draws per value)
    :header-rows: 1
    :widths: 25 25 25 25
 
@@ -3104,57 +3057,57 @@ opening angle, and the fused result is a success at medium tier at every value.
      - Confidence
      - Fused status and tier
    * - 0.25
-     - 28.8 to 28.9
-     - 0.735
-     - success, medium
+     - --
+     - 0.000
+     - failed
    * - 0.5
-     - 27.7 to 27.8
-     - 0.733
-     - success, medium
+     - --
+     - 0.000
+     - failed
    * - 0.75
-     - 28.4
-     - 0.734
+     - 0.09 to 0.10
+     - 0.855
      - success, medium
    * - 1.0
-     - 28.4
-     - 0.734
+     - 0.19
+     - 0.871
      - success, medium
    * - 1.25
-     - 27.6 to 28.1
-     - 0.733
+     - 0.21 to 0.22
+     - 0.885
      - success, medium
    * - 1.5
-     - 0.46 to 0.48
-     - 0.679
+     - 0.19 to 0.20
+     - 0.895
      - success, medium
    * - 2.0
-     - 0.89 to 0.93
-     - 0.680
+     - 0.13
+     - 0.908
      - success, medium
    * - 2.5
-     - 0.93 to 0.96
-     - 0.682
+     - 0.08
+     - 0.915
      - success, medium
    * - 3.0
-     - 0.95 to 0.97
-     - 0.685
+     - 0.08
+     - 0.921
      - success, medium
    * - 4.0
-     - 0.76 to 0.78
-     - 0.691
-     - success, medium
+     - 0.12
+     - 0.932
+     - success, high
    * - 5.0
-     - 0.45 to 0.46
-     - 0.699
-     - success, medium
+     - 0.25
+     - 0.942
+     - success, high
 
-Navigability by ring edges changes between 1.25 and 1.5 degrees. At 1.5 degrees and above
-the fit lands within 1 px of the planted offset. At 1.25 degrees and below it lands 27.6 to
-28.9 px off, an error that is nearly constant over that range. The confidence does not
-signal the loss: it is 0.733 to 0.735 on the frames that are 28 px wrong and 0.679 to 0.699
-on the frames that are right, and the fused result is a success at medium tier on all of
-them. The samples at 1.25 and 1.5 degrees bound the observed change, so the sweep places it
-only between those two values.
+Navigability by the ring annulus changes between 0.5 and 0.75 degrees. At 0.75 degrees
+and above the fit lands within 0.25 px of the planted offset. Its confidence rises
+from 0.855 to 0.942 as the opening angle grows. The fused result is a success at medium
+tier from 0.75 to 3 degrees and at high tier from 4 degrees. At 0.5 degrees and below
+the fit is flagged spurious with a confidence of 0 and the fused result fails, which
+signals the loss. The samples at 0.5 and 0.75 degrees bound the observed change. The
+sweep places it only between those two values.
 
 Calibrated path
 ---------------
@@ -3163,16 +3116,16 @@ Every sweep above renders raw DN. Three sweeps drive the calibrated path
 instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
-rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+rays, and the calibration residual) in the CL1+GRN filter, at 0.26 s, the median
+exposure of the real frames of its target class in its phase window. The exposure sweep runs from 1 s down to 5 ms, the shortest
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
 with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
 peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
 5 ms frame. The dark current and cosmic rays collect
-over the whole exposure, so the 1 s step carries ten times the base's; it still
-recovers on every noise draw.
+over the whole exposure. The 1 s step therefore carries about 3.8 times the base's,
+and it recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1
@@ -3182,15 +3135,15 @@ recovers on every noise draw.
      - Calibrated result
      - Raw twin
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
-     - every step recovers; error at most 0.008 px
-     - fails at 64 DN; error at most 0.008 px below it
+     - every step recovers; error at most 0.058 px
+     - fails at 64 DN; error at most 0.056 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
-     - recovers to 30 ms (about 340 e- at the disc's peak); at 10 ms (about
-       90 e-) 20 of 25 noise draws recover; fails at 5 ms (about 30 e-)
+     - recovers to 10 ms (about 90 e- at the disc's peak), with the disc carrying it
+       to 30 ms (about 340 e-) and the limb fit at 10 ms; fails at 5 ms (about 30 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
-     - every step recovers; error 0.070 to 0.077 px at every offset
-     - every step recovers; error 0.060 to 0.082 px at every offset
+     - every step recovers; error 0.056 to 0.064 px at every offset
+     - every step recovers; error 0.046 to 0.067 px at every offset
 
 The two discs carry comparable charge (about 1,340 DN at the calibrated
 disc's peak, 1,800 DN at the raw one's), so the raw sweep's cliff at 64 DN
@@ -3210,74 +3163,66 @@ refines the offset on the high-pass versions of the image and the template, in a
 window that reaches half a pixel to each side of the sub-pixel estimate of a
 quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
 therefore does not end the refinement at the edge of its window, and the error
-of each sweep stays between 0.06 and 0.08 px at every offset. Because the error
+of each sweep stays between 0.05 and 0.07 px at every offset. Because the error
 is nearly the same at every offset, the sweeps point to a steady bias rather than
 the refinement grid, but they record only its size, not its direction, so the
 cause is not isolated. The simulated template's pedestal is one candidate, and no
 sweep here changes the pedestal to test it.
-The figures are one noise draw of each sweep. Over 9 noise draws the calibrated
-sweep's error is 0.069 to 0.079 px at every offset.
+The figures are one noise draw of each sweep.
 
 Summary
 =======
 
-* All eight feature techniques (disc, mesh disc, blob, high-phase blob, star
+* Seven of the eight feature techniques (disc, blob, high-phase blob, star
   field, limb, ring edge, haze symmetry) plus the camera-roll fit recover their
   planted transform to within a pixel and half a degree on clean simulated
-  frames. For the mesh disc, the star field, the ring edge, and the roll that is
-  the self-consistency floor. The ellipsoid disc, full-disc blob, and limb scenes
+  frames. For the star field, the ring edge, and the roll that is
+  the self-consistency floor. The mesh disc measures a shape mismatch instead,
+  described below. The ellipsoid disc, full-disc blob, and limb scenes
   shade with the lunar-Lambert law at 30 deg phase, which biases the navigator's
   Lambert template by 0.22 to 0.44 px, and the haze scene deliberately renders a
   limb that isn't the circle the fit assumes.
-* The disc, blob, ring edge, and star field are quantization-free: they recover
-  any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The disc and blob recover most tightly (~0.01 px) on the phase
-  sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
-  0.06 to 0.08 px. The limb holds a ~0.23 px residual on its lunar-Lambert sweep
-  body and the ring a ~0.03 px residual.
+* The disc, blob, and star field are quantization-free: they recover
+  any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The blob recovers to 0.002 to 0.009 px on the
+  dense sweep. The disc's two offset sweeps carry a steady error of
+  0.05 to 0.07 px. The limb holds a ~0.40 px residual on its lunar-Lambert sweep
+  body and the ring edge a ~0.17 px median residual, with a phase-dependent spread up to
+  0.36 px.
 * The star field recovers a dim field to a median 0.0006 px and a bright field, whose
   stars all saturate, to a median 0.0013 px: a star whose core is cut flat at the
   converter limit is located by a fit of its unclipped pixels, with the clipped pixels as
   lower bounds, when that fit succeeds.
-* The haze symmetry fit recovers a hazy body to within 1.01 px across both the dense
+* The haze symmetry fit recovers a hazy body to within 1.02 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign
   (700 scenes over offset, phase, size, noise, clouds, star fields,
   detector artifacts, and five symmetry-breaking structure axes) puts the
   95th percentile of recovery error at
   0.17 px cross-track and 0.82 px along-track on clean scenes.
-* On the three mesh scenes whose predicted geometry matches the rendered one,
-  irregular (mesh) bodies navigate to half a pixel or better (mesh disc
-  0.00 px, limb 0.18 px, and crescent 0.49 px). Over 13 mesh shapes the crescent's error ranges from
-  0.33 to 0.56 px. When the navigator predicts the wrong shape, the error tends
-  to grow with the rendered relief, though on 7 of 13 mesh shapes it falls at
-  some step: over the 13 shapes it ends 2.7 to 12.7 px off at an 8.75% RMS
-  non-ellipsoidal relief. The confidence follows the error only
-  loosely. All walks but one dip at least 0.3 below the clean confidence
-  somewhere. Twelve of the 13 also report a confidence of 0.98 or more at some
-  mismatched step, and 6 of them do so about 2 px or more off (1.99 to
-  7.71 px). At the extreme step the
-  shape-lock veto declines 1 of the 13 shapes, and one shape ends a
-  0.91-confidence success 12.7 px off, a known gap in the veto. When it
-  predicts the wrong pose the limb degrades to a confidently-wrong fix (or, for a
-  wrong in-plane roll, far enough that it self-flags) while the pose-free blob
-  holds -- the demote-to-pose-free behavior a chaotic rotator needs.
-* The sweeps show the expected qualitative behavior except on the smallest
-  bodies: navigation degrades to a clean failure past the noise cliff, the
-  resolved body recovers across the full phase range with no mid-phase accuracy
-  penalty, and the primary technique walks from the limb-corroborated disc fuse on
-  a well-resolved body through the disc alone to the blob as a body shrinks to
-  12 px. At 6 px and 4 px the disc correlation takes the frame back on a
-  peak-to-sidelobe ratio computed from too few cells, and the 4 px body navigates
-  where it is meant to fail.
-* A small camera roll is not separable from a translation: the field matcher
-  recovers rolls only above ~0.75 deg (the two-star fit extends this to ~0.5 deg),
-  and the blob centroid's small-body floor is the 5 px size below which the model
-  emits no ``BODY_BLOB`` feature, not a limit of the centroid algorithm.
+* The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so the
+  mesh scenes measure the shape mismatch. The mesh disc scene lands 2.12 px off as a success
+  at 0.73 confidence, 1.4 to 1.7 times its reported sigma, because the disc correlation
+  locks onto the mismatched shape. The mesh limb scene lands 0.75 px off on the blob alone,
+  because the production body model withholds the limb and disc of a body at that size.
+  The mesh crescent lands 21 px off, which is mostly the night-side pedestal of the body
+  template. Over 13 mesh shapes at an 8.75% RMS relief, on 25 noise draws, the shape-lock
+  veto declines 1 to 2 of the shapes per draw. Seed 1 ends a success 6.1 px off at 0.67
+  confidence on 23 draws, a known gap in the veto.
+* The sweeps show the expected qualitative behavior: navigation degrades to a
+  clean failure past the noise cliff, the resolved body recovers across the full
+  phase range without a mid-phase accuracy penalty, and the primary technique walks
+  from the limb-corroborated disc fuse on a well-resolved body through the disc
+  alone and the limb at 20 px to the blob at 12 px and 6 px. The 4 px body, below
+  the blob's emission floor, fails cleanly.
+* The camera-roll sweep recovers every roll from 0.5 to 2 deg, in both directions,
+  to within 0.001 deg. ``StarFieldFromCatalogNav`` reports a roll that it fits below the
+  0.75 deg separability floor as unobservable rather than as a confident near-zero value. The blob centroid's
+  small-body floor is the 5 px size below which the model emits no ``BODY_BLOB``
+  feature, not a limit of the centroid algorithm.
   Navigation is unit-agnostic: a noise-free I/F frame recovers the planted
   offset exactly, as its raw-DN twin does. Under the full instrument chain the
   calibrated sweeps and their raw twins differ at the noise cliff. On the offset
-  sweeps both discs carry the same steady error of 0.06 to 0.08 px, which is
-  larger than the 0.01 px of the phase sweeps above.
+  sweeps both discs carry the same steady error of 0.05 to 0.07 px.
 * The confidence column reflects the per-technique formulas calibrated on the
   seed-20260718 campaign: the limb-corroborated fuse reports ~0.99, the disc
   ~0.69-0.84 on a resolved body, and the blob is capped at 0.40 on clean frames.

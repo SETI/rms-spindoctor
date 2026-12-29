@@ -67,7 +67,8 @@ def _collected(marker_expr: str, paths: list[Path], *, rootdir: Path = _REPO_ROO
 def _simulator_modules() -> list[Path]:
     """Return the simulator test modules under ``tests/integration``."""
     paths = sorted(_INTEGRATION_DIR.glob('test_sim_*.py'))
-    return [*paths, _INTEGRATION_DIR / 'test_render_diffs.py']
+    shards = sorted(_INTEGRATION_DIR.glob('test_render_diffs_*.py'))
+    return [*paths, _INTEGRATION_DIR / 'test_render_diffs.py', *shards]
 
 
 def _exempt_modules() -> list[Path]:
@@ -79,6 +80,13 @@ def test_integration_marked_simulator_tests_also_run_in_ci() -> None:
     """Outside the exempt modules, no simulator test is marked ``integration`` alone."""
     ci_modules = [p for p in _simulator_modules() if p not in _exempt_modules()]
     assert _collected('integration and not sim_integration', ci_modules) == []
+
+
+def test_the_guard_covers_every_render_diff_shard() -> None:
+    """Each ``test_render_diffs_<part>.py`` module is among the modules the guard checks."""
+    shards = sorted(_INTEGRATION_DIR.glob('test_render_diffs_*.py'))
+    assert shards
+    assert set(shards) <= set(_simulator_modules())
 
 
 def test_the_exempt_modules_stay_out_of_ci() -> None:

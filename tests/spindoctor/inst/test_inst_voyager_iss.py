@@ -152,7 +152,7 @@ def test_a_label_without_a_gain_state_is_refused() -> None:
 
 @pytest.mark.parametrize(
     ('spacecraft', 'detector', 'expected'),
-    [('1', 'NAC', 3.0), ('1', 'WAC', 3.0), ('2', 'NAC', 1.2), ('2', 'WAC', 1.1)],
+    [('1', 'NAC', 1.1), ('1', 'WAC', 1.2), ('2', 'NAC', 1.2), ('2', 'WAC', 1.1)],
 )
 def test_the_star_width_is_each_cameras_own(
     spacecraft: str, detector: str, expected: float
@@ -254,3 +254,8 @@ def test_a_voyager_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A Voyager ISS image file's label has the image's name and the suffix .LBL."""
     image = FCPath('volume/data/C2783018_GEOMED.IMG')
     assert ObsVoyagerISS.label_files(image) == (FCPath('volume/data/C2783018_GEOMED.LBL'),)
+
+
+def test_a_twin_states_the_frames_filter() -> None:
+    """A twin of a Voyager frame states the label's filter."""
+    assert _star_obs(filter_name='BLUE').twin_frame_settings().filter_name == 'BLUE'

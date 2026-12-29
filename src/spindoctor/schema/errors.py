@@ -487,7 +487,7 @@ class _Reporter:
             if isinstance(node, Mapping):
                 node = node.get(written)
             elif isinstance(node, list | tuple) and _is_position(node, written):
-                node = node[written]
+                node = node[int(written)]
             else:
                 node = None
         return tuple(extended)

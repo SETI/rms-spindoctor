@@ -51,14 +51,17 @@ import numpy as np
 from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
-from spindoctor.sim.render.detector.bias import add_bias_structure
-from spindoctor.sim.render.detector.dark import (
+from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_column_map
+from spindoctor.sim.render.detector.exposure import (
     add_dark_current,
     add_readout_dark,
+    apply_frame_transfer_smear,
+    apply_shutter_offset,
+    apply_shutter_shading,
     readout_dark_profile,
 )
-from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_column_map
 from spindoctor.sim.render.detector.fixed_pattern import (
+    add_bias_structure,
     add_fixed_pattern_dn,
     add_fixed_pattern_response,
 )
@@ -71,20 +74,19 @@ from spindoctor.sim.render.detector.pixel_defects import (
 from spindoctor.sim.render.detector.quantization import quantize_dn
 from spindoctor.sim.render.detector.saturation import add_serial_tail, apply_saturation
 from spindoctor.sim.render.detector.shot_noise import sample_poisson
-from spindoctor.sim.render.detector.shutter import (
-    apply_frame_transfer_smear,
-    apply_shutter_offset,
-    apply_shutter_shading,
-)
 from spindoctor.sim.render.detector.transients import (
     add_cosmic_rays,
     deposit_morphological_events,
 )
-from spindoctor.sim.render.detector.vidicon import add_residual_image, apply_beam_bend
+from spindoctor.sim.render.detector.vidicon import (
+    add_residual_image,
+    add_sky_pattern,
+    apply_beam_bend,
+)
 from spindoctor.sim.render.feature_loci import dilated_pixels, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'EXPOSURE_REF_READERS',
@@ -93,6 +95,7 @@ __all__ = [
     'DetectorContext',
     'apply_detector',
     'keep_off_marker',
+    'keep_valid_off_marker',
 ]
 
 # The noise keys the calibration inverse reads, on either chain, for a calibrated frame.
@@ -129,8 +132,8 @@ NOISE_KEYS_READ: dict[str, frozenset[str]] = {
 
 #: The detector chains that read the scene's ``detector.exposure_ref_sec``, by
 #: ``detector_model``.  The CCD chain scales a frame's electrons, and its calibration
-#: inverse, by the integration time over the reference exposure.  The vidicon chain's
-#: signal does not scale with the exposure, so a frame rendered through it ignores the key.
+#: inverse, by the integration time over the reference exposure.  The vidicon chain's DN
+#: scale carries its own exposure term, so a frame rendered through it ignores the key.
 EXPOSURE_REF_READERS: frozenset[str] = frozenset({'ccd'})
 
 
@@ -351,11 +354,19 @@ def _readout_dark_profile(size_v: int, cfg: Mapping[str, Any], binning: int) -> 
 def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) -> None:
     """Run the vidicon DN chain: the signal stays in DN, with DN-domain noise.
 
-    The vidicon is not photon-noise dominated, so its signal maps straight to
-    the 8-bit DN full scale and the noise is applied in DN: a line-correlated
+    The vidicon is not photon-noise dominated, so its signal maps straight to DN
+    (``vidicon_dn_per_if`` per unit of signal, capped at the full scale, which for a
+    camera that states a DN scale follows the exposure and the Sun distance) and the
+    noise is applied in DN: a line-correlated
     read-noise term (a per-line offset plus a within-line white component) and the
     banding mode's bands, then 8-bit quantization.  The registry's detector artifact
     modes render at their physical point in the chain (:data:`_VIDICON_POINTS`).
+
+    A frame drawn with its camera's noise also takes its large-scale sky pattern
+    (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
+    stream ``detector/sky_pattern``.  The real pattern lies in the raw signal, so it is
+    added before the bias, the quantization, and the ADC clip.  A saturated pixel
+    therefore reads the ceiling even where the pattern is negative.
 
     Cosmic rays (``noise.cosmic_ray_events_per_pixel_per_sec``, with the CCD
     chain's meaning: expected events per pixel per second of exposure) land on
@@ -371,7 +382,7 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     """
     ctx = DetectorContext(frame=frame, dp=dp, gain_e_per_dn=1.0)
     records: dict[str, Any] = {}
-    signal_dn = np.maximum(frame.signal, 0.0) * dp.signal_full_scale_frac * dp.full_well_dn
+    signal_dn = np.maximum(frame.signal, 0.0) * dp.vidicon_dn_per_if
     size_v, size_u = signal_dn.shape
     # Point sources on the vidicon are in DN (the vidicon works in DN throughout):
     # add them onto the converted signal before the DN-domain noise, so
@@ -406,6 +417,14 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # The brightness-dependent beam bend, last of the readout modes, warps the formed
     # image before digitizing.
     _apply_point(dn, _VIDICON_POINTS['readout'], ctx, records)
+    # The dark sky's large-scale pattern lies in the raw signal, so it is quantized and
+    # clipped with the signal.  A saturated pixel stays at the ADC ceiling.
+    add_sky_pattern(
+        dn,
+        dp.vidicon_sky_pattern_dn,
+        half_field_px=_half_field_px(frame, dp),
+        rng=_stream_rng(dp, 'sky_pattern'),
+    )
     dn = dn + dp.bias_dn
     dn = quantize_dn(
         dn,
@@ -662,7 +681,7 @@ def _beam_bend(
     return apply_beam_bend(
         plane,
         amplitude_px=float(cfg['amplitude_px']),
-        full_brightness_dn=ctx.dp.signal_full_scale_frac * ctx.dp.full_well_dn,
+        full_brightness_dn=ctx.dp.full_well_dn,
     )
 
 
@@ -719,6 +738,21 @@ def keep_off_marker(values: NDArrayFloatType, marker: float) -> None:
     values[values == marker] = np.nextafter(marker, np.inf)
 
 
+def keep_valid_off_marker(values: NDArrayFloatType, valid: NDArrayBoolType, marker: float) -> None:
+    """Move every valid value exactly on a numeric marker to the next float above it.
+
+    A value outside ``valid`` may hold the marker as lost data and is left alone.
+
+    Parameters:
+        values: The calibrated values, modified in place.
+        valid: Which values are valid pixels, of the shape of ``values``.
+        marker: The frame's missing-data marker, possibly NaN.
+    """
+    kept = values[valid]
+    keep_off_marker(kept, marker)
+    values[valid] = kept
+
+
 def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> None:
     """Subtract the calibrated product's residual structure from the DN in place.
 
@@ -753,6 +787,21 @@ def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> 
     if pixel_e > 0.0:
         rng = _stream_rng(dp, 'calibration_residual')
         dn -= rng.normal(0.0, pixel_e * b / dp.gain_e_per_dn, size=dn.shape)
+
+
+def _half_field_px(frame: SimFrame, dp: DetectorParams) -> float:
+    """Half the side of the camera's field, in the pixels of the frame's signal plane.
+
+    A frame on its camera's raw grid spans the raw grid.  On any other frame, each pixel
+    spans ``binning`` native pixels, so half the field is half the native frame size over
+    the binning.  A camera that does not state a native frame size takes the frame as its
+    field.
+    """
+    if frame.raw_grid is not None:
+        return frame.raw_grid.raw_size / 2.0
+    if dp.native_frame_size_px is None:
+        return float(max(frame.signal.shape)) / 2.0
+    return dp.native_frame_size_px / (2.0 * dp.binning)
 
 
 def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: float) -> None:
