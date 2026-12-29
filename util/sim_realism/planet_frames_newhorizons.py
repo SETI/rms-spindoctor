@@ -13,12 +13,12 @@ Interface Control Document in the volume (``document/soc_inst_icd.pdf``, 05310-S
 March 2017, page 45) gives the solar flux at 1 AU at that wavelength, 176
 erg/cm^2/s/Angstrom, and the conversion ``I/F = pi I r^2 / F``.  The image host attaches
 that conversion, with ``RSOLAR``, to the observation as its ``I/F`` calibration.  The
-document says to convert a count rate to radiance with ``RJUPITER`` for a target with a
-spectrum like Jupiter's, so :func:`measure_lorri_frame` multiplies the host's I/F by
-``RSOLAR / RJUPITER``, both from the frame's FITS header.  The product's quality map
-flags each pixel saturated in the level 1 data (flag 16, ``catalog/dataset.cat``), each
-pixel missing from the level 1 data (flag 32), and each pixel of a calibration defect (any
-other flag).
+Interface Control Document says to convert a count rate to radiance with ``RJUPITER`` for
+a target with a spectrum like Jupiter's, so :func:`measure_lorri_frame` multiplies the
+host's I/F by ``RSOLAR / RJUPITER``, both from the frame's FITS header.  The product's
+quality map flags each pixel saturated in the level 1 data (flag 16,
+``catalog/dataset.cat``), each pixel missing from the level 1 data (flag 32), and each
+pixel of a calibration defect (any other flag).
 """
 
 from __future__ import annotations

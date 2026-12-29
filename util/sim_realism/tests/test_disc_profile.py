@@ -517,7 +517,7 @@ def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:
 
 
 def test_the_margin_from_the_limb_is_at_least_three_pixels() -> None:
-    """A frame whose limb matches its backplane exactly leaves out 3 px."""
+    """A frame whose limb matches its backplane has a limb margin of at least 3 px."""
     iof, disc, geometry = _frame_disc()
     none = np.zeros_like(disc)
     pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)

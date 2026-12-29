@@ -529,15 +529,15 @@ def limb_shift(
     ``shift_v``) with outliers rejected.
 
     A missing pixel would read as a drop in brightness, so the samples of a profile that
-    draw on one are left out.  A pixel that is not finite counts as missing and is set to
-    0, so that it cannot spread through the smoothing.  The image is smoothed before it is
-    sampled.  The mask of missing pixels is smoothed the same way.  A smoothed pixel is
-    tainted when more than 1 percent of its value comes from missing pixels, and a sample
-    interpolated from a tainted pixel is left out.  Each level is the mean of the samples
-    kept in its window, and a profile is skipped when none of its samples in a
-    window is kept.  The steepest drop is sought among the samples at least 1 px from
-    every one left out, and the samples each side of it must be among those too, so a drop
-    cut off by missing samples is not taken for the limb.
+    draw on one are left out.  A pixel that is not finite counts as missing.  Every
+    missing pixel is set to 0, so that it cannot spread through the smoothing.  The image
+    is smoothed before it is sampled.  The mask of missing pixels is smoothed the same
+    way.  A smoothed pixel is tainted when more than 1 percent of its value comes from
+    missing pixels, and a sample interpolated from a tainted pixel is left out.  Each
+    level is the mean of the samples kept in its window, and a profile is skipped when
+    none of its samples in a window is kept.  The steepest drop is sought among the
+    samples at least 1 px from every one left out, and the samples each side of it must be
+    among those too, so a drop cut off by missing samples is not taken for the limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
     profile is the terminator, so a limb point is taken only where the disc is lit.  When
@@ -732,19 +732,19 @@ def locate_disc_pixels(
     several pixels.  The first pass looks 64 px each side of the limb and takes the far
     ends of the profile as the inner and outer levels.  The second looks 8 px each side,
     on the image shifted by the first.  Both passes read only the limb lit in the
-    backplane, where the incidence is under 90 degrees.  Where the lit crescent is narrower
-    than the inner window, the inner level is the brightest sample inside the limb.  Both
-    passes leave missing pixels out of their profiles, the second with the missing pixels
-    moved by the first pass's shift.  A pixel that is not finite counts as missing.
-    Missing pixels are set to 0 before either pass, so the value held by a missing pixel
-    cannot change the shift.  When the second pass does not find a shift, the
-    first pass's shift is kept.  The limb margin, left out of the fit inside the limb, is
-    the larger of 3 px and 1 px plus twice the 90th percentile of the final offsets.  A
-    pixel is kept when it is on the planet, beyond the margin, inside the shifted frame,
-    and farther than 3 px from a hidden, shadowed, or saturated pixel.  It must also have a
-    finite phase, an incidence under 85 degrees, and a positive I/F.  The shifted image is
-    interpolated between pixels, and a missing pixel would dim an interpolated value, so a
-    kept pixel must not draw on a missing pixel.
+    backplane, where the incidence is under 90 degrees.  Where the lit crescent is
+    narrower than the inner window, the inner level is the brightest sample inside the
+    limb.  Both passes leave missing pixels out of their profiles, the second with the
+    missing pixels moved by the first pass's shift.  A pixel that is not finite counts as
+    missing.  Missing pixels are set to 0 before either pass, so the value held by a
+    missing pixel cannot change the shift.  When the second pass does not find a shift,
+    the first pass's shift is kept.  The limb margin, left out of the fit inside the limb,
+    is the larger of two widths: 3 px, and 1 px plus twice the 90th percentile of the
+    final offsets.  A pixel is kept when it is on the planet, beyond the margin, inside
+    the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated pixel.
+    It must also have a finite phase, an incidence under 85 degrees, and a positive I/F.
+    The shifted image is interpolated between pixels, and a missing pixel would dim an
+    interpolated value, so a kept pixel must not draw on a missing pixel.
 
     Parameters:
         iof: The image in I/F.

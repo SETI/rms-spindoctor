@@ -4,8 +4,8 @@
 :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the exponent
 from the frames' free fits, the coefficient of each bin from its first 5 usable frames,
 and the longest run of bins that each have at least 3 usable frames.  :func:`group_record`
-writes one group's curve, or why it has no curve, with the frames behind it.  The
-frames and their phase bins are chosen in ``planet_frames``.
+gives the record of one group's curve, or of why it has no curve, with the frames behind
+it.  The frames and their phase bins are chosen in ``planet_frames``.
 """
 
 from __future__ import annotations
@@ -278,11 +278,11 @@ def build_curve(
     from the taken frames first.
 
     A bin needs 3 frames (:data:`MIN_FRAMES_PER_BIN`), and the curve takes the longest run
-    of consecutive bins that have them.  The frames of a run that spans less than 15
-    degrees of phase (:data:`MIN_RANGE_DEG`) do not fit a phase dependence, so the run is
-    pooled into one bin.  The edges of that bin are the smallest and largest phase of its
-    frames, rounded outward to 0.1 degree, and widened by 0.1 degree on each side when
-    they coincide.
+    of consecutive bins that have them.  A run whose frames span less than 15 degrees of
+    phase (:data:`MIN_RANGE_DEG`) is too narrow to fit a phase dependence, so it is pooled
+    into one bin.  The edges of that bin are the smallest and largest phase of its frames,
+    rounded outward to 0.1 degree, and widened by 0.1 degree on each side when they
+    coincide.
 
     Parameters:
         frames: The measured frames.  A frame listed again under one image identifier
@@ -291,7 +291,8 @@ def build_curve(
             that give a free exponent.  The default is 0.85.
         min_spacing_s: The least time, in seconds, between two frames of a bin, kept where
             the bin's frames allow it.  A frame within this time of an earlier taken frame
-            waits, and fills a vacancy afterward.
+            waits, and fills a vacancy afterward.  The default is 600 s
+            (:data:`PICK_SPACING_S`).
 
     Returns:
         The curve, or None when no frame or bin qualifies.

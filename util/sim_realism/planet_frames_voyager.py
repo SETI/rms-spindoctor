@@ -195,8 +195,8 @@ def saturation_on_geomed_grid(
     correct place (output line and sample, in GEOMED pixels, 1-based) and its place in the
     raw image (input line and sample).  The position in the raw image of any output pixel
     is interpolated linearly between the marks, and taken from the nearest mark outside
-    them.  Applied to a CALIB image, this mapping reproduces its GEOMED product to 0.6%
-    rms where both are unclipped and moderately bright.
+    them.  Applied to the CALIB image of one Jupiter frame, this mapping reproduces its
+    GEOMED product to 0.6% rms where both are unclipped and moderately bright.
 
     Parameters:
         raw_saturated: The RAW product's pixels at the camera's full scale, 800 by 800.

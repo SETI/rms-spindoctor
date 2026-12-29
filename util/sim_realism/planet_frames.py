@@ -624,9 +624,8 @@ def coverage_table(
         frames: All the frames read for the planets.  A frame listed again under the same
             mission and image identifier is counted once, the first listing.
         windows: The SPICE windows, read from the committed table when None.
-        merge_cameras: Whether the groups ignore the camera, so that one filter's frames
-            of every camera of a mission form one group, as Saturn's curves are measured
-            on frames of both cameras.
+        merge_cameras: Whether one filter's frames of every camera of a mission form one
+            group.  The default, False, makes each camera and filter a group of its own.
 
     Returns:
         The rows, sorted; the picked frames of each group by the group's key
@@ -711,7 +710,7 @@ def _readers() -> dict[str, Callable[[Path, str], list[PlanetFrame]]]:
     }
 
 
-# The missions that observed each planet in the holdings' summary tables.
+# The missions whose holdings carry a summary table of each planet.
 MISSIONS_BY_BODY = {
     'JUPITER': ('GOSSI', 'VGISS', 'NHLORRI', 'COISS'),
     'URANUS': ('VGISS',),

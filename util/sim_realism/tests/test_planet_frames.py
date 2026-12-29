@@ -1006,7 +1006,7 @@ def test_a_frame_whose_candidate_moon_mask_fails_is_rejected_with_the_moon_named
 def test_a_voyager_pixel_at_the_missing_data_marker_is_passed_as_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A GEOMED pixel at the camera block's marker, 0, is the one pixel marked missing."""
+    """Only a GEOMED pixel at the camera block's marker, 0, is marked missing."""
     import oops.backplane
     import vicar
 
@@ -1973,7 +1973,7 @@ def test_a_cassini_table_code_that_decodes_below_the_saturation_level_is_kept(
 def test_a_cassini_pixel_at_the_missing_data_marker_is_passed_as_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A calibrated pixel at the camera block's marker, 0, is the one pixel marked missing."""
+    """Only a calibrated pixel at the camera block's marker, 0, is marked missing."""
     calibrated = np.full((5, 5), 0.5)
     calibrated[1, 3] = 0.0
     _, seen = _measure_cassini(monkeypatch, calibrated=calibrated)
