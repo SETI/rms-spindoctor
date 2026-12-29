@@ -540,22 +540,23 @@ so a simulated frame is in I/F.
 out the one Titan frame. Its matched scene would draw Titan as a hard-limbed body, and the
 production body model leaves Titan out. Each matched scene sets its frame's own Sun
 distance, and the vidicon DN scale follows it. It also sets its frame's raw dark level
-(the raw DN of its dark sky) as its bias, and the wide angle cameras' noise follows it
-(see Read noise below). The level is measured on the frame's RAW, CLEANED, and CALIB
-products, by the same dark-patch estimator used for the noise fit (see Read noise). The
-level is the median of the patches' raw medians, so it can fall on a half DN. The 8-bit
-chain rounds the bias with the signal, while the calibration subtracts the bias as given.
-The level is therefore rounded to a whole DN, with a half DN rounded up. Two frames,
-C1638927 and C1036959, have too few dark patches for it, and their matched scenes take the
-camera's bias. Each matched scene also sets its frame's own calibrated sky level
-(``detector.calibrated_sky_dn``). The level is the frame's far-sky level, the median sky
-at least 40 pixels from every lit pixel. ``util/vgiss_dn_scale/measure_matched_sky.py``
-measures it (``far_sky_dn`` in ``util/vgiss_dn_scale/results/matched_sky.json``). Light
-near a limb ends by 40 pixels on the matched Saturn frames (see the measurements below).
-The ``vgiss_1_nac`` frame C3494034 lacks the measurement, and its matched scene draws its
-level as any scene with the camera's noise does. The record's entry for each frame in the
-sky comparison gives the bias and the sky level stated by its matched scene (``bias_dn``
-and ``calibrated_sky_dn``).
+(the raw DN of its dark sky) as its bias, and the noise of the wide angle cameras and of
+the Voyager 1 narrow angle camera follows it (see Read noise below). The level is measured
+on the frame's RAW, CLEANED, and CALIB products, by the same dark-patch estimator used for
+the noise fit (see Read noise). The level is the median of the patches' raw medians, so it
+can fall on a half DN. The 8-bit chain rounds the bias with the signal, while the
+calibration subtracts the bias as given. The level is therefore rounded to a whole DN,
+with a half DN rounded up. Two frames, C1638927 and C1036959, have too few dark patches
+for it, and their matched scenes take the camera's bias. Each matched scene also sets its
+frame's own calibrated sky level (``detector.calibrated_sky_dn``). The level is the
+frame's far-sky level, the median sky at least 40 pixels from every lit pixel.
+``util/vgiss_dn_scale/measure_matched_sky.py`` measures it (``far_sky_dn`` in
+``util/vgiss_dn_scale/results/matched_sky.json``). Light near a limb ends by 40 pixels on
+the matched Saturn frames (see the measurements below). The ``vgiss_1_nac`` frame C3494034
+lacks the measurement, and its matched scene draws its level as any scene with the
+camera's noise does. The record's entry for each frame in the sky comparison gives the
+bias and the sky level stated by its matched scene (``bias_dn`` and
+``calibrated_sky_dn``).
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
@@ -2497,22 +2498,23 @@ The noise within one frame's dark sky is higher than the frame-to-frame value, a
 archive's calibration removes the excess. ``util/vgiss_dn_scale/measure_noise_split.py``
 (results in ``util/vgiss_dn_scale/results/noise_split.json``) runs two estimators on the
 same 32 by 32 dark patches of the read-noise pairs (see Sky level for the patches): the
-frame-to-frame difference above, and the difference of horizontally adjacent pixels
-inside one frame, which cancels the level, the line offset, and the gradient of the
-frame. The single-frame value also holds a pixel pattern that the two frames of a pair
-share. That pattern's variance grows with the raw dark level. The correlation of the
-horizontal differences of frames months or years apart is about half that of the two
-frames of a pair (0.14 against 0.28 on ``vgiss_1_nac``). On the dark patches of the sky
-measurement's lit frames, the single-frame estimator reads less on the CALIB product
-than on the RAW product. The CALIB value is in calibrated DN with the raw rounding
-removed. One raw DN is carried into calibrated DN through the frame's own DN per unit
-I/F, fitted on its lit pixels by the DN-scale measurement, so a lit frame without that
-fit is left out: 18, 9, 19, and 31 frames on the four cameras in the table's order. The
-simulator emulates the calibrated product. On the narrow angle cameras the CALIB value
-lies within 0.03 DN of the frame-to-frame value, so the narrow angle entries take the
-frame-to-frame value. On the wide angle cameras the CALIB value lies 0.08 DN above it
-and rises with the frame's raw dark level, so the wide angle entries take their pixel
-noise from the CALIB values (see the noise law below).
+frame-to-frame difference above, and the difference of horizontally adjacent pixels inside
+one frame, which cancels the level, the line offset, and the gradient of the frame. The
+single-frame value also holds a pixel pattern that the two frames of a pair share. That
+pattern's variance grows with the raw dark level. The correlation of the horizontal
+differences of frames months or years apart is about half that of the two frames of a pair
+(0.14 against 0.28 on ``vgiss_1_nac``). On the dark patches of the sky measurement's lit
+frames, the single-frame estimator reads less on the CALIB product than on the RAW
+product. The CALIB value is in calibrated DN with the raw rounding removed. One raw DN is
+carried into calibrated DN through the frame's own DN per unit I/F, fitted on its lit
+pixels by the DN-scale measurement, so a lit frame without that fit is left out: 18, 9,
+19, and 31 frames on the four cameras in the table's order. The simulator emulates the
+calibrated product. On the narrow angle cameras the CALIB value lies within 0.03 DN of the
+frame-to-frame value, so the narrow angle entries take the frame-to-frame value. On
+``vgiss_1_nac`` that value is also the noise law's sigma at the camera's bias (see the
+noise law below). On the wide angle cameras the CALIB value lies 0.08 DN above the
+frame-to-frame value and rises with the frame's raw dark level, so the wide angle entries
+take their pixel noise from the CALIB values (see the noise law below).
 
 .. list-table::
    :header-rows: 1
@@ -2574,28 +2576,29 @@ of the lit frames by raw sky level, split at its terciles (the 33.3rd and 66.7th
 percentiles), with a frame on a split in the upper bin. The level spans 7 to 27, 13 to
 58, 10 to 36, and 10 to 42 DN on the four cameras in the table's order.
 
-*Noise law of the wide angle cameras.* The rank correlation of the calibrated noise with
-the raw dark level is 0.54, 0.77, 0.30, and 0.76 on the four cameras in the table's order.
-On the wide angle cameras the noise follows the raw dark level more closely than the
-exposure or the calibrated sky level. The rank correlation of the calibrated noise with
-the exposure is 0.17 and 0.27 there, and with the calibrated sky level 0.03 and 0.20.
+*Noise law.* The rank correlation of the calibrated noise with the raw dark level is 0.54,
+0.77, 0.30, and 0.76 on the four cameras in the table's order. On the wide angle cameras
+the noise follows the raw dark level more closely than the exposure or the calibrated sky
+level. The rank correlation of the calibrated noise with the exposure is 0.17 and 0.27
+there, and with the calibrated sky level 0.03 and 0.20.
 
-The wide angle entries draw this rise of the noise with the level. A Theil-Sen line is
-fitted to the frames' calibrated variances against their raw dark levels. Its slope is the
-median of the slopes between every two frames. A few frames far from the trend do not move
-such a line. The measurement, the fit, and each camera's median level are in
-``util/vgiss_dn_scale/results/noise_split.json``.
+The wide angle entries and the ``vgiss_1_nac`` entry draw this rise of the noise with the
+level. A Theil-Sen line is fitted to the frames' calibrated variances against their raw
+dark levels. Its slope is the median of the slopes between every two frames. A few frames
+far from the trend do not move such a line. The measurement, the fit, and each camera's
+median level are in ``util/vgiss_dn_scale/results/noise_split.json``.
 
-A vidicon frame's bias is its raw dark level. Each wide angle entry's bias (``bias_dn``)
-is the median level of the camera's lit frames in the table, rounded to a whole DN for the
-reason given under Realism match above. The medians are 26.0 DN on ``vgiss_1_wac`` and
-25.5 DN on ``vgiss_2_wac``, so both entries' bias is 26 DN. The entry's pixel noise
-(``read_noise_pixel_dn``) is the line's sigma at that bias. The line's slope
-(``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise variance for each
-DN of its bias above the entry's bias, and subtracted for each DN below. A scene that sets
-its bias (``detector.bias_dn``) draws the noise of a frame at that level, and the realism
-match sets each matched scene's bias to its frame's measured level, rounded to a whole DN
-(see Realism match above).
+A vidicon frame's bias is its raw dark level. The bias (``bias_dn``) of each entry that
+draws the rise is the median level of the camera's lit frames in the table, rounded to a
+whole DN for the reason given under Realism match above. The medians are 12.0 DN on
+``vgiss_1_nac``, 26.0 DN on ``vgiss_1_wac``, and 25.5 DN on ``vgiss_2_wac``, so the
+entries' biases are 12, 26, and 26 DN. Half of the ``vgiss_1_nac`` frames lie from 10 to
+18 DN. The entry's pixel noise (``read_noise_pixel_dn``) is the line's sigma at that bias.
+The line's slope (``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise
+variance for each DN of its bias above the entry's bias, and subtracted for each DN below.
+A scene that sets its bias (``detector.bias_dn``) draws the noise of a frame at that
+level, and the realism match sets each matched scene's bias to its frame's measured level,
+rounded to a whole DN (see Realism match above).
 
 On ``vgiss_2_wac`` the residuals of the variance about the line rise with the exposure
 (rank correlation 0.50). On ``vgiss_1_wac`` they do not (-0.07). The line alone gives
@@ -2614,6 +2617,15 @@ out the exposure.
      - Median level of each third (DN)
      - CALIB by raw level (DN)
      - Line by raw level (DN)
+   * - ``vgiss_1_nac``
+     - 0.118
+     - 0.0127
+     - 0.0075 to 0.0180
+     - 12.0
+     - 0.52
+     - 9, 12, 18
+     - 0.48, 0.55, 0.59
+     - 0.48, 0.52, 0.59
    * - ``vgiss_1_wac``
      - 0.032
      - 0.0131
@@ -2636,10 +2648,21 @@ out the exposure.
 The thirds are those of the table above. The last column gives the line's sigma at each
 third's median level.
 
-The narrow angle entries draw one pixel value at every bias. Their bias, 20 DN, is not
-measured. The same fit gives a slope of 0.0127 DN\ :sup:`2` per DN on ``vgiss_1_nac``
-(95% interval 0.0075 to 0.0180, levels 7 to 27 DN) and 0.0045 on ``vgiss_2_nac`` (0.0007
-to 0.0077, levels 10 to 36 DN).
+On ``vgiss_1_nac`` the rank correlation of the calibrated noise with the exposure is 0.43
+and with the calibrated sky level 0.25, against 0.54 with the raw dark level. The
+residuals about the line are flat across the levels: their rank correlation with the level
+is 0.01, with the distance from the median level -0.08, and with the exposure 0.22. A
+second-degree term fitted beside the line is insignificant (p = 0.55).
+
+The ``vgiss_2_nac`` entry draws one pixel value at every bias. The same fit gives a slope
+of 0.0045 DN\ :sup:`2` per DN there (95% interval 0.0007 to 0.0077), at levels of 10 to 36
+DN with a median of 23 DN. The line does not describe the camera's noise. The CALIB noise
+lies from 0.615 to 0.625 DN in the 45 frames from 10 to 25.5 DN and is 0.68 DN in the 8
+frames above. The residuals about the line rise with the distance from the median level
+(rank correlation 0.43), and a second-degree term fitted beside the line is significant (p
+below 0.001). Without the one frame farthest from the line (C2602422, whose noise is 0.93
+DN at 34 DN), the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias, 20
+DN, lies below the camera's median level.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -3202,9 +3225,8 @@ Open items
   follow the filter.
 * The sky pattern drawn has five terms, and the real sky scatters about them by 0.08 to
   0.10 DN on smaller scales, which the simulator does not draw (see Sky pattern).
-* The narrow angle entries draw one pixel noise at every raw dark level, and their bias
-  is not measured. On both narrow angle cameras the slope's 95% interval excludes 0 (see
-  Read noise). Measure each narrow angle camera's bias and decide whether its entry
-  draws the rise.
+* The ``vgiss_2_nac`` entry draws one pixel noise at every raw dark level, and its CALIB
+  noise is flat up to 25.5 DN and higher in the 8 frames above (see Read noise). Measure
+  more of its frames at high raw levels and decide whether its entry draws a rise there.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
