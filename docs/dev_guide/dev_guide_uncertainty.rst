@@ -185,8 +185,9 @@ reported sigma. Three shared corrections restore calibration:
     centroid analog scales with body extent for the same reason. The disc
     correlation also adds a body-shape term, attached to its feature by the body
     model: the body's ellipsoid residual in pixels, scaled by phase. The blob
-    feature carries the same term, but ``BodyBlobNav`` does not include it in
-    its reported covariance.
+    feature carries the same term, but
+    :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` does not
+    include it in its reported covariance.
 
 **Ring orbit inflation.**
     Both ring techniques
