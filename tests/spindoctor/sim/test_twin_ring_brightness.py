@@ -16,7 +16,6 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
-    RingBrightness,
     _clip_levels,
     _dilate,
     _erode,
@@ -177,8 +176,8 @@ def _measure(
     marker: float = float('nan'),
     sky_level: float = 0.0,
     radius_start_km: float = _C_LOW,
-    calls: list[tuple[str, ...]] | None = None,
-    every_rings: np.ndarray[Any, Any] | None = None,
+    calls: list[dict[str, float]] | None = None,
+    b_ring_edge: dict[str, Any] | None = None,
     light_time_s: float = 0.0,
     light_times: list[float] | None = None,
     clipped: np.ndarray[Any, Any] | None = None,
@@ -193,7 +192,8 @@ def _measure(
 
     Parameters:
         monkeypatch: Replaces the drawings, the radius map, and the detector settings.
-        with_rings: The drawing of the rings, in DN.
+        with_rings: The drawing of the rings at a factor of 1, in DN, before the model's
+            clip.
         real: The real frame, in DN.
         without_rings: The drawing without rings, in DN, or None, the default, for blank
             sky.
@@ -207,10 +207,10 @@ def _measure(
         sky_level: The level of the blank sky, in DN.  The default is 0.
         radius_start_km: The ring radius of the first column, in km.  The default is
             1000 km outside the C ring's inner radius.
-        calls: A list to which the regions of each request for features are added, or
+        calls: A list to which the factors of each request for features are added, or
             None, the default.
-        every_rings: The drawing of every region, in DN, or None, the default, to use
-            ``with_rings``.
+        b_ring_edge: The orbit of the B ring's drawn outer edge, or None, the default, for
+            the B ring's fixed outer radius.
         light_time_s: The light time from the rings to the camera, in seconds.  The
             default is 0.
         light_times: A list to which the light time of each request for features is
@@ -234,34 +234,32 @@ def _measure(
     module = twin_ring_brightness
 
     def features(**kw: Any) -> RingFeatures:
-        """No features, and a record of the regions asked for.
-
-        The regions that shape the drawing are those asked for within 200 km of the view,
-        the least margin by which the twin widens a view.
-        """
+        """A feature for each region, holding its factor, and a record of the factors."""
         if calls is not None:
-            calls.append(tuple(kw['factors']))
+            calls.append(dict(kw['factors']))
         if light_times is not None:
             light_times.append(kw['light_time_s'])
-        low, high = kw['radii_km']
-        shaping = tuple(
-            region
-            for region, (start, end) in SATURN_RING_REGIONS.items()
-            if region in kw['factors'] and start < high + 200.0 and end > low - 200.0
-        )
         return RingFeatures(
-            features=[{'region': region} for region in kw['factors']],
+            features=[
+                {'region': region, 'factor': factor} for region, factor in kw['factors'].items()
+            ],
             ring_epoch=1.0,
             notes=[],
-            regions=shaping,
+            regions=tuple(kw['factors']),
+            b_ring_edge=b_ring_edge,
         )
 
     monkeypatch.setattr(module, 'ring_features_for_view', features)
     blank = np.full_like(with_rings, sky_level)
     planet_only = blank if without_rings is None else without_rings
+    ceiling = min(model_clip_dn, full_well_dn)
 
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
-        """The drawing requested by the scene: rings, the planet alone, or blank sky."""
+        """The drawing requested by the scene: rings, the planet alone, or blank sky.
+
+        The rings' light scales with the factor of the region at each column, and the
+        drawing clips at the model's ceiling.
+        """
         ring_system = model.get('ring_system')
         drawn = None if ring_system is None else ring_system.get('features')
         if renders is not None:
@@ -271,15 +269,19 @@ def _measure(
             return blank, {}
         if drawn is None:
             return planet_only, {}
-        if every_rings is not None and len(drawn) == len(SATURN_RING_REGIONS):
-            return every_rings, {}
-        return with_rings, {}
+        factor = {feature['region']: feature['factor'] for feature in drawn}
+        scale = np.ones_like(radius)
+        for region, (low, high) in SATURN_RING_REGIONS.items():
+            scale[(radius >= low) & (radius < high)] = factor[region]
+        return np.minimum(planet_only + scale * (with_rings - planet_only), ceiling), {}
 
-    def radius_map(*_a: Any) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """The radius of each column, and a record of the map's computation."""
+    def radius_map(
+        *_a: Any,
+    ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+        """The radius and longitude of each pixel, and a record of the map's computation."""
         if renders is not None:
             renders.append('radius map')
-        return radius, np.ones_like(radius)
+        return radius, np.ones_like(radius), np.zeros_like(radius)
 
     def clipped_pixels() -> np.ndarray[Any, Any] | None:
         """The raw product's clipped pixels, and a record of their read."""
@@ -378,13 +380,45 @@ def test_a_twin_clips_where_the_model_does() -> None:
     np.testing.assert_allclose(real, np.full((1, 2), 99.9))
 
 
-def test_saturated_pixels_do_not_bias_the_fitted_factor(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A reference plateau clipped at the ceiling is left out, so the factor is the true 0.2."""
+def test_a_region_whose_rings_clip_the_model_is_drawn_dimmer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plateau that clips the model at a factor of 1 is drawn at 0.25 and fitted whole."""
     true_model = _ring_frame(40.0)
     true_model[:, :40] = 200.0
-    with_rings = np.minimum(true_model, 100.0)
-    real = 0.2 * true_model
-    result = _measure(monkeypatch, with_rings=with_rings, real=real, model_clip_dn=100.0)
+    calls: list[dict[str, float]] = []
+    result = _measure(
+        monkeypatch, with_rings=true_model, real=0.2 * true_model, model_clip_dn=100.0, calls=calls
+    )
+    assert [call['C'] for call in calls] == [1.0, 0.25]
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_a_region_drawn_dimmer_keeps_its_clipped_pixels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The plateau's pixels, clipped at a factor of 1, are fitted at the dimmer factor."""
+    true_model = _ring_frame(40.0)
+    true_model[:, :40] = 200.0
+    unclipped = _measure(monkeypatch, with_rings=true_model, real=0.2 * true_model)
+    clipped = _measure(
+        monkeypatch, with_rings=true_model, real=0.2 * true_model, model_clip_dn=100.0
+    )
+    assert clipped.pixels['C'] == unclipped.pixels['C']
+
+
+def test_a_model_that_clips_after_three_dimmings_leaves_those_pixels_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plateau 100 times the clip clips at 1/64 too, so it leaves the fit.
+
+    The rest of the ring, at 10 times the clip, is fitted at 1/64.
+    """
+    true_model = _ring_frame(1000.0)
+    true_model[:, :40] = 10000.0
+    calls: list[dict[str, float]] = []
+    result = _measure(
+        monkeypatch, with_rings=true_model, real=0.2 * true_model, model_clip_dn=100.0, calls=calls
+    )
+    assert [call['C'] for call in calls] == [1.0, 0.25, 0.0625, 0.015625]
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
 
 
@@ -454,19 +488,22 @@ def test_a_region_whose_few_clipped_pixels_agree_with_its_fit_is_measured(
     assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
 
 
-def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_left_out(
+def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_drawn_dimmer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The model clips at the full well when it is lower than the ADC ceiling."""
     true_model = _ring_frame(40.0)
     true_model[:, :40] = 200.0
+    calls: list[dict[str, float]] = []
     result = _measure(
         monkeypatch,
-        with_rings=np.minimum(true_model, 100.0),
+        with_rings=true_model,
         real=0.2 * true_model,
         model_clip_dn=4095.0,
         full_well_dn=100.0,
+        calls=calls,
     )
+    assert [call['C'] for call in calls] == [1.0, 0.25]
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
 
 
@@ -559,121 +596,60 @@ def test_the_sky_scene_has_no_body_and_no_ring_system() -> None:
     assert sky['stars'] == []
 
 
-def test_an_omitted_region_in_view_is_left_out_of_the_model_and_the_fit_is_repeated(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The B ring in view has no model, so the C ring is refitted against a C-only drawing."""
-    model = _ring_frame(40.0)
-    model[:, 40:] = 0.0
-    calls: list[tuple[str, ...]] = []
-    start = SATURN_RING_REGIONS['B'][0] - 40.0
-    result = _measure(
-        monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls
-    )
-    assert calls == [tuple(SATURN_RING_REGIONS), ('C',)]
-    assert result.factors['C'] == pytest.approx(0.5)
-    assert 'B' not in result.factors
-
-
-def test_the_second_pass_draws_only_its_own_regions(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A two-pass fit draws every region, the planet, and the sky once, then the C ring alone."""
-    model = _ring_frame(40.0)
-    model[:, 40:] = 0.0
-    renders: list[str] = []
-    start = SATURN_RING_REGIONS['B'][0] - 40.0
-    _measure(
-        monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, renders=renders
-    )
-    every = f'rings {len(SATURN_RING_REGIONS)}'
-    assert renders == [every, 'planet 0', 'sky 0', 'radius map', 'raw clipping', 'rings 1']
-
-
-def test_an_omitted_region_without_pixels_that_shapes_the_model_repeats_the_fit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A frame on the outer B ring is refitted without the Cassini Division beside it."""
-    model = _ring_frame(40.0)
-    calls: list[tuple[str, ...]] = []
-    start = SATURN_RING_REGIONS['B'][1] - 100.0
-    _measure(monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls)
-    assert calls == [tuple(SATURN_RING_REGIONS), ('B',)]
-
-
-def test_every_model_drawing_takes_the_rings_light_time(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Both passes draw their models with the ring plane's light time of 4 s."""
-    model = _ring_frame(40.0)
-    model[:, 40:] = 0.0
+def test_the_model_takes_the_rings_light_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The model is drawn with the ring plane's light time of 4 s."""
     light_times: list[float] = []
-    start = SATURN_RING_REGIONS['B'][0] - 40.0
     _measure(
         monkeypatch,
-        with_rings=model,
-        real=0.5 * model,
-        radius_start_km=start,
+        with_rings=_ring_frame(40.0),
+        real=_ring_frame(20.0),
         light_time_s=4.0,
         light_times=light_times,
     )
-    assert light_times == [4.0, 4.0]
+    assert light_times == [4.0]
 
 
-def test_the_second_pass_reads_the_sky_away_from_an_omitted_region(
+def test_the_model_draws_every_region_and_the_planet_and_the_sky_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A saturated B ring, omitted on the second pass, is not read as the C ring's sky."""
-    model = _ring_frame(40.0)
-    model[:, 40:] = 0.0
-    every = model.copy()
-    every[:, 40:] = 40.0
-    real = 0.5 * every
-    real[:, 40:] = 30.0
-    start = SATURN_RING_REGIONS['B'][0] - 40.0
+    """Without a clip, the fit draws every region, the planet, and the sky once each."""
+    renders: list[str] = []
+    _measure(monkeypatch, with_rings=_ring_frame(40.0), real=_ring_frame(20.0), renders=renders)
+    every = f'rings {len(SATURN_RING_REGIONS)}'
+    assert renders == ['radius map', every, 'planet 0', 'sky 0', 'raw clipping']
+
+
+def test_a_ring_in_front_of_the_planets_disc_has_no_clean_pixel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The planet's light behind the ring does not scale with the ring's albedo.
+
+    Every pixel of the ring lies on the planet, so the fit leaves out every one.
+    """
+    planet = np.full((100, 100), 50.0)
+    ring = _ring_frame(100.0)
+    result = _measure(
+        monkeypatch, with_rings=planet + ring, without_rings=planet, real=planet + 0.2 * ring
+    )
+    assert result.reasons['C'] == 'it has 0 clean pixels, and 500 are needed'
+
+
+def test_the_b_ring_ends_at_its_drawn_outer_edge(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Cassini Division starts at the B ring's drawn edge at 117,600 km.
+
+    The B ring's material reaches 117,600 km at a factor of 0.5, and the Cassini Division
+    outside it has a factor of 0.2.  Counted from the fixed radius of 117,507 km, the
+    Cassini Division would hold the B ring's material.
+    """
+    start = 117400.0
+    radius = start + np.arange(300.0)
+    model = np.broadcast_to(np.where(radius < 117600.0, 40.0, 10.0), (100, 300)).copy()
+    real = model * np.where(radius < 117600.0, 0.5, 0.2)
     result = _measure(
         monkeypatch,
         with_rings=model,
         real=real,
         radius_start_km=start,
-        every_rings=every,
-        real_clip_dn=30.0,
+        b_ring_edge={'a_km': 117600.0},
     )
-    assert 'B' not in result.factors
-    assert result.factors['C'] == pytest.approx(0.5)
-
-
-def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A region refused in the second pass is dropped with its reason."""
-    passes: list[tuple[str, ...]] = []
-
-    def fit(*_a: Any, **_kw: Any) -> tuple[RingBrightness, tuple[str, ...]]:
-        passes.append(tuple(_a[2]))
-        if len(passes) == 1:
-            first = RingBrightness(
-                factors={'C': 1.0, 'A': 2.0},
-                reasons={'B': 'it is dark'},
-                pixels={'C': 9, 'B': 1, 'A': 8},
-            )
-            return first, ('C', 'B', 'A')
-        second = RingBrightness(
-            factors={'C': 1.5}, reasons={'A': 'it has 3 clean pixels'}, pixels={'C': 9, 'A': 3}
-        )
-        return second, ('C', 'A')
-
-    monkeypatch.setattr(twin_ring_brightness, '_fit_pass', fit)
-    monkeypatch.setattr(twin_ring_brightness, '_draw_basis', lambda *_a, **_kw: None)
-    result = measure_ring_factors(
-        SimpleNamespace(linear_data=lambda: np.zeros((1, 1))),  # type: ignore[arg-type]
-        {},
-        planet='SATURN',
-        time=0.0,
-        radii_km=(0.0, 1.0),
-        planted_offset_vu=(0.0, 0.0),
-        offset_known=True,
-        config=DEFAULT_CONFIG,
-    )
-    assert passes == [tuple(SATURN_RING_REGIONS), ('C', 'A')]
-    assert result.factors == {'C': 1.5}
-    assert 'it has 3 clean pixels' in result.reasons['A']
-    assert result.reasons['B'] == 'it is dark'
+    assert result.factors['CD'] == pytest.approx(0.2, rel=1e-6)
