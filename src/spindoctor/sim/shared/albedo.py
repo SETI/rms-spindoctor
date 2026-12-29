@@ -389,38 +389,22 @@ def _median_chain(
     return MinnaertPhaseShape(phase_deg=tuple(sampled), value=tuple(values))
 
 
-@lru_cache(maxsize=16)
-def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertPhaseShape:
-    """The phase shape of a body's measured curves of one kind, joined where they overlap.
-
-    The chain starts as the curve with the widest measured range.  The remaining curve whose
-    measured range overlaps the chain's most joins it next, scaled so that its mean over the
-    overlap equals the chain's.  The chain's value at a phase is the median of the scaled
-    curves measured there.  A curve whose range never overlaps the chain stays out of it.
-    The shape is sampled at the curves' bin centers and at the ends of their measured ranges.
+def _chain_order(curves: 'Sequence[AlbedoMinnaertCurve]') -> 'list[AlbedoMinnaertCurve]':
+    """The curves that join the chain, in the order they join it.
 
     Parameters:
-        curves: The curves, all continuum curves or all methane-band curves.
+        curves: The curves.
 
     Returns:
-        The shape, over the phases covered by the chained curves.
+        The curve with the widest measured range, then each remaining curve whose measured
+        range overlaps the chain's range the most, until none overlaps it.
     """
-    phases = sorted(
-        {curve.measured_phase_min_deg for curve in curves}
-        | {curve.measured_phase_max_deg for curve in curves}
-        | {
-            0.5 * (item.phase_min_deg + item.phase_max_deg)
-            for curve in curves
-            for item in curve.bins
-        }
-    )
     remaining = sorted(
         curves, key=lambda curve: curve.measured_phase_max_deg - curve.measured_phase_min_deg
     )
-    members = [(remaining.pop(), 1.0)]
+    chain = [remaining.pop()]
+    low, high = chain[0].measured_phase_min_deg, chain[0].measured_phase_max_deg
     while True:
-        shape = _median_chain(members, phases)
-        low, high = shape.phase_deg[0], shape.phase_deg[-1]
         overlaps = [
             (
                 min(high, curve.measured_phase_max_deg) - max(low, curve.measured_phase_min_deg),
@@ -430,8 +414,56 @@ def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertP
         ]
         overlaps = [item for item in overlaps if item[0] >= 0.0]
         if not overlaps:
-            return shape
+            return chain
         _, joining = max(overlaps, key=lambda item: item[0])
+        chain.append(joining)
+        remaining.remove(joining)
+        low = min(low, joining.measured_phase_min_deg)
+        high = max(high, joining.measured_phase_max_deg)
+
+
+def _sample_phases(curves: 'Sequence[AlbedoMinnaertCurve]') -> list[float]:
+    """The phases at which a set of curves is sampled, in ascending order.
+
+    Parameters:
+        curves: The curves.
+
+    Returns:
+        The ends of their measured ranges and the centers of their bins.
+    """
+    return sorted(
+        {curve.measured_phase_min_deg for curve in curves}
+        | {curve.measured_phase_max_deg for curve in curves}
+        | {
+            0.5 * (item.phase_min_deg + item.phase_max_deg)
+            for curve in curves
+            for item in curve.bins
+        }
+    )
+
+
+@lru_cache(maxsize=16)
+def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertPhaseShape:
+    """The phase shape of a body's measured curves of one kind, joined where they overlap.
+
+    The chain starts as the curve with the widest measured range.  The remaining curve whose
+    measured range overlaps the chain's most joins it next, scaled so that its mean over the
+    overlap equals the chain's.  The chain's value at a phase is the median of the scaled
+    curves measured there.  A curve whose range never overlaps the chain stays out of it.
+    The shape is sampled at the chained curves' bin centers and at the ends of their measured
+    ranges.
+
+    Parameters:
+        curves: The curves, all continuum curves or all methane-band curves.
+
+    Returns:
+        The shape, over the phases covered by the chained curves.
+    """
+    chain = _chain_order(curves)
+    phases = _sample_phases(chain)
+    members = [(chain[0], 1.0)]
+    for joining in chain[1:]:
+        shape = _median_chain(members, phases)
         shared = [
             g
             for g in shape.phase_deg
@@ -441,7 +473,7 @@ def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertP
             [_curve_value(joining, g) for g in shared]
         )
         members.append((joining, float(scale)))
-        remaining.remove(joining)
+    return _median_chain(members, phases)
 
 
 def body_phase_shape(
@@ -492,23 +524,28 @@ def nearest_minnaert_curve(
 
 
 def warn_unmatched_methane_band(
-    curve: 'AlbedoMinnaertCurve', wavelength_nm: float, *, name: str
+    curve: 'AlbedoMinnaertCurve', wavelength_nm: float | None, *, name: str
 ) -> None:
     """Warn when a methane-band frame takes a curve measured outside its filter's band.
 
     A curve was measured in the filter's band when it is a methane-band curve within
-    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  Any other curve issues one
-    :class:`MethaneBandWarning`.
+    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  A filter without an effective
+    wavelength takes the row's default curve, which was measured in the band only when it is
+    a methane-band curve.  Any other curve issues one :class:`MethaneBandWarning`.
 
     Parameters:
         curve: The curve chosen for the frame (:func:`nearest_minnaert_curve`).
-        wavelength_nm: The effective wavelength of the frame's methane-band filter, in nm.
+        wavelength_nm: The effective wavelength of the frame's methane-band filter, in nm, or
+            None for a filter that has none.
         name: The body's name, for the message of the warning.
     """
-    if curve.methane_band and abs(curve.wavelength_nm - wavelength_nm) <= METHANE_BAND_MATCH_NM:
+    if curve.methane_band and (
+        wavelength_nm is None or abs(curve.wavelength_nm - wavelength_nm) <= METHANE_BAND_MATCH_NM
+    ):
         return
+    where = 'in the methane band' if wavelength_nm is None else f'at {wavelength_nm:g} nm'
     warnings.warn(
-        f'{name} has no measured disc photometry in the methane band at {wavelength_nm:g} nm: '
+        f'{name} has no measured disc photometry in the methane band {where}: '
         f'the disc takes the brightness of {curve.band}, measured at {curve.wavelength_nm:g} '
         'nm, outside that band.',
         MethaneBandWarning,
