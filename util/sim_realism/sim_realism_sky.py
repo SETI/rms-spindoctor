@@ -35,7 +35,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_dark_sky_ceiling_if,
     resolve_data_units,
 )
-from spindoctor.sim.render.detector.dark import readout_dark_profile
+from spindoctor.sim.render.detector.exposure import readout_dark_profile
 from spindoctor.sim.render.detector.params import CalibrationMap, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.validate import parse_scene

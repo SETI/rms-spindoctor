@@ -3,8 +3,8 @@
 Every real cohort frame gets one matched simulated frame: same instrument
 signal chain (``artifacts.instrument_defaults``), same exposure, and scene
 content of the same class -- a star field for a star frame, an ellipsoid
-whose apparent diameter and phase angle mirror the real body for a limb
-frame, a multi-feature ring system for a ring frame, a bare sky for the
+whose apparent diameter, phase angle, and position mirror the real body for
+a limb frame, a multi-feature ring system for a ring frame, a bare sky for the
 negative / scattered-light frames.  Matching content class and exposure is
 what makes the FOM 5 strata and the FOM 3 bins compare the forward model
 rather than what the spacecraft happened to point at.  A matched body is as
@@ -56,7 +56,9 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
+from spindoctor.sim.twin import sun_angles_deg
 
 __all__ = [
     'MATCHED_BODY_LAW',
@@ -289,14 +291,15 @@ def limb_scene(
     phase_angle_deg: float,
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
+    center_vu: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
-    """A matched limb frame: one ellipsoid at the real body's scale and phase.
+    """A matched limb frame: one ellipsoid at the real body's scale, phase, and position.
 
-    The frame renders at the real frame's size with the real body's
-    apparent diameter, so a frame-filling real body is matched by a
-    frame-filling simulated one -- clamping the body into a smaller frame
-    would leave sky corners the real frame does not have, and the FOM 1/5
-    floor statistics would compare different scene contents.
+    The frame renders at the real frame's size with the real body's apparent diameter,
+    centered where the real body sits, so the FOM 1/5 floor statistics and the sky beside
+    the limb are measured on the same parts of both frames.  A frame-filling real body is
+    matched by a frame-filling simulated one, and a body that overflows one side of the
+    real frame overflows the same side of the matched frame.
 
     Parameters:
         image_id: The matched real frame's image_id (drives the seed).
@@ -304,24 +307,41 @@ def limb_scene(
         exposure_sec: The real frame's exposure.
         size_vu: The real frame's (v, u) shape.
         diameter_px: The real body's predicted apparent diameter.
-        phase_angle_deg: The real frame's phase angle.
+        phase_angle_deg: The real body's phase angle, in degrees, which the matched body
+            is lit at.
         normal_albedo: The real body's normal albedo, measured from its disc's I/F;
             None leaves the body white (normal albedo 1).
-        illumination_deg: The in-image direction the real body's light comes from, as
-            the scene's ``illumination_angle`` (0 from the top of the image, 90 from the
-            right), so the matched limb is lit along the same stretch as the real one.
+        illumination_deg: The in-image direction the real body's light comes from, in
+            degrees (0 from the top of the image, 90 from the right), so the matched limb
+            is lit along the same stretch as the real one.
+        center_vu: The real body's center in the image, as a pixel-corner position; None
+            centers the body in the frame.
+
+    Returns:
+        The scene mapping.  Its Sun angles are stated for a body on the optical axis.
+        They are chosen so that the renderer lights the matched body, at its position, at
+        the real body's phase and illumination angles.
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
     # The sphere's radius is half the apparent diameter in pixels, so that it renders a
     # silhouette of that diameter.
     semi_px = max(40.0, float(diameter_px)) / 2.0
-    center = min(size_vu) / 2.0
-    scene['bodies'] = [_matched_body(scene, center_v=center, center_u=center, semi_px=semi_px)]
-    scene['sun'] = {
-        'illumination_angle': float(illumination_deg),
-        'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
-    }
+    center_v, center_u = (size_vu[0] / 2.0, size_vu[1] / 2.0) if center_vu is None else center_vu
+    scene['bodies'] = [_matched_body(scene, center_v=center_v, center_u=center_u, semi_px=semi_px)]
+    # The scene states the Sun as a body on the optical axis sees it, and the renderer
+    # turns it by the body's offset from the axis.  The real body's light is therefore
+    # turned back into the camera frame, and its angles are read there as the twin
+    # generator reads a real frame's Sun (sun_angles_deg).
+    light_v, light_u, light_z = camera_frame_light(
+        float(illumination_deg),
+        float(min(max(phase_angle_deg, 0.0), 179.0)),
+        offset_v_px=center_v - size_vu[0] / 2.0,
+        offset_u_px=center_u - size_vu[1] / 2.0,
+        rad_per_px=frame_rad_per_px(scene),
+    )
+    sun_illumination, sun_phase = sun_angles_deg(np.array([light_u, light_v, -light_z]))
+    scene['sun'] = {'illumination_angle': sun_illumination, 'phase_angle': sun_phase}
     _set_normal_albedo(scene, normal_albedo)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.0, vmag_step=0.5)
     return scene
@@ -850,6 +870,7 @@ def matched_scene(
     phase_angle_deg: float = 45.0,
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
+    body_center_vu: tuple[float, float] | None = None,
     body_name: str | None = None,
     filter_name: str | None = None,
     gain_state: int | None = None,
@@ -874,14 +895,17 @@ def matched_scene(
         diameter_px: Real body's apparent diameter for the limb classes
             and ring_plus_body (from the navigator's model metadata; the
             default covers frames where no body model could be built).
-        phase_angle_deg: Real frame's phase angle for the limb classes
-            and ring_plus_body.
+        phase_angle_deg: The real body's phase angle for the limb classes and
+            ring_plus_body, in degrees.
         normal_albedo: The real body's normal albedo for the limb classes and
             ring_plus_body, measured from its disc's I/F
             (:func:`~util.sim_realism.albedo.disc_normal_albedo`).  None
             leaves the body white.
         illumination_deg: The in-image direction the real body's light comes from, for
-            the limb classes and ring_plus_body, as a scene's ``illumination_angle``.
+            the limb classes and ring_plus_body, in degrees (0 from the top of the image,
+            90 from the right).
+        body_center_vu: The real body's center in the image for the limb classes, as a
+            pixel-corner position; None centers the body in the frame.
         body_name: The real body's name.  A body with a published limb fit
             (:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms`) gives the
             matched body that roughness; None, or another body, leaves the limb sharp.
@@ -931,6 +955,7 @@ def matched_scene(
             phase_angle_deg=phase_angle_deg,
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
+            center_vu=body_center_vu,
         )
     elif scene_class in RING_CLASSES:
         scene = ring_scene(

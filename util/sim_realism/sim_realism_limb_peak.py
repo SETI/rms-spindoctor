@@ -10,11 +10,11 @@ the point where the brightness falls fastest, reduced to one radial offset per l
 The silhouette comes from each side's own geometry.  On a real frame it is where the
 rays along each vertex's track stop hitting the body, from the SPICE geometry through
 oops (:func:`real_silhouette_offsets`), with the body radii the mission's frame reader
-gives where they differ from the kernels'.  On a matched frame it is the circle the scene
-states (:func:`matched_silhouette_offsets`).  The fit solves for a translation of the
-whole limb beside the radial offset, so the frame's offset error, the body's ephemeris
-error, and the half pixel between two coordinate conventions all move the translation
-and leave the radial offset alone.
+gives where they differ from the kernels'.  On a matched frame it is the outline of the
+scene's sphere as the renderer projects it (:func:`matched_silhouette_offsets`).  The
+fit solves for a translation of the whole limb beside the radial offset, so the frame's
+offset error, the body's ephemeris error, and the half pixel between two coordinate
+conventions all move the translation and leave the radial offset alone.
 
 Every limb statistic reads a vertex by its direction from the body's center
 (:class:`LimbOrientation`).  The gradient peak is looked for along that direction, the
@@ -27,12 +27,13 @@ A real limb vertex is used only when nothing but its own body and the sky lies a
 its track.  :func:`tracks_touching` tests each track against a mask of the other bodies,
 the planet, the planet's rings, and its shadow over the body, which the real frame's
 geometry gives (:func:`~util.sim_realism.sim_realism_laws_discs.foreign_pixels`).  The
-matched frame's sphere is lit from the real body's direction and has nothing beside it,
-so its limb is measured over the same stretch of limb instead: a matched vertex is used
-only near the directions of the real vertices the real fit kept, each measured from the
-direction the light comes from.  A fit whose used vertices span too short an arc is
-refused, because over a short arc a translation of the limb mimics a radial offset
-(:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
+matched frame's sphere stands alone in its frame.  It is lit at the real body's phase
+angle, and its light comes from the same direction in the image as the real body's light
+(the scene's ``illumination_angle``).  Its limb is measured over the same stretch as the
+real limb.  A matched vertex is used only near the directions of the real vertices kept
+by the real fit, with each direction measured from the light's direction.  A fit whose
+used vertices span too short an arc is refused, because over a short arc a translation of
+the limb mimics a radial offset (:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
 
 Each limb's offset is a sample of kind ``limb_peak_<bin>``, binned like the limb widths.
 Each frame measures one limb, that of the body its matched scene renders, and
@@ -63,6 +64,11 @@ from util.sim_realism.limb_peak import (
 from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.render.bodies.photometry import incidence_cosines
+from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
+from spindoctor.sim.shared.body_view import BodyView, uses_perspective, view_sight_directions
+from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry, supersampling_scale
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -240,11 +246,36 @@ class LimbOrientation:
         return np.asarray(rel / lengths, dtype=np.float64)
 
 
+def _axis_offset_px(scene: Mapping[str, Any], body: Mapping[str, Any]) -> tuple[float, float]:
+    """A matched body's center less the frame center, in pixels along v and u."""
+    return (
+        float(body['center_v']) - float(scene['size_v']) / 2.0,
+        float(body['center_u']) - float(scene['size_u']) / 2.0,
+    )
+
+
+def _matched_body_light(scene: Mapping[str, Any], body: Mapping[str, Any]) -> tuple[float, float]:
+    """The illumination and phase angles, in degrees, that light a matched body.
+
+    The scene states the Sun for a body on the optical axis, and the renderer turns it by
+    the body's offset from the axis (:func:`~spindoctor.sim.shared.lighting.body_light`).
+    """
+    offset_v, offset_u = _axis_offset_px(scene, body)
+    return body_light(
+        float(scene['sun']['illumination_angle']),
+        float(scene['sun']['phase_angle']),
+        offset_v_px=offset_v,
+        offset_u_px=offset_u,
+        rad_per_px=frame_rad_per_px(scene),
+    )
+
+
 def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
     """The orientation of a matched scene's one body.
 
     The scene states its center as a pixel-corner position, half a pixel above the
-    image's pixel-centric one on each axis.
+    image's pixel-centric one on each axis.  The light is the scene's Sun turned by the
+    body's offset from the optical axis, as the renderer lights the body.
 
     Parameters:
         scene: The matched scene.
@@ -258,7 +289,7 @@ def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
             float(body['center_v']) - PIXEL_CENTER_TO_CORNER_PX,
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX,
         ),
-        light_deg=float(scene['sun']['illumination_angle']),
+        light_deg=_matched_body_light(scene, body)[0],
     )
 
 
@@ -460,18 +491,31 @@ def real_silhouette_offsets(
 
 
 def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOffsets:
-    """The silhouette of a matched frame's spherical body, from its scene.
+    """The silhouette of a matched frame's spherical body, where the renderer draws it.
 
-    A matched limb scene holds one sphere.  Its center is a pixel-corner position, so
-    its pixel-centric center lies half a pixel lower on each axis, and its silhouette is
-    the circle of the semi-axis ``semi_a_km`` around that center.  Only the lit half of the
-    circle has an edge to measure.  At the limb point in the direction ``r`` from the
-    center, the cosine of the solar incidence is ``sin(phase)`` times the component of
-    ``r`` along the direction the light comes from in the image (``illumination_angle``
-    0 is the top of the image, 90 the right).  A vertex whose direction gives a cosine
-    of 0 or less gets NaN, whatever the normal it is traced along.  At zero phase the
-    light comes from behind the camera and lights the whole limb, so every vertex keeps
-    its silhouette.
+    A matched limb scene holds one sphere.  Its center is a pixel-corner position, so its
+    pixel-centric center lies half a pixel lower on each axis.  The renderer draws the
+    sphere in perspective when the scene's camera projection asks for it, or, under
+    ``auto``, when the perspective and orthographic drawings would differ by a subpixel or
+    more (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The camera then
+    stands one focal length, the reciprocal of the frame's plate scale, from the sphere's
+    center, and the silhouette is where the lines of sight touch the sphere.  That outline
+    lies outside the circle of the sphere's radius, farthest on the side away from the
+    optical axis.  Drawn orthographically, the silhouette is the circle of the semi-axis
+    ``semi_a_km`` around the center.
+
+    Only the lit part of the limb has an edge to measure.  The light is the scene's Sun
+    turned by the sphere's offset from the optical axis, as the renderer lights it.  A
+    silhouette point is lit when the renderer's cosine of the solar incidence is positive
+    at the surface point touched by the line of sight
+    (:func:`~spindoctor.sim.render.bodies.photometry.incidence_cosines`).  In perspective
+    that point is the line's closest approach to the center, and its normal leans toward
+    the camera by the sphere's angular radius.  More than half the outline is therefore
+    lit below 90 degrees phase, and less than half above it.  The whole outline is lit
+    when the phase angle is below the sphere's angular radius.  Drawn orthographically,
+    the normal lies in the image plane.  A vertex whose silhouette point gives a cosine of
+    0 or less gets NaN.  At zero phase the light comes from behind the camera and lights
+    the whole limb, so every vertex keeps its silhouette.
 
     Parameters:
         scene: The matched scene the frame was rendered from.
@@ -488,8 +532,8 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]
-    km_per_px = float(body['range_km']) * frame_rad_per_px(scene)
-    radius = float(body['semi_a_km']) / km_per_px
+    rad_per_px = frame_rad_per_px(scene)
+    radius = float(body['semi_a_km']) / (float(body['range_km']) * rad_per_px)
     if float(body['semi_b_km']) != float(body['semi_a_km']) or float(body['semi_c_km']) != float(
         body['semi_a_km']
     ):
@@ -501,22 +545,96 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         ]
     )
-    light_angle = np.radians(float(scene['sun']['illumination_angle']))
-    toward_light_vu = np.array([-np.cos(light_angle), np.sin(light_angle)])
-    phase_deg = float(scene['sun']['phase_angle'])
-    sin_phase = float(np.sin(np.radians(phase_deg)))
+    axis_dv, axis_du = _axis_offset_px(scene, body)
+    focal = 1.0 / rad_per_px
+    perspective = uses_perspective(
+        scene.get('camera_projection', 'auto'),
+        reach_px=radius,
+        offset_px=float(np.hypot(axis_dv, axis_du)),
+        focal_px=focal,
+        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
+    )
+    # The unit vector along the line of sight to the sphere's center, as (v, u, depth).
+    sight = np.array([axis_dv, axis_du, focal]) / float(np.linalg.norm([axis_dv, axis_du, focal]))
+    # The squared tangent of the half angle of the cone of lines that touch the sphere.
+    tan_sq = radius**2 / (focal**2 - radius**2)
+    view = BodyView(focal, axis_dv, axis_du)
+    sphere = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
+    illumination_deg, phase_deg = _matched_body_light(scene, body)
+
+    def incidence(silhouette_rel: NDArrayFloatType) -> NDArrayFloatType:
+        """The renderer's cosine of the incidence for each silhouette point.
+
+        It is taken at the surface point touched by the silhouette point's line of sight.
+        """
+        if perspective:
+            # In the sphere's parameter space, where it is the unit sphere, the normal at
+            # the point touched by a line is the line's closest approach to the center.
+            camera, sight_dir = view_sight_directions(
+                axis_dv + silhouette_rel[:, 0],
+                axis_du + silhouette_rel[:, 1],
+                view=view,
+                geometry=sphere,
+                cos_rz=1.0,
+                sin_rz=0.0,
+            )
+            lines = np.column_stack(sight_dir)
+            along = (lines @ np.array(camera)) / np.sum(lines * lines, axis=1)
+            closest = np.array(camera) - along[:, np.newaxis] * lines
+            closest /= np.linalg.norm(closest, axis=1, keepdims=True)
+            normal_v, normal_u, normal_z = sphere.to_view(
+                closest[:, 0], closest[:, 1], closest[:, 2]
+            )
+        else:
+            normal_v = silhouette_rel[:, 0] / radius
+            normal_u = silhouette_rel[:, 1] / radius
+            normal_z = np.zeros(silhouette_rel.shape[0])
+        return incidence_cosines(
+            normal_v,
+            normal_u,
+            normal_z,
+            illumination_angle=float(np.radians(illumination_deg)),
+            phase_angle=float(np.radians(phase_deg)),
+        )
 
     def offsets(
         _model_name: str, vertices_vu: NDArrayFloatType, normals_vu: NDArrayFloatType
     ) -> NDArrayFloatType:
         unit = normals_vu / np.linalg.norm(normals_vu, axis=1, keepdims=True)
         rel = vertices_vu - center
-        along = np.sum(rel * unit, axis=1)
-        discriminant = along**2 - (np.sum(rel * rel, axis=1) - radius**2)
-        lit = (phase_deg == 0.0) | (sin_phase * np.sum(rel * toward_light_vu, axis=1) > 0.0)
+        # The silhouette lies where a point moved t px along the normal crosses the
+        # outline: q(t) = a t**2 + b t + c falls through 0 there, positive inside.
+        if perspective:
+            # A pixel's line of sight points along (v, u, focal), with v and u measured
+            # from the optical axis.  It touches the sphere when its component across the
+            # line of sight to the center is tan(half angle) times its component along it.
+            # The two components are computed separately, so that the large focal length
+            # cancels exactly.
+            start = np.column_stack([rel, np.zeros(rel.shape[0])])
+            step = np.column_stack([unit, np.zeros(unit.shape[0])])
+            start_along = focal / sight[2] + start @ sight
+            step_along = step @ sight
+            start_across = start - (start @ sight)[:, np.newaxis] * sight
+            step_across = step - step_along[:, np.newaxis] * sight
+            quad_a = tan_sq * step_along**2 - np.sum(step_across**2, axis=1)
+            quad_b = 2.0 * (
+                tan_sq * start_along * step_along - np.sum(start_across * step_across, axis=1)
+            )
+            quad_c = tan_sq * start_along**2 - np.sum(start_across**2, axis=1)
+        else:
+            quad_a = np.full(rel.shape[0], -1.0)
+            quad_b = -2.0 * np.sum(rel * unit, axis=1)
+            quad_c = radius**2 - np.sum(rel * rel, axis=1)
+        discriminant = quad_b**2 - 4.0 * quad_a * quad_c
         out = np.full(vertices_vu.shape[0], np.nan)
-        keep = (discriminant >= 0.0) & lit
-        out[keep] = -along[keep] + np.sqrt(discriminant[keep])
+        found = discriminant >= 0.0
+        # quad_a is negative, so the larger root, where the point leaves the outline, is
+        # the one with the minus sign.
+        out[found] = (-quad_b[found] - np.sqrt(discriminant[found])) / (2.0 * quad_a[found])
+        if phase_deg != 0.0:
+            silhouette_rel = rel[found] + out[found, np.newaxis] * unit[found]
+            dark = np.flatnonzero(found)[incidence(silhouette_rel) <= 0.0]
+            out[dark] = np.nan
         return out
 
     return offsets
