@@ -1,7 +1,9 @@
-"""Effects of a vidicon's target and its readout beam.
+"""Effects of a vidicon's target, its readout beam, and its calibrated sky.
 
 The target keeps a faint image of the frame before, and the beam that reads it bends
-toward stored charge.  Both act on the vidicon chain's DN plane.
+toward stored charge.  Both act on the vidicon chain's DN plane.  The ground calibration
+leaves a dark sky whose level changes from frame to frame and whose level changes smoothly
+across each frame.
 """
 
 from __future__ import annotations
@@ -11,10 +13,18 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.sim.instruments.schema_detector import VidiconChain
+from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['BEAM_BEND_GRADIENT_FLOOR', 'add_residual_image', 'apply_beam_bend']
+__all__ = [
+    'BEAM_BEND_GRADIENT_FLOOR',
+    'add_residual_image',
+    'add_sky_pattern',
+    'apply_beam_bend',
+    'frame_sky_dn',
+]
 
 
 def add_residual_image(
@@ -129,3 +139,68 @@ def apply_beam_bend(
         'active': True,
         'max_displacement_px': float(stable_hypot(disp_v, disp_u).max()),
     }
+
+
+def frame_sky_dn(
+    vidicon: VidiconChain, *, scene_level_dn: float | None, drawn: bool, seed: int
+) -> float:
+    """A vidicon frame's calibrated sky level, in raw DN.
+
+    The real calibrated sky level is a dark-subtraction residual, and it changes from frame
+    to frame about the camera's median.  A scene that states the level takes it.  Otherwise
+    a frame drawn with the camera's noise takes a level drawn from a normal distribution of
+    the camera's scatter about its median, and any other frame takes the median.
+
+    Parameters:
+        vidicon: The camera's vidicon chain.
+        scene_level_dn: The scene's ``detector.calibrated_sky_dn``, or None.
+        drawn: Whether the scene turns on the camera's ``noise`` group.
+        seed: The scene's per-frame seed, from which the stream ``detector/sky_level``
+            derives.
+
+    Returns:
+        The frame's level, in raw DN.
+    """
+    if scene_level_dn is not None:
+        return scene_level_dn
+    if not drawn:
+        return vidicon.calibrated_sky_dn
+    rng = np.random.default_rng(derive_effect_seed(seed, 'detector/sky_level'))
+    return vidicon.calibrated_sky_dn + vidicon.calibrated_sky_scatter_dn * float(
+        rng.standard_normal()
+    )
+
+
+def add_sky_pattern(
+    plane: NDArrayFloatType,
+    spreads: tuple[float, ...],
+    *,
+    half_field_px: float,
+    rng: np.random.Generator,
+) -> None:
+    """Add a frame's large-scale sky pattern to its DN plane in place.
+
+    The pattern is the surface of
+    :class:`~spindoctor.sim.instruments.schema_detector.SkyPattern`, with each term's
+    coefficient drawn from a normal distribution of mean 0 and the term's spread.  The
+    coordinates ``v`` and ``u`` are measured from the frame's center in units of half the
+    camera's field, so a frame that covers the full field spans -1 to 1, and a smaller frame
+    centered on the detector holds the middle of the same surface.  A frame whose spreads
+    are all 0 is left as it is.
+
+    Parameters:
+        plane: The DN plane, modified in place.
+        spreads: The spreads of the coefficients of ``v``, ``u``, ``(3 v^2 - 1) / 2``,
+            ``(3 u^2 - 1) / 2``, and ``v u``, in DN.
+        half_field_px: Half the side of the camera's field, in the plane's pixels.
+        rng: The effect's seeded generator.
+    """
+    if not any(spread > 0.0 for spread in spreads):
+        return
+    size_v, size_u = plane.shape
+    v = (np.arange(size_v, dtype=np.float64) - (size_v - 1) / 2.0) / half_field_px
+    u = (np.arange(size_u, dtype=np.float64) - (size_u - 1) / 2.0) / half_field_px
+    c_v, c_u, c_vv, c_uu, c_vu = np.asarray(spreads) * rng.standard_normal(len(spreads))
+    column = c_v * v + c_vv * (1.5 * v * v - 0.5)
+    row = c_u * u + c_uu * (1.5 * u * u - 0.5)
+    plane += column[:, np.newaxis] + row[np.newaxis, :] + c_vu * np.outer(v, u)

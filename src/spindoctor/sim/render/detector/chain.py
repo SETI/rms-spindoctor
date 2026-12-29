@@ -80,7 +80,11 @@ from spindoctor.sim.render.detector.transients import (
     add_cosmic_rays,
     deposit_morphological_events,
 )
-from spindoctor.sim.render.detector.vidicon import add_residual_image, apply_beam_bend
+from spindoctor.sim.render.detector.vidicon import (
+    add_residual_image,
+    add_sky_pattern,
+    apply_beam_bend,
+)
 from spindoctor.sim.render.feature_loci import dilated_pixels, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.seeds import derive_effect_seed
@@ -773,6 +777,20 @@ def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> 
         dn -= rng.normal(0.0, pixel_e * b / dp.gain_e_per_dn, size=dn.shape)
 
 
+def _half_field_px(frame: SimFrame, dp: DetectorParams) -> float:
+    """Half the side of the camera's field, in the pixels of the frame's signal plane.
+
+    A frame on its camera's raw grid spans the raw grid.  Any other frame's pixels each
+    hold ``binning`` native pixels on a side of the camera's native frame, or the frame
+    is the field when the camera does not state a native frame size.
+    """
+    if frame.raw_grid is not None:
+        return frame.raw_grid.raw_size / 2.0
+    if dp.native_frame_size_px is None:
+        return float(max(frame.signal.shape)) / 2.0
+    return dp.native_frame_size_px / (2.0 * dp.binning)
+
+
 def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: float) -> None:
     """Invert the calibration transform: DN to I/F, bias and dark subtracted first.
 
@@ -790,7 +808,10 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
     (:func:`_subtract_calibration_residual`) takes the per-column and per-pixel
     structure out that a real pipeline's per-pixel corrections leave, so the
     calibrated values are continuous like a real product's rather than on the
-    integer DN lattice.  A pixel that still lands exactly on a numeric marker
+    integer DN lattice.  A vidicon frame drawn with its camera's noise then takes its
+    large-scale sky pattern
+    (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
+    stream ``detector/sky_pattern``.  A pixel that still lands exactly on a numeric marker
     moves to the next float above it, so no pixel the detector delivers reads as
     missing data: with the residual off, the calibrated values fall on a
     lattice, and for some exposures the subtracted dark pedestal puts a lattice
@@ -814,6 +835,12 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
         profile = _readout_dark_profile(frame.signal.shape[0], readout_dark, dp.binning)
         frame.signal -= profile[:, np.newaxis] / dp.gain_e_per_dn
     _subtract_calibration_residual(frame.signal, dp)
+    add_sky_pattern(
+        frame.signal,
+        dp.vidicon_sky_pattern_dn,
+        half_field_px=_half_field_px(frame, dp),
+        rng=_stream_rng(dp, 'sky_pattern'),
+    )
     calibrated = calibration.to_if(frame.signal)
     keep_off_marker(calibrated, marker)
     frame.signal[:] = calibrated

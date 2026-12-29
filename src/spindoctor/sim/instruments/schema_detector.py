@@ -63,6 +63,7 @@ __all__ = [
     'SaturationDn',
     'ShutterOffsetSec',
     'SignalFullScaleFrac',
+    'SkyPattern',
     'StarBroadening',
     'VidiconChain',
     'canonical_filter_elements',
@@ -281,6 +282,45 @@ class RawGrid:
 
 
 @dataclass(frozen=True)
+class SkyPattern:
+    """The large-scale pattern of a vidicon's calibrated dark sky.
+
+    A calibrated frame's dark sky is not flat: its level changes smoothly across the frame,
+    differently on each frame.  A frame drawn with the camera's noise adds a surface of five
+    terms in ``v`` and ``u``, which run from -1 to 1 across the camera's full field along the
+    lines and the samples: ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``.
+    Each term averages to 0 over the field, so the pattern leaves the frame's level as it is.
+    Each frame draws each term's coefficient from a normal distribution of mean 0 and the
+    term's spread.
+
+    Parameters:
+        line_dn: The spread of the coefficient of ``v``, in raw DN.
+        sample_dn: The spread of the coefficient of ``u``, in raw DN.
+        line_squared_dn: The spread of the coefficient of ``(3 v^2 - 1) / 2``, in raw DN.
+        sample_squared_dn: The spread of the coefficient of ``(3 u^2 - 1) / 2``, in raw DN.
+        line_sample_dn: The spread of the coefficient of ``v u``, in raw DN.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    line_dn: NonNeg
+    sample_dn: NonNeg
+    line_squared_dn: NonNeg
+    sample_squared_dn: NonNeg
+    line_sample_dn: NonNeg
+
+    def spreads(self) -> tuple[float, float, float, float, float]:
+        """The five spreads, in the order of the terms."""
+        return (
+            self.line_dn,
+            self.sample_dn,
+            self.line_squared_dn,
+            self.sample_squared_dn,
+            self.line_sample_dn,
+        )
+
+
+@dataclass(frozen=True)
 class StarBroadening:
     """The broadening of a bright star's core on a vidicon camera.
 
@@ -325,9 +365,15 @@ class VidiconChain:
             The table holds ``CLEAR``, the default of a scene that does not set a filter.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
-        calibrated_sky_dn: The calibrated sky level, in raw DN, zero or above.  The frame's
-            own DN scale (filter, exposure, and Sun distance) turns it into the I/F of a
-            calibrated frame's sky.
+        calibrated_sky_dn: The median calibrated sky level of the camera's frames, in raw DN,
+            zero or above.  The frame's own DN scale (filter, exposure, and Sun distance)
+            turns a level into the I/F of a calibrated frame's sky.
+        calibrated_sky_scatter_dn: The scatter of the level from frame to frame, in raw DN.
+            A frame drawn with the camera's noise takes its level from a normal
+            distribution of this standard deviation about ``calibrated_sky_dn``; any other
+            frame takes ``calibrated_sky_dn``.
+        sky_pattern: The large-scale pattern of the calibrated dark sky, drawn on a frame
+            drawn with the camera's noise.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
         raw_grid: The raw grid on which the camera is read out, or None for a camera whose
@@ -341,6 +387,8 @@ class VidiconChain:
     dn_per_s_per_if: dict[FilterCombination, Positive]
     reference_sun_distance_au: Positive
     calibrated_sky_dn: NonNeg
+    calibrated_sky_scatter_dn: NonNeg
+    sky_pattern: SkyPattern
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
     raw_grid: RawGrid | None = None
