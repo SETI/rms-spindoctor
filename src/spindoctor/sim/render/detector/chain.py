@@ -367,8 +367,8 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     A frame drawn with its camera's noise also takes its large-scale sky pattern
     (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
     stream ``detector/sky_pattern``.  The real pattern lies in the raw signal, so it is
-    added before the bias, the quantization, and the ADC clip, and a pixel at the ceiling
-    reads the ceiling wherever the pattern is negative.
+    added before the bias, the quantization, and the ADC clip.  A saturated pixel
+    therefore reads the ceiling even where the pattern is negative.
 
     Cosmic rays (``noise.cosmic_ray_events_per_pixel_per_sec``, with the CCD
     chain's meaning: expected events per pixel per second of exposure) land on
@@ -420,7 +420,7 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # image before digitizing.
     _apply_point(dn, _VIDICON_POINTS['readout'], ctx, records)
     # The dark sky's large-scale pattern lies in the raw signal, so it is quantized and
-    # clipped with the signal, and a pixel at the ADC ceiling stays there.
+    # clipped with the signal.  A saturated pixel stays at the ADC ceiling.
     add_sky_pattern(
         dn,
         dp.vidicon_sky_pattern_dn,

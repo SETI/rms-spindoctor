@@ -6,45 +6,46 @@ Usage::
 
 The realism match states a frame's sky level as the median of the darkest quarter of its
 near-uniform tiles.  A flat sky puts that quarter at the frame's level, and the real sky
-puts it a few tenths of a DN below, because the real sky is not flat.  This script measures
-that pattern for each camera, so the simulator can draw it.
+puts it a few tenths of a DN below, because the real sky is not flat.  This script
+measures that pattern for each camera, so the simulator can draw it.
 
 Frames.  The lit frames of ``measure_sky.py`` that it used for the sky level (the ``lit``
-rows of ``results/sky_frames.csv`` with status ``ok``), read again from their RAW, CLEANED,
-and CALIB products.  A frame's dark 32 by 32 patches are those of ``measure_sky.py``
-(:func:`~util.vgiss_dn_scale.measure_sky.dark_patches`), on the same 24 by 24 grid of the
-800 by 800 raw frame, with the same DN per unit I/F.  A frame needs ``MIN_PATCHES`` dark
-patches to be fitted.
+rows of ``results/sky_frames.csv`` with status ``ok``), read again from their RAW,
+CLEANED, and CALIB products.  A frame's dark 32 by 32 patches are those of
+``measure_sky.py`` (:func:`~util.vgiss_dn_scale.measure_sky.dark_patches`), on the same 24
+by 24 grid of the 800 by 800 raw frame, with the same DN per unit I/F.  A frame needs at
+least 30 dark patches (``MIN_PATCHES``) to be fitted.
 
-Patch level.  The mean of the patch's calibrated DN (CALIB I/F times the frame's DN per unit
-I/F) over the pixels whose RAW value lies within the patch's outlier limit
-(:func:`~util.vgiss_dn_scale.measure_sky.outlier_limit`), so a hot pixel does not move it.  The
-mean is used because the median of the quantized CALIB counts moves in steps.  The noise of a
-patch mean is about the sky noise over 32, near 0.02 DN.
+Patch level.  The mean of the patch's calibrated DN (CALIB I/F times the frame's DN per
+unit I/F) over the pixels whose RAW value lies within the patch's outlier limit
+(:func:`~util.vgiss_dn_scale.measure_sky.outlier_limit`), so a hot pixel does not move it.
+The mean is used because the median of the quantized CALIB counts moves in steps.  The
+noise of a patch mean is about the sky noise over 32, near 0.02 DN.
 
-Pattern.  The coordinates ``v`` and ``u`` run from -1 to 1 across the raw frame's lines and
-samples (``v = (line + 0.5) / 400 - 1`` at a patch center).  Each frame's patch levels are
-fitted by least squares with a constant and five terms: ``v``, ``u``, ``P2(v)``, ``P2(u)``, and
-``v u``, where ``P2(x) = (3 x^2 - 1) / 2``.  Every term but the constant averages to 0 over
-the frame, so the constant is the frame's mean level.  The camera's values are, per term, the
-median of the frames' coefficients and their robust spread (1.4826 times the median absolute
-deviation).  The fraction of each frame's patch variance taken by the fit, and by a plane
-alone, is reported, with the robust spread of the patches about the fit.
+Pattern.  The coordinates ``v`` and ``u`` run from -1 to 1 across the raw frame's lines
+and samples (``v = (line + 0.5) / 400 - 1`` at a patch center).  Each frame's patch levels
+are fitted by least squares with a constant and five terms: ``v``, ``u``, ``P2(v)``,
+``P2(u)``, and ``v u``, where ``P2(x) = (3 x^2 - 1) / 2``.  Every term but the constant
+averages to 0 over the frame, so the constant is the frame's mean level.  The camera's
+values are, per term, the median of the frames' coefficients and their robust spread
+(1.4826 times the median absolute deviation).  The fraction of each frame's patch variance
+taken by the fit, and by a plane alone, is reported, with the robust spread of the patches
+about the fit.
 
 Two checks say whether the pattern is fixed to the detector or drawn anew on each frame.
-The frames' residuals about their own median level, mapped onto the patch grid and averaged
-over the frames, give a fixed map.  The frames are split at random into two halves
-(``SPLIT_SEED``).  The correlation of the two halves' maps, over the cells that both cover,
-is near 1 for a fixed pattern and near 0 for a pattern drawn per frame.  The correlation of the
-residuals of two patches a lag of 1 to 16 patches apart, along the lines and the samples,
-gives the pattern's scale.
+The frames' residuals about their own median level, mapped onto the patch grid and
+averaged over the frames, give a fixed map.  The frames are split at random into two
+halves (``SPLIT_SEED``).  The correlation of the two halves' maps, over the cells that
+both cover, is near 1 for a fixed pattern and near 0 for a pattern drawn per frame.  The
+correlation of the residuals of two patches a lag of 1 to 16 patches apart, along the
+lines and the samples, gives the pattern's scale.
 
-Darkest quarter.  A frame's darkest-quarter offset is the median of its patches at or below
-their 25th percentile, less the median of all its patches.  It is the realism match's
-statistic, taken on the dark patches.  It is reported on the patch levels, on each frame's
-fitted surface alone, and on surfaces drawn with the camera's spreads, ``DRAWS`` per frame at
-that frame's patch centers (``DRAW_SEED``), each coefficient drawn from a normal of zero mean
-and the term's spread.  The camera's value is the median over frames.
+Darkest quarter.  A frame's darkest-quarter offset is the median of its patches at or
+below their 25th percentile, less the median of all its patches.  It is the realism
+match's statistic, taken on the dark patches.  It is reported on the patch levels, on each
+frame's fitted surface alone, and on surfaces drawn with the camera's spreads, ``DRAWS``
+per frame at that frame's patch centers (``DRAW_SEED``), each coefficient drawn from a
+normal of zero mean and the term's spread.  The camera's value is the median over frames.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``sky_pattern.json``.
 """

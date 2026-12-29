@@ -1611,12 +1611,12 @@ per-line offset plus a within-line white component) and the banding -- then 8-bi
 quantization. A frame drawn with the camera's ``noise`` group also takes its large-scale
 sky pattern (``sky_pattern``), a smooth surface across the frame drawn anew on each frame.
 The real pattern lies in the raw signal, so the surface is added in raw DN before the
-bias, the quantization, and the ADC clip, and a pixel at the ceiling reads the ceiling
-wherever the surface is negative. A vidicon frame's bias is its raw dark level, the raw DN
-of its dark sky. The entry may give a slope (``read_noise_pixel_dn2_per_bias_dn``), in DN
-squared per DN. When a scene sets its bias (``detector.bias_dn``), the variance of the
-white component rises by the slope for each DN above the entry's bias, and falls by it for
-each DN below. A scene that sets the white component
+bias, the quantization, and the ADC clip. A saturated pixel therefore reads the ceiling
+even where the surface is negative. A vidicon frame's bias is its raw dark level, the
+raw DN of its dark sky. The entry may give a slope (``read_noise_pixel_dn2_per_bias_dn``),
+in DN squared per DN. When a scene sets its bias (``detector.bias_dn``), the variance of
+the white component rises by the slope for each DN above the entry's bias, and falls by it
+for each DN below. A scene that sets the white component
 (``noise.vidicon.read_noise_pixel_dn``) draws it at every bias. The ``amplitude`` of the
 ``banding`` and ``readout_dark`` modes is in the units of the chain that draws them:
 electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through the
@@ -8402,17 +8402,16 @@ emission both at least 0.3.  The angles come from the real frame's SPICE geometr
 computed at each image pixel's center after the frame is moved by its verified offset,
 fraction and all (``util/sim_realism/sim_realism_body.py``).  A pixel that a nearer
 body, the planet's main rings, or the planet's shadow covers is left out, as the disc
-fits leave it out.  The clipped-disc test reads the same pixels.  A frame whose matched
-scene states the frame's far-sky level has that level, in I/F at the frame's own DN
-scale, taken off each disc pixel's I/F first, because the matched scene adds it to every
-pixel.  The value includes
-the surface's darkening with phase, since the laws have no phase function: a Dione disc
-at 34 degrees phase in the RED and GRN filters measures 0.50, and one at 107 degrees
-through a methane-band filter 0.14.  A raw product is not in I/F, and a clipped disc's
-I/F is the clip level, so either leaves its matched body white.  The same measurement
-made on the matched frame gives back the albedo it was given to 0.1% on the four NAC
-limb frames.  Over all 22 matched NAC frames that take an albedo it comes back within
-1.6%, least closely on small discs and at high phase.
+fits leave it out.  The clipped-disc test reads the same pixels.  When a frame's matched
+scene states the frame's far-sky level, the scene adds that level to every pixel.  The
+level, in I/F at the frame's own DN scale, is therefore taken off each real disc pixel's
+I/F before the albedo is measured.  The value includes the surface's darkening with phase,
+since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
+filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
+product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
+matched body white.  The same measurement made on the matched frame gives back the albedo
+it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
+take an albedo it comes back within 1.6%, least closely on small discs and at high phase.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
@@ -8632,9 +8631,9 @@ filter, gain state, downlink, and exposure, and at its Sun distance.  A twin tak
 frame's raw dark level as its bias and its far-sky level as its calibrated sky level, when
 the frame's reader measures them.  The realism match's twin of the frame does the same.
 The record's entry for the disc gives both (``bias_dn`` and ``calibrated_sky_dn``), and
-each is null for a twin that does not state it.  The twin's normal albedo is measured from
-the real disc against the twin's own law, after the far-sky level, in I/F, is taken off
-the real disc's I/F, because the twin adds that level to every pixel.  Minnaert's law
+each is null for a twin that does not state it.  The twin adds the far-sky level to every
+pixel, so that level, in I/F, is first taken off the real disc's I/F.  The twin's normal
+albedo is then measured from the real disc against the twin's own law.  Minnaert's law
 needs an exponent, and the twin takes it from a straight line fitted to all the real
 discs' exponents against phase, held to 0.2 to 1.5, so Minnaert's form enters at its best;
 the record holds the line.  When every disc lies at one phase, the line is flat at their
@@ -8824,14 +8823,13 @@ Lommel-Seeliger twin reads 1,540 at the ceiling and the Minnaert twin 430.  On t
 reads 1,766, the Minnaert twin 865, and the default's 55.  On the Voyager 1 wide-angle
 Callisto frame at 50 degrees, of 48,384 pixels, every twin reads 7,518 to 8,907 at the
 ceiling, the Lambert twin the most.  Each twin takes its real frame's raw dark level as
-its bias (20, 15, and 19 DN on the Triton, Ganymede, and Callisto frames).  On the two
-Voyager 1 wide-angle frames that bias lies below the camera's entry value of 26 DN, which
-leaves room for more signal below the ceiling.  Seven of these nine twins are clipped by
-the real disc's test and do not give a limb peak.  Triton's Minnaert twin and Ganymede's
-default twin pass the test and give limb peaks of +0.18 and +0.23 px.  Every twin of each
-disc leaves out the pixels read at the ceiling by any one of them.  Without those pixels
-the real exponents are 0.947, 0.685, and 0.512, against 0.947, 0.689, and 0.539 over every
-pixel counted by the real fits.
+its bias.  A bias below the camera's entry value leaves room for more signal below the
+ceiling.  The instrument page gives these frames' biases (:doc:`instruments/voyager_iss`).
+Seven of these nine twins are clipped by the real disc's test and do not give a limb peak.
+Triton's Minnaert twin and Ganymede's default twin pass the test and give limb peaks of
++0.18 and +0.23 px.  Every twin of each disc leaves out the pixels read at the ceiling by
+any one of them.  Without those pixels the real exponents are 0.947, 0.685, and 0.512,
+against 0.947, 0.689, and 0.539 over every pixel counted by the real fits.
 
 The default law's disc-profile check: on the Cassini narrow-angle camera the twins'
 exponents differ from the real ones by a median of -0.011 below 60 degrees (11 discs,
@@ -9000,7 +8998,7 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run of the committed record of 2026-12-29, with the photometric-law
-study, took 65 minutes (3,870 seconds) on a workstation with local holdings.
+study, took 61 minutes (3,657 seconds) on a workstation with local holdings.
 ``--skip-law-study`` leaves the study out.  The run includes building the 39 star
 frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is

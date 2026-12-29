@@ -7,11 +7,11 @@ random_seed: 7
 exposure_sec: 0.24
 # A Voyager 1 narrow angle GEOMED frame of a large icy moon, modeled on
 # C1630824 (VGISS_5115, Ganymede at Jupiter, CLEAR, 0.24 s): the disc is 197 px
-# across at a phase of 32 deg, lit from the lower left, and the frame
-# navigates on the disc correlation and the limb fit (fused confidence 0.99 on
-# 20 of 24 draws; on the committed draw the disc correlation alone, at 0.81).  Of the 444 Voyager 1 narrow angle frames of a moon
-# 100 to 400 px across in the metadata indexes of VGISS_5101 to 6121, 375 show a
-# Galilean satellite or Titan, and 90% were exposed 0.24 to 3.8 s.
+# across at a phase of 32 deg, lit from the lower left.  The scene navigates on
+# the disc correlation and the limb fit (see the draws below).  Of the 444
+# Voyager 1 narrow angle frames of a moon 100 to 400 px across in the metadata
+# indexes of VGISS_5101 to 6121, 375 show a Galilean satellite or Titan, and 90%
+# were exposed 0.24 to 3.8 s.
 # instrument_defaults turns on the camera's vidicon chain: the line and pixel
 # read noise, the banding, and the PSF and distortion residual.
 #
@@ -50,19 +50,18 @@ exposure_sec: 0.24
 # 0.74 px), and the blob (0.24 to 0.95 px).  On 20 draws the disc and limb
 # answers fuse at confidence 0.99.  On the other 4, the committed draw among
 # them, the fused answer is the disc correlation's own at its confidence of 0.81.
-# On the committed draw the sky pattern moves the blob's answer by 0.26 px and
-# leaves the disc and limb answers as they are.  With the pattern the fused
-# answer is the disc correlation's alone, at 0.81.  Without it the disc and limb
-# answers fuse at 0.99.  The navigator's Lambert template pulls the disc
-# and limb answers toward the Sun on the lunar-Lambert body (#1110): on a
-# Lambert surface the answer lands 0.08 to 0.59 px off, the disc 0.04 to 0.59,
-# the limb 0.11 to 0.53, and the blob 1.10 to 1.65.  The random_seed draws
-# spread far wider (0.59 px) than the noise_seed draws (0.02 px), so the spread
-# comes from the streams only random_seed reaches.  Measured on a Lambert
-# surface, the committed draw lands 0.23 px off without the roll and 0.25 px
-# with it.  The disc correlation
-# searches the camera's 400 px window, so the frame takes about 45 s to render
-# and navigate on a quiet machine and about 140 s on a busy one.
+# On the committed draw the sky pattern moves the disc and limb answers by less
+# than 0.001 px, and without the pattern they fuse at 0.99.  The pattern moves
+# the blob's answer by 0.26 px, and the ensemble drops the blob either way.  The
+# navigator's Lambert template pulls the disc and limb answers toward the Sun on
+# the lunar-Lambert body (#1110): on a Lambert surface the answer lands 0.08 to
+# 0.59 px off, the disc 0.04 to 0.59, the limb 0.11 to 0.53, and the blob 1.10
+# to 1.65.  The random_seed draws spread far wider (0.59 px) than the noise_seed
+# draws (0.02 px), so the spread comes from the streams only random_seed
+# reaches.  Measured on a Lambert surface, the committed draw lands 0.23 px off
+# without the roll and 0.25 px with it.  The disc correlation searches the
+# camera's 400 px window, so the frame takes about 45 s to render and navigate
+# on a quiet machine and about 140 s on a busy one.
 artifacts:
   instrument_defaults: true
   despike: {probability: 1.0}

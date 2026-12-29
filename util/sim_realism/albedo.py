@@ -13,7 +13,7 @@ caller leaves out pixels near the edge of the disc, where the optics blur the di
 the sky.
 
 A real calibrated product's dark sky keeps a residual level, and the disc carries it too.
-A matched frame that states the real frame's sky level adds that level to every pixel.
+A matched scene that states the real frame's sky level adds that level to every pixel.
 The caller passes the level in I/F, and it comes off each disc pixel's I/F before the
 division, so the matched disc carries the level once.
 """
@@ -58,9 +58,9 @@ def disc_normal_albedo(
             :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
         phase_angle: The phase angle in radians, which the lunar-Lambert law reads.
         minnaert_k: The Minnaert exponent, which the Minnaert law reads.
-        sky_if: The sky level in I/F added to every pixel of the product, subtracted
-            from each disc pixel's I/F before the division.  0, the default, takes the
-            I/F as it is.
+        sky_if: The real frame's sky level in I/F, which the matched scene adds to every
+            pixel.  It is subtracted from each disc pixel's I/F before the division.  0,
+            the default, takes the I/F as it is.
 
     Returns:
         The median over the pixels whose I/F is finite, whose two cosines are both at

@@ -543,19 +543,19 @@ distance, and the vidicon DN scale follows it. It also sets its frame's raw dark
 (the raw DN of its dark sky) as its bias, and the wide angle cameras' noise follows it
 (see Read noise below). The level is measured on the frame's RAW, CLEANED, and CALIB
 products, by the same dark-patch estimator used for the noise fit (see Read noise). The
-level is the median of the patches' raw medians, so it can fall on a half DN. An 8-bit raw
-frame stores its pedestal in whole DN, so the level is rounded to a whole DN, with a half
-DN rounded up. Two frames, C1638927 and C1036959, have too few dark patches for
-it, and their matched scenes take the camera's bias. Each matched scene also sets its
-frame's own calibrated sky level (``detector.calibrated_sky_dn``). The level is the
-frame's far-sky level, the median sky at least 40 pixels from every lit pixel.
-``util/vgiss_dn_scale/measure_matched_sky.py`` measures it (``far_sky_dn`` in
-``util/vgiss_dn_scale/results/matched_sky.json``). Light near a limb ends by 40 pixels on
-the matched Saturn frames (see the measurements below). The ``vgiss_1_nac`` frame C3494034
-lacks the measurement, and its matched scene draws its level as any scene with the
-camera's noise does. The record's entry for each frame in the sky comparison gives the
-bias and the sky level stated by its matched scene (``bias_dn`` and
-``calibrated_sky_dn``).
+level is the median of the patches' raw medians, so it can fall on a half DN. The 8-bit
+chain rounds the bias with the signal, while the calibration subtracts the bias as given.
+The level is therefore rounded to a whole DN, with a half DN rounded up. Two frames,
+C1638927 and C1036959, have too few dark patches for it, and their matched scenes take the
+camera's bias. Each matched scene also sets its frame's own calibrated sky level
+(``detector.calibrated_sky_dn``). The level is the frame's far-sky level, the median sky
+at least 40 pixels from every lit pixel. ``util/vgiss_dn_scale/measure_matched_sky.py``
+measures it (``far_sky_dn`` in ``util/vgiss_dn_scale/results/matched_sky.json``). Light
+near a limb ends by 40 pixels on the matched Saturn frames (see the measurements below).
+The ``vgiss_1_nac`` frame C3494034 lacks the measurement, and its matched scene draws its
+level as any scene with the camera's noise does. The record's entry for each frame in the
+sky comparison gives the bias and the sky level stated by its matched scene (``bias_dn``
+and ``calibrated_sky_dn``).
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
@@ -804,8 +804,8 @@ level, and each matched scene draws both.
   level. On the two Saturn frames, at 1.4 DN, it lies 0.35 to 0.42 DN below. Each
   matched scene draws a pattern of the camera's spreads (see Sky pattern below).
 
-Every column of the table is a median over the frames compared by the match that have a
-measured DN scale. The measurement of the matched frames leaves out one ``vgiss_1_nac``
+Every column of the table is a median over the compared frames that have a measured DN
+scale. The measurement of the matched frames leaves out one ``vgiss_1_nac``
 frame (C3494034), because no readable PDS3 index has a CALIB row for it. The darkest
 quarters in I/F come from the realism record. The values in DN are the I/F values times
 each frame's DN per unit I/F. The fifth column gives the far-sky level less the darkest
@@ -852,12 +852,11 @@ less its real one, without sign.
      - 0.32 / 0.36
      - 0.36
 
-At the median, a camera's simulated darkest quarter lies 0.16 to 0.36 DN from its real
-one (last column). On three cameras the
-simulated darkest quarter lies about twice as far below the far-sky level as the real
-one. The drawn pattern sets most of that offset: on the patches of the measurement, the
-darkest quarter of the drawn surfaces lies 0.24 to 0.30 DN below their median (see Sky
-pattern below).
+At the median, a camera's simulated darkest quarter lies 0.16 to 0.36 DN from its real one
+(last column). On three cameras the simulated darkest quarter lies about twice as far
+below the far-sky level as the real one. The drawn pattern sets most of that offset: on
+the patches of the measurement, the darkest quarter of the drawn surfaces lies 0.24 to
+0.30 DN below their median (see Sky pattern below).
 
 Three frames, one from ``vgiss_1_wac`` and two from ``vgiss_2_wac``, lie outside these
 two causes.
@@ -2162,18 +2161,18 @@ step, the reseau scars' smoothing of such a sky would underflow back to exactly 
 **Sky pattern.** The real calibrated dark sky is not flat. Its level changes smoothly
 across each frame, and the darkest quarter of a frame's dark patches lies 0.22 to 0.33 DN
 below the median of its patches. The realism match takes a frame's sky level on its
-darkest quarter, so the pattern sets that level. A scene that turns on the camera's
-``noise`` group adds a surface in raw DN to the frame, drawn from the stream
-``detector/sky_pattern``. The real pattern lies in the raw signal, so the surface is added
-before the bias, the quantization, and the ADC clip, and a pixel at the ceiling stays
-there. The coordinates ``v`` and ``u`` run from -1 to 1 across the camera's field along
-the lines and the samples. The surface has five terms: ``v``, ``u``, ``(3 v^2 - 1) / 2``,
-``(3 u^2 - 1) / 2``, and ``v u``. Each averages to 0 over the field, so the surface leaves
-the frame's level as it is. Each frame draws the coefficient of each term from a normal
-distribution of mean 0, whose standard deviation is the term's value in the
-``sky_pattern`` block of the camera's ``vidicon`` block. A frame on the raw grid spans the
-field. A frame that covers less than the camera's field holds the middle of the same
-surface.
+darkest quarter, so the pattern moves that level below the frame's own level. A scene that
+turns on the camera's ``noise`` group adds a surface in raw DN to the frame, drawn from
+the stream ``detector/sky_pattern``. The real pattern lies in the raw signal, so the
+surface is added before the bias, the quantization, and the ADC clip. A saturated pixel
+therefore reads the ceiling even where the surface is negative. The coordinates ``v`` and
+``u`` run from -1 to 1 across the camera's field along the lines and the samples. The
+surface has five terms: ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and
+``v u``. Each averages to 0 over the field, so the surface leaves the frame's level as it
+is. Each frame draws the coefficient of each term from a normal distribution of mean 0,
+whose standard deviation is the term's value in the ``sky_pattern`` block of the camera's
+``vidicon`` block. A frame on the raw grid spans the field. A frame that covers less than
+the camera's field holds the middle of the same surface.
 
 The values are measured by ``util/vgiss_dn_scale/measure_sky_pattern.py`` (results in
 ``util/vgiss_dn_scale/results/sky_pattern.json``, 2026-12-28) on the frames used for the
@@ -2277,12 +2276,13 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
 
 On the four Voyager catalog scenes, the drawn level and pattern move the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
-give the same answers with and without the pattern, and the blob centroid moves by 0.26
-px. With the pattern, the fused answer is the disc correlation's alone, at confidence
-0.81, and lands 0.63 px off. Without it, the disc and limb answers fuse at 0.99, and the
-answer lands 0.61 px off. Drawing the pattern on the raw grid's 800 by 800 pixels takes
-1.6 ms, and a whole render of the ``vgiss_1_wac_saturn`` catalog scene takes 3.2 s with it
-or without it (medians of 7 interleaved renders each, 2026-12-28).
+give the same answers with and without the pattern, to within 0.001 px. The blob centroid
+moves by 0.26 px, and the ensemble drops it either way, because the disc and limb answers
+supersede it. With the pattern, the fused answer is the disc correlation's alone, at
+confidence 0.81, and lands 0.63 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.61 px off. Drawing the pattern on the raw grid's 800 by 800
+pixels takes 1.6 ms, and a whole render of the ``vgiss_1_wac_saturn`` catalog scene takes
+3.2 s with it or without it (medians of 7 interleaved renders each, 2026-12-28).
 
 **Dark-sky ceiling.** The realism match compares the sky of a frame pair only on patches
 that lie on dark sky in both frames (see :ref:`sim-realism-match`). A patch lies on dark
@@ -2581,15 +2581,15 @@ such a line. The measurement, the fit, and each camera's median level are in
 ``util/vgiss_dn_scale/results/noise_split.json``.
 
 A vidicon frame's bias is its raw dark level. Each wide angle entry's bias (``bias_dn``)
-is the median level of the camera's lit frames in the table, rounded to a whole DN, since
-an 8-bit raw frame stores its pedestal in whole DN. The medians are 26.0 DN on
-``vgiss_1_wac`` and 25.5 DN on ``vgiss_2_wac``, so both entries' bias is 26 DN. The
-entry's pixel noise (``read_noise_pixel_dn``) is the line's sigma at that bias. The
-line's slope (``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise
-variance for each DN of its bias above the entry's bias, and subtracted for each DN
-below. A scene that sets its bias (``detector.bias_dn``) draws the noise of a frame at
-that level, and the realism match sets each matched scene's bias to its frame's measured
-level, rounded to a whole DN (see Realism match above).
+is the median level of the camera's lit frames in the table, rounded to a whole DN for the
+reason given under Realism match above. The medians are 26.0 DN on ``vgiss_1_wac`` and
+25.5 DN on ``vgiss_2_wac``, so both entries' bias is 26 DN. The entry's pixel noise
+(``read_noise_pixel_dn``) is the line's sigma at that bias. The line's slope
+(``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise variance for each
+DN of its bias above the entry's bias, and subtracted for each DN below. A scene that sets
+its bias (``detector.bias_dn``) draws the noise of a frame at that level, and the realism
+match sets each matched scene's bias to its frame's measured level, rounded to a whole DN
+(see Realism match above).
 
 On ``vgiss_2_wac`` the residuals of the variance about the line rise with the exposure
 (rank correlation 0.50). On ``vgiss_1_wac`` they do not (-0.07). The line alone gives
@@ -2980,6 +2980,13 @@ camera they differ by +0.145 over three discs at 60 to 120 degrees, within the b
 0.231. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
+Three of the discs' twins reach the camera's ceiling (see :ref:`sim-realism-law-study`).
+Each twin takes its real frame's raw dark level as its bias: 20 DN on the Voyager 2
+narrow angle Triton frame, 15 DN on the Voyager 1 wide angle Ganymede frame, and 19 DN on
+the Voyager 1 wide angle Callisto frame. On the two Voyager 1 wide angle frames the bias
+lies below the camera's entry value of 26 DN. The lower bias leaves room for more signal
+below the ceiling.
+
 Image library and test coverage
 ===============================
 
@@ -3037,9 +3044,10 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
   frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.24 to 0.83 px off over 24
-  draws, at medium confidence, from the disc correlation and the limb fit, or on 4 draws
-  from the disc correlation alone. It lands toward the Sun, where the navigator's Lambert
-  template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`). On a Lambert
+  draws, at medium confidence. On 20 draws it fuses the disc correlation and the limb fit,
+  and on 4 it is the disc correlation's alone. It lands toward the Sun, where the
+  navigator's Lambert template meets the lunar-Lambert surface (see
+  :ref:`sim-photometric-laws`). On a Lambert
   surface it lands 0.08 to 0.59 px off.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6
   degrees, after two library frames at 7.68 s, offset 32 px. The scale, the ring radii,

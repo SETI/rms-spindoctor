@@ -241,8 +241,9 @@ def real_normal_albedo(
         phase_angle_deg: The body's phase angle in degrees.
         hidden: The pixels of the disc that something else hides, which are left out
             (:func:`~util.sim_realism.sim_realism_laws_discs.hidden_pixels`), or None.
-        sky_if: The frame's sky level in I/F, taken off the disc's I/F first, which the
-            matched scene adds to every pixel; 0, the default, takes the I/F as it is.
+        sky_if: The frame's sky level in I/F, which the matched scene adds to every
+            pixel.  It is taken off the disc's I/F first.  0, the default, takes the I/F
+            as it is.
 
     Returns:
         The median normal albedo of the disc's interior pixels (see
@@ -287,7 +288,8 @@ def real_body(
         hidden: Gives the pixels of a body's disc that something else hides, which the
             clipping test and the albedo leave out, or None to leave none out.
         sky_if: The frame's sky level in I/F, which the matched scene adds to every
-            pixel, taken off the disc's I/F before its albedo is measured.
+            pixel.  It is taken off the disc's I/F before its albedo is measured.  0, the
+            default, takes the I/F as it is.
 
     Returns:
         The largest body's facts, or None when no body model states both a diameter and

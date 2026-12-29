@@ -834,8 +834,8 @@ def _resolve_noise(
     Parameters:
         scene_noise: The scene ``noise`` block.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
-        chain: The fields resolved by :func:`_resolve_signal_chain`.  The gain converts a DN
-            read noise to electrons.  The full well is the smallest cosmic-ray deposit
+        chain: The fields resolved by :func:`_resolve_signal_chain`.  The gain converts a
+            DN read noise to electrons.  The full well is the smallest cosmic-ray deposit
             unless the scene or the cosmic_rays group sets one.  The bias, gain state, and
             quantization place a vidicon frame on its camera's noise law.
         scene_sets_bias: Whether the scene states its own ``detector.bias_dn``.

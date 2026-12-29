@@ -74,7 +74,8 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
         for ext in ('LBL', 'IMG')
     ]
     level = measure_lit_frame(local[0].parent, frame, dn_per_if=dn_per_if).get('sky_raw_dn')
-    # An 8-bit raw frame stores its pedestal in whole DN, so the level is rounded, a half DN up.
+    # The 8-bit chain rounds the bias with the signal, while the calibration subtracts the
+    # bias as given, so the level is rounded to a whole DN, a half DN up.
     return None if level is None else float(math.floor(level + 0.5))
 
 

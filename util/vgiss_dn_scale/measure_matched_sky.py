@@ -51,9 +51,10 @@ Per frame:
   not lit, at least ``BORDER_PX`` from the uncovered border) are binned by distance
   (``DISTANCE_EDGES_PX``), and each bin gives the median level and the count; the
   darkest-quarter tiles are binned by the distance of their centers.
-* Far sky: ``sky_median_dn`` is the median level of all the sky pixels, and ``far_sky_dn`` of
-  those at least ``FAR_SKY_PX`` from every lit pixel, None when there are none.  The far sky
-  is the level the frame's twin in the realism match takes as its calibrated sky level.
+* Far sky: ``sky_median_dn`` is the median level of all the sky pixels, and
+  ``far_sky_dn`` of those at least 40 GEOMED pixels (``FAR_SKY_PX``) from every lit pixel,
+  None when no sky pixel lies that far.  The far sky is the level the frame's twin in the
+  realism match takes as its calibrated sky level.
 * Large-scale structure: the median level of the sky pixels of each 125 by 125 block that is at
   least half sky, with the spread of the block medians.  A frame without such a block (a body
   filling all but a strip of the field) keeps its other values and is listed under
@@ -117,8 +118,8 @@ BORDER_PX = 15
 #: The edges of the distance bins, in GEOMED pixels.
 DISTANCE_EDGES_PX = (0, 10, 20, 40, 80, 160, 320, 640, 2000)
 
-#: The distance, in GEOMED pixels, beyond which a sky pixel is far sky.  On the matched
-#: Saturn frames the light near a limb ends within 40 pixels.
+#: The distance, in GEOMED pixels, at or beyond which a sky pixel is far sky.  On the
+#: matched Saturn frames the light near a limb ends within 40 pixels.
 FAR_SKY_PX = 40
 
 #: The side of a large-scale block, in GEOMED pixels.
@@ -298,7 +299,10 @@ def distance_profile(
 
 
 def far_sky_level(level_dn: np.ndarray, sky: np.ndarray, distance: np.ndarray) -> float | None:
-    """The median level of the sky pixels at least ``FAR_SKY_PX`` from every lit pixel.
+    """The median level of the far-sky pixels.
+
+    A far-sky pixel is a sky pixel at least 40 GEOMED pixels (``FAR_SKY_PX``) from every lit
+    pixel.
 
     Parameters:
         level_dn: The frame in DN.

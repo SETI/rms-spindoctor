@@ -7,8 +7,8 @@ catalog as well: the scene's camera must be cataloged, and so must the gain stat
 readout mode, filter, and downlink table its ``detector`` block selects.  A key that the
 frame's quantization never reads is refused, and so is a downlink table that decodes
 above the frame's ADC ceiling.  So is an exposure that does not exceed the camera's
-shutter offset, which would leave part of the frame without light.  So is a sky level in DN
-(``detector.calibrated_sky_dn``) on a camera whose sky level is not stated in DN.  Each
+shutter offset, which would leave part of the frame without light.  So is a sky level in
+DN (``detector.calibrated_sky_dn``) on a camera whose sky level is not stated in DN.  Each
 artifact mode the scene sets must be offered by the camera and rendered by the frame's
 detector chain, and so must each mode the ``detector_artifacts`` group of
 ``instrument_defaults`` turns on.
