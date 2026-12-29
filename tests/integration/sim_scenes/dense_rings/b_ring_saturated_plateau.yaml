@@ -47,12 +47,13 @@ detector:
 # Herschel ringlet tau 0.3 at albedo 0.4.  These depths and albedos are
 # illustrative, not measured.
 #
-# Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit face).  The phase at the
-# optical axis, which phase_angle states, is 30 deg.  The ring center lies 9.91 deg off the axis,
-# and the phase seen from it is 20.9 deg.  The edges are curved arcs.  The 2.0 s exposure drives 77%
-# of the pixels to the 4095 DN ADC ceiling.  The camera's column bloom (4 px) spills the excess
-# along columns, which here run along the edges.  The planted twist, +0.0115 deg, is the NAC's
-# measured twist, with roll fitting off as the camera ships.
+# Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit
+# face), phase 30 deg, so the edges are curved arcs.  The 2.0 s exposure
+# drives 77% of the pixels to the 4095 DN full well.  The camera's column
+# bloom (4 px) spills the excess along columns, which here run along the
+# edges.
+# The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
+# fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
@@ -93,7 +94,7 @@ bodies:
   rotation_z: 184.0
   range_km: 666660.654
 sun:
-  illumination_angle: 74.03424
+  illumination_angle: 71.785945
   phase_angle: 30.0
 ring_system:
   planet: SATURN

@@ -4,18 +4,16 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 14
-exposure_sec: 0.12
-# The scene is shot through CL1 + CL2 for 0.12 s.  The real frames were counted in windows
-# centered on the geometry stated with the sun entry below, at the ring point on the
-# optical axis.  The pixel scale there is 3.8 km per pixel (3.7 km per pixel at the
-# planet's distance), and its window is a factor of 2 either way.  The observer's
-# elevation window is plus or minus 6 degrees, and the Sun's is plus or minus 5 degrees,
-# with the Sun and the observer on the same side of the ring plane.  The phase angle's
-# window is 0 to 60 degrees.  Every ring radius in a counted frame lies between 74,000 and
-# 137,000 km.  The counted frames are full-resolution NAC frames at gain state 2, shot
-# through two broadband filters (Cassini ISS PDS3 index tables).  Among the 209 frames in
-# those windows, 177 are shot through CL1 + CL2, the most common combination.  Their
-# median exposure, 0.12 s, is the scene's exposure.
+exposure_sec: 0.15
+# The scene is shot through CL1 + CL2 for 0.15 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's pixel scale of about 3.6 km per pixel, ring opening of 15 degrees, Sun
+# elevation of 15 degrees (the Sun and the observer on the same side of the ring plane),
+# and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
+# degrees in phase, and 6 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 137,000 km. Among 366 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.15 s
+# is its median exposure.
 detector:
   filter: CL1+CL2
 # The Encke gap and the A ring's outer ringlet in a 1,024 by 1,024 px frame at 3.7 km/px (range
@@ -49,8 +47,8 @@ bodies:
 time: 255052865.184
 # The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
 # It keeps the render independent of the SPICE kernels that are loaded.
-# The Sun is directly behind the camera.  The phase angle is 0 degrees at the ring point on
-# the optical axis.  The Sun stands 14.6 degrees above the ring plane, on the observer's side.
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 15 degrees above the ring plane.
 sun:
   distance_au: 9.2741
   illumination_angle: 0.0
@@ -182,4 +180,4 @@ expected:
   techniques:
     fused:
       tolerance: {error_px: 2.907, worst_px: 2.907, spread_px: 0.000, margin_px: 0.59}
-      sigma_band: {smallest: 7.568, largest: 7.568, margin: 0.1, low: 7.468, high: 7.668}
+      sigma_band: {smallest: 7.569, largest: 7.569, margin: 0.1, low: 7.468, high: 7.669}

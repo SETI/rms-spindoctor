@@ -4,17 +4,16 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 11
-exposure_sec: 0.12
-# The scene is shot through CL1 + CL2 for 0.12 s.  The real frames were counted in windows
-# centered on the geometry stated with the sun entry below, at the ring point on the
-# optical axis.  The pixel scale there is 2.5 km per pixel, and its window is a factor of
-# 2 either way.  The observer's elevation window is plus or minus 24 degrees, and the
-# Sun's is plus or minus 5 degrees, with the Sun and the observer on the same side of the
-# ring plane.  The count does not select by phase angle.  Every ring radius in a counted
-# frame lies between 74,000 and 137,000 km.  The counted frames are full-resolution NAC
-# frames at gain state 2, shot through two broadband filters (Cassini ISS PDS3 index
-# tables).  Among the 193 frames in those windows, 81 are shot through CL1 + CL2, the most
-# common combination.  Their median exposure, 0.12 s, is the scene's exposure.
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's pixel scale of about 2 km per pixel, ring opening of 50 degrees, Sun elevation
+# of 50 degrees (the Sun and the observer on the same side of the ring plane), and phase
+# of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 180 degrees
+# in phase, and 24 degrees in each ring angle. The frames cover ring radii of 74,000 to
+# 137,000 km. Among 116 real frames in those windows (Cassini ISS PDS3 index tables,
+# gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s is its
+# median exposure.
 detector:
   filter: CL1+CL2
 # A close-up regression fixture of the planted feature in edge_wave_gap: the Keeler gap at the
@@ -40,14 +39,11 @@ bodies:
   sub_observer_lat_deg: 50.0
   rotation_z: 150.0
   range_km: 333333.0
-# Saturn's obliquity of 26.7 degrees keeps the Sun within about 27 degrees of the ring plane.
-# The Sun stands 27 degrees above the ring plane, on the observer's side.  At the ring point
-# on the optical axis, the observer stands 37.7 degrees above the ring plane.  The phase angle
-# at that point is 10.7 degrees, the difference of the two elevations.  It is the smallest
-# phase angle allowed by the two elevations.
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 50 degrees above the ring plane.
 sun:
-  illumination_angle: 161.9527
-  phase_angle: 10.67458
+  illumination_angle: 0.0
+  phase_angle: 0.0
 ring_system:
   planet: SATURN
   range_km: 333333.0
@@ -85,19 +81,19 @@ offset_v: 1.2
 offset_u: -0.9
 offset_rotation_deg: 0.0
 # Measured outcome: success at medium tier on every draw (confidence 0.840).
-# RingEdgeNav answers 27.446 to 27.501 px from the planted offset and is not flagged
-# spurious.  The fused answer lands 0.950 px from the planted offset at 0.01 to 0.04 times
+# RingEdgeNav answers 27.496 to 27.504 px from the planted offset and is not flagged
+# spurious.  The fused answer lands 0.950 px from the planted offset at 0.01 to 0.03 times
 # the reported sigma.  Its covariance is wide in that direction.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
-# error): 1.14 px.  The band on the RingEdgeNav answer is [27.396, 27.551] px.  It holds the
-# measured range.
+# error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
+# measured range: [27.445, 27.554] px.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.950, worst_px: 0.950, spread_px: 0.000, margin_px: 0.19}
+      tolerance: {error_px: 0.950, worst_px: 0.950, spread_px: 0.000, margin_px: 0.2}
     RingEdgeNav:
-      known_error: {smallest: 27.446, largest: 27.501, margin: 0.05, low: 27.396, high: 27.551}
+      known_error: {smallest: 27.496, largest: 27.504, margin: 0.05, low: 27.445, high: 27.554}

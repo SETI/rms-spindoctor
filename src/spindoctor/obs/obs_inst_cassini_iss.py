@@ -1,9 +1,8 @@
 import math
 import re
-import sys
 from collections.abc import Mapping
 from fractions import Fraction
-from typing import Any, cast
+from typing import Any
 
 import host_cassini
 import numpy as np
@@ -17,7 +16,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, NDArrayFloatType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings, _is_absence
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
 # SCLK01_MODULI_82 and SCLK01_OFFSETS_82 of the Cassini spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Cassini/SCLK/cas00172.tsc: whole seconds, then 1/256-second ticks.
@@ -215,42 +214,6 @@ def decode_raw(data: NDArrayAnyType, conversion: str, lut: NDArrayFloatType) -> 
     return decoded
 
 
-def cassini_clipped_pixels(
-    image_path: Any, conversion: str | None, *, saturation_dn: float
-) -> NDArrayBoolType | None:
-    """Which pixels of a calibrated Cassini ISS frame are saturated in its raw product.
-
-    The raw product lies under ``volumes/``, and the calibrated one under ``calibrated/``.
-    The raw product's name is the calibrated name without ``_CALIB``.  A pixel is saturated
-    when its 12-bit DN reaches ``saturation_dn``.  A frame sent through the 12-to-8-bit
-    table is decoded through the inverse table first, read from :data:`LUT_PATH` under the
-    holdings root that holds the raw product's ``volumes/`` tree.
-
-    Parameters:
-        image_path: The calibrated product's path (``..._CALIB.IMG``), as an
-            :class:`~filecache.FCPath` or a string.
-        conversion: The frame's ``DATA_CONVERSION_TYPE``.
-        saturation_dn: The saturation level of the raw camera block (``cassini_iss``) for
-            the frame's readout mode and gain state, in 12-bit DN
-            (:meth:`ObsCassiniISS.raw_saturation_level`).
-
-    Returns:
-        A mask in the frame's shape, or None when the product is not a calibrated one
-        or its conversion type does not give 12-bit DN.
-
-    Raises:
-        FileNotFoundError: If the raw product, or the inverse table of a table frame,
-            cannot be retrieved.
-        ValueError: If a table frame's raw product does not lie under a ``volumes/``
-            directory, so the inverse table cannot be found.
-    """
-    raw_path = _raw_product_path(image_path, conversion)
-    if raw_path is None:
-        return None
-    raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
-    return _saturated_pixels(raw, raw_path, cast(str, conversion), saturation_dn=saturation_dn)
-
-
 def _raw_product_path(image_path: Any, conversion: str | None) -> FCPath | None:
     """The raw product of a calibrated Cassini ISS frame whose conversion gives 12-bit DN.
 
@@ -273,31 +236,6 @@ def _raw_product_path(image_path: Any, conversion: str | None) -> FCPath | None:
     if calibrated:
         raw_dir = calibrated[-1].parent / 'volumes' / path.parent.relative_to(calibrated[-1])
     return raw_dir / path.name.replace('_CALIB', '')
-
-
-def _saturated_pixels(
-    raw: NDArrayAnyType, raw_path: FCPath, conversion: str, *, saturation_dn: float
-) -> NDArrayBoolType:
-    """Which pixels of a raw Cassini ISS product reach a level in 12-bit DN.
-
-    Parameters:
-        raw: The raw product's image as stored.
-        raw_path: The raw product's path, under whose ``volumes/`` tree a table frame's
-            inverse table lies.
-        conversion: The frame's ``DATA_CONVERSION_TYPE``, ``TABLE`` or ``12BIT``.
-        saturation_dn: The level, in 12-bit DN.
-
-    Returns:
-        A mask in the image's shape.
-
-    Raises:
-        FileNotFoundError: If a table frame's inverse table cannot be retrieved.
-        ValueError: If a table frame's raw product does not lie under a ``volumes/``
-            directory.
-    """
-    if conversion == 'TABLE':
-        raw = _decode_table(raw, raw_path)
-    return np.asarray(raw >= saturation_dn, dtype=bool)
 
 
 def _decode_table(raw: NDArrayAnyType, raw_path: FCPath) -> NDArrayFloatType:
@@ -729,13 +667,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         frame at 95 e-/DN fills its full well below the ADC ceiling, so its raw product
         saturates at the full well.
 
-        Holdings can carry the calibrated tree without the raw one.  When the storage
-        confirms that the raw product is not there, one warning gives its path and no mask is
-        returned, so a caller falls back to its own clip level.  A failed retrieval that
-        leaves the product's absence unconfirmed, such as a timeout, a server error, or a
-        denied access, is raised, as is any other failure to read the raw product.  Only the
-        raw product's absence falls back.  A table frame whose raw product is there but
-        whose calibration volume's inverse table cannot be retrieved raises the error.
+        Holdings can carry the calibrated tree without the raw one.  When the raw product is
+        missing, one warning gives its path and no mask is returned, so a caller falls back
+        to its own clip level.  A table frame whose raw product is there but whose
+        calibration volume's inverse table is missing raises the error.
 
         A simulated twin (:attr:`is_sim_twin`) holds the renderer's pixels, which the
         renderer clips at its own level, so the raw product's mask does not apply to it.
@@ -746,8 +681,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             without a level, or a twin.
 
         Raises:
-            FileNotFoundError: If retrieving the raw product failed without confirming
-                that it is absent, or if a table frame's inverse table cannot be retrieved.
+            FileNotFoundError: If a table frame's inverse table is missing.
             ValueError: If the label does not give a readout mode the camera has, or if a
                 table frame's raw product does not lie under a ``volumes/`` directory.
         """
@@ -758,18 +692,17 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         raw_path = _raw_product_path(self.image_url, conversion)
         if raw_path is None:
             return None
-        handled = sys.exception()
         try:
             raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
         except FileNotFoundError as error:
-            if not _is_absence(error, handled=handled):
-                raise
             IMAGE_LOGGER.warning(
                 f'The raw product of {self.image_url} is missing ({error}); '
                 'its clipped pixels are not known'
             )
             return None
-        return _saturated_pixels(raw, raw_path, cast(str, conversion), saturation_dn=level)
+        if conversion == 'TABLE':
+            raw = _decode_table(raw, raw_path)
+        return np.asarray(raw >= level, dtype=bool)
 
     def linear_data(self) -> NDArrayFloatType:
         """The frame's pixels in 12-bit DN, or in I/F for a calibrated frame.

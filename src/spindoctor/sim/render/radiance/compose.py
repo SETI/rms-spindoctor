@@ -97,7 +97,6 @@ from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.body_view import RING_EDGE_TOLERANCE_PX, uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
-from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
@@ -571,17 +570,10 @@ def _place_ring_system(
     The system predicted by the navigator and the one drawn therefore differ by the
     planted pointing alone.  The scene's Sun lights the system, and the roll turns the
     Sun's direction as it turns a body's light.  The system's planet casts its shadow on
-    the rings, along the line of sight through each pixel.
-
-    The scene states the Sun's illumination angle and phase angle at the optical axis.  An
-    orthographic drawing treats the whole system as one object at its center.  It
-    therefore lights the system with the Sun direction seen by a body at that center
-    (:func:`~spindoctor.sim.shared.lighting.body_light`).  A perspective drawing works in
-    the camera frame, where the stated angles give the Sun's direction directly.  In
-    either drawing, the Sun's direction fixes its elevation above the ring plane, the lit
-    face, and the planet's shadow.  The phase function of the ring brightness takes the
-    stated phase angle in both drawings, because the visible ring pixels lie near the
-    optical axis, while the system's center may lie far outside the frame.
+    the rings, along the line of sight through each pixel.  A perspective drawing reads
+    the Sun's stated angles in the camera frame, and an orthographic one in the frame seen
+    along the line of sight to the ring center
+    (:func:`~spindoctor.sim.render.rings.shadows.ring_frame`).
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -607,18 +599,6 @@ def _place_ring_system(
     sun = scene.sun
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
-    # The scene states the Sun's angles at the optical axis.  An orthographic drawing
-    # treats the system as one object at its center, so it takes the angles of a body
-    # there.
-    stated_illumination_deg = illumination_deg
-    stated_phase_deg = phase_deg
-    illumination_deg, phase_deg = body_light(
-        illumination_deg,
-        phase_deg,
-        offset_v_px=stated_v - scene.size_v / 2.0,
-        offset_u_px=stated_u - scene.size_u / 2.0,
-        rad_per_px=frame_rad_per_px(scene, scene_readout(scene)) if range_km is not None else 0.0,
-    )
     projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
     readout = scene_readout(scene)
     grid = frame.grid
@@ -652,10 +632,6 @@ def _place_ring_system(
             axis_dv=axis_dv,
             axis_du=axis_du,
         )
-        # A perspective drawing works in the camera frame, where the stated angles give
-        # the Sun's direction, so it keeps them.
-        illumination_deg = stated_illumination_deg
-        phase_deg = stated_phase_deg
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
     return render_ring_system(
@@ -666,7 +642,6 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
-        photometric_phase_angle_deg=stated_phase_deg,
         planet=_ring_planet(scene, frame.grid, bodies, roll_deg=pointing.roll_deg),
         km_per_pixel=ring_km_per_pixel(scene, readout),
         time=value_or(scene.time_tdb, 0.0),
@@ -968,7 +943,7 @@ def _render_sky(
         margin: How many pixels the plane extends past the frame on each side.
         shift: The planted offset turned by the roll, ``(v, u)`` on the render grid
             (see :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll
-            turns the field about the optical axis.
+            turns the field about the boresight.
         late: The list that takes the deposits of the broadened stars, held back.
     """
     sky = scene.sky_counts

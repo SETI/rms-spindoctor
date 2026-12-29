@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 29
-exposure_sec: 1.0
+exposure_sec: 1.2
 # Saturn's F ring alone, at 2.0 km/px across and 2.6 km/px radially, seen from the unlit
 # face at phase 156 deg: the narrow core, two strands, and the wide dust envelope with no
 # edge.  The point is to see that structure on a full 1024 x 1024 narrow-angle frame.  The
@@ -12,23 +12,24 @@ exposure_sec: 1.0
 # ringlet).  It is not told of the strands or the envelope, which are drawn and have
 # no catalog entry, so a ring fit has no edge to take from them.
 #
-# The scene is shot through CL1 + CL2 for 1.0 s, the filter and exposure of a typical
+# The scene is shot through CL1 + CL2 for 1.2 s, the filter and exposure of a typical
 # full-resolution NAC frame of the unlit face of Saturn's F ring, matched to the scene's
 # ring opening of 49.5 degrees, Sun elevation of 26.7 degrees (the Sun and the observer on
 # opposite sides of the ring plane), and phase of 156 degrees.  The windows are plus or
-# minus 90 degrees in phase, 12 degrees in the ring opening, and 5 degrees in the Sun's
-# elevation.  The count reads the current ring summary and index tables of the Cassini ISS
-# PDS3 volumes through pdstable, and keeps narrow-angle frames in full-frame mode at gain
-# state 2.  Of 1,313 such frames whose ring radii overlap 120,000 to 145,000 km, 1,233 are
-# CL1 + CL2.  The next filter combination is CL1 + IR3, with 14 frames.  The CL1 + CL2
-# median exposure is 1.0 s, held by 453 frames, and 435 frames are 1.2 s.  Of the 385 CL1
-# + CL2 frames whose radii include the F ring core (140,216 km), the median is 0.68 s.
-# The I/F figures below were measured on frames of 220 ms and 560 ms.  At 1.0 s the
-# detector clips the core at 4095 DN along the frame's width, in 4,976 pixels, so the
-# calibrated core peak reads far below the 0.106 to 0.170 measured.  In a sample of 14
-# real CL1 + CL2 frames at 1.2 s whose radii include the core, each reaches 4095 DN and
-# clips 1 or 2 pixels.  The scene's core is much brighter than these frames.  The exposure
-# is the class median.
+# minus 90 degrees in phase and 12 degrees in each ring angle.  The count reads the
+# current ring summary and index tables of the Cassini ISS PDS3 volumes through pdstable,
+# and keeps narrow-angle frames in full-frame mode at gain state 2.  Of 9,060 such frames
+# whose ring radii overlap 120,000 to 145,000 km, 8,750 are CL1 + CL2; the next filter
+# combinations are CL1 + GRN and CL1 + IR3, 50 frames each.  The CL1 + CL2 median exposure
+# is 1.2 s (modal, 4,742 frames).  Of 6,296 frames whose radii include the F ring core
+# (140,216 km), 6,282 are CL1 + CL2, with the same 1.2 s median.  The I/F figures below
+# were measured on frames of 220 ms and 560 ms.  At 1.2 s the detector clips the core at
+# 4095 DN along the frame's width, in 5,430 pixels, so the calibrated core peak reads far
+# below the 0.106 to 0.170 measured.  In a sample of 14 CL1 + CL2 frames at 1.2 s whose
+# radii include the core, read from the 12-bit frames of that class (28 of the 6,282; the
+# rest are stored through the 8-bit conversion table), each reaches 4095 DN and clips 1 or
+# 2 pixels.  The scene's core is much brighter than these frames at this exposure.  The
+# exposure is kept because it is the class median.
 #
 # Geometry and its source.  Calibrated Cassini NAC frames N1862691489 and N1870725911
 # (clear filters CL1+CL2, 12-bit, full frame; exposures 560 ms and 220 ms, of which the
@@ -48,13 +49,15 @@ exposure_sec: 1.0
 # View.  The camera is a pinhole 432,987 km from the ring center, which lies at row 42,570,
 # far below the frame and 14.2 deg off the optical axis.  The ring plane's opening angle at
 # the ring center, opening_deg_obs and the planet's sub_observer_lat_deg, is -35.2452 deg.
-# That value puts the measured frames' angles at the core, where the frames measured them.
-# The line of sight to the core meets the ring plane at 49.50 deg (emission angle 40.50 deg,
-# mu 0.760).  The Sun is 26.70 deg above the plane (incidence angle 63.30 deg), on the other
-# side of the plane from the observer.  The radial scale is 2.593 km/px at the core and
-# 2.600 km/px at the frame center.  The phase at the optical axis, which phase_angle states,
-# is 156 deg.  The core lies 0.092 deg off the axis (267 px at 6 microradians per px), so the
-# phase seen at the core is 155.9 deg.
+# Those values put the measured frames' angles at the core, where the frames measured
+# them: in the renderer's own geometry
+# (ring_view_cosine and ring_sun) the line of sight to the core meets the ring plane at
+# 49.50 deg (emission angle 40.50 deg, mu 0.760), the Sun stands 26.70 deg above the plane
+# (incidence angle 63.30 deg) on the other side from the observer, and the radial scale is
+# 2.593 km/px at the core and 2.600 km/px at the frame center.  The sun block's phase
+# angle, 156 deg, is the angle at the ring center, and it is the one the renderer's phase
+# function takes at every pixel; the angle between the Sun and the line of sight to the core
+# is 149.5 deg, because the ring center is off the optical axis.
 #
 # Features.  Every I/F below is the peak of the stacked profile of the two frames above
 # the sky, measured the same way on the rendered frame; the tau values were iterated until
@@ -113,22 +116,22 @@ exposure_sec: 1.0
 # The camera is 432,987 km from its center, the distance at which the radial scale at the
 # frame center is 2.6 km/px.  The ring center is at row 42,570, below the frame.  Saturn's limb
 # lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
-# 123,800 km from its center, for Saturn's radii of 60,268 and 54,364 km.  That is short of
-# the core at 140,209.6624 km, so no shadow falls in the frame.
+# 123,800 km from its center (the renderer's shadow function, for Saturn's radii of 60,268
+# and 54,364 km), short of the core at 140,209.6624 km.  No shadow falls in the frame.
 #
 # Measured outcome: success at high tier on every draw (confidence 0.95).  The technique
-# results are the three star techniques.  StarFieldFromCatalogNav lands 0.009 to 0.025 px
-# from the planted offset, StarUniqueMatchNav 0.052 to 0.076 px, and StarRefineNav 0.144 to
-# 0.162 px.  The fused answer lands 0.009 to 0.025 px off at 0.03 to 0.08 times the reported
+# results are the three star techniques.  StarFieldFromCatalogNav lands 0.011 to 0.032 px
+# from the planted offset, StarUniqueMatchNav 0.053 to 0.097 px, and StarRefineNav 0.145 to
+# 0.188 px.  The fused answer lands 0.011 to 0.032 px off at 0.03 to 0.10 times the reported
 # sigma.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
 # noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error plus
-# max(0.05 px, a fifth of that error): 0.075 px.
+# max(0.05 px, a fifth of that error): 0.082 px.
 expected:
   status: success
   confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.011, worst_px: 0.025, spread_px: 0.016, margin_px: 0.05}
+      tolerance: {error_px: 0.013, worst_px: 0.032, spread_px: 0.021, margin_px: 0.05}
 detector:
   filter: CL1+CL2
 artifacts:
@@ -156,7 +159,7 @@ stars:
   - {name: S13, v: 252.25, u: 197.05, vmag: 9.42}
   - {name: S14, v: 879.72, u: 251.19, vmag: 9.46}
 sun:
-  illumination_angle: 157.43838
+  illumination_angle: 103.55704
   phase_angle: 156.0
 ring_system:
   planet: SATURN

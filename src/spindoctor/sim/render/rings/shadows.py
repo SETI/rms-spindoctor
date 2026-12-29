@@ -59,7 +59,7 @@ from spindoctor.sim.render.rings.profiles import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.body_view import BodyView, view_axes
-from spindoctor.sim.shared.lighting import camera_frame_vector, illumination_vector
+from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_camera_axes,
@@ -248,22 +248,13 @@ def sun_for_ring_elevation(
     distance: float | None = None,
     axis_dv: float = 0.0,
     axis_du: float = 0.0,
-    rad_per_px: float = 0.0,
 ) -> tuple[float, float]:
     """Return a scene Sun that stands at a given elevation above a ring plane.
 
-    The returned angles are the scene's: the Sun's illumination angle, and its phase angle
-    at the optical axis.  The renderer carries them into the frame of the view described
-    by the arguments (see :func:`ring_frame`), and there the Sun stands at the wanted
-    elevation.  The view is orthographic by default, and perspective when ``distance`` is
-    given.
-
-    In an orthographic view, the renderer turns the stated Sun to the ring center, as it
-    turns a body's (:func:`~spindoctor.sim.shared.lighting.body_light`).  When
-    ``rad_per_px`` and the center's offset from the optical axis are given, the solve
-    undoes that turn.  It carries the ring pole from the center's frame into the frame of
-    the optical axis, and solves there.  In a perspective view, the renderer reads the Sun
-    in the camera frame, so the solve uses the ring pole in that frame.
+    The returned angles are the scene's.  The renderer reads them in the frame of the view
+    described by the arguments (see :func:`ring_frame`), and there the Sun stands at the
+    wanted elevation.  The view is orthographic by default, and perspective when
+    ``distance`` is given.
 
     Let ``P`` be the ring pole's angle from the direction to the observer, and ``S`` the
     Sun's angle from the pole, which is 90 degrees less the elevation.  The phase angle is
@@ -277,58 +268,26 @@ def sun_for_ring_elevation(
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
-        phase_angle_deg: The wanted phase angle at the optical axis, in degrees.
+        phase_angle_deg: The wanted phase angle, in degrees.
         distance: For a perspective view, the camera's distance from the ring center, in
             units of the ring plane's pixel size at the center.  It is also the focal
             length in pixels.  None, the default, selects an orthographic view.
         axis_dv: The ring center's offset from the optical axis along v, in pixels.
         axis_du: The ring center's offset from the optical axis along u, in pixels.
-        rad_per_px: The angle subtended by one pixel at the camera, in radians.  Only an
-            orthographic view reads it, and the default of 0 treats the ring center as
-            lying on the optical axis.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in
-        [0, 360), and the phase angle used.  Both are stated at the optical axis.
+        [0, 360), and the phase angle used.
     """
     projection = RingProjection(
         opening_deg_obs, node_deg, distance=distance, axis_dv=axis_dv, axis_du=axis_du
     )
     pole = ring_frame(projection).pole
-    if distance is None and rad_per_px != 0.0 and (axis_dv != 0.0 or axis_du != 0.0):
-        # The renderer turns the stated Sun to the ring center.  Turning the pole the
-        # other way, into the frame of the optical axis, gives the same elevation and lets
-        # the solve use the stated phase angle.  The frame's (p, q, w) is (u, -v, z).
-        v, u, z = camera_frame_vector(
-            (-pole[1], pole[0], pole[2]),
-            offset_v_px=axis_dv,
-            offset_u_px=axis_du,
-            rad_per_px=rad_per_px,
-        )
-        pole = (u, -v, z)
     pole_angle = math.degrees(math.acos(max(-1.0, min(1.0, pole[2]))))
     sun_angle = 90.0 - opening_deg_sun
     smallest = abs(pole_angle - sun_angle)
     largest = min(pole_angle + sun_angle, 360.0 - pole_angle - sun_angle)
     phase = min(max(phase_angle_deg, smallest), largest)
-    return _elevation_sun(pole, opening_deg_sun, phase)
-
-
-def _elevation_sun(
-    pole: tuple[float, float, float], opening_deg_sun: float, phase: float
-) -> tuple[float, float]:
-    """Return the illumination angle and phase angle of the Sun at an elevation.
-
-    Parameters:
-        pole: The ring pole's ``(p, q, w)`` components, in the frame where the Sun's
-            angles are stated.
-        opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
-        phase: The phase angle to use, in degrees, inside the range allowed by the pole
-            and the elevation.
-
-    Returns:
-        ``(illumination_angle, phase_angle)`` in degrees.
-    """
     if phase == 0.0:
         return 0.0, 0.0
     sin_phase = math.sin(math.radians(phase))

@@ -10,9 +10,9 @@ sweep_name: ring_opening_angle
 # moves with the opening angle (bodies.0.sub_observer_lat_deg is the second swept parameter).
 #
 # Base scene: dense_rings/a_ring_low_opening, committed at 2.5 deg.  Its Sun is fixed by
-# the scene's illumination angle (77.43 deg) and phase angle (40 deg), so the Sun's
-# elevation above the plane follows the observer's opening angle: 10.14 deg at 0.25 deg,
-# 12.0 deg at 2.5 deg, and 14.06 deg at 5 deg.  The Sun is above the plane at every value.
+# the scene's illumination angle (77.23 deg) and phase angle (40 deg), so the Sun's
+# elevation above the plane follows the observer's opening angle: 10.25 deg at 0.25 deg,
+# 12.0 deg at 2.5 deg, and 13.93 deg at 5 deg.  The Sun is above the plane at every value.
 base_scene: dense_rings/a_ring_low_opening.yaml
 parameters: [ring_system.geometry.opening_deg_obs, bodies.0.sub_observer_lat_deg]
 values: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]

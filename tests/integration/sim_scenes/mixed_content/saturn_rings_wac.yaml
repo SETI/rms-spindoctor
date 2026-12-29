@@ -8,13 +8,11 @@ exposure_sec: 0.01
 # The scene is shot through CL1 + GRN for 0.01 s, the filter and exposure of a typical WAC
 # frame, read out summed 2 by 2, of the lit face of the whole ring system, matched to the
 # scene's ring opening of 20 degrees, Sun elevation of 18 degrees (the Sun and the
-# observer on the same side of the ring plane), and phase of 30 degrees.  The windows are
-# plus or minus 180 degrees in phase, 24 degrees in the ring opening, 5 degrees in the
-# Sun's elevation, and a factor of 8 in pixel scale.  The frames show the ring system from
-# inside 92,000 km to beyond 137,000 km.  The counted frames are shot through two
-# broadband filters at gain state 2 (Cassini ISS PDS3 index tables).  Among the 265 frames
-# in those windows, 74 are shot through CL1 + CL2 and 51 through CL1 + GRN, the next most
-# common combination.  Every CL1 + GRN frame is 0.01 s, the scene's exposure.
+# observer on the same side of the ring plane), and phase of 30 degrees. The windows are
+# plus or minus 180 degrees in phase, 24 degrees in each ring angle, and a factor of 8 in
+# pixel scale. The frames show the ring system from inside 92,000 km to beyond 137,000 km.
+# Among 77 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1
+# + GRN is the most common broadband combination and 0.01 s is its median exposure.
 # A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2): Saturn 179 px
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at the radii
 # given below relative to the planet, seen at a 20 degree opening.  The planet hides
@@ -38,9 +36,8 @@ exposure_sec: 0.01
 # reported sigma.  RingAnnulusNav lands 0.11 px off.  The simulated rings are about
 # 4 times too faint against Saturn (#895).
 #
-# The scene's one Sun lights Saturn and the rings.  It is 18 degrees above the ring plane, on the
-# observer's side, and its phase at the optical axis is 30 degrees.  The ring center lies
-# 0.10 degrees off the axis, so the phase seen from it is 30.04 degrees.
+# Saturn and the rings are lit by the scene's one Sun, at illumination 271.5634 and phase
+# 30 degrees, the Sun the rings were built from.
 #
 # The planet shades with the Minnaert law of exponent 0.85 and the measured coefficient of
 # Saturn's row in the albedo table, which the navigator's Lambert template does not match
@@ -63,7 +60,7 @@ bodies:
     rotation_z: 180.0
     range_km: 5600000.0
 sun:
-  illumination_angle: 271.7442
+  illumination_angle: 271.5634
   phase_angle: 30.0
 ring_system:
   planet: SATURN

@@ -27,7 +27,6 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
-from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_camera_axes,
@@ -122,55 +121,6 @@ def test_scene_sun_for_an_elevation_reaches_it_off_axis() -> None:
         ring_frame(view),
     )
     assert sun.elevation_deg == pytest.approx(90.0, abs=1e-9)
-
-
-def test_scene_sun_for_an_elevation_reaches_it_off_axis_orthographic() -> None:
-    """An orthographic solve undoes the turn made by the renderer for the center's offset.
-
-    The renderer lights an off-axis orthographic system with the stated Sun turned to the
-    system's center (:func:`body_light`).  The solved Sun, once turned, must stand at the
-    wanted elevation.  The center lies 0.06 radians below the optical axis.
-    """
-    illumination, phase = sun_for_ring_elevation(
-        opening_deg_obs=2.0,
-        opening_deg_sun=2.0,
-        axis_dv=1000.0,
-        rad_per_px=0.00006,
-    )
-    turned_illumination, turned_phase = body_light(
-        illumination, phase, offset_v_px=1000.0, offset_u_px=0.0, rad_per_px=0.00006
-    )
-    sun = ring_sun(
-        sun_direction(illumination_angle_deg=turned_illumination, phase_angle_deg=turned_phase),
-        ring_frame(RingProjection(2.0, 0.0)),
-    )
-    assert sun.elevation_deg == pytest.approx(2.0, abs=1e-9)
-
-
-def test_off_axis_orthographic_solve_keeps_an_attainable_optical_axis_phase() -> None:
-    """An attainable phase angle at the optical axis comes back as asked, off the axis.
-
-    The center lies 0.1 radians off the optical axis.  The opening angle and the Sun's
-    elevation are both 30 degrees, and the 40 degrees asked for lies inside the range they
-    allow.  The solve returns 40 degrees, and the Sun, once turned to the center, stands
-    at the wanted elevation.
-    """
-    illumination, phase = sun_for_ring_elevation(
-        opening_deg_obs=30.0,
-        opening_deg_sun=30.0,
-        phase_angle_deg=40.0,
-        axis_du=1000.0,
-        rad_per_px=0.0001,
-    )
-    turned_illumination, turned_phase = body_light(
-        illumination, phase, offset_v_px=0.0, offset_u_px=1000.0, rad_per_px=0.0001
-    )
-    sun = ring_sun(
-        sun_direction(illumination_angle_deg=turned_illumination, phase_angle_deg=turned_phase),
-        ring_frame(RingProjection(30.0, 0.0)),
-    )
-    assert phase == pytest.approx(40.0, abs=1e-9)
-    assert sun.elevation_deg == pytest.approx(30.0, abs=1e-9)
 
 
 def test_a_sun_20_degrees_up_shadows_one_stretch_of_the_a_rings_middle_radius() -> None:

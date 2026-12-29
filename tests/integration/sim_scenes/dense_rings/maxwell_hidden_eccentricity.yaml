@@ -8,12 +8,11 @@ exposure_sec: 0.46
 # The scene is shot through CL1 + CL2 for 0.46 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C ring, matched to the scene's
 # ring opening of 14 degrees, Sun elevation of 20 degrees (the Sun and the observer on the
-# same side of the ring plane), and phase of 40 degrees.  The windows are plus or minus 90
-# degrees in phase, 12 degrees in the ring opening, and 5 degrees in the Sun's elevation.
-# Each frame covers ring radii of 74,000 to 92,500 km.  The counted frames are shot
-# through two broadband filters at gain state 2 (Cassini ISS PDS3 index tables).  Among
-# the 533 frames in those windows, 312 are shot through CL1 + CL2, the most common
-# combination.  Their median exposure, 0.46 s, is the scene's exposure.
+# same side of the ring plane), and phase of 40 degrees. The windows are plus or minus 90
+# degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 92,500 km. Among 68 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.46 s is
+# its median exposure.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
@@ -49,11 +48,10 @@ detector:
 #   the gap's outer edge.  Making both navigable would add a separate failure
 #   (#1152) that would mix with the hidden eccentricity this scene holds.
 #
-# Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit face).  The phase at the
-# optical axis, which phase_angle states, is 40 deg.  The ring center lies 14.72 deg off the axis,
-# and the phase seen from it is 25.7 deg.  The frame longitudes are -3.3 to +3.0 deg, so the edges
-# are curved arcs.  The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting
-# off as the camera ships.
+# Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit
+# face), phase 40 deg, frame longitudes -3.3 to +3.0 deg, so the edges are
+# curved arcs.  The planted twist, +0.0115 deg, is the NAC's measured
+# twist, with roll fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav
@@ -86,7 +84,7 @@ bodies:
   rotation_z: 171.0
   range_km: 333330.327
 sun:
-  illumination_angle: 69.52937
+  illumination_angle: 66.449068
   phase_angle: 40.0
 ring_system:
   planet: SATURN

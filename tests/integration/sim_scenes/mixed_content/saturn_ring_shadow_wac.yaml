@@ -8,13 +8,11 @@ exposure_sec: 0.06
 # The scene is shot through CL1 + BL1 for 0.06 s, the filter and exposure of a typical WAC
 # frame, read out summed 2 by 2, of the lit face of the whole ring system, matched to the
 # scene's ring opening of 20 degrees, Sun elevation of 20.1724 degrees (the Sun and the
-# observer on the same side of the ring plane), and phase of 50 degrees.  The windows are
-# plus or minus 90 degrees in phase, 12 degrees in the ring opening, 5 degrees in the
-# Sun's elevation, and a factor of 4 in pixel scale.  The frames show the ring system from
-# inside 92,000 km to beyond 137,000 km.  The counted frames are shot through two
-# broadband filters at gain state 2 (Cassini ISS PDS3 index tables).  Among the 168 frames
-# in those windows, CL1 + BL1 and CL1 + VIO are the most common combinations, 42 frames
-# each.  The median exposure of the CL1 + BL1 frames, 0.06 s, is the scene's exposure.
+# observer on the same side of the ring plane), and phase of 50 degrees. The windows are
+# plus or minus 90 degrees in phase, 12 degrees in each ring angle, and a factor of 4 in
+# pixel scale. The frames show the ring system from inside 92,000 km to beyond 137,000 km.
+# Among 42 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1
+# + BL1 is the most common broadband combination and 0.06 s is its median exposure.
 # A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2), with the
 # planet's shadow across the rings: the Saturn and the C, B, and A rings of
 # saturn_rings_wac, with the ring system's planet set to SATURN.  Saturn's pole is the

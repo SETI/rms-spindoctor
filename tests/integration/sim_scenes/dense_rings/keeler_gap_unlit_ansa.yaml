@@ -35,26 +35,24 @@ exposure_sec: 0.56
 #
 # The geometry keeps the frame's opening, phase, and unlit face and moves the view to where the
 # edges curve.  The real frame looked from 147,669 km at ring longitude 288.5 deg, near the
-# sub-observer meridian, where the edges are straight: 0.338 km/px radially, B = -12.83 deg to the
-# observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.  Edges that bend across the
-# frame need a view toward the ansa, at a coarser scale.  From 250,000 km the ansa of the 136,500 km
-# circle is 209,000 km from the camera.  A pixel there spans 1.26 km.  This scene looks from 250,000
-# km at 6 microradians per pixel, at ring longitude -28 deg from the ascending node and 28 deg from
-# the ansa, with the node at -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The
-# gap is 25 px wide.  The Sun is at the real frame's elevation, 26.67 deg above the ring plane on
-# the side opposite the observer.  The phase at the optical axis, which phase_angle states, is the
-# real frame's 82.1 deg.  The ring center lies 32.9 deg off the axis, and the phase at the gap is
-# 81.9 to 82.3 deg.  The opening at the ring center is -11.4 deg, chosen so that the line of sight
-# at the gap has the real frame's cosine of 0.222 from the ring normal.  The ring center lies
-# 107,000 px off the frame.  The foreshortening toward the ansa bends the edges to a radius of
-# curvature of about 7,000 px.  Each edge bends 24 px across the frame.  The edge normals turn
-# through about 2 deg, enough for a two-dimensional fit.  The scene tests that RingEdgeNav fits both
-# axes from the gap's two curved edges on a measured profile.  The planted twist, +0.0115 deg, is
-# the NAC's measured twist, with roll fitting off as the camera ships.
+# sub-observer meridian, where the edges are straight: 0.338 km/px radially, B = -12.83 deg to
+# the observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.  Edges that bend
+# across the frame need a view toward the ansa, at a coarser scale.  From 250,000 km the ansa
+# of the 136,500 km circle is 209,000 km from the camera.  A pixel there spans 1.26 km.
+# This scene looks from 250,000 km at 6 microradians per pixel, at
+# ring longitude -28 deg from the ascending node and 28 deg from the ansa, with the node at
+# -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The gap is 25 px wide.  The
+# opening at the ring center is -11.4 deg, chosen so that the line of sight at the gap has the
+# real frame's cosine of 0.222 from the ring normal.  The ring center lies 107,000 px off the
+# frame.  The foreshortening toward the ansa bends the edges to a radius of curvature of about
+# 7,000 px.  Each edge bends 24 px across the frame.  The edge normals turn through about 2
+# deg, enough for a two-dimensional fit.  The scene tests that RingEdgeNav fits both axes from
+# the gap's two curved edges on a measured profile.  The planted twist, +0.0115 deg, is the
+# NAC's measured twist, with roll fitting off as the camera ships.
 #
 # Saturn is the ring system's planet, at the ring center and 60,268 km in
 # equatorial radius.  Its limb lies far outside the frame.  Its shadow, cast
-# at the Sun's 26.67 deg elevation, ends about 123,900 km from its center,
+# at the Sun's 26.7 deg elevation, ends about 120,000 km from its center,
 # short of the gap at 136,500 km.  No shadow falls in the frame.
 #
 # The brightness.  The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure
@@ -101,7 +99,7 @@ bodies:
   rotation_z: 186.1412
   range_km: 250000.0
 sun:
-  illumination_angle: 60.08955
+  illumination_angle: 52.240694
   phase_angle: 82.1
 ring_system:
   planet: SATURN

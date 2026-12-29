@@ -26,7 +26,6 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared import lighting
 
 _SIZE = 64
 # The near body's right limb crosses the middle of pixel (32, 32), at u = 32.5.  Its
@@ -178,48 +177,6 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     layers = frame.layers
     assert layers is not None
     np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
-
-
-def test_a_ring_system_takes_the_light_of_a_body_at_its_center(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The ring system asks for the Sun seen from its center, as a body there does."""
-    calls: list[dict[str, float]] = []
-    real_light = lighting.body_light
-
-    def spy(illumination: float, phase: float, **keys: float) -> tuple[float, float]:
-        """Record the offsets passed in for the ring system's light."""
-        calls.append(keys)
-        return real_light(illumination, phase, **keys)
-
-    monkeypatch.setattr(compose_module, 'body_light', spy)
-    _compose(ring_system=_ring_system())
-    assert len(calls) == 1
-    assert calls[0]['offset_v_px'] == pytest.approx(32.5 - _SIZE / 2.0)
-    assert calls[0]['offset_u_px'] == pytest.approx(40.5 - _SIZE / 2.0)
-    assert calls[0]['rad_per_px'] > 0.0
-
-
-def test_a_ring_system_off_the_optical_axis_keeps_the_stated_phase_for_its_photometry(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The Sun is turned to the center, and the phase function takes the stated phase angle."""
-    seen: list[dict[str, Any]] = []
-
-    def spy(*args: Any, **keys: Any) -> Any:
-        """Record the phase angles passed to the ring renderer."""
-        seen.append(keys)
-        return render_ring_system(*args, **keys)
-
-    monkeypatch.setattr(compose_module, 'render_ring_system', spy)
-    sun = {'illumination_angle': 30.0, 'phase_angle': 50.0}
-    ring_system = _ring_system()
-    ring_system['geometry']['center_v'] = 4.0
-    ring_system['geometry']['center_u'] = 60.0
-    _compose(ring_system=ring_system, sun=sun, instrument='coiss_wac')
-    assert len(seen) == 1
-    assert seen[0]['photometric_phase_angle_deg'] == pytest.approx(50.0)
-    assert seen[0]['phase_angle_deg'] != pytest.approx(50.0, abs=1e-3)
 
 
 def test_a_perspective_ring_system_takes_the_stated_sun(

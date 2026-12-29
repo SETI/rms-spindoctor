@@ -1165,37 +1165,23 @@ def _calibrated_obs(*, conversion: str = '12BIT', gain_mode: int = 2) -> ObsCass
 
 def test_the_raw_product_lies_beside_the_calibrated_one(opened_raw: list[str]) -> None:
     """The raw product is under volumes/, with _CALIB dropped from its name."""
-    obstcoiss.cassini_clipped_pixels(_CALIB, '12BIT', saturation_dn=4095.0)
+    _calibrated_obs().clipped_pixels()
     assert opened_raw == [_RAW]
 
 
 def test_a_table_frame_reads_the_inverse_table_of_its_holdings(opened_raw: list[str]) -> None:
     """The inverse table is the calibration volume's, under the raw product's holdings root."""
-    obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE', saturation_dn=4095.0)
+    _calibrated_obs(conversion='TABLE').clipped_pixels()
     assert opened_raw == [_RAW, _LUT]
-
-
-@pytest.mark.parametrize(
-    ('conversion', 'clipped'),
-    [('TABLE', [[False, True], [True, True]]), ('12BIT', [[False, False], [False, True]])],
-    ids=['table', '12-bit'],
-)
-def test_a_raw_product_saturates_at_the_adc_ceiling_through_its_conversion(
-    opened_raw: list[str], conversion: str, clipped: list[list[bool]]
-) -> None:
-    """At 4095 DN, a table frame's code 255 and a 12-bit frame's DN 4095 are saturated."""
-    mask = obstcoiss.cassini_clipped_pixels(_CALIB, conversion, saturation_dn=4095.0)
-    assert mask is not None
-    np.testing.assert_array_equal(mask, np.array(clipped))
 
 
 def test_a_table_frame_saturates_where_its_decoded_dn_reaches_the_level(
     opened_raw: list[str],
 ) -> None:
-    """At 4079 DN the code 254 decodes to the level, so the table frame's first pixel clips."""
-    mask = obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE', saturation_dn=4079.0)
+    """At 4095 DN, the codes that decode to 4095 DN are saturated and code 254 is not."""
+    mask = _calibrated_obs(conversion='TABLE').clipped_pixels()
     assert mask is not None
-    np.testing.assert_array_equal(mask, np.array([[True, True], [True, True]]))
+    np.testing.assert_array_equal(mask, np.array([[False, True], [True, True]]))
 
 
 def test_a_calibrated_frame_takes_its_clipped_pixels_from_its_raw_product(
@@ -1255,46 +1241,6 @@ def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
     monkeypatch.setattr(obstcoiss, 'read_lut', read_lut)
     with pytest.raises(FileNotFoundError, match=r'lut\.tab'):
         _calibrated_obs(conversion='TABLE').clipped_pixels()
-
-
-def test_a_raw_product_whose_retrieval_timed_out_is_raised(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A timed-out retrieval leaves the product's absence unconfirmed, so it raises."""
-
-    def vicar_image(path: Any) -> Any:
-        raise FileNotFoundError(f'File does not exist: {path}') from TimeoutError('timed out')
-
-    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
-    with pytest.raises(FileNotFoundError, match='File does not exist'):
-        _calibrated_obs().clipped_pixels()
-
-
-def test_a_raw_product_the_server_reports_missing_falls_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A retrieval refused with HTTP status 404 confirms the absence, so no mask is given."""
-    not_found = OSError('Not Found')
-    not_found.response = SimpleNamespace(status_code=404)  # type: ignore[attr-defined]
-
-    def vicar_image(path: Any) -> Any:
-        raise FileNotFoundError(f'File does not exist: {path}') from not_found
-
-    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
-    assert _calibrated_obs().clipped_pixels() is None
-
-
-def test_a_raw_product_that_cannot_be_read_for_another_reason_is_raised(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only a missing raw product falls back; any other error reaches the caller."""
-
-    def vicar_image(path: Any) -> Any:
-        raise PermissionError(f'Permission denied: {path}')
-
-    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
-    with pytest.raises(PermissionError, match='Permission denied'):
-        _calibrated_obs().clipped_pixels()
 
 
 def test_a_raw_frame_has_no_clipped_pixels_from_another_product(opened_raw: list[str]) -> None:
