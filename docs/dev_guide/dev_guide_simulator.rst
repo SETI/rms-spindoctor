@@ -1061,10 +1061,7 @@ exposure, and Sun distance. The frame's level is the scene's
 ``detector.calibrated_sky_dn`` when the scene sets it. Otherwise a frame drawn with the
 camera's ``noise`` group draws its level from a normal distribution about
 ``calibrated_sky_dn`` whose standard deviation is ``calibrated_sky_scatter_dn``, and any
-other frame takes ``calibrated_sky_dn``. A frame
-drawn with the ``noise`` group also adds the camera's large-scale sky pattern
-(``sky_pattern``) in DN before the divide: a smooth surface across the frame, drawn anew
-on each frame. Each camera's value, and the real sky measurements behind it, are on its
+other frame takes ``calibrated_sky_dn``. Each camera's value, and the real sky measurements behind it, are on its
 instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
 CALIB cameras.
 
@@ -1598,28 +1595,32 @@ The Cassini cameras' table and its measurement are on the Cassini page
 (:doc:`instruments/cassini_iss`).
 
 **The vidicon path.** The Voyager vidicon
-(:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch)
-is not photon-noise dominated, so it skips the electron conversion: the signal
-maps to DN through the chain's DN per unit I/F. For a Voyager camera, that is the
-camera's ``dn_per_s_per_if`` for the scene's filter, times the exposure, times the
-square of the ratio of the camera's ``reference_sun_distance_au`` to the scene's Sun
-distance. When the scene does not set a filter, the CLEAR value is used. When the scene
-does not set ``sun.distance_au`` or ``sun.distance_body``, the Sun distance is the
-reference distance. For another vidicon camera, the DN per unit I/F is
-``signal_full_scale_frac`` times the full scale. The target saturates where the charge
-stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
-together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
-line-correlated read-noise term (a per-line offset plus a within-line white
-component) and the banding -- then 8-bit quantization. A vidicon frame's bias is its raw
-dark level, the raw DN of its dark sky. The entry may give a slope
-(``read_noise_pixel_dn2_per_bias_dn``), in DN squared per DN. When a scene sets its bias
-(``detector.bias_dn``), the variance of the white component rises by the slope for each
-DN above the entry's bias, and falls by it for each DN below. A scene that sets the white
-component (``noise.vidicon.read_noise_pixel_dn``) draws it at every bias. The
-``amplitude`` of the ``banding`` and ``readout_dark`` modes is in the units of the chain
-that draws them: electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through
-the CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it
-draws the same 0.25 DN bands and 6 DN readout dark.
+(:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch) is not
+photon-noise dominated, so it skips the electron conversion: the signal maps to DN through
+the chain's DN per unit I/F. For a Voyager camera, that is the camera's
+``dn_per_s_per_if`` for the scene's filter, times the exposure, times the square of the
+ratio of the camera's ``reference_sun_distance_au`` to the scene's Sun distance. When the
+scene does not set a filter, the CLEAR value is used. When the scene does not set
+``sun.distance_au`` or ``sun.distance_body``, the Sun distance is the reference distance.
+For another vidicon camera, the DN per unit I/F is ``signal_full_scale_frac`` times the
+full scale. The target saturates where the charge stored on it (the signal, the stars, the
+residual image, and the cosmic-ray hits together) passes its full scale
+(``full_well_dn``), and the noise is applied in DN -- a line-correlated read-noise term (a
+per-line offset plus a within-line white component) and the banding -- then 8-bit
+quantization. A frame drawn with the camera's ``noise`` group also takes its large-scale
+sky pattern (``sky_pattern``), a smooth surface across the frame drawn anew on each frame.
+The real pattern lies in the raw signal, so the surface is added in raw DN before the
+bias, the quantization, and the ADC clip, and a pixel at the ceiling reads the ceiling
+wherever the surface is negative. A vidicon frame's bias is its raw dark level, the raw DN
+of its dark sky. The entry may give a slope (``read_noise_pixel_dn2_per_bias_dn``), in DN
+squared per DN. When a scene sets its bias (``detector.bias_dn``), the variance of the
+white component rises by the slope for each DN above the entry's bias, and falls by it for
+each DN below. A scene that sets the white component
+(``noise.vidicon.read_noise_pixel_dn``) draws it at every bias. The ``amplitude`` of the
+``banding`` and ``readout_dark`` modes is in the units of the chain that draws them:
+electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through the
+CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it draws the
+same 0.25 DN bands and 6 DN readout dark.
 
 Cosmic rays work on the vidicon through the CCD's stage: the event count is a
 Poisson draw with mean ``cosmic_ray_events_per_pixel_per_sec`` x

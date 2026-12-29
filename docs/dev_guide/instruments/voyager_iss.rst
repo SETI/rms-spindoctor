@@ -2156,16 +2156,17 @@ step, the reseau scars' smoothing of such a sky would underflow back to exactly 
 
 **Sky pattern.** The real calibrated dark sky is not flat. Its level changes smoothly
 across each frame, and the darkest quarter of a frame's dark patches lies 0.22 to 0.33 DN
-below the median of its patches. A scene that turns on the camera's ``noise`` group adds
-a surface in raw DN to the frame before the calibration divide, drawn from the stream
-``detector/sky_pattern``. The coordinates ``v`` and ``u`` run from -1 to 1 across the
-camera's field along the lines and the samples. The surface has five terms: ``v``,
-``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``. Each averages to 0 over the
-field, so the surface leaves the frame's level as it is. Each frame draws the coefficient
-of each term from a normal distribution of mean 0, whose standard deviation is the term's
-value in the ``sky_pattern`` block of the camera's ``vidicon`` block. A frame on the raw
-grid spans the field. A smaller frame on the GEOMED grid holds the middle of the same
-surface.
+below the median of its patches. A scene that turns on the camera's ``noise`` group adds a
+surface in raw DN to the frame, drawn from the stream ``detector/sky_pattern``. The real
+pattern lies in the raw signal, so the surface is added before the bias, the quantization,
+and the ADC clip, and a pixel at the ceiling stays there. The coordinates ``v`` and ``u``
+run from -1 to 1 across the camera's field along the lines and the samples. The surface
+has five terms: ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``. Each
+averages to 0 over the field, so the surface leaves the frame's level as it is. Each frame
+draws the coefficient of each term from a normal distribution of mean 0, whose standard
+deviation is the term's value in the ``sky_pattern`` block of the camera's ``vidicon``
+block. A frame on the raw grid spans the field. A smaller frame on the GEOMED grid holds
+the middle of the same surface.
 
 The values are measured by ``util/vgiss_dn_scale/measure_sky_pattern.py`` (results in
 ``util/vgiss_dn_scale/results/sky_pattern.json``, 2026-12-28) on the frames of the sky

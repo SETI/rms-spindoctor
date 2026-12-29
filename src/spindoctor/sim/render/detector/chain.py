@@ -364,6 +364,12 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     banding mode's bands, then 8-bit quantization.  The registry's detector artifact
     modes render at their physical point in the chain (:data:`_VIDICON_POINTS`).
 
+    A frame drawn with its camera's noise also takes its large-scale sky pattern
+    (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
+    stream ``detector/sky_pattern``.  The real pattern lies in the raw signal, so it is
+    added before the bias, the quantization, and the ADC clip, and a pixel at the ceiling
+    reads the ceiling wherever the pattern is negative.
+
     Cosmic rays (``noise.cosmic_ray_events_per_pixel_per_sec``, with the CCD
     chain's meaning: expected events per pixel per second of exposure) land on
     the photoconductive target, which stores the image as charge until the
@@ -413,6 +419,14 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # The brightness-dependent beam bend, last of the readout modes, warps the formed
     # image before digitizing.
     _apply_point(dn, _VIDICON_POINTS['readout'], ctx, records)
+    # The dark sky's large-scale pattern lies in the raw signal, so it is quantized and
+    # clipped with the signal, and a pixel at the ADC ceiling stays there.
+    add_sky_pattern(
+        dn,
+        dp.vidicon_sky_pattern_dn,
+        half_field_px=_half_field_px(frame, dp),
+        rng=_stream_rng(dp, 'sky_pattern'),
+    )
     dn = dn + dp.bias_dn
     dn = quantize_dn(
         dn,
@@ -808,10 +822,7 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
     (:func:`_subtract_calibration_residual`) takes the per-column and per-pixel
     structure out that a real pipeline's per-pixel corrections leave, so the
     calibrated values are continuous like a real product's rather than on the
-    integer DN lattice.  A vidicon frame drawn with its camera's noise then takes its
-    large-scale sky pattern
-    (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
-    stream ``detector/sky_pattern``.  A pixel that still lands exactly on a numeric marker
+    integer DN lattice.  A pixel that still lands exactly on a numeric marker
     moves to the next float above it, so no pixel the detector delivers reads as
     missing data: with the residual off, the calibrated values fall on a
     lattice, and for some exposures the subtracted dark pedestal puts a lattice
@@ -835,12 +846,6 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
         profile = _readout_dark_profile(frame.signal.shape[0], readout_dark, dp.binning)
         frame.signal -= profile[:, np.newaxis] / dp.gain_e_per_dn
     _subtract_calibration_residual(frame.signal, dp)
-    add_sky_pattern(
-        frame.signal,
-        dp.vidicon_sky_pattern_dn,
-        half_field_px=_half_field_px(frame, dp),
-        rng=_stream_rng(dp, 'sky_pattern'),
-    )
     calibrated = calibration.to_if(frame.signal)
     keep_off_marker(calibrated, marker)
     frame.signal[:] = calibrated
