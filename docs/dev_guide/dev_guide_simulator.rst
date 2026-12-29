@@ -5481,7 +5481,7 @@ Under ``auto`` each object is drawn in perspective when 1.6 times its gap bound 
 the cutoff. The gap bound is the closed-form estimate
 ``R * (tan(theta)**2 + R / (2 * focal))`` of how far the perspective view moves the
 object's drawing from the orthographic one, in pixels. Here ``R`` is the object's largest
-reach, and ``theta`` is the angle of the object's center off the optical axis. A ring
+reach, and ``theta`` is the angle of the object's center off the boresight. A ring
 system's reach is the largest reach among its navigable features. A system without a
 navigable feature has a reach of zero and is drawn orthographically under ``auto``. The
 cutoff is half of a fine pixel. A fine pixel is one pixel of the default anti-aliasing
@@ -5704,7 +5704,7 @@ sides project through the same view
 edges land in projected positions by construction.
 
 A ring system that is drawn in perspective is seen by a pinhole camera at its
-``range_km``, with its optical axis through the frame center and a focal length of
+``range_km``, with its boresight through the frame center and a focal length of
 ``1 / rad_per_px`` pixels. Here ``rad_per_px`` is the frame's angular pixel scale, equal
 to ``km_per_pixel / range_km`` for the system's km per pixel.
 :ref:`sim-camera-projection` gives the rule that chooses the view. A loaded scene always
@@ -6311,7 +6311,7 @@ they select. It reads the real observation with ``load_real_frame``, and the sce
 - the filter and gain state, from ``ObsSnapshotInst.twin_frame_settings``, which an
   instrument's observation class overrides when its simulated entry has a filter table or
   more than one gain state (the default leaves both unset);
-- the plate scale at the optical axis, taken through the navigator's own direction (see
+- the plate scale at the boresight, taken through the navigator's own direction (see
   *The navigator's direction* below), as ``detector.sky_pixel_scale_arcsec``.
 
 The scene turns on the camera's cataloged defaults (``artifacts: {instrument_defaults:
@@ -6352,7 +6352,7 @@ body's oops surface, which the navigator's body model reads on the real frame. T
 semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
 planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
 comes from the body frame at the time the light left the body, carried into the camera
-frame, then back along the shortest turn from the line of sight to the optical axis
+frame, then back along the shortest turn from the line of sight to the boresight
 (``body_orientation_deg``), since the renderer and a simulated observation carry a body's
 frame onto its line of sight by that turn. ``rotation_z``, ``sub_observer_lat_deg``, and
 ``sub_observer_lon_deg`` follow; a body whose equatorial radii are equal leaves the
@@ -6362,7 +6362,7 @@ since the real camera is a pinhole.
 The Sun's direction is the one from the closest planet's center when the planet is on the
 detector, and from the first body otherwise, at the time the light left that body. The
 generator writes it as the scene Sun's ``illumination_angle`` and ``phase_angle`` for a
-body on the optical axis (``sun_angles_deg``); each body's own angles follow from its
+body on the boresight (``sun_angles_deg``); each body's own angles follow from its
 position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
 each body's orientation set from its body frame, its sub-solar point is the real one to
 within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
@@ -6417,8 +6417,8 @@ passes identify the instrument from the class of the loaded observation, through
 
 **Drawing through the real camera.** The scene is drawn through the simulator's flat
 camera (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's
-plate scale whose optical axis falls on the frame center. The drawing leaves out the
-planted offset and roll. The flat camera uses the oops camera frame (+Z the optical axis,
+plate scale whose boresight falls on the frame center. The drawing leaves out the
+planted offset and roll. The flat camera uses the oops camera frame (+Z the boresight,
 +X toward increasing u, +Y toward increasing v) and the scene's pixel corner coordinates.
 The renderer and the twin generator both use it to go between a line of sight and a
 drawing position.
@@ -6440,9 +6440,9 @@ it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton'
 from ``los_from_uv``, to within 1e-9 pixels.
 
 *The camera turn.* The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
-become a turn of the camera (``planted_turn``): a tilt that moves the image of the
-optical axis, the boresight, by exactly ``(offset_v, offset_u)``, followed by a roll
-about the real optical axis that turns the frame about the boresight from +v toward +u.
+become a turn of the camera (``planted_turn``): a tilt that moves the boresight's pixel
+by exactly ``(offset_v, offset_u)``, followed by a roll about the tilted boresight, which
+turns the frame about that pixel from +v toward +u.
 That is the navigator's convention for an offset with a rotation, in which a feature
 predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. A turn of a
 real camera is a pure pixel shift only at the boresight. Elsewhere in the field the
@@ -7725,12 +7725,13 @@ reproduces every simulated frame and every statistic bit for bit.
 
 A limb frame's matched body is centered where the real body sits in the image, so that
 the sky statistics and the limb profiles compare the same parts of both frames. The
-center is the real body's predicted center, moved by the frame's operator-verified
-offset. A real body that overflows one side of its frame overflows the same side of the
-matched frame. The matched body is lit at the real body's phase angle and from the real
-body's direction in the image. A scene states the Sun for a body on the optical axis, and
-the renderer turns it by each body's angle off the axis, so the scene's Sun angles are the
-real body's angles carried back to the optical axis.
+center is the real body's center as predicted from the frame's SPICE kernels, moved by
+the frame's operator-verified offset against those kernels. A real body that overflows
+one side of its frame overflows the same side of the matched frame. The light falls on
+the matched body at the real body's phase and illumination angles. A scene states the
+Sun's angles for a body on the boresight, and the renderer turns them by each body's
+angle off the boresight. The scene's Sun angles are therefore chosen so that, after that
+turn, the matched body takes the real body's angles.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
@@ -8243,12 +8244,14 @@ shape returns to the kernels' once the trace is done, so nothing else sees the c
 The instrument chapters say which bodies and why (see :doc:`instruments/cassini_iss`).
 On a matched frame, the silhouette is the outline of the scene's sphere as the renderer
 draws it.  Where the renderer draws the sphere in perspective, as it does for a large
-sphere or one far off the optical axis, the silhouette is where the camera's lines of
-sight touch the sphere, and it is wider than the sphere's radius.  Otherwise it is the
-circle of that radius.  Only the lit half of the limb is measured, because the unlit
-half has no edge against the sky.  On a real frame a vertex counts when the Sun is above
-the horizon just inside the silhouette.  On a matched frame it counts when its direction
-from the center leans toward the light that falls on the sphere where it sits.
+sphere or one far off the boresight, the silhouette is where the camera's lines of sight
+touch the sphere.  That outline lies outside the circle of the sphere's radius.
+Otherwise the silhouette is the circle of that radius.  Only the lit part of the limb is
+measured, because the unlit part has no edge against the sky.  On a real frame a vertex
+counts when the Sun is above the horizon just inside the silhouette.  On a matched frame
+it counts when the renderer lights the point where the line of sight through the
+silhouette touches the sphere.  In perspective the surface there faces slightly toward
+the camera, so a little more than half of the outline is lit.
 
 The image is sampled along that direction from 4 px inside the silhouette point to
 4 px outside it, every 0.05 px, by cubic spline interpolation.  The peak is where the

@@ -318,9 +318,9 @@ def limb_scene(
             centers the body in the frame.
 
     Returns:
-        The scene mapping.  Its Sun is stated for a body on the optical axis.  Those
-        angles light the matched body, where it sits, at the real body's phase angle and
-        from the real body's direction.
+        The scene mapping.  Its Sun angles are stated for a body on the optical axis.
+        They are chosen so that the renderer lights the matched body, at its position, at
+        the real body's phase and illumination angles.
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
@@ -330,8 +330,9 @@ def limb_scene(
     center_v, center_u = (size_vu[0] / 2.0, size_vu[1] / 2.0) if center_vu is None else center_vu
     scene['bodies'] = [_matched_body(scene, center_v=center_v, center_u=center_u, semi_px=semi_px)]
     # The scene states the Sun as a body on the optical axis sees it, and the renderer
-    # turns it by the body's offset from the axis.  The real body's own angles are
-    # therefore carried back to the optical axis, as a real frame's twin carries them.
+    # turns it by the body's offset from the axis.  The real body's light is therefore
+    # turned back into the camera frame, and its angles are read there as the twin
+    # generator reads a real frame's Sun (sun_angles_deg).
     light_v, light_u, light_z = camera_frame_light(
         float(illumination_deg),
         float(min(max(phase_angle_deg, 0.0), 179.0)),

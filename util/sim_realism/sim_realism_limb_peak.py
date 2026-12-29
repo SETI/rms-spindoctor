@@ -27,12 +27,12 @@ A real limb vertex is used only when nothing but its own body and the sky lies a
 its track.  :func:`tracks_touching` tests each track against a mask of the other bodies,
 the planet, the planet's rings, and its shadow over the body, which the real frame's
 geometry gives (:func:`~util.sim_realism.sim_realism_laws_discs.foreign_pixels`).  The
-matched frame's sphere is lit from the real body's direction and has nothing beside it,
-so its limb is measured over the same stretch of limb instead: a matched vertex is used
-only near the directions of the real vertices the real fit kept, each measured from the
-direction the light comes from.  A fit whose used vertices span too short an arc is
-refused, because over a short arc a translation of the limb mimics a radial offset
-(:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
+matched frame's sphere is lit at the real body's phase and illumination angles and
+stands alone in its frame, so its limb is measured over the same stretch of limb
+instead: a matched vertex is used only near the directions of the real vertices kept
+by the real fit, each measured from the light's direction.  A fit whose used vertices
+span too short an arc is refused, because over a short arc a translation of the limb
+mimics a radial offset (:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
 
 Each limb's offset is a sample of kind ``limb_peak_<bin>``, binned like the limb widths.
 Each frame measures one limb, that of the body its matched scene renders, and
@@ -273,8 +273,8 @@ def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
     """The orientation of a matched scene's one body.
 
     The scene states its center as a pixel-corner position, half a pixel above the
-    image's pixel-centric one on each axis.  The light comes from the direction that
-    lights the body where it sits.
+    image's pixel-centric one on each axis.  The light is the scene's Sun turned by the
+    body's offset from the optical axis, as the renderer lights the body.
 
     Parameters:
         scene: The matched scene.
@@ -492,27 +492,28 @@ def real_silhouette_offsets(
 def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOffsets:
     """The silhouette of a matched frame's spherical body, where the renderer draws it.
 
-    A matched limb scene holds one sphere.  Its center is a pixel-corner position, so
-    its pixel-centric center lies half a pixel lower on each axis.  The renderer draws
-    the sphere in perspective when the scene's camera projection asks for it, or, under
-    ``auto``, when the perspective drawing moves it by a subpixel or more
-    (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The camera then stands
-    one focal length, the reciprocal of the frame's plate scale, from the sphere's
-    center, and the silhouette is where the lines of sight touch the sphere.  Off the
-    optical axis that outline is wider than the sphere's radius, most on the side away
-    from the axis.  Drawn orthographically, the silhouette is the circle of the semi-axis
+    A matched limb scene holds one sphere.  Its center is a pixel-corner position, so its
+    pixel-centric center lies half a pixel lower on each axis.  The renderer draws the
+    sphere in perspective when the scene's camera projection asks for it, or, under
+    ``auto``, when the perspective and orthographic drawings would differ by a subpixel or
+    more (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The camera then
+    stands one focal length, the reciprocal of the frame's plate scale, from the sphere's
+    center, and the silhouette is where the lines of sight touch the sphere.  That outline
+    lies outside the circle of the sphere's radius, farthest on the side away from the
+    optical axis.  Drawn orthographically, the silhouette is the circle of the semi-axis
     ``semi_a_km`` around the center.
 
-    Only the lit part of the limb has an edge to measure.  The light is the one that
-    lights the sphere where it sits, and a silhouette point is lit when the renderer's
-    cosine of the solar incidence is positive at the surface point the line of sight
-    touches (:func:`~spindoctor.sim.render.bodies.photometry.incidence_cosines`).  In
-    perspective that point is the line's closest approach to the center, whose normal
-    leans toward the camera, so a little more than half the outline is lit, and all of it
-    at a phase below the sphere's angular radius.  Drawn orthographically, the normal
-    lies in the image plane.  A vertex whose silhouette point gives a cosine of 0 or less
-    gets NaN.  At zero phase the light comes from behind the camera and lights the whole
-    limb, so every vertex keeps its silhouette.
+    Only the lit part of the limb has an edge to measure.  The light is the scene's Sun
+    turned by the sphere's offset from the optical axis, as the renderer lights it.  A
+    silhouette point is lit when the renderer's cosine of the solar incidence is positive
+    at the surface point touched by the line of sight
+    (:func:`~spindoctor.sim.render.bodies.photometry.incidence_cosines`).  In perspective
+    that point is the line's closest approach to the center, and its normal leans toward
+    the camera.  A little more than half the outline is therefore lit, and all of it at a
+    phase below the sphere's angular radius.  Drawn orthographically, the normal lies in
+    the image plane.  A vertex whose silhouette point gives a cosine of 0 or less gets
+    NaN.  At zero phase the light comes from behind the camera and lights the whole limb,
+    so every vertex keeps its silhouette.
 
     Parameters:
         scene: The matched scene the frame was rendered from.
@@ -551,7 +552,7 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         focal_px=focal,
         supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
     )
-    # The line of sight to the sphere's center, as (v, u, depth) in pixels.
+    # The unit vector along the line of sight to the sphere's center, as (v, u, depth).
     sight = np.array([axis_dv, axis_du, focal]) / float(np.linalg.norm([axis_dv, axis_du, focal]))
     # The squared tangent of the half angle of the cone of lines that touch the sphere.
     tan_sq = radius**2 / (focal**2 - radius**2)
@@ -563,7 +564,7 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         """The renderer's cosine of the incidence at the surface under silhouette points."""
         if perspective:
             # In the sphere's parameter space, where it is the unit sphere, the normal at
-            # the point a line touches is the line's closest approach to the center.
+            # the point touched by a line is the line's closest approach to the center.
             camera, sight_dir = view_sight_directions(
                 axis_dv + silhouette_rel[:, 0],
                 axis_du + silhouette_rel[:, 1],
@@ -599,9 +600,10 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         # The silhouette lies where a point moved t px along the normal crosses the
         # outline: q(t) = a t**2 + b t + c falls through 0 there, positive inside.
         if perspective:
-            # A pixel's line of sight is (v, u, focal) from the optical axis.  It touches
-            # the sphere when its part across the sight line is tan(half angle) times its
-            # part along it.  The parts are taken apart so that the large focal length
+            # A pixel's line of sight points along (v, u, focal), with v and u measured
+            # from the optical axis.  It touches the sphere when its component across the
+            # line of sight to the center is tan(half angle) times its component along it.
+            # The two components are computed separately, so that the large focal length
             # cancels exactly.
             start = np.column_stack([rel, np.zeros(rel.shape[0])])
             step = np.column_stack([unit, np.zeros(unit.shape[0])])

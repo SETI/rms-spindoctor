@@ -1912,14 +1912,15 @@ The wide angle PSF is fitted to the stars of 39 sky frames (see **PSF kernels** 
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
 limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
-Tethys, Dione, and Rhea the frame reader sets that silhouette from the IAU radii in
-NAIF's pck00010 and pck00011 (Thomas 2010), in
-``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the
-Cassini PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys
-540.4 by 531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis
-767.2 km against 765.0 km. The realism match measures five real Tethys limbs on the
-narrow angle camera, at 1.5 to 136 degrees phase. Against the IAU radii they lie 0.08 to
-0.27 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
+Tethys, Dione, and Rhea the frame reader sets that silhouette from the IAU radii in NAIF's
+pck00010 and pck00011 (Thomas 2010), in
+``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the Cassini
+PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys 540.4 by
+531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis 767.2 km
+against 765.0 km. The IAU radii are used because they are the later fits, made to the
+images of Cassini's nominal mission. The realism match measures five real Tethys limbs on
+the narrow angle camera, at 1.5 to 136 degrees phase. Against the IAU radii they lie 0.08
+to 0.27 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
 100 to 400 px lies within its band. Only the silhouettes use the IAU radii. The body
 models, the albedo measurement, and real navigation keep the Cassini PCK's.
 

@@ -655,21 +655,22 @@ of the body its matched frame renders, and only when both frames measured it:
 Each matched body takes the real body's brightness, measured from the real disc's I/F, is
 shaded with the lunar-Lambert law, and is lit at the real body's phase angle from the
 direction the real body's light comes from.  Each real limb is measured against a
-silhouette whose radii, for the mid-sized Saturnian moons, are the IAU values, because the
-Cassini kernels give older radii.  Each matched limb is measured against the outline of
-its sphere as the renderer draws it.  Every limb is read along each point's direction from
-the body's center, so the result does not change as a limb turns in the image.  A real
-limb point counts only when its track crosses its body and the sky alone: another moon in
-front or behind, the planet, the planet's main rings in front of the body or beside it,
-and the planet's shadow over the body are kept out, and so are the rise widths whose
-profiles reach them.  The widths come only from the body drawn in the matched frame, and
-the matched frame's limb and widths are measured over the same stretch of limb as the real
-ones.  A real limb whose remaining arc is too short to tell a radial offset from a shift
-of the whole limb, or whose offset is known to worse than 0.2 px, is left out with its
-reason.  Four real NAC limbs are left out this way.  A Dione limb that runs off the frame
-keeps too short an arc (128 degrees).  Three give too imprecise an offset: a Rhea limb
-that runs off the frame, a Dione limb mostly off the frame, and the Dione limb in front of
-Rhea, of which 38 points on a 41 degree arc remain.
+silhouette whose radii, for the mid-sized Saturnian moons, are the IAU values.  The
+Cassini kernels give older radii, and the IAU radii are used because they are the later
+fits, made to the images of Cassini's nominal mission.  Each matched limb is measured
+against the outline of its sphere as the renderer draws it.  Every limb is read along each
+point's direction from the body's center, so the result does not change as a limb turns in
+the image.  A real limb point is left out when its track crosses another moon in front or
+behind, the planet, the planet's main rings in front of the body or beside it, or the
+planet's shadow over the body.  So is each rise width whose profile reaches one of them.
+The widths come only from the body drawn in the matched frame, and the matched frame's
+limb and widths are measured over the same stretch of limb as the real ones.  A real limb
+whose remaining arc is too short to tell a radial offset from a shift of the whole limb,
+or whose offset is known to worse than 0.2 px, is left out with its reason.  Four real NAC
+limbs are left out this way.  A Dione limb that runs off the frame keeps too short an arc
+(128 degrees).  Three give too imprecise an offset: a Rhea limb that runs off the frame, a
+Dione limb mostly off the frame, and the Dione limb in front of Rhea, of which 38 points
+on a 41 degree arc remain.
 
 In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase, lie
 from 0.05 px inside the silhouette to 0.10 px outside it, with a median 0.09 px outside.
@@ -1450,11 +1451,11 @@ the simulated star cutouts are wider than the real ones at both EE50 and EE80.  
 is 0.05 for the sky power spectrum, 0.09 for the star radial profile, 0.09 for the limb
 profile, and 0.09 for the ring radial profile (axis units over the real IQR;
 ``curve_divergences`` in the summary).  The sky power spectrum's distance fell from 0.29
-in the 2026-11-07 record.  A tile's spectrum enters only when its brightest patch lies at
-most the patch-to-patch scatter above the brightest kept sky patch.  The scatter is 1.4826
-times the median absolute deviation of the kept patches' means.  Each of the tile's four
-patches must also pass the instrument's dark-sky ceiling and, on a companded frame, the
-code step test.  That keeps most ring and limb light out of the spectrum.
+in the 2026-11-07 record.  A tile's spectrum enters only when its brightest patch exceeds
+the brightest kept sky patch by no more than the patch-to-patch scatter.  The scatter is
+1.4826 times the median absolute deviation of the kept patches' means.  Each of the tile's
+four patches must also pass the instrument's dark-sky ceiling and, on a companded frame,
+the code step test.  That keeps most ring and limb light out of the spectrum.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured

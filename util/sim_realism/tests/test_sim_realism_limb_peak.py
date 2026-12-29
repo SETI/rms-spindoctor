@@ -109,11 +109,12 @@ def test_the_matched_silhouette_is_the_scenes_circle() -> None:
 
 
 def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
-    """A wide-angle sphere 300 px right of center has its right limb where sight lines touch it.
+    """An off-axis sphere's right limb lies where the lines of sight touch it.
 
-    The sphere's radius is 200 px.  Its center and the optical axis lie on one image row,
-    so the line of sight that touches the sphere's right side lies in the plane of that
-    row: ``atan(300 / f) + asin(200 / f)`` off the axis, for a focal length ``f`` in pixels.
+    The sphere's radius is 200 px, and its center lies 300 px right of a wide-angle
+    frame's center.  Its center and the optical axis lie on one image row, so the line of
+    sight that touches the sphere's right side lies in the plane of that row.  It lies
+    ``atan(300 / f) + asin(200 / f)`` off the axis, for a focal length ``f`` in pixels.
     """
     scene = limb_scene(
         'W1',
@@ -135,11 +136,11 @@ def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
 
 
 def test_a_perspective_limb_is_lit_past_the_half_facing_the_light() -> None:
-    """At 0.5 degrees phase the light reaches the limb point opposite it on a wide-angle sphere.
+    """At 0.5 degrees phase the perspective limb facing away from the light is lit.
 
-    The sphere is the one of the off-axis test, lit from +u.  The lines of sight that touch
-    its left side meet points whose normals lean toward the camera by about 0.7 degrees, more
-    than the phase, so the renderer lights them, and the left limb keeps its silhouette:
+    The sphere is the one of the off-axis test, lit from +u.  Where the lines of sight
+    touch its left side, the surface faces about 0.7 degrees toward the camera, more than
+    the phase.  The renderer lights it there, so the left limb keeps its silhouette,
     ``300 - f tan(atan(300 / f) - asin(200 / f))`` from the center along -u.
     """
     scene = limb_scene(
