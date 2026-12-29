@@ -8411,7 +8411,7 @@ filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
 matched body white.  The same measurement made on the matched frame gives back the albedo
 it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
-take an albedo it comes back within 1.6%, least closely on small discs and at high phase.
+take an albedo, it comes back within 1.6%, least closely on small discs and at high phase.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3

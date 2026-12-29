@@ -58,8 +58,8 @@ def disc_normal_albedo(
             :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
         phase_angle: The phase angle in radians, which the lunar-Lambert law reads.
         minnaert_k: The Minnaert exponent, which the Minnaert law reads.
-        sky_if: The real frame's sky level in I/F, which the matched scene adds to every
-            pixel.  It is subtracted from each disc pixel's I/F before the division.  0,
+        sky_if: The real frame's sky level in I/F, added to every pixel by the matched
+            scene.  It is subtracted from each disc pixel's I/F before the division.  0,
             the default, takes the I/F as it is.
 
     Returns:
