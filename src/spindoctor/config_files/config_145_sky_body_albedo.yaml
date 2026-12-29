@@ -73,23 +73,26 @@
 # Minnaert law and the curve's exponent takes the curve's coefficient at the scene's phase.
 # Inside the curve's measured range (measured_phase_min_deg to measured_phase_max_deg) the
 # coefficient is linear between the bins' centers and holds the end bins' values beyond the
-# outermost centers.  Outside that range it follows the body's phase shape, scaled to the
+# outermost centers.  Outside that range it follows the body's phase profile, scaled to the
 # curve's value at the nearer end of the range, so the coefficient is continuous there.
-# Beyond the shape's range the shape holds its end value, so the coefficient holds its value
-# at the shape's nearer end.  A phase outside both ranges issues one warning (see
+# Beyond the profile's range the profile holds its end value, so the coefficient holds its
+# value at the profile's nearer end.  A phase outside both ranges issues one warning (see
 # spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with another law or
 # exponent takes the normal albedo derived from its row's value.  A polyhedral_mesh body is
 # drawn with Lambert shading, so it takes that derived value.  The navigator reads only
 # quantity and value.
 #
-# A body's phase shape is built when a scene first reads it, from the body's curves of one
-# kind: its continuum curves, or its methane-band curves, each kind on its own.  The chain
-# starts as the curve with the widest measured range.  The remaining curve whose measured
-# range overlaps the chain's most joins it next, scaled so that its mean over the overlap
-# equals the chain's.  The chain's value at a phase is the median of the scaled curves
-# measured there.  A curve whose measured range never overlaps the chain's stays out of the
-# chain.  Outside its measured range it follows the shape.  Each curve keeps its own
-# minnaert_k.
+# A body's phase profile is built when a scene first reads it, from the body's curves of
+# one kind: its continuum curves, or its methane-band curves, each kind on its own.  The
+# profile is a chain of the curves, sampled at the ends of each chained curve's measured
+# range and at the centers of its bins.  The chain starts as the curve with the widest
+# measured range.  The remaining curve whose measured range overlaps the chain's most joins
+# it next.  It is scaled so that the mean of its values at the sample phases in the overlap
+# equals the mean of the chain's values there.  The chain's value at each sample phase is
+# the median of the scaled curves measured there.  Between sample phases the profile is
+# linear, and beyond them it holds its end values.  A curve whose measured range never
+# overlaps the chain's stays out of the chain.  Outside its measured range it follows the
+# profile.  Each curve keeps its own minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published

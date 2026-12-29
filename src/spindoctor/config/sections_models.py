@@ -188,9 +188,9 @@ class AlbedoMinnaertCurve:
 
     The coefficient at a phase is read from the bins by linear interpolation between the
     bins' centers, and between the measured range's end and the nearest center it is that
-    bin's value.  Outside the measured range the coefficient follows the phase shape of the
-    body's curves of the same kind, scaled to the curve's value at the nearer end of the
-    range (see :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`).
+    bin's value.  Outside the measured range the coefficient follows the phase profile of
+    the body's curves of the same kind, scaled to the curve's value at the nearer end of
+    the range (see :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`).
 
     Parameters:
         minnaert_k: The Minnaert exponent that every bin's coefficient was fitted with.

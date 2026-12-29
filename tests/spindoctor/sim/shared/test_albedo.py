@@ -11,9 +11,9 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_body import BodyPhotometry
 from spindoctor.sim.shared.albedo import (
     MethaneBandWarning,
-    body_phase_shape,
+    body_phase_profile,
     minnaert_curve_albedo,
-    minnaert_phase_shape,
+    minnaert_phase_profile,
 )
 
 
@@ -35,7 +35,7 @@ def _curve(bins: list[tuple[float, float, float]], low: float, high: float) -> A
     )
 
 
-def test_a_curve_follows_the_phase_shape_outside_its_measured_range() -> None:
+def test_a_curve_follows_the_phase_profile_outside_its_measured_range() -> None:
     """A curve measured at half of another's level over 45 to 55 deg stays at half beyond it.
 
     The wide curve rises by 0.005 per degree between its bin centers, so at 80 deg it is 1.35,
@@ -53,8 +53,8 @@ def test_a_curve_follows_the_phase_shape_outside_its_measured_range() -> None:
         100.0,
     )
     narrow = _curve([(40.0, 50.0, 0.5875), (50.0, 60.0, 0.6125)], 45.0, 55.0)
-    shape = body_phase_shape((wide, narrow), narrow)
-    albedo = minnaert_curve_albedo(narrow, float(np.radians(80.0)), shape=shape, name='TEST')
+    profile = body_phase_profile((wide, narrow), narrow)
+    albedo = minnaert_curve_albedo(narrow, float(np.radians(80.0)), profile=profile, name='TEST')
     assert albedo == pytest.approx(0.675, rel=1e-12)
 
 
@@ -130,9 +130,9 @@ def test_a_curve_outside_the_chain_does_not_add_samples_to_the_overlap_means() -
     samples = [50.0, 62.5, 75.0, 87.5, 100.0]
     wide_mean = np.mean([np.interp(g, [25.0, 75.0], [1.0, 2.0]) for g in samples])
     middle_mean = np.mean([np.interp(g, [62.5, 87.5], [3.0, 3.5]) for g in samples])
-    shape = minnaert_phase_shape((wide, middle, far))
+    profile = minnaert_phase_profile((wide, middle, far))
     expected = 0.5 * (1.75 + wide_mean / middle_mean * 3.0)
-    assert shape.at(62.5) == pytest.approx(expected, rel=1e-12)
+    assert profile.at(62.5) == pytest.approx(expected, rel=1e-12)
 
 
 def test_a_methane_band_frame_without_an_effective_wavelength_warns_for_a_continuum_curve() -> None:

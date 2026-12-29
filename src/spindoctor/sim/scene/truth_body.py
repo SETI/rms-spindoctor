@@ -51,7 +51,7 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
-from spindoctor.sim.shared.albedo import MinnaertPhaseShape
+from spindoctor.sim.shared.albedo import MinnaertPhaseProfile
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
@@ -875,15 +875,15 @@ class BodyPhotometry:
         curve: The measured Minnaert curve of the body's row that gives its normal albedo at
             the scene's phase, or None when the body states a normal albedo or is not drawn
             with the curve's law and exponent.
-        phase_shape: The phase shape followed by ``curve`` outside its measured range, or
-            None when ``curve`` is None.
+        phase_profile: The phase profile followed by ``curve`` outside its measured range,
+            or None when ``curve`` is None.
     """
 
     law: str
     minnaert_k: float
     normal_albedo: float | None
     curve: AlbedoMinnaertCurve | None
-    phase_shape: MinnaertPhaseShape | None
+    phase_profile: MinnaertPhaseProfile | None
 
 
 @dataclass(frozen=True, kw_only=True)

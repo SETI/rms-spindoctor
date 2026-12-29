@@ -33,14 +33,14 @@ __all__ = [
     'METHANE_BAND_MATCH_NM',
     'MINNAERT_CEILING',
     'MethaneBandWarning',
-    'MinnaertPhaseShape',
+    'MinnaertPhaseProfile',
     'MinnaertPhaseWarning',
-    'body_phase_shape',
+    'body_phase_profile',
     'derive_geometric_albedo',
     'derive_normal_albedo',
     'disc_nodes',
     'minnaert_curve_albedo',
-    'minnaert_phase_shape',
+    'minnaert_phase_profile',
     'nearest_minnaert_curve',
     'phase_curve_disc_reflectance',
     'warn_unmatched_methane_band',
@@ -311,10 +311,10 @@ METHANE_BAND_MATCH_NM = 25.0
 
 
 class MinnaertPhaseWarning(UserWarning):
-    """A scene's phase is outside both its curve's measured range and the shape's range.
+    """A scene's phase is outside both its curve's measured range and the profile's range.
 
-    The shape is the body's phase shape, built from its curves of the curve's kind
-    (:func:`body_phase_shape`).
+    The profile is the body's phase profile, built from its curves of the curve's kind
+    (:func:`body_phase_profile`).
     """
 
 
@@ -323,21 +323,21 @@ class MethaneBandWarning(UserWarning):
 
 
 @dataclass(frozen=True)
-class MinnaertPhaseShape:
+class MinnaertPhaseProfile:
     """How a body's Minnaert coefficient changes with phase, from its curves of one kind.
 
     The values have an arbitrary scale: a curve reads only their ratios.
 
     Parameters:
-        phase_deg: The phases, in degrees and increasing, at which the shape is sampled.
-        value: The shape's value at each phase.
+        phase_deg: The phases, in degrees and increasing, at which the profile is sampled.
+        value: The profile's value at each phase.
     """
 
     phase_deg: tuple[float, ...]
     value: tuple[float, ...]
 
     def at(self, g_deg: float) -> float:
-        """The shape's value at a phase, linear between samples and held beyond the ends.
+        """The profile's value at a phase, linear between samples and held beyond the ends.
 
         Parameters:
             g_deg: The phase, in degrees.
@@ -364,7 +364,7 @@ def _curve_value(curve: 'AlbedoMinnaertCurve', g_deg: float) -> float:
 
 def _median_chain(
     members: 'Sequence[tuple[AlbedoMinnaertCurve, float]]', phases: Sequence[float]
-) -> MinnaertPhaseShape:
+) -> MinnaertPhaseProfile:
     """The median of the scaled curves that cover each phase of the chain's range.
 
     Parameters:
@@ -372,7 +372,7 @@ def _median_chain(
         phases: The candidate sample phases, in degrees and increasing.
 
     Returns:
-        The shape over the phases from the smallest to the largest measured phase of the
+        The profile over the phases from the smallest to the largest measured phase of the
         members.
     """
     low = min(curve.measured_phase_min_deg for curve, _ in members)
@@ -390,7 +390,7 @@ def _median_chain(
         )
         for g in sampled
     ]
-    return MinnaertPhaseShape(phase_deg=tuple(sampled), value=tuple(values))
+    return MinnaertPhaseProfile(phase_deg=tuple(sampled), value=tuple(values))
 
 
 def _chain_order(curves: 'Sequence[AlbedoMinnaertCurve]') -> 'list[AlbedoMinnaertCurve]':
@@ -447,53 +447,55 @@ def _sample_phases(curves: 'Sequence[AlbedoMinnaertCurve]') -> list[float]:
 
 
 @lru_cache(maxsize=16)
-def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertPhaseShape:
-    """The phase shape of a body's measured curves of one kind, joined where they overlap.
+def minnaert_phase_profile(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertPhaseProfile:
+    """The phase profile of a body's curves of one kind, joined where they overlap.
 
-    The chain starts as the curve with the widest measured range.  The remaining curve whose
-    measured range overlaps the chain's most joins it next, scaled so that its mean over the
-    overlap equals the chain's.  The chain's value at a phase is the median of the scaled
-    curves measured there.  A curve whose range never overlaps the chain stays out of it.
-    The shape is sampled at the chained curves' bin centers and at the ends of their measured
-    ranges.
+    The profile is sampled at the sample phases: the ends of each chained curve's measured
+    range and the centers of its bins.  A curve's value at a phase is interpolated linearly
+    between its bins' centers and held beyond them.  The chain starts as the curve with the
+    widest measured range.  The remaining curve whose measured range overlaps the chain's
+    most joins it next.  It is scaled so that the mean of its values at the sample phases
+    in the overlap equals the mean of the chain's values there.  The chain's value at each
+    sample phase is the median of the scaled curves measured there.  A curve whose range
+    never overlaps the chain stays out of it.
 
     Parameters:
         curves: The curves, all continuum curves or all methane-band curves.
 
     Returns:
-        The shape, over the phases covered by the chained curves.
+        The profile, over the phases covered by the chained curves.
     """
     chain = _chain_order(curves)
     phases = _sample_phases(chain)
     members = [(chain[0], 1.0)]
     for joining in chain[1:]:
-        shape = _median_chain(members, phases)
+        profile = _median_chain(members, phases)
         shared = [
             g
-            for g in shape.phase_deg
+            for g in profile.phase_deg
             if joining.measured_phase_min_deg <= g <= joining.measured_phase_max_deg
         ]
-        scale = np.mean([shape.at(g) for g in shared]) / np.mean(
+        scale = np.mean([profile.at(g) for g in shared]) / np.mean(
             [_curve_value(joining, g) for g in shared]
         )
         members.append((joining, float(scale)))
     return _median_chain(members, phases)
 
 
-def body_phase_shape(
+def body_phase_profile(
     curves: 'Sequence[AlbedoMinnaertCurve]', curve: 'AlbedoMinnaertCurve'
-) -> MinnaertPhaseShape:
-    """The phase shape followed by a curve outside its measured range.
+) -> MinnaertPhaseProfile:
+    """The phase profile followed by a curve outside its measured range.
 
     Parameters:
         curves: The body's measured curves.
         curve: One of them.
 
     Returns:
-        The shape of the body's curves of the curve's kind (:func:`minnaert_phase_shape`):
-        its continuum curves, or its methane-band curves.
+        The profile of the body's curves of the curve's kind
+        (:func:`minnaert_phase_profile`): its continuum curves, or its methane-band curves.
     """
-    return minnaert_phase_shape(
+    return minnaert_phase_profile(
         tuple(item for item in curves if item.methane_band == curve.methane_band)
     )
 
@@ -561,24 +563,24 @@ def minnaert_curve_albedo(
     curve: 'AlbedoMinnaertCurve',
     phase_angle: float,
     *,
-    shape: MinnaertPhaseShape,
+    profile: MinnaertPhaseProfile,
     name: str,
 ) -> float:
     """The Minnaert coefficient a measured curve gives at a phase.
 
     Inside the curve's measured range the coefficient is interpolated linearly in phase
     between the centers of the curve's bins, and beyond the outermost centers it is the end
-    bin's value.  Outside the measured range it follows the body's phase shape, scaled to
+    bin's value.  Outside the measured range it follows the body's phase profile, scaled to
     the curve's value at the nearer end of the range, so the coefficient is continuous
-    there.  Beyond the shape's own range the coefficient holds its value at the shape's
-    nearer end.  A phase outside
-    both the measured range and the shape's range issues one :class:`MinnaertPhaseWarning`.
+    there.  Beyond the profile's own range the coefficient holds its value at the
+    profile's nearer end.  A phase outside both the measured range and the profile's range
+    issues one :class:`MinnaertPhaseWarning`.
 
     Parameters:
         curve: The body's measured Minnaert curve.
         phase_angle: The scene's phase angle, in radians.
-        shape: The phase shape followed by the curve outside its measured range
-            (:func:`body_phase_shape`).
+        profile: The phase profile followed by the curve outside its measured range
+            (:func:`body_phase_profile`).
         name: The body's name, for the message of the warning.
 
     Returns:
@@ -590,15 +592,15 @@ def minnaert_curve_albedo(
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
     if low - _PHASE_ROUNDING_DEG <= g_deg <= high + _PHASE_ROUNDING_DEG:
         return _curve_value(curve, min(max(g_deg, low), high))
-    shape_low, shape_high = shape.phase_deg[0], shape.phase_deg[-1]
-    if not shape_low - _PHASE_ROUNDING_DEG <= g_deg <= shape_high + _PHASE_ROUNDING_DEG:
+    profile_low, profile_high = profile.phase_deg[0], profile.phase_deg[-1]
+    if not profile_low - _PHASE_ROUNDING_DEG <= g_deg <= profile_high + _PHASE_ROUNDING_DEG:
         warnings.warn(
             f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
             f'measured frames of {curve.band} cover {low:g} to {high:g} degrees, and the '
-            f"body's phase shape covers {shape_low:g} to {shape_high:g} degrees. The disc "
-            "takes the value at the nearer end of the phase shape's range.",
+            f"body's phase profile covers {profile_low:g} to {profile_high:g} degrees. The "
+            "disc takes the value at the nearer end of the phase profile's range.",
             MinnaertPhaseWarning,
             stacklevel=2,
         )
     end = low if g_deg < low else high
-    return _curve_value(curve, end) * shape.at(g_deg) / shape.at(end)
+    return _curve_value(curve, end) * profile.at(g_deg) / profile.at(end)
