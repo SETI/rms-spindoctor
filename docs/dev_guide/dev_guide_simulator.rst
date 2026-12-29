@@ -3620,11 +3620,11 @@ photometric-law study (see :ref:`sim-realism-law-study`) fits each real disc's o
 mean of +0.003 over the 27 Cassini discs. Over all 37 discs they differ by an rms of 0.22
 and a mean of +0.022. Twins of those discs under the default law reproduce how the
 brightness falls across them, measured by Minnaert's exponent, to a median of 0.04 below
-60 degrees phase and 0.06 from 60 to 120 degrees. A Lommel-Seeliger twin misses by 0.12
-and 0.20, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose exponent follows the
-real discs' own trend with phase does about as well as the default, 0.04 and 0.06, which
+60 degrees phase and 0.05 from 60 to 120 degrees. A Lommel-Seeliger twin misses by 0.12
+and 0.22, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose exponent follows the
+real discs' own trend with phase does about as well as the default, 0.04 and 0.07, which
 the study cannot tell apart from it. The default misses the Voyager discs of Triton and
-Callisto by more than the Saturnian discs: medians of 0.20 and 0.14.
+Callisto by more than the Saturnian discs: medians of 0.22 and 0.19.
 
 On the two limbs under 100 px across below 60 degrees phase, too few for a verdict, the
 real limbs put the steepest brightness fall 0.04 px outside the silhouette, the default
@@ -7679,7 +7679,10 @@ instrument, on seven figures of merit:
    the sky spans a code boundary.  They are content-bright fields that carry scattered
    light, which the simulated twins do not draw.  The frame's patches add to the sky
    noise pools, and their levels stay out of the pooled sky level above the floor.
-   Every other frame's ``level_excluded_reason`` is null.
+   Every other frame's ``level_excluded_reason`` is null.  Each entry also gives the bias
+   and the calibrated sky level stated by the frame's matched scene, ``bias_dn`` and
+   ``calibrated_sky_dn``, in raw DN.  Each is null when the matched scene takes its
+   camera's value.
 
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
@@ -8621,12 +8624,12 @@ phase the circle is not defined.  Below 5 degrees phase the profile bins the pix
 a sphere at the moon's apparent size and position in the real frame, lit from the
 direction the real disc's incidence cosines give and at its phase, through the frame's
 filter, gain state, downlink, and exposure, and at its Sun distance.  A twin of a frame
-whose reader measures a raw dark level takes that level as its bias.  Its normal albedo
-is measured from the real disc against the twin's own law.  Minnaert's law needs an
-exponent, and the twin takes it from a straight line fitted to all the real discs'
-exponents against phase, held to 0.2 to 1.5, so Minnaert's form enters at its best; the
-record holds the line.  When every disc lies at one phase, the line is flat at their mean
-exponent.
+whose reader measures a raw dark level takes that level as its bias, and the record's
+entry for the disc gives that bias (``bias_dn``).  Its normal albedo is measured from the
+real disc against the twin's own law.  Minnaert's law needs an exponent, and the twin
+takes it from a straight line fitted to all the real discs' exponents against phase, held
+to 0.2 to 1.5, so Minnaert's form enters at its best; the record holds the line.  When
+every disc lies at one phase, the line is flat at their mean exponent.
 
 Every twin of a disc is fitted over the same pixels: the ones the real disc's fits
 counted, less any that the sphere's own geometry would not count by the same rules and any
@@ -8761,34 +8764,34 @@ profile residual, by phase bin (19, 16, and 2 discs):
      - 0.333
      - 0.238
      - 0.117
-     - 0.097
+     - 0.105
      - 0.153
      - 0.085
    * - Lommel-Seeliger
      - 0.122
      - 0.101
-     - 0.202
-     - 0.111
+     - 0.217
+     - 0.109
      - 0.086
      - 0.073
    * - lunar-Lambert (the default)
      - 0.045
      - 0.075
-     - 0.060
-     - 0.115
+     - 0.054
+     - 0.112
      - 0.153
      - 0.085
    * - Minnaert, exponent from the line
-     - 0.040
+     - 0.039
      - 0.077
-     - 0.063
-     - 0.111
+     - 0.072
+     - 0.109
      - 0.118
      - 0.078
 
 In both bins with a comparison, the default agrees best with the real discs among the laws
 it separates from.  Below 60 degrees the band is 0.025, and Lambert and Lommel-Seeliger
-separate from the default; at 60 to 120 degrees the band is 0.047, and they separate
+separate from the default; at 60 to 120 degrees the band is 0.054, and they separate
 again.  Minnaert's law with the fitted exponent does not separate from the default in
 either bin, so the record claims no order between those two.  Above 120 degrees the two
 discs, Mimas at 126 and Tethys at 136 degrees, give no verdict.  There the default is
@@ -8805,10 +8808,10 @@ Tethys's at 136 degrees by -0.02, and a Voyager 1 wide-angle Callisto's by -0.03
 
 Three discs' twins reach the camera's ceiling, all on Voyager frames.  On the Voyager 2
 narrow-angle Triton frame, of the 54,619 pixels counted by the real fit, the
-Lommel-Seeliger twin reads 1,579 at the ceiling and the Minnaert twin 442.  On the Voyager
+Lommel-Seeliger twin reads 1,574 at the ceiling and the Minnaert twin 440.  On the Voyager
 1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the Lommel-Seeliger twin
-reads 1,774, the Minnaert twin 872, and the default's 59.  On the Voyager 1 wide-angle
-Callisto frame at 50 degrees, of 48,384 pixels, every twin reads 7,227 to 8,540 at the
+reads 1,766, the Minnaert twin 869, and the default's 54.  On the Voyager 1 wide-angle
+Callisto frame at 50 degrees, of 48,384 pixels, every twin reads 7,198 to 8,499 at the
 ceiling, the Lambert twin the most.  Each twin takes its real frame's raw dark level as
 its bias (20, 15, and 19 DN on the Triton, Ganymede, and Callisto frames), and a lower
 bias leaves more signal below the ceiling.  Seven of these nine twins are clipped by the
@@ -8823,20 +8826,21 @@ exponents differ from the real ones by a median of -0.011 below 60 degrees (11 d
 band 0.020) and +0.037 at 60 to 120 degrees (13 discs, band 0.056), both within their
 bands.  The two discs above 120 degrees differ by +0.15, without a verdict, and the
 Cassini wide-angle camera's one disc by +0.02.  On the Voyager cameras the Voyager 1
-wide-angle camera's three discs below 60 degrees differ by +0.065 (band 0.250), within
-the band, and the Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.061
-(band 0.051), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
+wide-angle camera's three discs below 60 degrees differ by +0.059 (band 0.235), and the
+Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.019 (band 0.269),
+both within their bands.  The two discs of each narrow-angle Voyager camera, +0.070 on
 Voyager 1 and -0.071 on Voyager 2, are too few for a verdict.
 
-By body, the default's median distance is 0.04 for Mimas and Enceladus, 0.05 for Dione,
-0.06 for Tethys, and 0.07 for Rhea, where Lommel-Seeliger's is 0.13 and Minnaert's 0.06.
+By body, the default's median distance is 0.03 for Mimas, 0.04 for Enceladus, 0.05 for
+Dione, and 0.06 for Tethys and Rhea.  For Rhea, Lommel-Seeliger's is 0.13 and Minnaert's
+0.06.
 Two of Rhea's four discs are small ones at 74 and 92 degrees that fall more gently than
 their twins.  The Voyager discs of the outer planets' moons are missed by more: the
-default's median distance is 0.08 for Ganymede's three discs and Io's one, 0.09 for
-Europa's one, 0.14 for Callisto's two, and 0.20 for Triton's two.  Callisto's default
-twins fall more steeply than the real discs, by 0.22 in exponent at 50 degrees and by
-0.06 at 92 degrees.  Triton's default twins fall more gently than the real discs, by 0.22
-and 0.19, and Lambert's twins miss Triton's by 0.04 and 0.01.  Iapetus's dark terrain, at
+default's median distance is 0.02 for Europa's one disc, 0.08 for Ganymede's three and
+Io's one, 0.19 for Callisto's two, and 0.22 for Triton's two.  Callisto's default twins
+fall more steeply than the real discs, by 0.21 in exponent at 50 degrees and by 0.18 at
+92 degrees.  Triton's default twins fall more gently than the real discs, by 0.22 at both
+phases, and Lambert's twins miss Triton's by 0.05 and 0.06.  Iapetus's dark terrain, at
 58 degrees, follows the default as the icy moons do: its exponent is 0.85, and the
 default's twin misses by 0.02.  Its bright terrain, at 81 degrees, falls more steeply than
 any twin: its exponent is 1.10, and the twins miss by 0.09 (Lambert), 0.20 (the default),
@@ -8984,7 +8988,7 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run of the committed record of 2026-12-29, with the photometric-law
-study, took 72 minutes (4,346 seconds) on a workstation with local holdings.
+study, took 78 minutes (4,672 seconds) on a workstation with local holdings.
 ``--skip-law-study`` leaves the study out.  The run includes building the 39 star
 frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is

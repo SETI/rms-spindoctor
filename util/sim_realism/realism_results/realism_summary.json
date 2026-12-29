@@ -1,5 +1,5 @@
 {
-  "code_commit": "eb5b21c3c41ab37d427985f38759a6fb9a9b653c",
+  "code_commit": "bdfea58fecefafa9adb0165a983c6ecd3f0ba857",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -1001,6 +1001,8 @@
         },
         "frames": [
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1447064164_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1017,6 +1019,8 @@
             "status": "lossy_compression"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1448889298_1_CALIB",
             "level_excluded_reason": null,
@@ -1033,6 +1037,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1459509270_1_CALIB",
             "level_excluded_reason": null,
@@ -1049,6 +1055,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1459552012_1_CALIB",
             "level_excluded_reason": null,
@@ -1065,6 +1073,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1461997416_1_CALIB",
             "level_excluded_reason": null,
@@ -1081,6 +1091,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1465178827_2_CALIB",
             "level_excluded_reason": null,
@@ -1097,6 +1109,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1467344214_2_CALIB",
             "level_excluded_reason": null,
@@ -1113,6 +1127,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1481737141_2_CALIB",
             "level_excluded_reason": null,
@@ -1129,6 +1145,8 @@
             "status": "dropped"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1483174087_1_CALIB",
             "level_excluded_reason": null,
@@ -1145,6 +1163,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1484593951_2_CALIB",
             "level_excluded_reason": null,
@@ -1161,6 +1181,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1484688342_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1177,6 +1199,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1486991973_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1193,6 +1217,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1487595731_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1209,6 +1235,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1488823805_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1225,6 +1253,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1489256001_1_CALIB",
             "level_excluded_reason": null,
@@ -1241,6 +1271,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1489603610_2_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1257,6 +1289,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1490836866_1_CALIB",
             "level_excluded_reason": null,
@@ -1273,6 +1307,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1492091163_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1289,6 +1325,8 @@
             "status": "lossy_compression"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1503576135_2_CALIB",
             "level_excluded_reason": null,
@@ -1305,6 +1343,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1506004925_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1321,6 +1361,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1506381259_1_CALIB",
             "level_excluded_reason": null,
@@ -1337,6 +1379,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1519300016_2_CALIB",
             "level_excluded_reason": null,
@@ -1353,6 +1397,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1530185128_1_CALIB",
             "level_excluded_reason": null,
@@ -1369,6 +1415,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1548432342_1_CALIB",
             "level_excluded_reason": null,
@@ -1385,6 +1433,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1550270436_1_CALIB",
             "level_excluded_reason": null,
@@ -1401,6 +1451,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1555145539_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1417,6 +1469,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1560303384_1_CALIB",
             "level_excluded_reason": null,
@@ -1433,6 +1487,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1571691490_1_CALIB",
             "level_excluded_reason": null,
@@ -1449,6 +1505,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1572105349_1_CALIB",
             "level_excluded_reason": null,
@@ -1465,6 +1523,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1572472169_1_CALIB",
             "level_excluded_reason": null,
@@ -1481,6 +1541,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1597846115_2_CALIB",
             "level_excluded_reason": null,
@@ -1497,6 +1559,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1598065103_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1513,6 +1577,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1598093741_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1529,6 +1595,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1622628483_1_CALIB",
             "level_excluded_reason": null,
@@ -1545,6 +1613,8 @@
             "status": "no_real_sky"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1633925572_1_CALIB",
             "level_excluded_reason": null,
@@ -1561,6 +1631,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1634226853_1_CALIB",
             "level_excluded_reason": null,
@@ -1577,6 +1649,8 @@
             "status": "dropped"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1637475277_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1593,6 +1667,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1644754596_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1609,6 +1685,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1644757096_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1625,6 +1703,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1669606966_1_CALIB",
             "level_excluded_reason": null,
@@ -1641,6 +1721,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1686349893_1_CALIB",
             "level_excluded_reason": null,
@@ -1657,6 +1739,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1699263827_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1673,6 +1757,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1716186428_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1689,6 +1775,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1747232897_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1705,6 +1793,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1777325846_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1721,6 +1811,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1806609736_1_CALIB",
             "level_excluded_reason": null,
@@ -1737,6 +1829,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1816644691_1_CALIB",
             "level_excluded_reason": null,
@@ -1753,6 +1847,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1828122657_1_CALIB",
             "level_excluded_reason": null,
@@ -1769,6 +1865,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1853392805_1_CALIB",
             "level_excluded_reason": null,
@@ -1785,6 +1883,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1855878123_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1801,6 +1901,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1858933303_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1817,6 +1919,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "N1863267861_1_CALIB",
             "level_excluded_reason": null,
@@ -1833,6 +1937,8 @@
             "status": "dropped"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1863268207_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1849,6 +1955,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1863269418_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1865,6 +1973,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1863269466_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1881,6 +1991,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1863269574_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1897,6 +2009,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1867601758_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -1913,6 +2027,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "N1867602424_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -2432,6 +2548,8 @@
         },
         "frames": [
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "W1444747627_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -2448,6 +2566,8 @@
             "status": "quantization_limited"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "W1449079117_1_CALIB",
             "level_excluded_reason": null,
@@ -2464,6 +2584,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "W1580760393_1_CALIB",
             "level_excluded_reason": null,
@@ -2480,6 +2602,8 @@
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "sqrt_lut",
             "image_id": "W1637520502_1_CALIB",
             "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
@@ -2741,6 +2865,8 @@
         },
         "frames": [
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0059893300R",
             "level_excluded_reason": null,
@@ -2757,6 +2883,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0059894800R",
             "level_excluded_reason": null,
@@ -2773,6 +2901,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0059895800R",
             "level_excluded_reason": null,
@@ -2789,6 +2919,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0059897400R",
             "level_excluded_reason": null,
@@ -2805,6 +2937,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0059899900R",
             "level_excluded_reason": null,
@@ -2821,6 +2955,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0164012600R",
             "level_excluded_reason": null,
@@ -2837,6 +2973,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0164392700R",
             "level_excluded_reason": null,
@@ -2853,6 +2991,8 @@
             "status": "not_judged"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C0164958500R",
             "level_excluded_reason": null,
@@ -3158,6 +3298,8 @@
         },
         "frames": [
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "lor_0030713591_0x633_sci",
             "level_excluded_reason": null,
@@ -3174,6 +3316,8 @@
             "status": "no_sim_sky"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "lor_0030713597_0x633_sci",
             "level_excluded_reason": null,
@@ -3215,8 +3359,8 @@
           "n_sim_frames": 2,
           "real_iqr": 4.25,
           "support": "limited",
-          "w1": 0.112896,
-          "w1_normalized": 0.0265638
+          "w1": 0.112903,
+          "w1_normalized": 0.0265654
         },
         "sky_psd": {
           "n_real_curves": 5,
@@ -3225,8 +3369,8 @@
           "n_sim_frames": 5,
           "real_iqr": 0.1875,
           "support": "limited",
-          "w1": 0.022153,
-          "w1_normalized": 0.118149
+          "w1": 0.00873728,
+          "w1_normalized": 0.0465988
         },
         "star_profile": {
           "n_real_curves": 3,
@@ -3235,18 +3379,18 @@
           "n_sim_frames": 3,
           "real_iqr": 1.0,
           "support": "limited",
-          "w1": 0.172476,
-          "w1_normalized": 0.172476
+          "w1": 0.171413,
+          "w1_normalized": 0.171413
         }
       },
       "disc_profiles": {
         "p0": {
           "band_k": null,
           "delta_scatter_k": null,
-          "median_delta_k": 0.06693170903694337,
+          "median_delta_k": 0.06964808408289783,
           "n": 2,
           "real_median_k": 0.600807,
-          "sim_median_k": 0.667739,
+          "sim_median_k": 0.670455,
           "within_band": null
         }
       },
@@ -3282,7 +3426,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0340405,
-          "sim_median": 0.054809,
+          "sim_median": 0.0369444,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3294,7 +3438,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.0353697,
-          "sim_median": 0.0553599,
+          "sim_median": 0.028424,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3318,10 +3462,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.788811,
           "real_median": 2.97375,
-          "sim_median": 2.9295,
+          "sim_median": 2.92962,
           "support": "limited",
-          "w1": 0.313516,
-          "w1_normalized": 0.397454
+          "w1": 0.31349,
+          "w1_normalized": 0.397421
         },
         "limb_width_p0_r1": {
           "n_real": 400,
@@ -3330,10 +3474,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.788811,
           "real_median": 2.97375,
-          "sim_median": 2.9295,
+          "sim_median": 2.92962,
           "support": "limited",
-          "w1": 0.313516,
-          "w1_normalized": 0.397454
+          "w1": 0.31349,
+          "w1_normalized": 0.397421
         },
         "signal_p95_minus_p50_0.05s_to_0.5s": {
           "n_real": 2,
@@ -3342,7 +3486,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.00525025,
-          "sim_median": 0.00678586,
+          "sim_median": 0.0121799,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3354,7 +3498,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.00041,
-          "sim_median": 0.000559237,
+          "sim_median": 0.000664109,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3366,7 +3510,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.267608,
-          "sim_median": 0.265139,
+          "sim_median": 0.265235,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3378,7 +3522,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.00063,
-          "sim_median": 0.000744408,
+          "sim_median": 0.000930985,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3390,34 +3534,34 @@
           "n_sim_frames": 5,
           "real_iqr": 0.000794667,
           "real_median": 0.000286946,
-          "sim_median": 0.000403001,
+          "sim_median": 0.000401804,
           "support": "limited",
-          "w1": 0.000159522,
-          "w1_normalized": 0.200741
+          "w1": 0.000160249,
+          "w1_normalized": 0.201656
         },
         "sky_mean_minus_floor": {
           "n_real": 999,
           "n_real_frames": 5,
-          "n_sim": 1021,
+          "n_sim": 1020,
           "n_sim_frames": 5,
           "real_iqr": 0.00218532,
           "real_median": 0.00107441,
-          "sim_median": 0.00144563,
+          "sim_median": 0.00128231,
           "support": "limited",
-          "w1": 0.000561141,
-          "w1_normalized": 0.256777
+          "w1": 0.000519159,
+          "w1_normalized": 0.237566
         },
         "sky_sigma": {
           "n_real": 999,
           "n_real_frames": 5,
-          "n_sim": 1021,
+          "n_sim": 1020,
           "n_sim_frames": 5,
           "real_iqr": 0.000707063,
           "real_median": 0.000351014,
-          "sim_median": 0.000400952,
+          "sim_median": 0.000404606,
           "support": "limited",
-          "w1": 6.02295e-05,
-          "w1_normalized": 0.0851826
+          "w1": 5.78247e-05,
+          "w1_normalized": 0.0817815
         },
         "star_ee50": {
           "n_real": 12,
@@ -3426,7 +3570,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 1.16644,
-          "sim_median": 1.20073,
+          "sim_median": 1.19098,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3438,7 +3582,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 1.93212,
-          "sim_median": 2.24163,
+          "sim_median": 2.22275,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3485,7 +3629,7 @@
           "confidence": 0.6,
           "image_id": "C1737332_GEOMED",
           "instrument": "vgiss_1_nac",
-          "median_residual_px": 0.2854458815738441,
+          "median_residual_px": 0.28544390880045506,
           "n_catalog_predicted": 7,
           "n_detected_sources": 30,
           "n_inliers": 3,
@@ -3503,17 +3647,17 @@
           "image_id": "C1737332_GEOMED",
           "instrument": "vgiss_1_nac",
           "predicted_snr": 664.3759323891067,
-          "residual_px": 0.028469248940819578,
+          "residual_px": 0.02871396871611816,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9393116816021713,
+          "confidence": 0.9395297925134825,
           "image_id": "C1737332_GEOMED",
           "instrument": "vgiss_1_nac",
-          "median_pos_err_px": 0.35012824442347623,
+          "median_pos_err_px": 0.34539663719543623,
           "n_stars_used": 6,
-          "residual_scatter_px": 0.37368578339652014,
+          "residual_scatter_px": 0.3731820875346015,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3581,7 +3725,7 @@
             "n_not_judged": 0,
             "n_quantization_limited": 0,
             "sigma_ratio_quartiles": [
-              1.08,
+              1.07,
               1.11,
               1.14
             ]
@@ -3589,6 +3733,8 @@
         },
         "frames": [
           {
+            "bias_dn": 11.0,
+            "calibrated_sky_dn": 0.403651,
             "downlink": "native",
             "image_id": "C1635651_GEOMED",
             "level_excluded_reason": null,
@@ -3599,12 +3745,14 @@
             "noise_dn": null,
             "real_level": 0.00100947,
             "real_step_dn": null,
-            "sigma_ratio": 1.08,
-            "sim_level": 0.000460669,
+            "sigma_ratio": 1.05,
+            "sim_level": 0.000191634,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 10.0,
+            "calibrated_sky_dn": -0.253992,
             "downlink": "native",
             "image_id": "C1737332_GEOMED",
             "level_excluded_reason": null,
@@ -3616,11 +3764,13 @@
             "real_level": -0.00034167,
             "real_step_dn": null,
             "sigma_ratio": 1.14,
-            "sim_level": 0.000105458,
+            "sim_level": -0.000599998,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 10.0,
+            "calibrated_sky_dn": -0.29209,
             "downlink": "native",
             "image_id": "C1737336_GEOMED",
             "level_excluded_reason": null,
@@ -3632,11 +3782,13 @@
             "real_level": -0.000373765,
             "real_step_dn": null,
             "sigma_ratio": 1.11,
-            "sim_level": 0.000106649,
+            "sim_level": -0.00051,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 10.0,
+            "calibrated_sky_dn": -0.317486,
             "downlink": "native",
             "image_id": "C1737348_GEOMED",
             "level_excluded_reason": null,
@@ -3647,24 +3799,26 @@
             "noise_dn": null,
             "real_level": -0.000814355,
             "real_step_dn": null,
-            "sigma_ratio": 1.14,
-            "sim_level": 0.000212625,
+            "sigma_ratio": 1.15,
+            "sim_level": -0.000776435,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 15.0,
+            "calibrated_sky_dn": null,
             "downlink": "native",
             "image_id": "C3494034_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 196,
             "n_real_patches": 196,
-            "n_sim_kept": 196,
-            "n_sim_patches": 196,
+            "n_sim_kept": 195,
+            "n_sim_patches": 195,
             "noise_dn": null,
             "real_level": -0.00433903,
             "real_step_dn": null,
             "sigma_ratio": 1.07,
-            "sim_level": 0.00133485,
+            "sim_level": -0.00533611,
             "sim_step_dn": null,
             "status": "compared"
           }
@@ -3694,8 +3848,8 @@
           "n_sim_frames": 3,
           "real_iqr": 4.25,
           "support": "limited",
-          "w1": 0.144295,
-          "w1_normalized": 0.0339518
+          "w1": 0.144296,
+          "w1_normalized": 0.0339519
         },
         "sky_psd": {
           "n_real_curves": 8,
@@ -3704,8 +3858,8 @@
           "n_sim_frames": 8,
           "real_iqr": 0.1875,
           "support": "supported",
-          "w1": 0.0480859,
-          "w1_normalized": 0.256458
+          "w1": 0.0351278,
+          "w1_normalized": 0.187348
         },
         "star_profile": {
           "n_real_curves": 4,
@@ -3714,18 +3868,18 @@
           "n_sim_frames": 4,
           "real_iqr": 1.5,
           "support": "limited",
-          "w1": 0.293888,
-          "w1_normalized": 0.195925
+          "w1": 0.291645,
+          "w1_normalized": 0.19443
         }
       },
       "disc_profiles": {
         "p0": {
-          "band_k": 0.2500233952133017,
-          "delta_scatter_k": 0.216527,
-          "median_delta_k": 0.06528590277212354,
+          "band_k": 0.2352682318753331,
+          "delta_scatter_k": 0.203748,
+          "median_delta_k": 0.05943962494961641,
           "n": 3,
           "real_median_k": 0.641924,
-          "sim_median_k": 0.728257,
+          "sim_median_k": 0.723041,
           "within_band": true
         }
       },
@@ -3751,8 +3905,8 @@
           "real_median": 8.2e-05,
           "sim_median": 0.0,
           "support": "supported",
-          "w1": 0.000224724,
-          "w1_normalized": 2.20318
+          "w1": 0.00022428,
+          "w1_normalized": 2.19882
         },
         "frac_near_floor_0.05s_to_0.5s": {
           "n_real": 2,
@@ -3761,7 +3915,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0184834,
-          "sim_median": 0.0584661,
+          "sim_median": 0.0337637,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3773,7 +3927,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0204849,
-          "sim_median": 0.064643,
+          "sim_median": 0.0311534,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3785,7 +3939,7 @@
           "n_sim_frames": 5,
           "real_iqr": null,
           "real_median": 0.0249386,
-          "sim_median": 0.0697765,
+          "sim_median": 0.0418407,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3797,7 +3951,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.792996,
-          "sim_median": 0.129742,
+          "sim_median": 0.129744,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3821,10 +3975,10 @@
           "n_sim_frames": 3,
           "real_iqr": 2.15888,
           "real_median": 3.36915,
-          "sim_median": 2.71502,
+          "sim_median": 2.71498,
           "support": "limited",
-          "w1": 1.04469,
-          "w1_normalized": 0.483904
+          "w1": 1.04472,
+          "w1_normalized": 0.48392
         },
         "limb_width_p0_r1": {
           "n_real": 400,
@@ -3833,10 +3987,10 @@
           "n_sim_frames": 2,
           "real_iqr": 2.21283,
           "real_median": 4.11834,
-          "sim_median": 2.71502,
+          "sim_median": 2.71498,
           "support": "limited",
-          "w1": 1.54269,
-          "w1_normalized": 0.697157
+          "w1": 1.54277,
+          "w1_normalized": 0.697194
         },
         "limb_width_p0_r2": {
           "n_real": 200,
@@ -3845,10 +3999,10 @@
           "n_sim_frames": 1,
           "real_iqr": 0.589143,
           "real_median": 2.61062,
-          "sim_median": 2.71259,
+          "sim_median": 2.71278,
           "support": "unsupported",
-          "w1": 0.159229,
-          "w1_normalized": 0.270273
+          "w1": 0.1593,
+          "w1_normalized": 0.270393
         },
         "signal_p95_minus_p50_0.05s_to_0.5s": {
           "n_real": 2,
@@ -3857,7 +4011,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.09198,
-          "sim_median": 0.0922282,
+          "sim_median": 0.0922361,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3869,7 +4023,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0298495,
-          "sim_median": 0.0283791,
+          "sim_median": 0.028356,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3881,7 +4035,7 @@
           "n_sim_frames": 5,
           "real_iqr": null,
           "real_median": 0.0070245,
-          "sim_median": 0.00425401,
+          "sim_median": 0.00491901,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3893,7 +4047,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.16465,
-          "sim_median": 0.133025,
+          "sim_median": 0.133063,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3905,7 +4059,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.038074,
-          "sim_median": 0.0369618,
+          "sim_median": 0.0369239,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3917,7 +4071,7 @@
           "n_sim_frames": 5,
           "real_iqr": null,
           "real_median": 0.0565305,
-          "sim_median": 0.00620365,
+          "sim_median": 0.00692598,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3925,38 +4079,38 @@
         "signal_sigma": {
           "n_real": 5204,
           "n_real_frames": 9,
-          "n_sim": 5363,
+          "n_sim": 5351,
           "n_sim_frames": 9,
           "real_iqr": 0.000436296,
           "real_median": 9.56009e-05,
-          "sim_median": 8.28441e-05,
+          "sim_median": 8.27865e-05,
           "support": "supported",
-          "w1": 7.74939e-05,
-          "w1_normalized": 0.177618
+          "w1": 7.69144e-05,
+          "w1_normalized": 0.176289
         },
         "sky_mean_minus_floor": {
           "n_real": 1587,
           "n_real_frames": 8,
-          "n_sim": 1616,
+          "n_sim": 1610,
           "n_sim_frames": 8,
           "real_iqr": 0.003318,
           "real_median": 0.000328105,
-          "sim_median": 0.000241307,
+          "sim_median": 0.000241866,
           "support": "supported",
-          "w1": 0.000384494,
-          "w1_normalized": 0.115881
+          "w1": 0.000397211,
+          "w1_normalized": 0.119714
         },
         "sky_sigma": {
           "n_real": 1587,
           "n_real_frames": 8,
-          "n_sim": 1616,
+          "n_sim": 1610,
           "n_sim_frames": 8,
           "real_iqr": 0.000965474,
           "real_median": 9.55402e-05,
-          "sim_median": 7.93206e-05,
+          "sim_median": 7.92722e-05,
           "support": "supported",
-          "w1": 7.17012e-05,
-          "w1_normalized": 0.0742653
+          "w1": 7.20334e-05,
+          "w1_normalized": 0.0746094
         },
         "star_ee50": {
           "n_real": 26,
@@ -3965,10 +4119,10 @@
           "n_sim_frames": 4,
           "real_iqr": 0.150264,
           "real_median": 1.47497,
-          "sim_median": 1.07178,
+          "sim_median": 1.07368,
           "support": "limited",
-          "w1": 0.37794,
-          "w1_normalized": 2.51517
+          "w1": 0.375539,
+          "w1_normalized": 2.4992
         },
         "star_ee80": {
           "n_real": 26,
@@ -3977,10 +4131,10 @@
           "n_sim_frames": 4,
           "real_iqr": 0.341361,
           "real_median": 2.73756,
-          "sim_median": 1.72283,
+          "sim_median": 1.72339,
           "support": "limited",
-          "w1": 0.874716,
-          "w1_normalized": 2.56243
+          "w1": 0.887279,
+          "w1_normalized": 2.59924
         }
       },
       "fom7_rows": [
@@ -4024,7 +4178,7 @@
           "confidence": 0.9459799789384646,
           "image_id": "C1737237_GEOMED",
           "instrument": "vgiss_1_wac",
-          "median_residual_px": 0.2224752409574075,
+          "median_residual_px": 0.22243232262980195,
           "n_catalog_predicted": 12,
           "n_detected_sources": 30,
           "n_inliers": 8,
@@ -4037,22 +4191,22 @@
         },
         {
           "brightness_margin_mag": 0.8400412336368333,
-          "confidence": 0.780826126886824,
+          "confidence": 0.780810564439913,
           "detection_peak_ratio": 0.0,
           "image_id": "C1737237_GEOMED",
           "instrument": "vgiss_1_wac",
           "predicted_snr": 152.47493573559777,
-          "residual_px": 0.07003128179052737,
+          "residual_px": 0.07165509341751151,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9452921157281037,
+          "confidence": 0.9453690881967008,
           "image_id": "C1737237_GEOMED",
           "instrument": "vgiss_1_wac",
-          "median_pos_err_px": 0.21421461572780714,
+          "median_pos_err_px": 0.2123758667039606,
           "n_stars_used": 11,
-          "residual_scatter_px": 0.6232328960433791,
+          "residual_scatter_px": 0.6184694436428358,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -4103,7 +4257,7 @@
           "n_sim": 2,
           "real_median_px": 0.792996,
           "real_scatter_px": null,
-          "sim_median_px": 0.129742,
+          "sim_median_px": 0.129744,
           "within_band": null
         },
         "p0_r2": {
@@ -4133,30 +4287,34 @@
             "n_not_judged": 0,
             "n_quantization_limited": 0,
             "sigma_ratio_quartiles": [
-              0.844,
-              0.887,
-              0.965
+              0.838,
+              0.886,
+              0.963
             ]
           }
         },
         "frames": [
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": 10.1283,
             "downlink": "native",
             "image_id": "C1638927_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 151,
-            "n_sim_kept": 179,
-            "n_sim_patches": 179,
+            "n_sim_kept": 0,
+            "n_sim_patches": 178,
             "noise_dn": null,
             "real_level": 0.0102329,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -3.07462e-05,
+            "sim_level": 0.0104603,
             "sim_step_dn": null,
             "status": "dropped"
           },
           {
+            "bias_dn": 15.0,
+            "calibrated_sky_dn": 0.0,
             "downlink": "native",
             "image_id": "C1640315_GEOMED",
             "level_excluded_reason": null,
@@ -4167,76 +4325,86 @@
             "noise_dn": null,
             "real_level": -0.000171436,
             "real_step_dn": null,
-            "sigma_ratio": 0.921,
-            "sim_level": -3.16704e-05,
+            "sigma_ratio": 0.92,
+            "sim_level": -0.00025142,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 19.0,
+            "calibrated_sky_dn": -1.05734,
             "downlink": "native",
             "image_id": "C1642205_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 176,
             "n_real_patches": 176,
-            "n_sim_kept": 181,
-            "n_sim_patches": 181,
+            "n_sim_kept": 180,
+            "n_sim_patches": 180,
             "noise_dn": null,
             "real_level": -0.000565635,
             "real_step_dn": null,
-            "sigma_ratio": 0.71,
-            "sim_level": -7.94063e-06,
+            "sigma_ratio": 0.707,
+            "sim_level": -0.000487705,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 25.0,
+            "calibrated_sky_dn": 0.0797981,
             "downlink": "native",
             "image_id": "C1737237_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 210,
             "n_real_patches": 210,
-            "n_sim_kept": 211,
-            "n_sim_patches": 211,
+            "n_sim_kept": 210,
+            "n_sim_patches": 210,
             "noise_dn": null,
             "real_level": -2.38672e-05,
             "real_step_dn": null,
-            "sigma_ratio": 0.89,
-            "sim_level": -8.21669e-06,
+            "sigma_ratio": 0.892,
+            "sim_level": -0.000220608,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 25.0,
+            "calibrated_sky_dn": 0.23939,
             "downlink": "native",
             "image_id": "C1737306_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 206,
             "n_real_patches": 206,
-            "n_sim_kept": 208,
-            "n_sim_patches": 208,
+            "n_sim_kept": 207,
+            "n_sim_patches": 207,
             "noise_dn": null,
             "real_level": 1.77393e-06,
             "real_step_dn": null,
-            "sigma_ratio": 0.885,
-            "sim_level": -5.73742e-07,
+            "sigma_ratio": 0.88,
+            "sim_level": -3.46926e-06,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 26.0,
+            "calibrated_sky_dn": -0.127672,
             "downlink": "native",
             "image_id": "C1737335_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 202,
             "n_real_patches": 202,
-            "n_sim_kept": 206,
-            "n_sim_patches": 206,
+            "n_sim_kept": 205,
+            "n_sim_patches": 205,
             "noise_dn": null,
             "real_level": -4.77637e-06,
             "real_step_dn": null,
-            "sigma_ratio": 0.85,
-            "sim_level": -4.48828e-07,
+            "sigma_ratio": 0.844,
+            "sim_level": -9.92256e-06,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 25.0,
+            "calibrated_sky_dn": -0.223425,
             "downlink": "native",
             "image_id": "C1737343_GEOMED",
             "level_excluded_reason": null,
@@ -4247,40 +4415,44 @@
             "noise_dn": null,
             "real_level": -1.2022e-05,
             "real_step_dn": null,
-            "sigma_ratio": 0.826,
-            "sim_level": -9.65947e-07,
+            "sigma_ratio": 0.819,
+            "sim_level": -1.91551e-05,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 44.0,
+            "calibrated_sky_dn": 1.43947,
             "downlink": "native",
             "image_id": "C3446143_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 205,
             "n_real_patches": 205,
-            "n_sim_kept": 212,
-            "n_sim_patches": 212,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00471763,
             "real_step_dn": null,
             "sigma_ratio": 1.1,
-            "sim_level": -0.000169243,
+            "sim_level": 0.0047936,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 44.0,
+            "calibrated_sky_dn": 1.36527,
             "downlink": "native",
             "image_id": "C3448723_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 204,
             "n_real_patches": 204,
-            "n_sim_kept": 212,
-            "n_sim_patches": 212,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00476189,
             "real_step_dn": null,
-            "sigma_ratio": 1.1,
-            "sim_level": -0.000163852,
+            "sigma_ratio": 1.09,
+            "sim_level": 0.00430945,
             "sim_step_dn": null,
             "status": "compared"
           }
@@ -4292,7 +4464,7 @@
       ],
       "spike_split_sim": [
         0.0,
-        1.35556e-05
+        1.4e-05
       ],
       "twins_without_rings": []
     },
@@ -4310,8 +4482,8 @@
           "n_sim_frames": 2,
           "real_iqr": 4.25,
           "support": "limited",
-          "w1": 0.231092,
-          "w1_normalized": 0.0543746
+          "w1": 0.231085,
+          "w1_normalized": 0.0543729
         },
         "sky_psd": {
           "n_real_curves": 8,
@@ -4320,8 +4492,8 @@
           "n_sim_frames": 8,
           "real_iqr": 0.1875,
           "support": "supported",
-          "w1": 0.0179796,
-          "w1_normalized": 0.0958914
+          "w1": 0.0198455,
+          "w1_normalized": 0.105843
         },
         "star_profile": {
           "n_real_curves": 6,
@@ -4330,18 +4502,18 @@
           "n_sim_frames": 6,
           "real_iqr": 1.0,
           "support": "limited",
-          "w1": 0.0928483,
-          "w1_normalized": 0.0928483
+          "w1": 0.0466739,
+          "w1_normalized": 0.0466739
         }
       },
       "disc_profiles": {
         "p0": {
           "band_k": null,
           "delta_scatter_k": null,
-          "median_delta_k": -0.07114195824854122,
+          "median_delta_k": -0.07062456366035216,
           "n": 2,
-          "real_median_k": 0.708237,
-          "sim_median_k": 0.637095,
+          "real_median_k": 0.708235,
+          "sim_median_k": 0.637611,
           "within_band": null
         }
       },
@@ -4377,7 +4549,7 @@
           "n_sim_frames": 4,
           "real_iqr": null,
           "real_median": 0.0307022,
-          "sim_median": 0.0784729,
+          "sim_median": 0.0480768,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4389,7 +4561,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.0317878,
-          "sim_median": 0.0774632,
+          "sim_median": 0.0369063,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4401,7 +4573,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.038979,
-          "sim_median": 0.0786644,
+          "sim_median": 0.0424868,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -4413,7 +4585,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.849512,
-          "sim_median": -0.0213166,
+          "sim_median": -0.0213167,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -4437,10 +4609,10 @@
           "n_sim_frames": 2,
           "real_iqr": 2.06029,
           "real_median": 3.71179,
-          "sim_median": 2.85452,
+          "sim_median": 2.85474,
           "support": "limited",
-          "w1": 0.98611,
-          "w1_normalized": 0.478628
+          "w1": 0.986104,
+          "w1_normalized": 0.478625
         },
         "limb_width_p0_r1": {
           "n_real": 200,
@@ -4449,10 +4621,10 @@
           "n_sim_frames": 1,
           "real_iqr": 1.67897,
           "real_median": 2.93038,
-          "sim_median": 2.83378,
+          "sim_median": 2.83304,
           "support": "unsupported",
-          "w1": 0.64562,
-          "w1_normalized": 0.384533
+          "w1": 0.645547,
+          "w1_normalized": 0.38449
         },
         "limb_width_p0_r2": {
           "n_real": 154,
@@ -4461,10 +4633,10 @@
           "n_sim_frames": 1,
           "real_iqr": 1.31192,
           "real_median": 4.39226,
-          "sim_median": 2.87997,
+          "sim_median": 2.87999,
           "support": "unsupported",
-          "w1": 1.56749,
-          "w1_normalized": 1.1948
+          "w1": 1.56753,
+          "w1_normalized": 1.19483
         },
         "signal_p95_minus_p50_0.05s_to_0.5s": {
           "n_real": 4,
@@ -4473,7 +4645,7 @@
           "n_sim_frames": 4,
           "real_iqr": null,
           "real_median": 0.0301,
-          "sim_median": 0.0296317,
+          "sim_median": 0.0363817,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4485,7 +4657,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.012,
-          "sim_median": 0.0127579,
+          "sim_median": 0.013498,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4497,7 +4669,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.00019,
-          "sim_median": 0.000154047,
+          "sim_median": 0.000173059,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -4509,7 +4681,7 @@
           "n_sim_frames": 4,
           "real_iqr": null,
           "real_median": 0.04565,
-          "sim_median": 0.0372578,
+          "sim_median": 0.0514788,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4521,7 +4693,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.0184,
-          "sim_median": 0.0160049,
+          "sim_median": 0.018355,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -4533,7 +4705,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.00027,
-          "sim_median": 0.000193469,
+          "sim_median": 0.000243099,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -4541,62 +4713,62 @@
         "signal_sigma": {
           "n_real": 4445,
           "n_real_frames": 8,
-          "n_sim": 4730,
+          "n_sim": 4704,
           "n_sim_frames": 8,
           "real_iqr": 0.0079341,
           "real_median": 0.00415018,
-          "sim_median": 0.00488573,
+          "sim_median": 0.0048779,
           "support": "supported",
-          "w1": 0.000705135,
-          "w1_normalized": 0.088874
+          "w1": 0.000710694,
+          "w1_normalized": 0.0895746
         },
         "sky_mean_minus_floor": {
           "n_real": 1487,
           "n_real_frames": 8,
-          "n_sim": 1583,
+          "n_sim": 1573,
           "n_sim_frames": 8,
           "real_iqr": 0.0192521,
           "real_median": 0.0130691,
-          "sim_median": 0.015297,
+          "sim_median": 0.0126671,
           "support": "supported",
-          "w1": 0.00529188,
-          "w1_normalized": 0.274873
+          "w1": 0.00462384,
+          "w1_normalized": 0.240173
         },
         "sky_sigma": {
           "n_real": 1487,
           "n_real_frames": 8,
-          "n_sim": 1583,
+          "n_sim": 1573,
           "n_sim_frames": 8,
           "real_iqr": 0.00534451,
           "real_median": 0.00314169,
-          "sim_median": 0.00485386,
+          "sim_median": 0.00490171,
           "support": "supported",
-          "w1": 0.00186825,
-          "w1_normalized": 0.349564
+          "w1": 0.00189044,
+          "w1_normalized": 0.353716
         },
         "star_ee50": {
           "n_real": 22,
           "n_real_frames": 6,
-          "n_sim": 33,
+          "n_sim": 34,
           "n_sim_frames": 6,
           "real_iqr": 0.341131,
           "real_median": 1.24466,
-          "sim_median": 1.11647,
+          "sim_median": 1.11462,
           "support": "limited",
-          "w1": 0.136018,
-          "w1_normalized": 0.398726
+          "w1": 0.100031,
+          "w1_normalized": 0.293232
         },
         "star_ee80": {
           "n_real": 22,
           "n_real_frames": 6,
-          "n_sim": 33,
+          "n_sim": 34,
           "n_sim_frames": 6,
           "real_iqr": 0.522423,
           "real_median": 2.05766,
-          "sim_median": 1.96983,
+          "sim_median": 1.95755,
           "support": "limited",
-          "w1": 0.283866,
-          "w1_normalized": 0.543365
+          "w1": 0.254055,
+          "w1_normalized": 0.486301
         }
       },
       "fom7_rows": [
@@ -4640,11 +4812,11 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.53412482288771,
+          "median_residual_px": 0.5342539209441131,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
-          "n_triplets_evaluated": 1027,
+          "n_triplets_evaluated": 1029,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -4653,22 +4825,22 @@
         },
         {
           "brightness_margin_mag": -1.9000932665595034,
-          "confidence": 0.7678352713123656,
+          "confidence": 0.7678501231554409,
           "detection_peak_ratio": 0.0,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
           "predicted_snr": 131.24002680845524,
-          "residual_px": 0.1707975758077384,
+          "residual_px": 0.1693097992297545,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9294929442103698,
+          "confidence": 0.9294794308810804,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.5482389762367836,
+          "median_pos_err_px": 0.5484935186782773,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.5630083503958417,
+          "residual_scatter_px": 0.5627683556474515,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -4718,7 +4890,7 @@
           "n_sim": 1,
           "real_median_px": 0.849512,
           "real_scatter_px": null,
-          "sim_median_px": -0.0213166,
+          "sim_median_px": -0.0213167,
           "within_band": null
         },
         "p0_r2": {
@@ -4748,7 +4920,7 @@
             "n_not_judged": 0,
             "n_quantization_limited": 0,
             "sigma_ratio_quartiles": [
-              1.28,
+              1.27,
               1.49,
               1.5
             ]
@@ -4756,38 +4928,44 @@
         },
         "frames": [
           {
+            "bias_dn": 20.0,
+            "calibrated_sky_dn": 0.22518,
             "downlink": "native",
             "image_id": "C1138709_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 125,
             "n_real_patches": 125,
-            "n_sim_kept": 124,
-            "n_sim_patches": 124,
+            "n_sim_kept": 123,
+            "n_sim_patches": 123,
             "noise_dn": null,
             "real_level": 0.000313184,
             "real_step_dn": null,
-            "sigma_ratio": 1.32,
-            "sim_level": 0.001397,
+            "sigma_ratio": 1.31,
+            "sim_level": -0.000185512,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 25.0,
+            "calibrated_sky_dn": 0.978758,
             "downlink": "native",
             "image_id": "C1205021_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
-            "n_sim_kept": 210,
-            "n_sim_patches": 210,
+            "n_sim_kept": 209,
+            "n_sim_patches": 209,
             "noise_dn": null,
             "real_level": 0.0204794,
             "real_step_dn": null,
             "sigma_ratio": 1.49,
-            "sim_level": 0.0112266,
+            "sim_level": 0.0189807,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 25.0,
+            "calibrated_sky_dn": 0.557511,
             "downlink": "native",
             "image_id": "C1205128_GEOMED",
             "level_excluded_reason": null,
@@ -4798,12 +4976,14 @@
             "noise_dn": null,
             "real_level": 0.00402397,
             "real_step_dn": null,
-            "sigma_ratio": 1.49,
-            "sim_level": 0.00377665,
+            "sigma_ratio": 1.5,
+            "sim_level": -0.00288627,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 24.0,
+            "calibrated_sky_dn": 0.446007,
             "downlink": "native",
             "image_id": "C1205151_GEOMED",
             "level_excluded_reason": null,
@@ -4815,11 +4995,13 @@
             "real_level": 0.00882754,
             "real_step_dn": null,
             "sigma_ratio": 1.54,
-            "sim_level": 0.0112259,
+            "sim_level": 0.00693572,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 24.0,
+            "calibrated_sky_dn": 0.458394,
             "downlink": "native",
             "image_id": "C1205202_GEOMED",
             "level_excluded_reason": null,
@@ -4831,55 +5013,61 @@
             "real_level": 0.00464961,
             "real_step_dn": null,
             "sigma_ratio": 1.51,
-            "sim_level": 0.00567122,
+            "sim_level": 0.00146259,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 24.0,
+            "calibrated_sky_dn": 0.420449,
             "downlink": "native",
             "image_id": "C1205245_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 204,
             "n_real_patches": 204,
-            "n_sim_kept": 211,
-            "n_sim_patches": 211,
+            "n_sim_kept": 208,
+            "n_sim_patches": 208,
             "noise_dn": null,
             "real_level": 0.0119041,
             "real_step_dn": null,
             "sigma_ratio": 1.5,
-            "sim_level": 0.0150569,
+            "sim_level": 0.0012349,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 13.0,
+            "calibrated_sky_dn": 1.53284,
             "downlink": "native",
             "image_id": "C2032603_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 208,
             "n_real_patches": 208,
-            "n_sim_kept": 211,
-            "n_sim_patches": 211,
+            "n_sim_kept": 207,
+            "n_sim_patches": 207,
             "noise_dn": null,
             "real_level": 0.000217549,
             "real_step_dn": null,
             "sigma_ratio": 1.16,
-            "sim_level": 6.82056e-05,
+            "sim_level": 0.000232663,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 11.0,
+            "calibrated_sky_dn": -0.482352,
             "downlink": "native",
             "image_id": "C2058302_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 136,
             "n_real_patches": 136,
-            "n_sim_kept": 197,
-            "n_sim_patches": 197,
+            "n_sim_kept": 196,
+            "n_sim_patches": 196,
             "noise_dn": null,
             "real_level": -0.00245215,
             "real_step_dn": null,
-            "sigma_ratio": 0.929,
-            "sim_level": 0.0016678,
+            "sigma_ratio": 0.931,
+            "sim_level": -0.00347905,
             "sim_step_dn": null,
             "status": "compared"
           }
@@ -4909,8 +5097,8 @@
           "n_sim_frames": 3,
           "real_iqr": 4.25,
           "support": "limited",
-          "w1": 0.081124,
-          "w1_normalized": 0.019088
+          "w1": 0.081572,
+          "w1_normalized": 0.0191934
         },
         "sky_psd": {
           "n_real_curves": 7,
@@ -4919,8 +5107,8 @@
           "n_sim_frames": 8,
           "real_iqr": 0.15625,
           "support": "limited",
-          "w1": 0.0433287,
-          "w1_normalized": 0.277304
+          "w1": 0.0352884,
+          "w1_normalized": 0.225846
         },
         "star_profile": {
           "n_real_curves": 4,
@@ -4929,19 +5117,19 @@
           "n_sim_frames": 4,
           "real_iqr": 1.5,
           "support": "limited",
-          "w1": 0.0400877,
-          "w1_normalized": 0.0267252
+          "w1": 0.0398972,
+          "w1_normalized": 0.0265981
         }
       },
       "disc_profiles": {
         "p1": {
-          "band_k": 0.05066198636821949,
-          "delta_scatter_k": 0.0438746,
-          "median_delta_k": 0.060832804438889276,
+          "band_k": 0.2694328316344219,
+          "delta_scatter_k": 0.233336,
+          "median_delta_k": 0.01923883137354998,
           "n": 3,
           "real_median_k": 0.933349,
-          "sim_median_k": 0.870767,
-          "within_band": false
+          "sim_median_k": 0.952588,
+          "within_band": true
         }
       },
       "divergences": {
@@ -4966,8 +5154,8 @@
           "real_median": 6e-06,
           "sim_median": 3.5e-06,
           "support": "supported",
-          "w1": 6.465e-06,
-          "w1_normalized": 0.194436
+          "w1": 6.34e-06,
+          "w1_normalized": 0.190677
         },
         "frac_near_floor_0.05s_to_0.5s": {
           "n_real": 1,
@@ -4976,7 +5164,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0291976,
-          "sim_median": 0.0625832,
+          "sim_median": 0.041352,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -4988,7 +5176,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.026769,
-          "sim_median": 0.0689348,
+          "sim_median": 0.0414318,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5000,7 +5188,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0273737,
-          "sim_median": 0.0570322,
+          "sim_median": 0.0310622,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5012,7 +5200,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0345127,
-          "sim_median": 0.0394854,
+          "sim_median": 0.0255633,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5032,14 +5220,14 @@
         "limb_width_copop": {
           "n_real": 518,
           "n_real_frames": 3,
-          "n_sim": 465,
+          "n_sim": 466,
           "n_sim_frames": 3,
           "real_iqr": 1.1908,
           "real_median": 2.63154,
-          "sim_median": 3.33115,
+          "sim_median": 3.33554,
           "support": "limited",
-          "w1": 0.740392,
-          "w1_normalized": 0.621761
+          "w1": 0.742107,
+          "w1_normalized": 0.623201
         },
         "limb_width_p0_r2": {
           "n_real": 123,
@@ -5048,22 +5236,22 @@
           "n_sim_frames": 1,
           "real_iqr": 0.554903,
           "real_median": 3.33573,
-          "sim_median": 3.41423,
+          "sim_median": 3.41342,
           "support": "unsupported",
-          "w1": 0.544657,
-          "w1_normalized": 0.981536
+          "w1": 0.543021,
+          "w1_normalized": 0.978588
         },
         "limb_width_p1_r1": {
           "n_real": 395,
           "n_real_frames": 2,
-          "n_sim": 392,
+          "n_sim": 393,
           "n_sim_frames": 2,
           "real_iqr": 0.916066,
           "real_median": 2.30031,
-          "sim_median": 3.3212,
+          "sim_median": 3.32256,
           "support": "limited",
-          "w1": 0.924804,
-          "w1_normalized": 1.00954
+          "w1": 0.920026,
+          "w1_normalized": 1.00432
         },
         "signal_p95_minus_p50_0.05s_to_0.5s": {
           "n_real": 1,
@@ -5072,7 +5260,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.015,
-          "sim_median": 0.0112776,
+          "sim_median": 0.0141662,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -5084,7 +5272,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.0618,
-          "sim_median": 0.00218424,
+          "sim_median": 0.00236505,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5096,7 +5284,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.023545,
-          "sim_median": 0.0232775,
+          "sim_median": 0.0227569,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5108,7 +5296,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.00935,
-          "sim_median": 0.0080005,
+          "sim_median": 0.00810709,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5120,7 +5308,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0235,
-          "sim_median": 0.0147946,
+          "sim_median": 0.0204964,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -5132,7 +5320,7 @@
           "n_sim_frames": 3,
           "real_iqr": null,
           "real_median": 0.0714,
-          "sim_median": 0.00281181,
+          "sim_median": 0.00322941,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5144,7 +5332,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.03287,
-          "sim_median": 0.03481,
+          "sim_median": 0.0339337,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5156,7 +5344,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.09465,
-          "sim_median": 0.0867517,
+          "sim_median": 0.0858997,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -5164,38 +5352,38 @@
         "signal_sigma": {
           "n_real": 3853,
           "n_real_frames": 8,
-          "n_sim": 4648,
+          "n_sim": 4647,
           "n_sim_frames": 8,
           "real_iqr": 0.00138482,
           "real_median": 0.00107812,
-          "sim_median": 0.000917191,
+          "sim_median": 0.000916927,
           "support": "supported",
-          "w1": 0.000264617,
-          "w1_normalized": 0.191083
+          "w1": 0.00026407,
+          "w1_normalized": 0.190689
         },
         "sky_mean_minus_floor": {
           "n_real": 1288,
           "n_real_frames": 8,
-          "n_sim": 1470,
+          "n_sim": 1469,
           "n_sim_frames": 8,
           "real_iqr": 0.00474186,
           "real_median": 0.00345405,
-          "sim_median": 0.00344605,
+          "sim_median": 0.00303142,
           "support": "supported",
-          "w1": 0.000679457,
-          "w1_normalized": 0.143289
+          "w1": 0.00098819,
+          "w1_normalized": 0.208397
         },
         "sky_sigma": {
           "n_real": 1288,
           "n_real_frames": 8,
-          "n_sim": 1470,
+          "n_sim": 1469,
           "n_sim_frames": 8,
           "real_iqr": 0.00153945,
           "real_median": 0.00125555,
-          "sim_median": 0.000895721,
+          "sim_median": 0.000899733,
           "support": "supported",
-          "w1": 0.000300249,
-          "w1_normalized": 0.195037
+          "w1": 0.000303517,
+          "w1_normalized": 0.19716
         },
         "star_ee50": {
           "n_real": 18,
@@ -5204,10 +5392,10 @@
           "n_sim_frames": 4,
           "real_iqr": 0.201467,
           "real_median": 1.44109,
-          "sim_median": 1.4942,
+          "sim_median": 1.49575,
           "support": "limited",
-          "w1": 0.0895629,
-          "w1_normalized": 0.444553
+          "w1": 0.0896396,
+          "w1_normalized": 0.444934
         },
         "star_ee80": {
           "n_real": 18,
@@ -5216,10 +5404,10 @@
           "n_sim_frames": 4,
           "real_iqr": 0.256772,
           "real_median": 2.56094,
-          "sim_median": 2.67182,
+          "sim_median": 2.66985,
           "support": "limited",
-          "w1": 0.218288,
-          "w1_normalized": 0.850124
+          "w1": 0.218092,
+          "w1_normalized": 0.849362
         }
       },
       "fom7_rows": [
@@ -5281,17 +5469,17 @@
           "image_id": "C1036118_GEOMED",
           "instrument": "vgiss_2_wac",
           "predicted_snr": 1198.9925622718945,
-          "residual_px": 0.4176397179949999,
+          "residual_px": 0.4144739347630626,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9197615649944368,
+          "confidence": 0.9199506061852859,
           "image_id": "C1036118_GEOMED",
           "instrument": "vgiss_2_wac",
-          "median_pos_err_px": 0.4176397179949999,
+          "median_pos_err_px": 0.4144739347630788,
           "n_stars_used": 4,
-          "residual_scatter_px": 0.1263055046828399,
+          "residual_scatter_px": 0.12543764224725099,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -5369,14 +5557,16 @@
             "n_not_judged": 0,
             "n_quantization_limited": 0,
             "sigma_ratio_quartiles": [
-              0.761,
-              0.854,
-              0.989
+              0.753,
+              0.853,
+              0.977
             ]
           }
         },
         "frames": [
           {
+            "bias_dn": 23.0,
+            "calibrated_sky_dn": 2.17709,
             "downlink": "native",
             "image_id": "C1036118_GEOMED",
             "level_excluded_reason": null,
@@ -5387,12 +5577,14 @@
             "noise_dn": null,
             "real_level": 0.0301423,
             "real_step_dn": null,
-            "sigma_ratio": 0.967,
-            "sim_level": 0.00375683,
+            "sigma_ratio": 0.958,
+            "sim_level": 0.027998,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": null,
+            "calibrated_sky_dn": -40.5627,
             "downlink": "native",
             "image_id": "C1036959_GEOMED",
             "level_excluded_reason": null,
@@ -5403,28 +5595,32 @@
             "noise_dn": null,
             "real_level": -0.100731,
             "real_step_dn": null,
-            "sigma_ratio": 0.327,
-            "sim_level": 0.000695673,
+            "sigma_ratio": 0.33,
+            "sim_level": -0.11897,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 22.0,
+            "calibrated_sky_dn": 1.17169,
             "downlink": "native",
             "image_id": "C1137515_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 82,
             "n_real_patches": 82,
             "n_sim_kept": 42,
-            "n_sim_patches": 124,
+            "n_sim_patches": 127,
             "noise_dn": null,
             "real_level": 0.0032272,
             "real_step_dn": null,
             "sigma_ratio": 0.861,
-            "sim_level": 0.00122882,
+            "sim_level": 0.00252308,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 22.0,
+            "calibrated_sky_dn": -0.894202,
             "downlink": "native",
             "image_id": "C1139416_GEOMED",
             "level_excluded_reason": null,
@@ -5435,28 +5631,32 @@
             "noise_dn": null,
             "real_level": -0.00715879,
             "real_step_dn": null,
-            "sigma_ratio": 0.848,
-            "sim_level": 0.00120065,
+            "sigma_ratio": 0.846,
+            "sim_level": -0.00579618,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 38.0,
+            "calibrated_sky_dn": 2.98869,
             "downlink": "native",
             "image_id": "C1205026_GEOMED",
             "level_excluded_reason": null,
             "n_real_kept": 205,
             "n_real_patches": 205,
-            "n_sim_kept": 207,
-            "n_sim_patches": 207,
+            "n_sim_kept": 206,
+            "n_sim_patches": 206,
             "noise_dn": null,
             "real_level": 0.00171355,
             "real_step_dn": null,
-            "sigma_ratio": 1.05,
-            "sim_level": 0.000178279,
+            "sigma_ratio": 1.03,
+            "sim_level": 0.00207359,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 38.0,
+            "calibrated_sky_dn": 1.98348,
             "downlink": "native",
             "image_id": "C1205207_GEOMED",
             "level_excluded_reason": null,
@@ -5468,11 +5668,13 @@
             "real_level": 0.000483594,
             "real_step_dn": null,
             "sigma_ratio": 1.06,
-            "sim_level": 9.02955e-05,
+            "sim_level": 0.00064966,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 15.0,
+            "calibrated_sky_dn": -0.423742,
             "downlink": "native",
             "image_id": "C2061703_GEOMED",
             "level_excluded_reason": null,
@@ -5483,12 +5685,14 @@
             "noise_dn": null,
             "real_level": -0.00464937,
             "real_step_dn": null,
-            "sigma_ratio": 0.759,
-            "sim_level": 0.00160732,
+            "sigma_ratio": 0.756,
+            "sim_level": -0.0088518,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
+            "bias_dn": 15.0,
+            "calibrated_sky_dn": -0.657214,
             "downlink": "native",
             "image_id": "C2065233_GEOMED",
             "level_excluded_reason": null,
@@ -5499,8 +5703,8 @@
             "noise_dn": null,
             "real_level": -0.0040709,
             "real_step_dn": null,
-            "sigma_ratio": 0.761,
-            "sim_level": 0.000964919,
+            "sigma_ratio": 0.745,
+            "sim_level": -0.00384888,
             "sim_step_dn": null,
             "status": "compared"
           }
@@ -5512,7 +5716,7 @@
       ],
       "spike_split_sim": [
         0.0,
-        1.25e-05
+        1.2625e-05
       ],
       "twins_without_rings": []
     }
@@ -5521,9 +5725,9 @@
     "bodies": {
       "lambert": {
         "Callisto": {
-          "median_abs_delta_k": 0.29758,
-          "median_delta_k": 0.29758,
-          "median_profile_residual": 0.332208,
+          "median_abs_delta_k": 0.361735,
+          "median_delta_k": 0.361735,
+          "median_profile_residual": 0.315245,
           "n": 2
         },
         "Dione": {
@@ -5539,15 +5743,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0904258,
-          "median_delta_k": 0.0904258,
-          "median_profile_residual": 0.154234,
+          "median_abs_delta_k": 0.0192388,
+          "median_delta_k": 0.0192388,
+          "median_profile_residual": 0.111842,
           "n": 1
         },
         "Ganymede": {
-          "median_abs_delta_k": 0.527799,
-          "median_delta_k": 0.527799,
-          "median_profile_residual": 0.696796,
+          "median_abs_delta_k": 0.50648,
+          "median_delta_k": 0.50648,
+          "median_profile_residual": 0.641716,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5563,15 +5767,15 @@
           "n": 1
         },
         "Io": {
-          "median_abs_delta_k": 0.332745,
-          "median_delta_k": 0.332745,
-          "median_profile_residual": 0.1281,
+          "median_abs_delta_k": 0.354104,
+          "median_delta_k": 0.354104,
+          "median_profile_residual": 0.136442,
           "n": 1
         },
         "Mimas": {
-          "median_abs_delta_k": 0.217192,
-          "median_delta_k": 0.217192,
-          "median_profile_residual": 0.119784,
+          "median_abs_delta_k": 0.220467,
+          "median_delta_k": 0.220467,
+          "median_profile_residual": 0.123406,
           "n": 6
         },
         "Rhea": {
@@ -5587,17 +5791,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.0267688,
-          "median_delta_k": 0.0129922,
-          "median_profile_residual": 0.0765537,
+          "median_abs_delta_k": 0.0531147,
+          "median_delta_k": -0.00680552,
+          "median_profile_residual": 0.0924855,
           "n": 2
         }
       },
       "lommel_seeliger": {
         "Callisto": {
-          "median_abs_delta_k": 0.112964,
-          "median_delta_k": -0.0350687,
-          "median_profile_residual": 0.128806,
+          "median_abs_delta_k": 0.07443,
+          "median_delta_k": -0.000166715,
+          "median_profile_residual": 0.103987,
           "n": 2
         },
         "Dione": {
@@ -5613,15 +5817,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.195476,
-          "median_delta_k": -0.195476,
-          "median_profile_residual": 0.112352,
+          "median_abs_delta_k": 0.241982,
+          "median_delta_k": -0.241982,
+          "median_profile_residual": 0.0915947,
           "n": 1
         },
         "Ganymede": {
-          "median_abs_delta_k": 0.0764441,
-          "median_delta_k": 0.0403741,
-          "median_profile_residual": 0.162176,
+          "median_abs_delta_k": 0.0775145,
+          "median_delta_k": 0.0393292,
+          "median_profile_residual": 0.165128,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5637,9 +5841,9 @@
           "n": 1
         },
         "Io": {
-          "median_abs_delta_k": 0.140553,
-          "median_delta_k": -0.140553,
-          "median_profile_residual": 0.179947,
+          "median_abs_delta_k": 0.13939,
+          "median_delta_k": -0.13939,
+          "median_profile_residual": 0.18092,
           "n": 1
         },
         "Mimas": {
@@ -5661,17 +5865,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.347263,
-          "median_delta_k": -0.347263,
-          "median_profile_residual": 0.209488,
+          "median_abs_delta_k": 0.358091,
+          "median_delta_k": -0.358091,
+          "median_profile_residual": 0.21584,
           "n": 2
         }
       },
       "lunar_lambert": {
         "Callisto": {
-          "median_abs_delta_k": 0.138283,
-          "median_delta_k": 0.138283,
-          "median_profile_residual": 0.204131,
+          "median_abs_delta_k": 0.193533,
+          "median_delta_k": 0.193533,
+          "median_profile_residual": 0.191989,
           "n": 2
         },
         "Dione": {
@@ -5687,15 +5891,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0904258,
-          "median_delta_k": 0.0904258,
-          "median_profile_residual": 0.154234,
+          "median_abs_delta_k": 0.0192388,
+          "median_delta_k": 0.0192388,
+          "median_profile_residual": 0.111842,
           "n": 1
         },
         "Ganymede": {
-          "median_abs_delta_k": 0.0813398,
-          "median_delta_k": 0.0813398,
-          "median_profile_residual": 0.157262,
+          "median_abs_delta_k": 0.0791805,
+          "median_delta_k": 0.0791805,
+          "median_profile_residual": 0.161705,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5711,15 +5915,15 @@
           "n": 1
         },
         "Io": {
-          "median_abs_delta_k": 0.0807593,
-          "median_delta_k": -0.0807593,
-          "median_profile_residual": 0.146596,
+          "median_abs_delta_k": 0.0779867,
+          "median_delta_k": -0.0779867,
+          "median_profile_residual": 0.146915,
           "n": 1
         },
         "Mimas": {
-          "median_abs_delta_k": 0.0353748,
+          "median_abs_delta_k": 0.0334489,
           "median_delta_k": -0.00631037,
-          "median_profile_residual": 0.0459488,
+          "median_profile_residual": 0.0447917,
           "n": 6
         },
         "Rhea": {
@@ -5735,17 +5939,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.204972,
-          "median_delta_k": -0.204972,
-          "median_profile_residual": 0.146761,
+          "median_abs_delta_k": 0.219728,
+          "median_delta_k": -0.219728,
+          "median_profile_residual": 0.157044,
           "n": 2
         }
       },
       "minnaert": {
         "Callisto": {
-          "median_abs_delta_k": 0.100613,
-          "median_delta_k": 0.100613,
-          "median_profile_residual": 0.143715,
+          "median_abs_delta_k": 0.146243,
+          "median_delta_k": 0.146243,
+          "median_profile_residual": 0.130788,
           "n": 2
         },
         "Dione": {
@@ -5761,15 +5965,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0108665,
-          "median_delta_k": -0.0108665,
-          "median_profile_residual": 0.111506,
+          "median_abs_delta_k": 0.0697404,
+          "median_delta_k": -0.0697404,
+          "median_profile_residual": 0.101427,
           "n": 1
         },
         "Ganymede": {
-          "median_abs_delta_k": 0.1458,
-          "median_delta_k": 0.1458,
-          "median_profile_residual": 0.16448,
+          "median_abs_delta_k": 0.141689,
+          "median_delta_k": 0.141689,
+          "median_profile_residual": 0.167093,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5785,13 +5989,13 @@
           "n": 1
         },
         "Io": {
-          "median_abs_delta_k": 0.0308293,
-          "median_delta_k": -0.0308293,
-          "median_profile_residual": 0.128214,
+          "median_abs_delta_k": 0.026568,
+          "median_delta_k": -0.026568,
+          "median_profile_residual": 0.128118,
           "n": 1
         },
         "Mimas": {
-          "median_abs_delta_k": 0.0292887,
+          "median_abs_delta_k": 0.0274522,
           "median_delta_k": 0.00202718,
           "median_profile_residual": 0.0399347,
           "n": 6
@@ -5809,9 +6013,9 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.238755,
-          "median_delta_k": -0.238755,
-          "median_profile_residual": 0.188216,
+          "median_abs_delta_k": 0.251563,
+          "median_delta_k": -0.251563,
+          "median_profile_residual": 0.194679,
           "n": 2
         }
       }
@@ -5819,10 +6023,10 @@
     "comparison": {
       "p0": {
         "agreement": {
-          "lambert": 0.33274494444383995,
+          "lambert": 0.33285879629315807,
           "lommel_seeliger": 0.12184224316834247,
           "lunar_lambert": 0.044692899859127944,
-          "minnaert": 0.03968071769637116
+          "minnaert": 0.038658039824778445
         },
         "band_k": 0.025272769826741186,
         "default_best": true,
@@ -5836,11 +6040,11 @@
       "p1": {
         "agreement": {
           "lambert": 0.11686321980344444,
-          "lommel_seeliger": 0.2019885040757315,
-          "lunar_lambert": 0.059516697832816545,
-          "minnaert": 0.06277246141066178
+          "lommel_seeliger": 0.2172371623756219,
+          "lunar_lambert": 0.05417708078780642,
+          "minnaert": 0.07164755404367384
         },
-        "band_k": 0.04691468509578938,
+        "band_k": 0.053828914944521994,
         "default_best": true,
         "n": 16,
         "separates": {
@@ -5853,6 +6057,7 @@
     "default_law": "lunar_lambert",
     "discs": [
       {
+        "bias_dn": 20.0,
         "blend": 0.0795754,
         "blend_sigma": 0.000851544,
         "body": "TRITON",
@@ -5869,51 +6074,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0397609,
-            "k": 0.986667,
-            "limb_peak_px": -0.0395894,
+            "delta_k": 0.0463092,
+            "k": 0.993212,
+            "limb_peak_px": -0.0396298,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.828144,
-            "profile_residual": 0.0809577,
-            "real_k": 0.946906
+            "profile_residual": 0.0802507,
+            "real_k": 0.946903
           },
           "lommel_seeliger": {
-            "clipped_px": 1579,
-            "delta_k": -0.353406,
-            "k": 0.5935,
+            "clipped_px": 1574,
+            "delta_k": -0.351242,
+            "k": 0.595661,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.648402,
-            "profile_residual": 0.224787,
-            "real_k": 0.946906
+            "profile_residual": 0.223565,
+            "real_k": 0.946903
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": -0.223624,
-            "k": 0.723282,
-            "limb_peak_px": 0.296352,
+            "delta_k": -0.22043,
+            "k": 0.726473,
+            "limb_peak_px": 0.296346,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.728331,
-            "profile_residual": 0.165764,
-            "real_k": 0.946906
+            "profile_residual": 0.163755,
+            "real_k": 0.946903
           },
           "minnaert": {
-            "clipped_px": 442,
-            "delta_k": -0.253769,
-            "k": 0.693137,
-            "limb_peak_px": 0.175101,
+            "clipped_px": 440,
+            "delta_k": -0.251051,
+            "k": 0.695852,
+            "limb_peak_px": 0.175124,
             "limb_peak_refusal": null,
             "minnaert_k": 0.700867,
             "normal_albedo": 0.717719,
-            "profile_residual": 0.197288,
-            "real_k": 0.946906
+            "profile_residual": 0.195822,
+            "real_k": 0.946903
           }
         }
       },
       {
+        "bias_dn": 22.0,
         "blend": 0.099083,
         "blend_sigma": 0.000786769,
         "body": "TRITON",
@@ -5930,51 +6136,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": -0.0137766,
-            "k": 0.954005,
+            "delta_k": -0.0599202,
+            "k": 0.907861,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.852533,
-            "profile_residual": 0.0721497,
+            "profile_residual": 0.10472,
             "real_k": 0.967781
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.341121,
-            "k": 0.62666,
+            "delta_k": -0.36494,
+            "k": 0.602842,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.596701,
-            "profile_residual": 0.194189,
+            "profile_residual": 0.208114,
             "real_k": 0.967781
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": -0.18632,
-            "k": 0.781462,
+            "delta_k": -0.219026,
+            "k": 0.748756,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.737047,
-            "profile_residual": 0.127758,
+            "profile_residual": 0.150332,
             "real_k": 0.967781
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.22374,
-            "k": 0.744041,
+            "delta_k": -0.252075,
+            "k": 0.715706,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": 0.777697,
             "normal_albedo": 0.724484,
-            "profile_residual": 0.179144,
+            "profile_residual": 0.193537,
             "real_k": 0.967781
           }
         }
       },
       {
+        "bias_dn": 11.0,
         "blend": 1.20172,
         "blend_sigma": 0.00362987,
         "body": "GANYMEDE",
@@ -5991,51 +6198,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.538217,
-            "k": 0.999659,
-            "limb_peak_px": -0.43064,
+            "delta_k": 0.543574,
+            "k": 1.00502,
+            "limb_peak_px": -0.430641,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.473807,
-            "profile_residual": 1.13484,
+            "profile_residual": 1.1795,
             "real_k": 0.461442
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": 0.0764441,
-            "k": 0.537886,
-            "limb_peak_px": 0.264378,
+            "delta_k": 0.0775145,
+            "k": 0.538956,
+            "limb_peak_px": 0.26438,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.352917,
-            "profile_residual": 0.253321,
+            "profile_residual": 0.257458,
             "real_k": 0.461442
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.163683,
-            "k": 0.625124,
-            "limb_peak_px": 0.234717,
+            "delta_k": 0.165264,
+            "k": 0.626705,
+            "limb_peak_px": 0.234719,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.382005,
-            "profile_residual": 0.374588,
+            "profile_residual": 0.38139,
             "real_k": 0.461442
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": 0.186748,
-            "k": 0.64819,
+            "delta_k": 0.188423,
+            "k": 0.649865,
             "limb_peak_px": 0.107424,
             "limb_peak_refusal": null,
             "minnaert_k": 0.645734,
             "normal_albedo": 0.385118,
-            "profile_residual": 0.350555,
+            "profile_residual": 0.356774,
             "real_k": 0.461442
           }
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.583696,
         "blend_sigma": 0.00142035,
         "body": "IO",
@@ -6052,51 +6260,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.332745,
-            "k": 0.974669,
+            "delta_k": 0.354104,
+            "k": 0.996028,
             "limb_peak_px": -0.541202,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.127654,
-            "profile_residual": 0.1281,
+            "profile_residual": 0.136442,
             "real_k": 0.641924
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.140553,
-            "k": 0.501371,
-            "limb_peak_px": 0.0877437,
+            "delta_k": -0.13939,
+            "k": 0.502533,
+            "limb_peak_px": 0.0877453,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0952808,
-            "profile_residual": 0.179947,
+            "profile_residual": 0.18092,
             "real_k": 0.641924
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": -0.0807593,
-            "k": 0.561164,
+            "delta_k": -0.0779867,
+            "k": 0.563937,
             "limb_peak_px": 0.0764173,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.100976,
-            "profile_residual": 0.146596,
+            "profile_residual": 0.146915,
             "real_k": 0.641924
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.0308293,
-            "k": 0.611094,
-            "limb_peak_px": -0.0286384,
+            "delta_k": -0.026568,
+            "k": 0.615356,
+            "limb_peak_px": -0.0286385,
             "limb_peak_refusal": null,
             "minnaert_k": 0.626599,
             "normal_albedo": 0.103487,
-            "profile_residual": 0.128214,
+            "profile_residual": 0.128118,
             "real_k": 0.641924
           }
         }
       },
       {
+        "bias_dn": 15.0,
         "blend": 0.7217,
         "blend_sigma": 0.00436096,
         "body": "GANYMEDE",
@@ -6113,51 +6322,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.290278,
-            "k": 0.975343,
-            "limb_peak_px": -0.095618,
+            "delta_k": 0.280157,
+            "k": 0.965226,
+            "limb_peak_px": -0.0956182,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.283927,
-            "profile_residual": 0.169837,
-            "real_k": 0.685065
+            "profile_residual": 0.166265,
+            "real_k": 0.685068
           },
           "lommel_seeliger": {
-            "clipped_px": 1774,
-            "delta_k": -0.0831997,
-            "k": 0.601865,
+            "clipped_px": 1766,
+            "delta_k": -0.0871321,
+            "k": 0.597936,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.214134,
-            "profile_residual": 0.162176,
-            "real_k": 0.685065
+            "profile_residual": 0.165128,
+            "real_k": 0.685068
           },
           "lunar_lambert": {
-            "clipped_px": 59,
-            "delta_k": 0.0652859,
-            "k": 0.750351,
+            "clipped_px": 54,
+            "delta_k": 0.0594396,
+            "k": 0.744508,
             "limb_peak_px": 0.232158,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.247289,
-            "profile_residual": 0.157262,
-            "real_k": 0.685065
+            "profile_residual": 0.161705,
+            "real_k": 0.685068
           },
           "minnaert": {
-            "clipped_px": 872,
-            "delta_k": 0.0403784,
-            "k": 0.725443,
+            "clipped_px": 869,
+            "delta_k": 0.0352528,
+            "k": 0.720321,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": 0.743594,
             "normal_albedo": 0.242387,
-            "profile_residual": 0.16448,
-            "real_k": 0.685065
+            "profile_residual": 0.167093,
+            "real_k": 0.685068
           }
         }
       },
       {
+        "bias_dn": 19.0,
         "blend": 1.10037,
         "blend_sigma": 0.0058354,
         "body": "CALLISTO",
@@ -6173,52 +6383,53 @@
         "phase_deg": 50.0727,
         "twins": {
           "lambert": {
-            "clipped_px": 8540,
-            "delta_k": 0.450045,
-            "k": 0.962568,
+            "clipped_px": 8499,
+            "delta_k": 0.440428,
+            "k": 0.953025,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0823441,
-            "profile_residual": 0.447717,
-            "real_k": 0.512523
+            "profile_residual": 0.426172,
+            "real_k": 0.512597
           },
           "lommel_seeliger": {
-            "clipped_px": 7372,
-            "delta_k": 0.0778951,
-            "k": 0.590418,
+            "clipped_px": 7347,
+            "delta_k": 0.0742632,
+            "k": 0.58686,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0611493,
-            "profile_residual": 0.0902222,
-            "real_k": 0.512523
+            "profile_residual": 0.0843289,
+            "real_k": 0.512597
           },
           "lunar_lambert": {
-            "clipped_px": 7448,
-            "delta_k": 0.215734,
-            "k": 0.728257,
+            "clipped_px": 7408,
+            "delta_k": 0.210444,
+            "k": 0.723041,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0710072,
-            "profile_residual": 0.212227,
-            "real_k": 0.512523
+            "profile_residual": 0.200875,
+            "real_k": 0.512597
           },
           "minnaert": {
-            "clipped_px": 7227,
-            "delta_k": 0.191869,
-            "k": 0.704391,
+            "clipped_px": 7198,
+            "delta_k": 0.187213,
+            "k": 0.69981,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": 0.731073,
             "normal_albedo": 0.0696002,
-            "profile_residual": 0.108414,
-            "real_k": 0.512523
+            "profile_residual": 0.102675,
+            "real_k": 0.512597
           }
         }
       },
       {
+        "bias_dn": 11.0,
         "blend": 1.16615,
         "blend_sigma": 0.00537262,
         "body": "GANYMEDE",
@@ -6235,51 +6446,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.527799,
-            "k": 0.997367,
-            "limb_peak_px": -0.739098,
+            "delta_k": 0.50648,
+            "k": 0.976048,
+            "limb_peak_px": -0.739099,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.461693,
-            "profile_residual": 0.696796,
+            "profile_residual": 0.641716,
             "real_k": 0.469568
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": 0.0403741,
-            "k": 0.509942,
-            "limb_peak_px": -0.0764682,
+            "delta_k": 0.0393292,
+            "k": 0.508897,
+            "limb_peak_px": -0.0764683,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.355565,
-            "profile_residual": 0.157261,
+            "profile_residual": 0.15929,
             "real_k": 0.469568
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0813398,
-            "k": 0.550908,
-            "limb_peak_px": -0.0835354,
+            "delta_k": 0.0791805,
+            "k": 0.548748,
+            "limb_peak_px": -0.0835355,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.36662,
-            "profile_residual": 0.150906,
+            "profile_residual": 0.153314,
             "real_k": 0.469568
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": 0.1458,
-            "k": 0.615368,
+            "delta_k": 0.141689,
+            "k": 0.611257,
             "limb_peak_px": -0.214385,
             "limb_peak_refusal": null,
             "minnaert_k": 0.612715,
             "normal_albedo": 0.375923,
-            "profile_residual": 0.158977,
+            "profile_residual": 0.160323,
             "real_k": 0.469568
           }
         }
       },
       {
+        "bias_dn": 15.0,
         "blend": 0.222076,
         "blend_sigma": 0.00331428,
         "body": "CALLISTO",
@@ -6296,51 +6508,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.145115,
-            "k": 0.955049,
-            "limb_peak_px": 0.418626,
+            "delta_k": 0.283042,
+            "k": 1.09167,
+            "limb_peak_px": 0.418628,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0739429,
-            "profile_residual": 0.216699,
-            "real_k": 0.809934
+            "profile_residual": 0.204318,
+            "real_k": 0.808632
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.148033,
-            "k": 0.661902,
-            "limb_peak_px": 0.530314,
+            "delta_k": -0.0745967,
+            "k": 0.734035,
+            "limb_peak_px": 0.530315,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0461119,
-            "profile_residual": 0.16739,
-            "real_k": 0.809934
+            "profile_residual": 0.123645,
+            "real_k": 0.808632
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0608328,
-            "k": 0.870767,
-            "limb_peak_px": 0.442604,
+            "delta_k": 0.176622,
+            "k": 0.985253,
+            "limb_peak_px": 0.442605,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.067197,
-            "profile_residual": 0.196034,
-            "real_k": 0.809934
+            "profile_residual": 0.183102,
+            "real_k": 0.808632
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": 0.00935787,
-            "k": 0.819292,
-            "limb_peak_px": 0.390748,
+            "delta_k": 0.105273,
+            "k": 0.913905,
+            "limb_peak_px": 0.390749,
             "limb_peak_refusal": null,
             "minnaert_k": 0.849312,
             "normal_albedo": 0.0636095,
-            "profile_residual": 0.179016,
-            "real_k": 0.809934
+            "profile_residual": 0.158901,
+            "real_k": 0.808632
           }
         }
       },
       {
+        "bias_dn": 15.0,
         "blend": 0.0502249,
         "blend_sigma": 0.00174497,
         "body": "EUROPA",
@@ -6357,51 +6570,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0904258,
-            "k": 1.02377,
+            "delta_k": 0.0192388,
+            "k": 0.952588,
             "limb_peak_px": 0.0405211,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.419526,
-            "profile_residual": 0.154234,
+            "profile_residual": 0.111842,
             "real_k": 0.933349
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.195476,
-            "k": 0.737873,
+            "delta_k": -0.241982,
+            "k": 0.691367,
             "limb_peak_px": 0.184318,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.217945,
-            "profile_residual": 0.112352,
+            "profile_residual": 0.0915947,
             "real_k": 0.933349
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0904258,
-            "k": 1.02377,
+            "delta_k": 0.0192388,
+            "k": 0.952588,
             "limb_peak_px": 0.0405211,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.419526,
-            "profile_residual": 0.154234,
+            "profile_residual": 0.111842,
             "real_k": 0.933349
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.0108665,
-            "k": 0.922483,
+            "delta_k": -0.0697404,
+            "k": 0.863609,
             "limb_peak_px": 0.0677196,
             "limb_peak_refusal": null,
             "minnaert_k": 0.899504,
             "normal_albedo": 0.36481,
-            "profile_residual": 0.111506,
+            "profile_residual": 0.101427,
             "real_k": 0.933349
           }
         }
       },
       {
+        "bias_dn": 15.0,
         "blend": 0.377834,
         "blend_sigma": 0.00240036,
         "body": "MIMAS",
@@ -6418,51 +6632,52 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.247105,
-            "k": 0.987277,
-            "limb_peak_px": 0.0170266,
+            "delta_k": 0.253657,
+            "k": 0.993829,
+            "limb_peak_px": 0.0170263,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.618977,
-            "profile_residual": 0.0944386,
+            "profile_residual": 0.101682,
             "real_k": 0.740172
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.189597,
-            "k": 0.550575,
-            "limb_peak_px": 0.367791,
+            "delta_k": -0.186846,
+            "k": 0.553326,
+            "limb_peak_px": 0.367789,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.46781,
-            "profile_residual": 0.0998637,
+            "profile_residual": 0.0974376,
             "real_k": 0.740172
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": -0.0298191,
-            "k": 0.710353,
+            "delta_k": -0.0259674,
+            "k": 0.714204,
             "limb_peak_px": 0.313783,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.532037,
-            "profile_residual": 0.0423765,
+            "profile_residual": 0.0400623,
             "real_k": 0.740172
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.0351929,
-            "k": 0.704979,
-            "limb_peak_px": 0.241359,
+            "delta_k": -0.0315198,
+            "k": 0.708652,
+            "limb_peak_px": 0.241228,
             "limb_peak_refusal": null,
             "minnaert_k": 0.712416,
             "normal_albedo": 0.524306,
-            "profile_residual": 0.0652032,
+            "profile_residual": 0.062619,
             "real_k": 0.740172
           }
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.493339,
         "blend_sigma": 0.00387687,
         "body": "DIONE",
@@ -6524,6 +6739,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.255709,
         "blend_sigma": 0.00192916,
         "body": "RHEA",
@@ -6585,6 +6801,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.100747,
         "blend_sigma": 0.0553686,
         "body": "MIMAS",
@@ -6646,6 +6863,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.108424,
         "blend_sigma": 0.00460665,
         "body": "DIONE",
@@ -6707,6 +6925,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.307429,
         "blend_sigma": 0.00550643,
         "body": "RHEA",
@@ -6768,6 +6987,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.529737,
         "blend_sigma": 0.00904296,
         "body": "DIONE",
@@ -6829,6 +7049,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.127834,
         "blend_sigma": 0.00475006,
         "body": "DIONE",
@@ -6890,6 +7111,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.595036,
         "blend_sigma": 0.0196176,
         "body": "DIONE",
@@ -6951,6 +7173,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.162345,
         "blend_sigma": 0.01947,
         "body": "MIMAS",
@@ -7012,6 +7235,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.579869,
         "blend_sigma": 0.0135413,
         "body": "RHEA",
@@ -7073,6 +7297,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.23102,
         "blend_sigma": 0.00785892,
         "body": "TETHYS",
@@ -7134,6 +7359,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.240791,
         "blend_sigma": 0.00490885,
         "body": "DIONE",
@@ -7195,6 +7421,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.330212,
         "blend_sigma": 0.0142814,
         "body": "MIMAS",
@@ -7256,6 +7483,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.978421,
         "blend_sigma": 0.00629753,
         "body": "DIONE",
@@ -7317,6 +7545,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.58788,
         "blend_sigma": 0.00294067,
         "body": "TETHYS",
@@ -7378,6 +7607,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.0451836,
         "blend_sigma": 0.00191142,
         "body": "TETHYS",
@@ -7439,6 +7669,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.657358,
         "blend_sigma": 0.003655,
         "body": "MIMAS",
@@ -7500,6 +7731,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.107074,
         "blend_sigma": 0.0180291,
         "body": "TETHYS",
@@ -7561,6 +7793,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.823342,
         "blend_sigma": 0.00113168,
         "body": "TETHYS",
@@ -7622,6 +7855,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.454483,
         "blend_sigma": 0.000901406,
         "body": "ENCELADUS",
@@ -7683,6 +7917,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": -0.108732,
         "blend_sigma": 0.0099281,
         "body": "IAPETUS",
@@ -7744,6 +7979,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.532029,
         "blend_sigma": 0.000565348,
         "body": "ENCELADUS",
@@ -7805,6 +8041,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.582778,
         "blend_sigma": 0.000560932,
         "body": "TETHYS",
@@ -7866,6 +8103,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.509931,
         "blend_sigma": 0.0180914,
         "body": "IAPETUS",
@@ -7927,6 +8165,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.577689,
         "blend_sigma": 0.00192322,
         "body": "MIMAS",
@@ -7988,6 +8227,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.0155817,
         "blend_sigma": 0.00134198,
         "body": "ENCELADUS",
@@ -8049,6 +8289,7 @@
         }
       },
       {
+        "bias_dn": null,
         "blend": 0.791998,
         "blend_sigma": 0.00156979,
         "body": "RHEA",
@@ -8664,7 +8905,7 @@
           "n_real": 5,
           "n_sim": 5,
           "real_median_px": 0.839036,
-          "sim_median_px": 0.0877437,
+          "sim_median_px": 0.0877453,
           "within_band": false
         },
         "p0_r2": {
@@ -8856,15 +9097,15 @@
     "phase_bins": {
       "lambert": {
         "p0": {
-          "median_abs_delta_k": 0.332745,
-          "median_delta_k": 0.332745,
+          "median_abs_delta_k": 0.332859,
+          "median_delta_k": 0.332859,
           "median_profile_residual": 0.237913,
           "n": 19
         },
         "p1": {
           "median_abs_delta_k": 0.116863,
           "median_delta_k": 0.116863,
-          "median_profile_residual": 0.0974892,
+          "median_profile_residual": 0.10472,
           "n": 16
         },
         "p2": {
@@ -8882,9 +9123,9 @@
           "n": 19
         },
         "p1": {
-          "median_abs_delta_k": 0.201989,
-          "median_delta_k": -0.201989,
-          "median_profile_residual": 0.110544,
+          "median_abs_delta_k": 0.217237,
+          "median_delta_k": -0.217237,
+          "median_profile_residual": 0.10947,
           "n": 16
         },
         "p2": {
@@ -8902,9 +9143,9 @@
           "n": 19
         },
         "p1": {
-          "median_abs_delta_k": 0.0595167,
-          "median_delta_k": 0.0378043,
-          "median_profile_residual": 0.114916,
+          "median_abs_delta_k": 0.0541771,
+          "median_delta_k": 0.0361435,
+          "median_profile_residual": 0.111842,
           "n": 16
         },
         "p2": {
@@ -8916,15 +9157,15 @@
       },
       "minnaert": {
         "p0": {
-          "median_abs_delta_k": 0.0396807,
+          "median_abs_delta_k": 0.038658,
           "median_delta_k": -0.000948993,
           "median_profile_residual": 0.0768009,
           "n": 19
         },
         "p1": {
-          "median_abs_delta_k": 0.0627725,
-          "median_delta_k": -0.0152934,
-          "median_profile_residual": 0.110503,
+          "median_abs_delta_k": 0.0716476,
+          "median_delta_k": -0.0303858,
+          "median_profile_residual": 0.10919,
           "n": 16
         },
         "p2": {
@@ -8936,5 +9177,5 @@
       }
     }
   },
-  "runtime_sec": 4346.4
+  "runtime_sec": 4671.6
 }
