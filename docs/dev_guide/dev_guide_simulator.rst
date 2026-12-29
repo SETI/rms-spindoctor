@@ -1603,7 +1603,12 @@ reference distance. For another vidicon camera, the DN per unit I/F is
 stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
 together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
 line-correlated read-noise term (a per-line offset plus a within-line white
-component) and the banding -- then 8-bit quantization. The ``amplitude`` of the
+component) and the banding -- then 8-bit quantization. A vidicon frame's bias is its raw
+dark level, the raw DN of its dark sky. A scene that sets ``detector.bias_dn`` above the
+entry's bias adds ``read_noise_pixel_dn2_per_bias_dn`` to the variance of the white
+component for each DN of the difference, and a bias below the entry's takes it away. A
+scene that sets ``noise.vidicon.read_noise_pixel_dn`` sets the white component at every
+bias. The ``amplitude`` of the
 ``banding`` and ``readout_dark`` modes is in the units of the chain that draws them:
 electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through
 the CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it
@@ -1963,7 +1968,10 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
-       may carry. The sub-map holds the read-noise terms. A camera whose surface scale
+       may carry. The sub-map holds the read-noise terms: ``read_noise_line_dn``,
+       ``read_noise_pixel_dn``, and, optional, ``read_noise_pixel_dn2_per_bias_dn``, the
+       pixel noise variance in DN squared added per DN of a frame's bias above the
+       entry's (0 when left out). A camera whose surface scale
        follows its exposure and the Sun distance (the Voyager cameras) also states these
        three keys:
 
@@ -2111,7 +2119,8 @@ so the scene validator, the renderer, and the scene editor's instrument list pic
 the entry up as it is. The realism match picks it up too, as long as the match
 renders the camera's frames at the camera's own settings. If the matched scene
 must copy commanded settings from the camera's real frames (a filter, a gain
-state, a downlink table), the realism match needs a reader of the real label.
+state, a downlink table), or a value measured on them (a vidicon frame's raw dark
+level), the realism match needs a reader of the real frame.
 That reader goes in a mission-named module,
 ``util/sim_realism/sim_realism_frames_<mission>.py``, which registers it for
 the sidecar's mission when imported.
