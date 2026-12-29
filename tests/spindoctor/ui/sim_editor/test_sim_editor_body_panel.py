@@ -234,6 +234,16 @@ def test_a_perspective_ring_planet_shows_its_drawn_rotation(model: Any) -> None:
     assert model.object_tabs.body_panels[0].rows()['rotation_z'].unavailable is not None
 
 
+def test_a_perspective_ring_planets_override_shows_its_drawn_rotation() -> None:
+    """A ring planet's stated ``rotation_z`` is ignored in a perspective scene, so the
+    navigator override's displayed rotation is the drawn one."""
+    scene = off_frame_planet_scene()
+    scene['bodies'][0]['rotation_z'] = 30.0
+    drawn = drawn_body(parse_scene(scene), 0).rotation_z
+    override = body_effective_values(scene, 0)['nav_override']
+    assert override['rotation_z'] == pytest.approx(drawn)
+
+
 def test_a_retained_empty_block_can_be_removed_while_unused(model: Any) -> None:
     """The Remove block button of a retained empty block stays enabled when its keys are unused."""
     panel = _loaded(

@@ -262,7 +262,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
-        value = getattr(body, item.name)
+        value = getattr(drawn, item.name)
         value = values.get(scene_key(item)) if value is None else value
         if value is not None:
             override[scene_key(item)] = list(value) if isinstance(value, tuple) else value
