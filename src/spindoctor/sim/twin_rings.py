@@ -78,10 +78,11 @@ _A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
 # The catalog gap whose inner edge is the B ring's outer edge.
 _B_RING_OUTER_GAP = 'HUYGENS_GAP'
 
-# How a catalog feature's neighborhood is read from the table, whose Voyager profile
-# resolves 5 km.
+# The radial resolution of the Voyager profile behind the table, in km.  A gap's interior
+# is read at least twice this far inside its edges.
 _RESOLUTION_KM = 5.0
-# A feature's window reaches this far, in km, past its edges and their reach.
+# A feature's window reaches this far, in km, past its edges and their reach in the ring
+# plane.  The sheet follows an edge's height in the view up to this far.
 _WINDOW_MARGIN_KM = 10.0
 # The level and albedo of each end of a window are read over this span, in km, just
 # outside that end.
@@ -436,11 +437,12 @@ class RingFeatures:
             from this epoch to the scene's time.  Each orbit is then the catalog's at the
             light's departure from the rings, as evaluated by the production ring model.
         notes: What the features leave out of the catalog, one line each.
-        regions: The regions that shape the features, in the order of
-            :data:`SATURN_RING_REGIONS`.  A region shapes them when it has a sheet, or when
-            a gap or ringlet of its own is drawn from the catalog read for the view.  Such
-            a gap or ringlet replaces the table under its window, which can reach into the
-            next region's sheet.  Leaving out any of these regions changes the features.
+        regions: The regions that contribute to the features, in the order of
+            :data:`SATURN_RING_REGIONS`.  A region contributes when it has a sheet, or
+            when a gap or ringlet of its own is drawn from the catalog read for the view.
+            Such a gap or ringlet replaces the table under its window, which can reach
+            into the next region's sheet.  Leaving out any of these regions changes the
+            features.
         b_ring_edge: The orbit of the B ring's outer edge, in km and in the scene's
             longitudes, when the B ring's material and factor reach that edge as drawn.
             This is the inner edge of the catalog's Huygens gap.  It is None, the default,
@@ -462,15 +464,19 @@ class _Band:
         feature: The feature's scene entry.  Reading the table sets its ``tau``.
         inner: The inner edge's semimajor axis, in km.
         outer: The outer edge's semimajor axis, in km.
-        reach_inner: How far the inner edge's drawn radius can stray from ``inner``, in km.
-        reach_outer: How far the outer edge's drawn radius can stray from ``outer``, in km.
-        shift_inner: The part of ``reach_inner`` that comes from the inner edge's height in
-            the twin's view, in km.  The table holds the feature at its radius in the
-            Voyager images, so that part does not move the feature in the table.
-        shift_outer: The same part of ``reach_outer``, in km.
+        reach_inner: How far the inner edge's radius can stray from ``inner`` in the ring
+            plane, in km.
+        reach_outer: How far the outer edge's radius can stray from ``outer`` in the ring
+            plane, in km.
+        shift_inner: How far the inner edge's height in the twin's view can move its drawn
+            radius, in km.  The table holds the feature at its radius in the Voyager
+            images, so the height does not move the feature in the table.
+        shift_outer: The same shift of the outer edge, in km.
         parent: The smallest band that holds this one, or None.
         level: The optical depth of the sheet inside the band, once the table is read.
         albedo: A ringlet's albedo from the table, or None for a gap.
+        baseline: Whether the table has samples just outside the band's cluster, from
+            which its sheet's level is read.  Without them, the band is not drawn.
     """
 
     feature: dict[str, Any]
@@ -483,33 +489,51 @@ class _Band:
     parent: _Band | None = None
     level: float = 0.0
     albedo: float | None = None
+    baseline: bool = True
 
     @property
     def window(self) -> tuple[float, float]:
-        """The span in which the table is replaced by the sheet under the feature."""
+        """The span in which the table is replaced by the sheet under the feature.
+
+        The span covers the feature's radii in the ring plane, which is where the table
+        holds it, widened by the edges' reach and the margin.  The edges' heights leave it
+        as it is, so a view near the ring plane keeps the table beside the feature.
+        """
         return (
             self.inner - self.reach_inner - _WINDOW_MARGIN_KM,
             self.outer + self.reach_outer + _WINDOW_MARGIN_KM,
         )
 
     @property
-    def table_window(self) -> tuple[float, float]:
-        """The span in which the table holds the feature: the window without the heights."""
-        return (
-            self.inner - self.reach_inner + self.shift_inner - _WINDOW_MARGIN_KM,
-            self.outer + self.reach_outer - self.shift_outer + _WINDOW_MARGIN_KM,
-        )
+    def drawn_inner(self) -> float:
+        """How far the sheet follows the inner edge's drawn radius from ``inner``, in km.
+
+        This is the reach in the ring plane plus the shift by the edge's height, which
+        counts up to the window's margin, so the circle stays inside the window.
+        """
+        return self.reach_inner + min(self.shift_inner, _WINDOW_MARGIN_KM)
+
+    @property
+    def drawn_outer(self) -> float:
+        """How far the sheet follows the drawn outer edge from ``outer``, in km."""
+        return self.reach_outer + min(self.shift_outer, _WINDOW_MARGIN_KM)
 
 
 @dataclass(frozen=True)
 class _Shoulder:
     """The ring between a cluster's middle piece and the edge of its outermost band.
 
-    The middle piece of a cluster's sheet (:func:`_read_bands`) is circular, and it
-    starts at the band's edge moved inward by its reach, or ends at the edge moved
-    outward by it.  Between that circle and the edge as drawn, the ring on that side
-    belongs to the side.  Where the side's level is above the middle piece's, a ringlet
-    from the circle to the edge adds the difference.
+    The middle piece of a cluster's sheet (:func:`_read_bands`) is circular.  It starts
+    inside the band's inner edge by as far as the drawn edge can stray
+    (:attr:`_Band.drawn_inner`), or ends that far outside the outer edge.  Between that
+    circle and the edge as drawn lies ring of the side's region, at the side's level.
+    Where the side's level is above the middle piece's, a ringlet from the circle to the
+    edge adds the difference (:meth:`entry`).
+
+    At the B ring's outer edge, the two sides take different factors.  The ringlet there
+    carries the side's whole level (:meth:`alone`), and a second ringlet carries the
+    middle piece from the drawn edge to the far circle (:meth:`floor`).  The middle
+    piece's sheet then starts on the far circle.
 
     Parameters:
         band: The band whose edge bounds the shoulder.
@@ -539,6 +563,74 @@ class _Shoulder:
         """A radius in the middle piece under the shoulder, in km."""
         return self.circle_km - _STEP_KM if self.outer_side else self.circle_km + _STEP_KM
 
+    @property
+    def far_km(self) -> float:
+        """The mirror of ``circle_km`` about the edge's semimajor axis, in km.
+
+        The drawn edge lies between the two circles at every longitude.
+        """
+        if self.outer_side:
+            return self.band.outer - self.band.drawn_outer
+        return self.band.inner + self.band.drawn_inner
+
+    def _ringlet(self, name: str, *, far: bool) -> dict[str, Any]:
+        """A ringlet between the drawn edge and a circle, without its depth and albedo.
+
+        Parameters:
+            name: The last word of the ringlet's name.
+            far: Whether the circle is the far circle (:attr:`far_km`) instead of
+                ``circle_km``.
+
+        Returns:
+            The ringlet's kind, name, and orbits.
+        """
+        feature = self.band.feature
+        edge = dict(feature['outer_orbit'] if self.outer_side else feature['orbit'])
+        circle = {'a_km': self.far_km if far else self.circle_km}
+        # The circle lies outside the edge on the outer side, and inside it on the inner
+        # side, and the far circle the other way.
+        drawn_first = self.outer_side != far
+        return {
+            'kind': 'ringlet',
+            'name': f'{feature["name"]}-{"OUTER" if self.outer_side else "INNER"}-{name}',
+            'navigable': False,
+            'orbit': edge if drawn_first else circle,
+            'outer_orbit': circle if drawn_first else edge,
+        }
+
+    def alone(self, factor: float) -> dict[str, Any]:
+        """The shoulder's scene entry when no sheet lies under it, a ringlet.
+
+        It runs from the circle to the drawn edge with the side's whole level, at the
+        side's albedo times the side's factor.
+
+        Parameters:
+            factor: The brightness factor of the side's region.
+
+        Returns:
+            The ringlet's scene entry.
+        """
+        entry = self._ringlet('SHOULDER', far=False)
+        entry['tau'] = self.tau + self.level
+        entry['albedo'] = self.side_albedo * factor
+        return entry
+
+    def floor(self, middle_factor: float) -> dict[str, Any] | None:
+        """The middle piece from the drawn edge to the far circle, a ringlet.
+
+        Parameters:
+            middle_factor: The brightness factor of the region holding the middle piece.
+
+        Returns:
+            The ringlet's scene entry, or None when the middle piece has no optical depth.
+        """
+        if self.level <= 0.0:
+            return None
+        entry = self._ringlet('FLOOR', far=True)
+        entry['tau'] = self.level
+        entry['albedo'] = self.middle_albedo * middle_factor
+        return entry
+
     def entry(self, factor: float, middle_factor: float) -> dict[str, Any]:
         """The shoulder's scene entry, a ringlet.
 
@@ -554,21 +646,12 @@ class _Shoulder:
         Returns:
             The ringlet's scene entry.
         """
-        feature = self.band.feature
-        edge = dict(feature['outer_orbit'] if self.outer_side else feature['orbit'])
-        circle = {'a_km': self.circle_km}
-        side = 'OUTER' if self.outer_side else 'INNER'
         light = (self.tau + self.level) * self.side_albedo * factor
         under = self.level * self.middle_albedo * middle_factor
-        return {
-            'kind': 'ringlet',
-            'name': f'{feature["name"]}-{side}-SHOULDER',
-            'navigable': False,
-            'tau': self.tau,
-            'orbit': edge if self.outer_side else circle,
-            'outer_orbit': circle if self.outer_side else edge,
-            'albedo': max((light - under) / self.tau, 0.0),
-        }
+        entry = self._ringlet('SHOULDER', far=False)
+        entry['tau'] = self.tau
+        entry['albedo'] = max((light - under) / self.tau, 0.0)
+        return entry
 
 
 def _orbit_reach_km(
@@ -620,9 +703,9 @@ def _two_sided_bands(
         sigma = feature.get('declared_orbit_sigma') or {}
         sigma_inner = float(sigma.get('sigma_a_km', 0.0))
         sigma_outer = float((sigma.get('outer_orbit') or {}).get('sigma_a_km', 0.0))
-        reach_inner = _orbit_reach_km(feature['orbit'], sigma_inner, height_shift=height_shift)
-        reach_outer = _orbit_reach_km(outer, sigma_outer, height_shift=height_shift)
         flat = (0.0, 0.0)
+        reach_inner = _orbit_reach_km(feature['orbit'], sigma_inner, height_shift=flat)
+        reach_outer = _orbit_reach_km(outer, sigma_outer, height_shift=flat)
         bands.append(
             _Band(
                 feature=feature,
@@ -630,9 +713,12 @@ def _two_sided_bands(
                 outer=float(outer['a_km']),
                 reach_inner=reach_inner,
                 reach_outer=reach_outer,
-                shift_inner=reach_inner
-                - _orbit_reach_km(feature['orbit'], sigma_inner, height_shift=flat),
-                shift_outer=reach_outer - _orbit_reach_km(outer, sigma_outer, height_shift=flat),
+                shift_inner=_orbit_reach_km(
+                    feature['orbit'], sigma_inner, height_shift=height_shift
+                )
+                - reach_inner,
+                shift_outer=_orbit_reach_km(outer, sigma_outer, height_shift=height_shift)
+                - reach_outer,
             )
         )
     _assign_parents(bands)
@@ -772,11 +858,14 @@ def _read_bands(
     is replaced by a sheet made of three flat pieces, so that the catalog's gaps and
     ringlets draw every edge in the cluster in place of the profile's blurred edges.  The
     table's levels just outside the cluster set the pieces.  Each is the table's median
-    over the 8 km beyond one end of the cluster.
+    over the 8 km beyond one end of the cluster.  When the table has no sample beyond
+    either end, the cluster keeps the table, and its bands are given an optical depth of
+    0, so they are not drawn.
 
-    - The middle piece runs from the innermost edge of the cluster's bands, moved inward
-      by its reach, to the outermost, moved outward by its reach.  Its level is the
-      smaller of the two levels outside the cluster.
+    - The middle piece runs from the innermost edge of the cluster's bands to the
+      outermost.  Each end lies as far beyond its edge as the drawn edge can stray
+      (:attr:`_Band.drawn_inner`, :attr:`_Band.drawn_outer`).  Its level is the smaller
+      of the two levels outside the cluster.
     - The piece between each end of the cluster and the middle piece takes the level
       outside that end.
     - The middle piece's ends are circles, and the edges inside them are drawn where the
@@ -787,23 +876,22 @@ def _read_bands(
       up to the gap's edge at every longitude.
 
     A gap's depth is the middle piece's level less the table's median over the gap's
-    interior.  That interior leaves out any band nested in the gap, at the band's radius in
-    the table, which does not depend on the view (:attr:`_Band.table_window`).  When the
-    interior holds too few samples, the depth is the table's deficit spread over the gap's
-    width.
-    A ringlet's optical depth is the table's excess over the middle piece's level, spread
+    interior.  That interior lies inside the gap's edges by their reach in the ring plane,
+    and it leaves out the window of any band nested in the gap.  When the interior holds
+    too few samples, the depth is the table's deficit spread over the gap's width.  A
+    ringlet's optical depth is the table's excess over the middle piece's level, spread
     over its width.  Either result goes into the band's ``tau``, and it may be 0.
 
     Each end piece takes the table's albedo over the same 8 km outside its end, weighted
     by optical depth.  The middle piece takes the albedo over both of those spans
     together.  The albedo inside the cluster would otherwise mix in the table's dark
     samples at the blurred edges and in the gaps.  Between a gap's edges, each moved
-    toward the gap's middle by its reach, the albedo is instead the table's over the gap's
-    interior, weighted the same way.  Where the interior is dark, it is the table's median
-    albedo over the interior.  The gap removes optical depth from the sheet but leaves the
-    sheet's albedo, so the optical depth left by the gap, and any feature inside the gap,
-    are drawn with that albedo.  A ringlet's albedo is the table's albedo over the
-    ringlet, weighted by optical depth.
+    toward the gap's middle as far as it can stray when drawn, the albedo is instead the
+    table's over the gap's interior, weighted the same way.  Where the interior is dark,
+    it is the table's median albedo over the interior.  The gap removes optical depth from
+    the sheet but leaves the sheet's albedo, so the optical depth left by the gap, and any
+    feature inside the gap, are drawn with that albedo.  A ringlet's albedo is the table's
+    albedo over the ringlet, weighted by optical depth.
 
     The sheets interpolate the table between its samples, 4 km apart.  Each change of
     level or albedo inside a cluster is therefore drawn as a step: two samples 1e-3 km
@@ -828,16 +916,23 @@ def _read_bands(
     interiors: list[tuple[float, float, float]] = []
     for low, high in _clusters(bands):
         members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
-        innermost = min(members, key=lambda band: band.inner - band.reach_inner)
-        outermost = max(members, key=lambda band: band.outer + band.reach_outer)
-        start = innermost.inner - innermost.reach_inner
-        end = outermost.outer + outermost.reach_outer
         below = _between(radius, low - _SHOULDER_KM, low)
         above = _between(radius, high, high + _SHOULDER_KM)
         left = float(np.median(tau[below])) if below.any() else None
         right = float(np.median(tau[above])) if above.any() else None
         sides = [value for value in (left, right) if value is not None]
-        level = min(sides) if sides else 0.0
+        if not sides:
+            # The table has no ring beside the cluster to read its level from, so the
+            # table stays, and the cluster's bands are not drawn.
+            for band in members:
+                band.baseline = False
+                band.feature['tau'] = 0.0
+            continue
+        level = min(sides)
+        innermost = min(members, key=lambda band: band.inner - band.drawn_inner)
+        outermost = max(members, key=lambda band: band.outer + band.drawn_outer)
+        start = innermost.inner - innermost.drawn_inner
+        end = outermost.outer + outermost.drawn_outer
         mean_albedo = _weighted_albedo(tau, albedo, below | above)
         left_albedo = _weighted_albedo(tau, albedo, below)
         right_albedo = _weighted_albedo(tau, albedo, above)
@@ -856,8 +951,8 @@ def _read_bands(
             )
         )
         for band, outer_side, reach, circle, side, side_albedo, beside in (
-            (innermost, False, innermost.reach_inner, start, left, left_albedo, low),
-            (outermost, True, outermost.reach_outer, end, right, right_albedo, high),
+            (innermost, False, innermost.drawn_inner, start, left, left_albedo, low),
+            (outermost, True, outermost.drawn_outer, end, right, right_albedo, high),
         ):
             # An edge without reach is the circle, and the side's piece runs up to it.
             if reach <= 0.0 or side is None or side <= level:
@@ -898,7 +993,7 @@ def _read_bands(
             # A nested band's material lies at its radius in the table, wherever the view
             # draws it.
             for child in children:
-                inside &= ~_between(radius, *child.table_window)
+                inside &= ~_between(radius, *child.window)
             if int(inside.sum()) >= _MIN_INTERIOR_SAMPLES:
                 depth = sheet - float(np.median(tau[inside]))
             else:
@@ -906,14 +1001,14 @@ def _read_bands(
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
             # The gap removes the sheet's optical depth and leaves its albedo, so between
-            # the gap's edges, each moved toward the gap's middle by its reach, the sheet
-            # takes the albedo of the material left in the gap.
+            # the gap's edges, each moved toward the gap's middle as far as it can stray
+            # when drawn, the sheet takes the albedo of the material left in the gap.
             if inside.any():
                 weighted = _weighted_albedo(tau, albedo, inside)
                 interiors.append(
                     (
-                        band.inner + band.reach_inner,
-                        band.outer - band.reach_outer,
+                        band.inner + band.drawn_inner,
+                        band.outer - band.drawn_outer,
                         float(np.median(albedo[inside])) if weighted is None else weighted,
                     )
                 )
@@ -1220,29 +1315,37 @@ def ring_features_for_view(
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets and catalog features.
 
-    Each region with a factor gets the sheets that follow the packaged table, with its
-    albedo profile scaled by the factor (:func:`_sheet_features`).  Each catalog gap or
-    ringlet with two edges is drawn at the catalog's orbits.  Inside its window, the table
-    is replaced by flat pieces: one between the features' outermost edges, and one beside
-    each of those edges at the level of the ring just outside the window
-    (:func:`_read_bands`).  The middle piece is circular, while the edges are drawn where
-    the catalog puts them.  Where one side's level is above the middle piece's, a ringlet
-    adds the difference between the middle piece's end and the drawn edge
-    (:class:`_Shoulder`), when the side's region is drawn.  The shoulder takes the factor of
-    its side's region.  When the Huygens gap's inner shoulder is drawn, the B ring ends, and
-    the Cassini Division starts, on that shoulder's circle, so the B ring's factor reaches
-    the drawn edge at every longitude; :attr:`RingFeatures.b_ring_edge` then carries that
-    edge's orbit.  A gap or ringlet whose optical
-    depth reads as 0 in the table is not drawn, and its window keeps the table
-    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.
-    Between a gap's edges, the sheet takes the albedo of the gap's interior, starting and
-    ending as a step.  Each ringlet takes the albedo that makes the renderer's mean at its
-    center the table's (:func:`_ringlet_albedos`), and a note lists each ringlet too dark
-    to reach it.  The A ring's sheet starts on the orbit
-    of the catalog's inner edge of the A ring, and the Cassini Division's sheet ends there.
-    A region without a factor is not drawn, and the catalog features in it are left out
-    too.  The table alone draws each one-sided catalog edge other than the A ring's, at
-    the table's own radius, and a note lists each such edge.
+    The features draw the packaged table's rings with each catalog edge where the
+    navigator's ring model predicts it.
+
+    - Each region with a factor gets the sheets that follow the packaged table, with its
+      albedo profile scaled by the factor (:func:`_sheet_features`).  A region without a
+      factor is not drawn, and the catalog features in it are left out too.
+    - Each catalog gap or ringlet with two edges is drawn at the catalog's orbits.  Inside
+      its window, flat pieces replace the table (:func:`_read_bands`).  The window covers
+      the feature's radii in the ring plane, where the table holds it, so the heights
+      shown by a view near the ring plane do not widen it.
+    - The middle piece is circular, and the edges are drawn where the catalog puts them.
+      Where one side's level is above the middle piece's, a ringlet adds the difference
+      between the middle piece's end and the drawn edge (:class:`_Shoulder`).  It is drawn
+      when the side's region is drawn, at that region's factor.
+    - The B ring's sheet ends on the circle inside the Huygens gap's inner edge.  The
+      shoulder there carries the B ring's whole level, at the B ring's factor, up to the
+      drawn edge.  The Cassini Division's sheet starts on the circle outside that edge,
+      and a ringlet carries the Cassini Division's material from the drawn edge out to
+      that circle.  The B ring's factor therefore reaches the drawn edge at every
+      longitude, and :attr:`RingFeatures.b_ring_edge` carries that edge's orbit.
+    - A gap or ringlet whose optical depth reads as 0 in the table is not drawn, and its
+      window keeps the table (:func:`_bands_with_depth`).  So is one without a ring beside
+      its window in the table.  A note lists each such gap or ringlet in the view.
+    - Between a gap's edges, the sheet takes the albedo of the gap's interior, starting
+      and ending as a step.
+    - Each ringlet takes the albedo that makes the renderer's mean at its center the
+      table's (:func:`_ringlet_albedos`).  A note lists each ringlet too dark to reach it.
+    - The A ring's sheet starts on the orbit of the catalog's inner edge of the A ring,
+      and the Cassini Division's sheet ends there.
+    - The table alone draws each one-sided catalog edge other than the A ring's, at the
+      table's own radius, and a note lists each such edge.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
@@ -1267,12 +1370,13 @@ def ring_features_for_view(
             radii from the widened view to this span, widened by a quarter of its width
             plus 200 km, so that the rings cast their shadow on the planet.
         height_shift: The view's ``(p, q)`` (:meth:`RingPlane.height_shift`).  The renderer
-            shows an inclination mode's height as a radial shift, which widens the
-            reach of the edge.  The default of ``(0, 0)`` leaves the heights out.
+            shows an inclination mode's height as a radial shift of the drawn edge.  The
+            circles of the flat pieces follow that shift up to the window's margin of
+            10 km.  The default of ``(0, 0)`` leaves the heights out.
 
     Returns:
-        The features, the scene's ring epoch, the notes, and the regions that shape the
-        features.
+        The features, the scene's ring epoch, the notes, and the regions that contribute
+        to the features.
     """
     notes: list[str] = []
     profile = load_saturn_tau()
@@ -1332,20 +1436,29 @@ def ring_features_for_view(
     bands, flat, stepped, shoulders = _bands_with_depth(profile, table, bands)
     for band in flat:
         center = 0.5 * (band.inner + band.outer)
-        if wanted[0] <= center <= wanted[1]:
+        if not wanted[0] <= center <= wanted[1]:
+            continue
+        if band.baseline:
             notes.append(
                 f'catalog {band.feature["kind"]} {band.feature["name"]} has no optical depth '
                 'of its own in the profile, and the profile alone draws it'
             )
+        else:
+            notes.append(
+                f'catalog {band.feature["kind"]} {band.feature["name"]} has no ring beside it '
+                'in the profile to read its level from, and the profile alone draws it'
+            )
     drawn: list[dict[str, Any]] = []
-    shaping = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
+    contributing = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
     spans = dict(SATURN_RING_REGIONS)
     # The B ring's outer edge is eccentric.  The Huygens gap's cluster starts its middle
     # piece on a circle inward of that edge, and the shoulder carries the B ring from the
     # circle out to the edge as drawn.  The B ring's sheet therefore ends on that circle,
-    # and the shoulder takes the B ring's factor, so the B ring's material and factor
-    # reach the drawn edge at every longitude.  The Cassini Division's factor holds from
-    # there outward.
+    # and the shoulder takes the B ring's whole level and factor, so the B ring's
+    # material and factor reach the drawn edge at every longitude.  The Cassini
+    # Division's sheet starts on the far circle, outward of the edge, and a ringlet
+    # carries the middle piece from the drawn edge out to that circle at the Cassini
+    # Division's factor.
     b_shoulder = next(
         (
             shoulder
@@ -1356,7 +1469,7 @@ def ring_features_for_view(
     )
     if b_shoulder is not None:
         spans['B'] = (spans['B'][0], b_shoulder.circle_km)
-        spans['CD'] = (b_shoulder.circle_km, spans['CD'][1])
+        spans['CD'] = (b_shoulder.far_km, spans['CD'][1])
     for region, (region_low, region_high) in spans.items():
         if region not in factors:
             continue
@@ -1390,16 +1503,16 @@ def ring_features_for_view(
             hold_high=shared_high,
         )
         if sheets:
-            shaping.add(region)
+            contributing.add(region)
         drawn.extend(sheets)
     ringlet_albedos, dark = _ringlet_albedos(profile, *stepped, bands)
     for band in dark:
         center = 0.5 * (band.inner + band.outer)
         if wanted[0] <= center <= wanted[1]:
             notes.append(
-                f'catalog ringlet {band.feature["name"]} is darker in the profile than any '
-                'albedo of its own can draw over the features under it, so it is drawn with '
-                'an albedo of 0'
+                f'catalog ringlet {band.feature["name"]} is darker in the profile than the '
+                'features under it allow at any albedo of its own, so it is drawn with an '
+                'albedo of 0'
             )
     for band in bands:
         feature = band.feature
@@ -1412,6 +1525,13 @@ def ring_features_for_view(
         entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
     for shoulder in shoulders:
+        if shoulder is b_shoulder:
+            if 'B' in factors:
+                drawn.append(shoulder.alone(factors['B']))
+            floor = shoulder.floor(factors['CD'])
+            if floor is not None:
+                drawn.append(floor)
+            continue
         shoulder_region = _region_in(spans, shoulder.region_radius)
         if shoulder_region in factors:
             factor = factors[cast(str, shoulder_region)]
@@ -1433,7 +1553,7 @@ def ring_features_for_view(
         features=drawn,
         ring_epoch=catalog.ring_epoch + light_time_s,
         notes=notes,
-        regions=tuple(region for region in SATURN_RING_REGIONS if region in shaping),
+        regions=tuple(region for region in SATURN_RING_REGIONS if region in contributing),
         b_ring_edge=b_ring_edge,
     )
 

@@ -568,6 +568,22 @@ def test_the_sheet_inside_a_gap_takes_the_albedo_of_what_the_gap_leaves() -> Non
     np.testing.assert_allclose(filled_albedo[inside], 0.1)
 
 
+def test_a_band_without_a_ring_beside_it_keeps_the_table() -> None:
+    """A gap whose window covers the whole table has no level to read and is not drawn."""
+    radius = np.arange(100000.0, 101000.0, 4.0)
+    tau = np.where((radius > 100400.0) & (radius < 100600.0), 0.1, 0.5)
+    band = _Band(
+        feature={'kind': 'gap', 'tau': 1.0}, inner=99900.0, outer=101100.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    _radius, filled, _albedo, _shoulders = _read_bands(
+        radius, tau, np.full(radius.size, 0.5), [band]
+    )
+    np.testing.assert_array_equal(filled, tau)
+    assert band.feature['tau'] == 0.0
+    assert not band.baseline
+
+
 @pytest.mark.parametrize(('radius_km', 'level'), [(100399.5, 0.14), (100600.5, 0.013)])
 def test_each_side_of_a_gap_keeps_its_own_level_up_to_the_edge(
     radius_km: float, level: float
@@ -660,10 +676,27 @@ def test_the_b_ring_keeps_its_factor_up_to_its_drawn_edge() -> None:
     assert albedos[1] == pytest.approx(albedos[0], rel=1e-6)
 
 
+def test_the_b_ring_composes_its_factor_alone_up_to_its_drawn_edge() -> None:
+    """1 km inside the B ring's drawn edge, where it lies farthest out, the albedo scales
+    with the B ring's factor: 0.08 gives half the albedo of 0.16, beside a Cassini
+    Division factor of 1.
+
+    The Cassini Division's sheet does not lie under the B ring there.
+    """
+    albedos = []
+    for b_ring in (0.08, 0.16):
+        rings, lam, edge = _huygens_farthest({'B': b_ring, 'CD': 1.0})
+        albedos.append(
+            _composed(rings.features, edge - 1.0, lam=lam, epoch=rings.ring_epoch, time=3.0e8)[1]
+        )
+    assert albedos[0] == pytest.approx(0.5 * albedos[1], rel=1e-9)
+
+
 def test_the_b_ring_sheet_ends_on_the_circle_inside_the_huygens_gap() -> None:
-    """The B ring's sheet ends, and the Cassini Division's starts, on the circle where the
-    middle piece of the Huygens gap's sheet starts, and the features carry the gap's inner
-    orbit as the B ring's outer edge."""
+    """The B ring's sheet ends on the circle where the middle piece of the Huygens gap's
+    sheet starts, and the Cassini Division's starts on the circle as far outside the gap's
+    inner edge.  The floor between them starts on the drawn edge, and the features carry
+    the gap's inner orbit as the B ring's outer edge."""
     rings = ring_features_for_view(
         time=3.0e8, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
         config=DEFAULT_CONFIG,
@@ -672,15 +705,19 @@ def test_the_b_ring_sheet_ends_on_the_circle_inside_the_huygens_gap() -> None:
     circle = shoulder['orbit']['a_km']
     b_ring = next(f for f in rings.features if f['name'] == 'SHEET-B')
     division = next(f for f in rings.features if f['name'] == 'SHEET-CD')
+    floor = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP-INNER-FLOOR')
     gap = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP')
+    far = 2.0 * gap['orbit']['a_km'] - circle
     assert b_ring['orbit']['a_km'] + b_ring['profile'][-1]['offset_km'] == pytest.approx(circle)
-    assert division['orbit']['a_km'] == pytest.approx(circle)
+    assert division['orbit']['a_km'] == pytest.approx(far)
+    assert floor['orbit'] == gap['orbit']
+    assert floor['outer_orbit']['a_km'] == pytest.approx(far)
     assert rings.b_ring_edge == gap['orbit']
 
 
 def test_a_b_only_view_ends_the_b_ring_at_its_radius() -> None:
-    """Without the Cassini Division, the Huygens gap is not drawn and the features carry no
-    edge for the B ring."""
+    """Without the Cassini Division, the Huygens gap is not drawn, and the features do not
+    carry an edge for the B ring."""
     rings = ring_features_for_view(
         time=3.0e8, radii_km=(117000.0, 117400.0), factors={'B': 1.0}, config=DEFAULT_CONFIG
     )
@@ -690,9 +727,10 @@ def test_a_b_only_view_ends_the_b_ring_at_its_radius() -> None:
 def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge() -> None:
     """Just inside the B ring's outer edge, where it lies farthest out, the B ring keeps its level.
 
-    The edge is the Huygens gap's inner edge, whose orbit strays up to 127 km from its
-    semimajor axis.  The middle piece of the gap's sheet starts on the circle that far
-    inside the semimajor axis, at the Cassini Division's level of 0.063.  At the longitude
+    The edge is the Huygens gap's inner edge, whose orbit strays up to 119.5 km from its
+    semimajor axis.  The middle piece of the gap's sheet starts on the circle 127.1 km
+    inside the semimajor axis, that reach plus the edge's declared uncertainty of 7.56 km,
+    at the Cassini Division's level of 0.063.  At the longitude
     where the drawn edge is farthest out, the optical depth 1 km inside it is the B ring's,
     read 5 km inside that circle.
     """
@@ -737,6 +775,57 @@ def test_a_ringlet_raised_in_the_view_keeps_its_depth() -> None:
         return float(next(f['tau'] for f in rings.features if f['name'] == 'STRANGE_RINGLET'))
 
     assert depth(plane.height_shift()) == pytest.approx(depth((0.0, 0.0)), rel=1e-9)
+
+
+def _view_features(opening_deg: float) -> dict[str, dict[str, Any]]:
+    """The features of a view of the main rings from 1e6 km at an opening angle, by name.
+
+    An opening of 0 leaves the heights out.
+    """
+    shift = (0.0, 0.0)
+    if opening_deg:
+        shift = RingPlane(
+            planet='SATURN', center_v=0.0, center_u=0.0, range_km=1.0e6,
+            opening_deg=opening_deg, node_deg=0.0,
+        ).height_shift()  # fmt: skip
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(74000.0, 136770.0), factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        config=DEFAULT_CONFIG, height_shift=shift,
+    )  # fmt: skip
+    return {feature['name']: feature for feature in rings.features}
+
+
+def _sheet_span(sheet: dict[str, Any]) -> tuple[float, float, float, float]:
+    """A sheet's inner and outer radius, in km, its peak optical depth, and its albedo."""
+    base = sheet['orbit']['a_km']
+    return (
+        base + sheet['profile'][0]['offset_km'],
+        base + sheet['profile'][-1]['offset_km'],
+        sheet['tau'],
+        sheet['albedo'],
+    )
+
+
+def test_a_view_near_the_ring_plane_keeps_every_sheet() -> None:
+    """At a 0.01 degree opening from 1e6 km, every region keeps its sheets, with the
+    radii, peak optical depth, and albedo drawn without heights.
+
+    The view shows the Strange ringlet's height up to 47,655 km from its radius.  The
+    table is replaced only over the ringlet's radii in the ring plane.
+    """
+    near, flat = _view_features(0.01), _view_features(0.0)
+    for region in SATURN_RING_REGIONS:
+        for name in (f'SHEET-{region}', f'SHEET-{region}-LOW'):
+            assert _sheet_span(near[name]) == pytest.approx(_sheet_span(flat[name]), rel=1e-12)
+
+
+def test_a_low_opening_keeps_the_depths_read_without_heights() -> None:
+    """At a 2 degree opening from 1e6 km, each gap and ringlet keeps its optical depth."""
+    low, flat = _view_features(2.0), _view_features(0.0)
+    catalog = [name for name, feature in flat.items() if feature['kind'] in ('gap', 'ringlet')]
+    assert {name: low[name]['tau'] for name in catalog} == {
+        name: flat[name]['tau'] for name in catalog
+    }
 
 
 def test_an_edges_reach_holds_its_height_as_the_view_shows_it() -> None:
@@ -1181,7 +1270,7 @@ def test_a_gap_without_optical_depth_is_named_in_the_notes() -> None:
     ) in rings.notes
 
 
-def test_the_cassini_division_shapes_a_view_of_the_outer_b_ring() -> None:
+def test_the_cassini_division_contributes_to_a_view_of_the_outer_b_ring() -> None:
     """The Huygens gap's window reaches a view from 117,450 to 117,500 km, inside the B ring."""
     rings = ring_features_for_view(
         time=_TIME,
@@ -1192,8 +1281,9 @@ def test_the_cassini_division_shapes_a_view_of_the_outer_b_ring() -> None:
     assert 'CD' in rings.regions
 
 
-def test_a_region_far_from_the_view_does_not_shape_it() -> None:
-    """A view of the outer B ring lies far from the C ring, which does not shape its features."""
+def test_a_region_far_from_the_view_does_not_contribute_to_it() -> None:
+    """A view of the outer B ring lies far from the C ring, which does not contribute to
+    its features."""
     rings = ring_features_for_view(
         time=_TIME,
         radii_km=(117450.0, 117500.0),
