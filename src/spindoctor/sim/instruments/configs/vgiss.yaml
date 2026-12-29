@@ -843,9 +843,16 @@ vgiss_2_nac:
     # through the DN scale of its vidicon chain (below), then the DN-domain
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
-    # and read-out chain, so each entry states them.  Not yet measured for the Voyager 2 narrow angle camera.
+    # and read-out chain, so each entry states them.  The exposure reference and the
+    # quantization are not measured for the Voyager 2 narrow angle camera.
     exposure_ref_sec: 1.0
-    bias_dn: 20.0
+    # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
+    # calibration subtracts.  The value is the median level of the 53 lit frames used to fit the
+    # pixel noise below, where a frame's level is the median raw DN of its dark 32 by 32 patches
+    # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
+    # The levels run from 10 to 36 DN, and half of the frames lie from 14 to 24.5 DN.  The pixel
+    # read noise below is one value at every bias.
+    bias_dn: 23.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0

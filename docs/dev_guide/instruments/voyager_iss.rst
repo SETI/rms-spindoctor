@@ -2588,14 +2588,15 @@ dark levels. Its slope is the median of the slopes between every two frames. A f
 far from the trend do not move such a line. The measurement, the fit, and each camera's
 median level are in ``util/vgiss_dn_scale/results/noise_split.json``.
 
-A vidicon frame's bias is its raw dark level. The bias (``bias_dn``) of each entry that
-draws the rise is the median level of the camera's lit frames in the table, rounded to a
-whole DN for the reason given under Realism match above. The medians are 12.0 DN on
-``vgiss_1_nac``, 26.0 DN on ``vgiss_1_wac``, and 25.5 DN on ``vgiss_2_wac``, so the
-entries' biases are 12, 26, and 26 DN. Half of the ``vgiss_1_nac`` frames lie from 10 to
-18 DN. The entry's pixel noise (``read_noise_pixel_dn``) is the line's sigma at that bias.
-The line's slope (``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise
-variance for each DN of its bias above the entry's bias, and subtracted for each DN below.
+A vidicon frame's bias is its raw dark level. The bias (``bias_dn``) of each entry is the
+median level of the camera's lit frames in the table, rounded to a whole DN for the reason
+given under Realism match above. The medians are 12.0 DN on ``vgiss_1_nac``, 26.0 DN on
+``vgiss_1_wac``, 23.0 DN on ``vgiss_2_nac``, and 25.5 DN on ``vgiss_2_wac``, so the
+entries' biases are 12, 26, 23, and 26 DN. Half of the ``vgiss_1_nac`` frames lie from 10
+to 18 DN. In an entry that draws the rise, the pixel noise (``read_noise_pixel_dn``) is
+the line's sigma at that bias. The line's slope (``read_noise_pixel_dn2_per_bias_dn``) is
+added to a frame's pixel noise variance for each DN of its bias above the entry's bias,
+and subtracted for each DN below.
 A scene that sets its bias (``detector.bias_dn``) draws the noise of a frame at that
 level, and the realism match sets each matched scene's bias to its frame's measured level,
 rounded to a whole DN (see Realism match above).
@@ -2661,8 +2662,8 @@ lies from 0.615 to 0.625 DN in the 45 frames from 10 to 25.5 DN and is 0.68 DN i
 frames above. The residuals about the line rise with the distance from the median level
 (rank correlation 0.43), and a second-degree term fitted beside the line is significant (p
 below 0.001). Without the one frame farthest from the line (C2602422, whose noise is 0.93
-DN at 34 DN), the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias, 20
-DN, lies below the camera's median level.
+DN at 34 DN), the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias is
+the camera's median level, 23 DN, and half of the camera's frames lie from 14 to 24.5 DN.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -2888,7 +2889,7 @@ factor of the camera's zero point. The discs, rings, and sky of a scene are exte
 sources and are not touched. The Voyager 1 cameras have no measured point-source response,
 so their entries leave out the broadening and their stars keep the kernel's width.
 
-On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 204 and
+On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 202 and
 114 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product, from which the
@@ -3012,9 +3013,9 @@ verdict for any Voyager camera, because no bin holds three of its limbs.
 Three of the discs' twins reach the camera's ceiling (see :ref:`sim-realism-law-study`).
 Each twin takes its real frame's raw dark level as its bias: 20 DN on the Voyager 2
 narrow angle Triton frame, 15 DN on the Voyager 1 wide angle Ganymede frame, and 19 DN on
-the Voyager 1 wide angle Callisto frame. On the two Voyager 1 wide angle frames the bias
-lies below the camera's entry value of 26 DN. The lower bias leaves room for more signal
-below the ceiling.
+the Voyager 1 wide angle Callisto frame. On each of the three frames the bias lies below
+the camera's entry value, 23 DN on the Voyager 2 narrow angle camera and 26 DN on the
+Voyager 1 wide angle camera. The lower bias leaves room for more signal below the ceiling.
 
 Image library and test coverage
 ===============================
@@ -3090,7 +3091,7 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   offset 49 px. With the camera's measured star zero point, the star-field fit locks on 6
   of 13 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
   and the answer lands 0.05 to 0.20 px off over 24 draws, at medium or high confidence.
-  The two brightest stars peak at about 204 and 114 DN above the sky, against the 167 and
+  The two brightest stars peak at about 202 and 114 DN above the sky, against the 167 and
   115 raw DN of the real frame. The scene turns on the despike. The brighter star reaches
   the vidicon's full scale on the raw grid after the core broadening (see Core broadening
   of bright stars), so it peaks above the real one.

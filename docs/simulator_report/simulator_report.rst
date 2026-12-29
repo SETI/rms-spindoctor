@@ -373,8 +373,8 @@ instrument's value and where it comes from.
        Voyager 2 wide angle cameras.  On the two wide angle cameras and the
        Voyager 1 narrow angle camera the pixel component is that of a frame at the
        camera's bias, the camera's median raw dark level rounded to a whole DN, and
-       the pixel variance rises with a frame's raw dark level.  The realism match sets each matched scene's bias to its real
-       frame's level.
+       the pixel variance rises with a frame's raw dark level.  The realism match
+       sets each matched scene's bias to its real frame's level.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
