@@ -38,7 +38,6 @@ from typing import Any
 import numpy as np
 from util.ring_frame import (
     PLANET,
-    RingletEntry,
     add_saturn,
     anchor_crosses_frame,
     anchor_edges_resolved,
@@ -559,7 +558,7 @@ def _ring_scene_coarser(
 def _body_offset_point(
     lon_deg: float,
     radius_km: float,
-    near: list[RingletEntry],
+    features: list[dict[str, Any]],
     *,
     km_per_px: float,
     rad_per_px: float,
@@ -573,13 +572,13 @@ def _body_offset_point(
 
     The rings lie off to one side of the body, along the direction in which the ring radius
     grows on the sky.  The first offset is the one in the orthographic view.  The renderer's
-    perspective view moves the edges, so each pass measures the gap in that view and moves the
-    point out by the shortfall.
+    perspective view moves the edges, so each pass measures the gap to the drawn edges in that
+    view and moves the point out by the shortfall.
 
     Parameters:
         lon_deg: The anchor point's ring-plane longitude, in degrees.
         radius_km: The anchor point's ring-plane radius, in km.
-        near: The ringlets whose edges are drawn.
+        features: The scene's ringlets, from :func:`~util.ring_frame.catalog_ringlet`.
         km_per_px: The ring-plane scale at the ring center.
         rad_per_px: The angle one pixel spans, in radians.
         opening: The observer's ring opening angle, in degrees.
@@ -601,10 +600,9 @@ def _body_offset_point(
     # by step / km_per_px pixels.
     px_per_px = step / km_per_px
     # The innermost selected edge lies this far inward of the anchor point, on the sky.
-    inner_km = min(ringlet.inner_km for ringlet in near)
+    inner_km = min(feature['orbit']['a_km'] for feature in features)
     inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
     offset = max(minimum_offset_px, body_semi_px + inner_reach_px + _RING_BODY_CLEARANCE_PX)
-    edge_radii = [km for ringlet in near for km in (ringlet.inner_km, ringlet.outer_km)]
     for _ in range(_RING_CLEARANCE_PASSES):
         point = (
             body_vu[0] + offset * dv_out / step,
@@ -625,7 +623,7 @@ def _body_offset_point(
                 body_vu,
                 center,
                 frame_center_vu=frame_center,
-                radii_km=edge_radii,
+                ringlets=features,
                 km_per_px=km_per_px,
                 rad_per_px=rad_per_px,
                 opening_deg_obs=opening,
@@ -703,7 +701,7 @@ def _ring_scene_at(
             placed = _body_offset_point(
                 lon_deg,
                 radius_km,
-                near,
+                scene['ring_system']['features'],
                 km_per_px=km_per_px,
                 rad_per_px=rad_per_px,
                 opening=opening,

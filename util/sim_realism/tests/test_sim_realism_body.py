@@ -17,7 +17,6 @@ import pytest
 import scipy.ndimage
 from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
-    catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     planet_covers_point,
@@ -301,40 +300,41 @@ def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
     )
 
 
-def test_the_rings_of_an_off_center_matched_body_clear_its_limb() -> None:
-    """The rings beside a 60 px body 300 px right of center lie at least 10 px off its limb.
+@pytest.mark.parametrize(
+    ('size', 'diameter_px', 'body_center_vu'),
+    [(1024, 60.0, (512.0, 812.0)), (256, 230.0, (110.0, 165.0))],
+    ids=['small_body_far_right', 'large_body_beside_an_eccentric_ringlet'],
+)
+def test_the_rings_of_an_off_center_matched_body_clear_its_limb(
+    size: int, diameter_px: float, body_center_vu: tuple[float, float]
+) -> None:
+    """The drawn ring edges beside an off-center body lie at least 10 px off its limb.
 
-    The gap is measured from the body's center in the perspective view that draws the scene.
+    The gap is measured from the body's center to the edges drawn by the renderer, with
+    their eccentricity and modes, in the perspective view of the scene.
     """
     scene = matched_scene(
         'N1',
         'ring_plus_body',
         'coiss_calib_nac',
         0.5,
-        size_vu=(1024, 1024),
-        diameter_px=60.0,
-        body_center_vu=(512.0, 812.0),
+        size_vu=(size, size),
+        diameter_px=diameter_px,
+        body_center_vu=body_center_vu,
     )
     ring = scene['ring_system']
-    feature_keys = {feature['name'] for feature in ring['features']}
-    edges_km = [
-        km
-        for ringlet in catalog_ringlets()
-        if ringlet.key.upper() in feature_keys
-        for km in (ringlet.inner_km, ringlet.outer_km)
-    ]
     rad_per_px = frame_rad_per_px(scene)
     distance = ring_clearance_px(
-        (512.0, 812.0),
+        body_center_vu,
         (ring['geometry']['center_v'], ring['geometry']['center_u']),
-        frame_center_vu=(512.0, 512.0),
-        radii_km=edges_km,
+        frame_center_vu=(size / 2.0, size / 2.0),
+        ringlets=ring['features'],
         km_per_px=ring['range_km'] * rad_per_px,
         rad_per_px=rad_per_px,
         opening_deg_obs=ring['geometry']['opening_deg_obs'],
         node_deg=0.0,
     )
-    assert distance - 30.0 >= 10.0
+    assert distance - diameter_px / 2.0 >= 10.0
 
 
 def test_a_curved_ring_frame_keeps_its_class_opening() -> None:
