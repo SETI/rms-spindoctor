@@ -76,6 +76,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 from oops import Meshgrid
 from oops.backplane import Backplane
 from scipy.ndimage import distance_transform_edt, median_filter
@@ -309,7 +310,9 @@ def _ring_radius_map(
     """
     rows, cols = (int(n) for n in obs.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
-    uv = np.stack([u + 0.5 - planted_offset_vu[1], v + 0.5 - planted_offset_vu[0]], axis=-1)
+    uv: npt.NDArray[np.float64] = np.stack(
+        [u + 0.5 - planted_offset_vu[1], v + 0.5 - planted_offset_vu[0]], axis=-1
+    )
     key = obs.oops_ring_key(planet)
     assert key is not None
     backplane = Backplane(obs, Meshgrid(obs.fov, uv))

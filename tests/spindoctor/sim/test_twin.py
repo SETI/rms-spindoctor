@@ -973,9 +973,8 @@ def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, A
     rows, cols = (int(n) for n in real.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
     ring_key = real.oops_ring_key('SATURN')
-    radius = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1))).ring_radius(
-        ring_key
-    )
+    uv: npt.NDArray[np.float64] = np.stack([u + 0.5, v + 0.5], axis=-1)
+    radius = Backplane(real, Meshgrid(real.fov, uv)).ring_radius(ring_key)
     return image, np.asarray(radius.vals, dtype=np.float64), _clip_level(scene, real)
 
 
@@ -1039,9 +1038,8 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
     ring_key = real.oops_ring_key('SATURN')
     assert ring_key is not None
-    radius = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1))).ring_radius(
-        ring_key
-    )
+    uv: npt.NDArray[np.float64] = np.stack([u + 0.5, v + 0.5], axis=-1)
+    radius = Backplane(real, Meshgrid(real.fov, uv)).ring_radius(ring_key)
     values = np.asarray(radius.vals, dtype=np.float64)
     for edge in _ENCKE_EDGES_KM:
         measured = _edge_residuals_px(
@@ -1074,7 +1072,8 @@ def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> No
     image, _meta = render_navigated_frame(scene, real)
     rows, cols = (int(n) for n in real.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
-    backplane = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1)))
+    uv: npt.NDArray[np.float64] = np.stack([u + 0.5, v + 0.5], axis=-1)
+    backplane = Backplane(real, Meshgrid(real.fov, uv))
     ring_key = real.oops_ring_key('SATURN')
     assert ring_key is not None
     catalog = catalog_ring_features(
