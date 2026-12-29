@@ -10,11 +10,11 @@ the point where the brightness falls fastest, reduced to one radial offset per l
 The silhouette comes from each side's own geometry.  On a real frame it is where the
 rays along each vertex's track stop hitting the body, from the SPICE geometry through
 oops (:func:`real_silhouette_offsets`), with the body radii the mission's frame reader
-gives where they differ from the kernels'.  On a matched frame it is the circle the scene
-states (:func:`matched_silhouette_offsets`).  The fit solves for a translation of the
-whole limb beside the radial offset, so the frame's offset error, the body's ephemeris
-error, and the half pixel between two coordinate conventions all move the translation
-and leave the radial offset alone.
+gives where they differ from the kernels'.  On a matched frame it is the outline of the
+scene's sphere as the renderer projects it (:func:`matched_silhouette_offsets`).  The
+fit solves for a translation of the whole limb beside the radial offset, so the frame's
+offset error, the body's ephemeris error, and the half pixel between two coordinate
+conventions all move the translation and leave the radial offset alone.
 
 Every limb statistic reads a vertex by its direction from the body's center
 (:class:`LimbOrientation`).  The gradient peak is looked for along that direction, the
@@ -63,6 +63,9 @@ from util.sim_realism.limb_peak import (
 from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
+from spindoctor.sim.shared.body_view import uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.lighting import body_light
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -486,16 +489,24 @@ def real_silhouette_offsets(
 
 
 def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOffsets:
-    """The silhouette of a matched frame's spherical body, from its scene.
+    """The silhouette of a matched frame's spherical body, where the renderer draws it.
 
     A matched limb scene holds one sphere.  Its center is a pixel-corner position, so
-    its pixel-centric center lies half a pixel lower on each axis, and its silhouette is
-    the circle of the semi-axis ``semi_a_km`` around that center.  Only the lit half of the
-    circle has an edge to measure, under the light that lights the sphere where it sits.
-    At the limb point in the direction ``r`` from the center, the cosine of the solar
-    incidence is ``sin(phase)`` times the component of ``r`` along the direction the light
-    comes from in the image (an illumination angle of 0 is the top of the image, 90 the
-    right).  A vertex whose direction gives a cosine
+    its pixel-centric center lies half a pixel lower on each axis.  The renderer draws
+    the sphere in perspective when the scene's camera projection asks for it, or, under
+    ``auto``, when the perspective drawing moves it by a subpixel or more
+    (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The camera then stands
+    one focal length, the reciprocal of the frame's plate scale, from the sphere's
+    center, and the silhouette is where the lines of sight touch the sphere.  Off the
+    optical axis that outline is wider than the sphere's radius, most on the side away
+    from the axis.  Drawn orthographically, the silhouette is the circle of the semi-axis
+    ``semi_a_km`` around the center.
+
+    Only the lit half of the limb has an edge to measure.  The light is the one that
+    lights the sphere where it sits.  At the limb point in the direction ``r`` from the
+    center, the cosine of the solar incidence is ``sin(phase)`` times the component of
+    ``r`` along the direction the light comes from in the image (an illumination angle
+    of 0 is the top of the image, 90 the right).  A vertex whose direction gives a cosine
     of 0 or less gets NaN, whatever the normal it is traced along.  At zero phase the
     light comes from behind the camera and lights the whole limb, so every vertex keeps
     its silhouette.
@@ -515,8 +526,8 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]
-    km_per_px = float(body['range_km']) * frame_rad_per_px(scene)
-    radius = float(body['semi_a_km']) / km_per_px
+    rad_per_px = frame_rad_per_px(scene)
+    radius = float(body['semi_a_km']) / (float(body['range_km']) * rad_per_px)
     if float(body['semi_b_km']) != float(body['semi_a_km']) or float(body['semi_c_km']) != float(
         body['semi_a_km']
     ):
@@ -528,6 +539,19 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         ]
     )
+    axis_dv, axis_du = _axis_offset_px(scene, body)
+    focal = 1.0 / rad_per_px
+    perspective = uses_perspective(
+        scene.get('camera_projection', 'auto'),
+        reach_px=radius,
+        offset_px=float(np.hypot(axis_dv, axis_du)),
+        focal_px=focal,
+        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
+    )
+    # The line of sight to the sphere's center, as (v, u, depth) in pixels.
+    sight = np.array([axis_dv, axis_du, focal]) / float(np.linalg.norm([axis_dv, axis_du, focal]))
+    # The squared tangent of the half angle of the cone of lines that touch the sphere.
+    tan_sq = radius**2 / (focal**2 - radius**2)
     illumination_deg, phase_deg = _matched_body_light(scene, body)
     light_angle = np.radians(illumination_deg)
     toward_light_vu = np.array([-np.cos(light_angle), np.sin(light_angle)])
@@ -538,12 +562,35 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     ) -> NDArrayFloatType:
         unit = normals_vu / np.linalg.norm(normals_vu, axis=1, keepdims=True)
         rel = vertices_vu - center
-        along = np.sum(rel * unit, axis=1)
-        discriminant = along**2 - (np.sum(rel * rel, axis=1) - radius**2)
+        # The silhouette lies where a point moved t px along the normal crosses the
+        # outline: q(t) = a t**2 + b t + c falls through 0 there, positive inside.
+        if perspective:
+            # A pixel's line of sight is (v, u, focal) from the optical axis.  It touches
+            # the sphere when its part across the sight line is tan(half angle) times its
+            # part along it.  The parts are taken apart so that the large focal length
+            # cancels exactly.
+            start = np.column_stack([rel, np.zeros(rel.shape[0])])
+            step = np.column_stack([unit, np.zeros(unit.shape[0])])
+            start_along = focal / sight[2] + start @ sight
+            step_along = step @ sight
+            start_across = start - (start @ sight)[:, np.newaxis] * sight
+            step_across = step - step_along[:, np.newaxis] * sight
+            quad_a = tan_sq * step_along**2 - np.sum(step_across**2, axis=1)
+            quad_b = 2.0 * (
+                tan_sq * start_along * step_along - np.sum(start_across * step_across, axis=1)
+            )
+            quad_c = tan_sq * start_along**2 - np.sum(start_across**2, axis=1)
+        else:
+            quad_a = np.full(rel.shape[0], -1.0)
+            quad_b = -2.0 * np.sum(rel * unit, axis=1)
+            quad_c = radius**2 - np.sum(rel * rel, axis=1)
+        discriminant = quad_b**2 - 4.0 * quad_a * quad_c
         lit = (phase_deg == 0.0) | (sin_phase * np.sum(rel * toward_light_vu, axis=1) > 0.0)
         out = np.full(vertices_vu.shape[0], np.nan)
         keep = (discriminant >= 0.0) & lit
-        out[keep] = -along[keep] + np.sqrt(discriminant[keep])
+        # quad_a is negative, so the larger root, where the point leaves the outline, is
+        # the one with the minus sign.
+        out[keep] = (-quad_b[keep] - np.sqrt(discriminant[keep])) / (2.0 * quad_a[keep])
         return out
 
     return offsets

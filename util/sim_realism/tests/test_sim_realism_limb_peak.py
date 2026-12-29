@@ -6,12 +6,14 @@ committed record, and CI runs the file.
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 from scipy.special import erfc
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism import sim_realism_limb_peak
 from util.sim_realism.sim_realism_limb_peak import (
     LimbPeak,
@@ -24,6 +26,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     real_silhouette_offsets,
     tracks_touching,
 )
+from util.sim_realism.sim_realism_scenes import limb_scene
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -103,6 +106,32 @@ def test_the_matched_silhouette_is_the_scenes_circle() -> None:
     limb = _limb(_CENTER_EXTFOV, 30.0)
     distances = offsets('body:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
     assert np.max(np.abs(distances - 0.4)) < 1e-9
+
+
+def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
+    """A wide-angle sphere 300 px right of center has its right limb where sight lines touch it.
+
+    The sphere's radius is 200 px.  Its center and the optical axis lie on one image row,
+    so the line of sight that touches the sphere's right side lies in the plane of that
+    row: ``atan(300 / f) + asin(200 / f)`` off the axis, for a focal length ``f`` in pixels.
+    """
+    scene = limb_scene(
+        'W1',
+        'coiss_calib_wac',
+        0.5,
+        (1024, 1024),
+        diameter_px=400.0,
+        phase_angle_deg=59.5,
+        illumination_deg=90.0,
+        center_vu=(512.0, 812.0),
+    )
+    focal = 1.0 / frame_rad_per_px(scene)
+    right_limb = focal * math.tan(math.atan(300.0 / focal) + math.asin(200.0 / focal)) - 300.0
+    vertex = np.array([[511.5 + _MARGIN_VU[0], 811.5 + _MARGIN_VU[1] + 199.6]])
+    distance = matched_silhouette_offsets(scene, _OBS)(
+        'body:REALISM_BODY', vertex, np.array([[0.0, 1.0]])
+    )
+    assert distance[0] == pytest.approx(right_limb - 199.6, abs=1e-9)
 
 
 def _measure(
