@@ -76,7 +76,10 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import (
     CraterPlane,
     bilinear_upsample,
     body_box,
+    coverage_mask,
     crater_plane_site,
+    light_crossed_pixels,
+    silhouette_coverage,
     silhouette_mask,
 )
 from spindoctor.sim.render.bodies.ellipsoid_relief import (
@@ -140,9 +143,11 @@ class EllipsoidBodySpec:
         crater_max_radius: Maximum crater radius as a fraction of ``semi_a_px``.
         crater_power_law_exponent: Crater radius power-law exponent.
         crater_relief_scale: Crater depth scale factor.
-        anti_aliasing: Anti-aliasing amount in [0, 1]; only consumed when the
-            render grid is the detector grid, where it supersamples the body by up
-            to 4 (a finer render grid resolves the limb on its own).
+        anti_aliasing: Anti-aliasing amount in [0, 1].  On the detector grid it
+            supersamples the whole body by up to 4 along each axis.  On a finer render
+            grid it samples each pixel crossed by the outline on the same number of
+            points along each axis, so that the pixel takes the fraction of its area
+            inside the body.
         crater_seed: Seed for crater placement, of which the low 31 bits are used.
             None suits only a body that places no crater.
         crater_turn: The planted roll the body was turned by, in radians.  The
@@ -303,10 +308,12 @@ def render_ellipsoid_body(
         if field.h_max <= field.h_min:
             field = None
 
-    # On the detector grid the anti-aliasing knob supersamples the body; a finer
-    # render grid resolves the limb, so its work grid IS the render grid.
+    # On the detector grid the anti-aliasing knob supersamples the body.  A finer render
+    # grid is the work grid, and the knob samples only the pixels crossed by the outline,
+    # each on as many points as a detector pixel at oversampling 1 (#1684).
     anti_aliasing = spec.anti_aliasing if block == 1 else 0.0
     aa_scale = supersampling_scale(anti_aliasing)
+    outline_subsamples = 1 if block == 1 else supersampling_scale(spec.anti_aliasing)
     up_factor = block * aa_scale
     # The detector grid is where craters are drawn and where surface detail is laid
     # out.  It comes first: when the detail is laid out there, only the rectangle the
@@ -347,13 +354,14 @@ def render_ellipsoid_body(
             up_factor=up_factor,
             craters=craters,
             shape=(size_v * aa_scale, size_u * aa_scale),
+            outline_subsamples=outline_subsamples,
         )
     else:
         if work_grid is None:
             work_grid = _project_box(size, center, spec, anti_aliasing=anti_aliasing)
         # Only the boolean silhouette is held through the shading; the float mask is
         # built after it, which keeps the shading's peak memory down.
-        inside = silhouette_mask(work_grid, field)
+        inside, edge = silhouette_coverage(work_grid, field, subsamples=outline_subsamples)
         intensity_work = _shade_disc(
             work_grid,
             shading_spec,
@@ -363,7 +371,8 @@ def render_ellipsoid_body(
             craters=craters,
             inside=inside,
         )
-        mask = inside.astype(np.float64)
+        light_crossed_pixels(intensity_work, inside, edge)
+        mask = coverage_mask(inside, edge)
         intensity_work *= mask
 
     if aa_scale > 1:
@@ -473,6 +482,7 @@ def _shade_body_box(
     up_factor: int,
     craters: _CraterLayout,
     shape: tuple[int, int],
+    outline_subsamples: int,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Shade the rectangle a body covers and place it, and its silhouette, on the grid.
 
@@ -488,6 +498,9 @@ def _shade_body_box(
         up_factor: Pixels of the working grid per detector pixel.
         craters: Where the craters are drawn and how many there are.
         shape: The whole working grid's dimensions.
+        outline_subsamples: The points along each axis on which each pixel crossed by
+            the outline is sampled for its coverage
+            (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`).
 
     Returns:
         The intensity, weighted by the silhouette, and the silhouette, on the whole
@@ -498,7 +511,7 @@ def _shade_body_box(
     work_cols = slice(cols.start * up_factor, cols.stop * up_factor)
     # Only the boolean silhouette is held through the shading; the float mask is
     # built after it, which keeps the shading's peak memory down.
-    inside = silhouette_mask(work_box, field)
+    inside, edge = silhouette_coverage(work_box, field, subsamples=outline_subsamples)
     shaded = _shade_disc_with_detector_detail(
         work_box,
         detector_grid,
@@ -509,8 +522,9 @@ def _shade_body_box(
         craters=craters,
         inside=inside,
     )
+    light_crossed_pixels(shaded, inside, edge)
     mask = np.zeros(shape)
-    mask[work_rows, work_cols] = inside
+    mask[work_rows, work_cols] = coverage_mask(inside, edge)
     intensity = np.zeros(shape)
     np.multiply(shaded, mask[work_rows, work_cols], out=intensity[work_rows, work_cols])
     return intensity, mask

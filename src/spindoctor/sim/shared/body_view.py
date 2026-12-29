@@ -624,7 +624,7 @@ def view_sight_points(
     cos_rz: float,
     sin_rz: float,
     scale: float | NDArrayFloatType = 1.0,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Where the lines of sight of some pixels meet a scaled copy of the ellipsoid.
 
     A scaled copy of the ellipsoid, seen from the camera, is the ellipsoid itself seen
@@ -637,7 +637,8 @@ def view_sight_points(
 
     Parameters:
         v_px: Each pixel's v relative to the body center, before rotation, in pixels.
-        u_px: Each pixel's u relative to the body center, the same shape as ``v_px``.
+        u_px: Each pixel's u relative to the body center, of a shape that broadcasts with
+            ``v_px``.
         view: The camera.
         geometry: The ellipsoid's shape and orientation, in the pixels' units.
         cos_rz: Cosine of the in-plane rotation.
@@ -646,8 +647,8 @@ def view_sight_points(
             one per pixel.
 
     Returns:
-        ``(v_rot, u_rot, ellipse_dist_sq)``, each of the shape of ``v_px``, in the form
-        that :func:`view_sight` returns them.
+        ``(v_rot, u_rot, ellipse_dist_sq, limb_dist_sq)``, each of the shape that ``v_px``
+        and ``u_px`` broadcast to, in the form that :func:`view_sight` returns them.
 
     Raises:
         ValueError: The camera stands inside the scaled ellipsoid.
@@ -657,7 +658,7 @@ def view_sight_points(
             f'the camera stands inside a scaled copy of the ellipsoid: a focal length of '
             f'{view.focal:g} px does not exceed its radius toward the camera'
         )
-    v_rot, u_rot, ellipse_dist_sq, _limb_dist_sq = _sight_block(
+    return _sight_block(
         view.axis_dv + v_px,
         view.axis_du + u_px,
         view=view,
@@ -666,7 +667,6 @@ def view_sight_points(
         sin_rz=sin_rz,
         camera_scale=1.0 / np.asarray(scale, dtype=np.float64),
     )
-    return v_rot, u_rot, ellipse_dist_sq
 
 
 # The squared normalized distance given to a pixel whose line of sight points away from the body.

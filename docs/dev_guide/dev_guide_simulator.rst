@@ -3454,6 +3454,24 @@ there on a coarser grid and interpolating would move a disc's light a few
 thousandths of a pixel away from the Sun, a shift the navigator's predicted body
 does not share.
 
+A detector pixel on the limb records the fraction of its area covered by the body. At
+oversample 1, with the default ``anti_aliasing`` of 1, each detector pixel takes that
+coverage from the 4 x 4 points of the supersample grid. On an oversampled grid, each
+render pixel crossed by the outline is sampled on the same 4 x 4 points, and every other
+render pixel by its center alone
+(:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`). A render pixel
+counts as crossed when one of the eight pixels around it lies on the other side of the
+outline. At oversample 4 a detector pixel on the limb then takes its coverage from 16 x 16
+points. Where the limb runs along a grid axis, the drawn limb lies within 1/32 of a pixel
+of the limb of the true coverage. Sampled by the render pixels' centers alone, it would
+step by up to about 0.15 pixels there. A crossed render pixel whose center lies outside
+the body takes the mean light of its neighbors whose centers lie inside
+(:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), because the
+law can give 0 on the limb itself. The sampling adds 1.1% to the single-core render time
+of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's relief taken out.
+
+.. The coverage of the render pixels crossed by the outline is #1684 (2026-12-29).
+
 Relief and craters are laid out on the *detector grid*, one point per detector
 pixel, and interpolated onto the working grid. The tilt the relief gives each normal
 is interpolated with a cubic spline, and the crater slopes bilinearly. Computing the
@@ -3964,8 +3982,9 @@ keys ``shading``, ``mesh_detail_octaves``, ``pose_euler_deg``, and
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
 grays them out on an ellipsoid body, with the mesh's shape keys.
 
-Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
-paths (an oversampled scene already resolves the limb on its own grid).
+A mesh body uses its silhouette ``anti_aliasing`` at oversample 1 only. An ellipsoid
+body also uses it on an oversampled grid, where it sets the points on which each render
+pixel crossed by the outline is sampled (see :ref:`sim-shading-grids`).
 
 Mutual events
 -------------
@@ -6389,11 +6408,10 @@ catalog.
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
-within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
-points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
-8 x 8 points per pixel, the 4 x 4 sampling moves the limb by up to about 0.15 pixels
-around the disc with a mean near zero, and the center and size fitted to the limb agree
-within about 0.02 pixels.
+within 0.049 pixels of the limb in oops's coverage of the pixels sampled on the same
+16 x 16 points per pixel, measured the same way. Against oops's true pixel coverage,
+sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all round the
+disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then

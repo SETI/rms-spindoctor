@@ -9,14 +9,14 @@ before it is interpolated onto the working grid.  The body is projected onto eac
 grid by :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, the projection
 the navigator's predicted body uses too.  This module finds the box the body
 covers, carries values from one grid to the other, and marks the regions the
-renderer treats specially: the silhouette, the band along the limb, the cells
-along the day-night edge, and the cells where the relief surface point a pixel
-sees pulls away from its neighbor's.
+renderer treats specially: the silhouette and the coverage of the pixels crossed by
+the outline, the band along the limb, the cells along the day-night edge, and the
+cells where the relief surface point a pixel sees pulls away from its neighbor's.
 """
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import ndimage
@@ -35,15 +35,19 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 
 __all__ = [
     'CraterPlane',
+    'OutlineCoverage',
     'bilinear_upsample',
     'body_box',
+    'coverage_mask',
     'crater_plane_site',
     'cubic_upsample',
     'day_night_edge_cells',
     'expand_to_working_grid',
+    'light_crossed_pixels',
     'limb_band',
     'neighboring_cells',
     'relief_view',
+    'silhouette_coverage',
     'silhouette_mask',
     'stretched_sight_cells',
 ]
@@ -729,6 +733,195 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
             delta = field.outline_delta(phi, view=relief_view(grid), distance=distance)
             mask[band] = e_band < 1.0 + delta
     return mask
+
+
+@dataclass(frozen=True)
+class OutlineCoverage:
+    """The fraction of each pixel crossed by the outline that lies inside the body.
+
+    Parameters:
+        rows: The rows of the pixels crossed by the outline.
+        cols: Their columns.
+        fraction: The fraction of each pixel inside the body, in [0, 1].
+    """
+
+    rows: NDArrayIntType
+    cols: NDArrayIntType
+    fraction: NDArrayFloatType
+
+
+def silhouette_coverage(
+    grid: EllipsoidProjection, field: ReliefField | None, *, subsamples: int
+) -> tuple[NDArrayBoolType, OutlineCoverage | None]:
+    """The pixels the body covers, and the coverage of the pixels crossed by its outline.
+
+    Parameters:
+        grid: The body's projection onto the working grid, or onto a box of it.
+        field: The relief realization, or None for the smooth limb.
+        subsamples: The points along each axis on which each pixel crossed by the
+            outline is sampled (:func:`_outline_coverage`).  At 1 each pixel is covered
+            or not by its center alone (:func:`silhouette_mask`).
+
+    Returns:
+        The pixels whose centers lie inside the body, and the coverage of the pixels
+        crossed by the outline, or None when ``subsamples`` is 1.
+    """
+    inside = silhouette_mask(grid, field)
+    if subsamples == 1:
+        return inside, None
+    return inside, _outline_coverage(grid, field, inside, subsamples=subsamples)
+
+
+def coverage_mask(inside: NDArrayBoolType, edge: OutlineCoverage | None) -> NDArrayFloatType:
+    """The fraction of each pixel the body covers.
+
+    Parameters:
+        inside: The pixels whose centers lie inside the body.
+        edge: The coverage of the pixels crossed by the outline, or None to take each
+            pixel in ``inside`` as wholly covered and every other pixel as uncovered.
+
+    Returns:
+        The coverage, in [0, 1].
+    """
+    mask = inside.astype(np.float64)
+    if edge is not None:
+        mask[edge.rows, edge.cols] = edge.fraction
+    return mask
+
+
+def light_crossed_pixels(
+    shaded: NDArrayFloatType, inside: NDArrayBoolType, edge: OutlineCoverage | None
+) -> None:
+    """Give the covered pixels whose centers lie outside the body the light of the body.
+
+    A pixel crossed by the outline can be partly covered while its center lies outside
+    the body, where the shading reads the limb itself and a law can give 0 there.  Each
+    such pixel takes the mean light of its neighbors, among the eight around it, whose
+    centers lie inside.  It has at least one, since a pixel is crossed only when one of
+    those neighbors lies on the other side of the outline.  The light changes little
+    across one pixel of a grid finer than the detector's.
+
+    Parameters:
+        shaded: The light at each pixel's center, updated in place.
+        inside: The pixels whose centers lie inside the body.
+        edge: The coverage of the pixels crossed by the outline, or None to leave
+            ``shaded`` as it is.
+    """
+    if edge is None:
+        return
+    outer = (edge.fraction > 0.0) & ~inside[edge.rows, edge.cols]
+    rows, cols = edge.rows[outer], edge.cols[outer]
+    total = np.zeros(rows.size)
+    count = np.zeros(rows.size)
+    n_rows, n_cols = inside.shape
+    for step_v in (-1, 0, 1):
+        for step_u in (-1, 0, 1):
+            near_v = rows + step_v
+            near_u = cols + step_u
+            on_grid = (near_v >= 0) & (near_v < n_rows) & (near_u >= 0) & (near_u < n_cols)
+            near_v = np.clip(near_v, 0, n_rows - 1)
+            near_u = np.clip(near_u, 0, n_cols - 1)
+            lit = on_grid & inside[near_v, near_u]
+            total += np.where(lit, shaded[near_v, near_u], 0.0)
+            count += lit
+    shaded[rows, cols] = total / count
+
+
+def _outline_coverage(
+    grid: EllipsoidProjection,
+    field: ReliefField | None,
+    inside: NDArrayBoolType,
+    *,
+    subsamples: int,
+) -> OutlineCoverage:
+    """The coverage of the pixels crossed by the outline, from samples spread over each.
+
+    A pixel's coverage is the fraction of its area inside the body.  Each pixel crossed
+    by the outline is sampled on a grid of ``subsamples`` x ``subsamples`` points spread
+    evenly over it, the points of a grid supersampled by ``subsamples``.  Each point is
+    tested as :func:`silhouette_mask` tests a pixel center, and the pixel's coverage is
+    the fraction of its points inside the body.
+
+    A pixel is taken to be crossed by the outline when one of the eight pixels around it
+    lies on the other side of the outline in ``inside``.  A straight outline that crosses
+    a pixel always leaves one of those neighbors' centers on the far side, so every pixel
+    it crosses is sampled.
+
+    Parameters:
+        grid: The body's projection onto the working grid.
+        field: The relief realization, or None for the smooth limb.
+        inside: The pixels whose centers lie inside the body
+            (:func:`silhouette_mask`).
+        subsamples: The points along each axis of a pixel.
+
+    Returns:
+        The pixels crossed by the outline and their coverage.
+    """
+    crossed = np.zeros_like(inside)
+    for (rows_a, cols_a), (rows_b, cols_b) in _NEIGHBOR_PAIRS:
+        differ = inside[rows_a, cols_a] != inside[rows_b, cols_b]
+        crossed[rows_a, cols_a] |= differ
+        crossed[rows_b, cols_b] |= differ
+    rows, cols = np.nonzero(crossed)
+    offsets = (np.arange(subsamples, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX) / subsamples
+    offsets -= PIXEL_CENTER_TO_CORNER_PX
+    v_px = grid.v_coords[rows, cols][:, np.newaxis, np.newaxis] + offsets[:, np.newaxis]
+    u_px = grid.u_coords[rows, cols][:, np.newaxis, np.newaxis] + offsets[np.newaxis, :]
+    points = _points_projection(grid, v_px, u_px)
+    fraction = (
+        silhouette_mask(points, field).reshape(rows.size, subsamples * subsamples).mean(axis=1)
+    )
+    return OutlineCoverage(rows=rows, cols=cols, fraction=fraction)
+
+
+# The pairs of overlapping slices that line each pixel up with its neighbor to the right,
+# below, below and to the right, and below and to the left.
+_NEIGHBOR_PAIRS = (
+    ((slice(None), slice(None, -1)), (slice(None), slice(1, None))),
+    ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+    ((slice(None, -1), slice(None, -1)), (slice(1, None), slice(1, None))),
+    ((slice(None, -1), slice(1, None)), (slice(1, None), slice(None, -1))),
+)
+
+
+def _points_projection(
+    grid: EllipsoidProjection, v_px: NDArrayFloatType, u_px: NDArrayFloatType
+) -> EllipsoidProjection:
+    """The projection at points of a grid, given by their offsets from the body center.
+
+    Parameters:
+        grid: The body's projection onto the grid.
+        v_px: Each point's v relative to the body center, before rotation, in the grid's
+            pixels.
+        u_px: Each point's u, of a shape that broadcasts with ``v_px``.
+
+    Returns:
+        The projection, whose arrays have the shape that ``v_px`` and ``u_px`` broadcast to.
+    """
+    v_coords, u_coords = np.broadcast_arrays(v_px, u_px)
+    limb_dist_sq: NDArrayFloatType | None = None
+    if grid.view is not None:
+        v_rot, u_rot, ellipse_dist_sq, limb_dist_sq = view_sight_points(
+            v_px,
+            u_px,
+            view=grid.view,
+            geometry=grid.geometry,
+            cos_rz=grid.cos_rz,
+            sin_rz=grid.sin_rz,
+        )
+    else:
+        v_rot = v_px * grid.cos_rz - u_px * grid.sin_rz
+        u_rot = v_px * grid.sin_rz + u_px * grid.cos_rz
+        ellipse_dist_sq = (v_rot / grid.semi_a_outline) ** 2 + (u_rot / grid.semi_b_outline) ** 2
+    return replace(
+        grid,
+        v_coords=v_coords,
+        u_coords=u_coords,
+        v_rot=v_rot,
+        u_rot=u_rot,
+        ellipse_dist_sq=ellipse_dist_sq,
+        limb_dist_sq=limb_dist_sq,
+    )
 
 
 def stretched_sight_cells(seen: NDArrayFloatType, smooth: NDArrayFloatType) -> NDArrayBoolType:

@@ -448,9 +448,12 @@ _LIMB_DIRECTIONS = 36
 _LIMB_STEP_PX = 0.01
 # The pixels within this distance of the limb are sampled finely for the predicted limb.
 _LIMB_BAND_PX = 4.0
-# The twin's own render oversampling, and the finer grid taken as oops's true coverage.
-_DRAWN_SUBSAMPLES = 4
-_TRUE_SUBSAMPLES = 8
+# The twin's own render oversampling.  At the default anti-aliasing each render pixel crossed
+# by the limb is sampled on 4 x 4 points, so the drawing covers a limb pixel by 16 x 16 points.
+# The finer grid is taken as oops's true coverage.
+_OVERSAMPLE = 4
+_DRAWN_SUBSAMPLES = 16
+_TRUE_SUBSAMPLES = 32
 
 
 @pytest.fixture(scope='module')
@@ -467,10 +470,10 @@ def _uniform_disc(scene: dict[str, Any]) -> dict[str, Any]:
     The Lommel-Seeliger law at phase 0 lights every point of a disc alike, so a pixel's
     value is the body's coverage of it, and the limb lies where that coverage is one half.
     The drawing is made at oversampling 4, set here because a scene without a PSF would
-    render at 1, so the coverage of each pixel comes from 4 x 4 points.
+    render at 1, so the coverage of each limb pixel comes from 16 x 16 points.
     """
     measured = copy.deepcopy(scene)
-    measured['oversample'] = _DRAWN_SUBSAMPLES
+    measured['oversample'] = _OVERSAMPLE
     measured['stars'] = []
     measured.pop('artifacts')
     measured['sun'] = {'illumination_angle': 0.0, 'phase_angle': 0.0}
@@ -558,12 +561,11 @@ def test_a_body_twins_limb_lies_where_the_body_model_predicts_it(
 
     The limb is found the same way in the drawing and in oops's coverage of the pixels:
     where each image falls through half its level along each of 36 directions from the
-    body center.  The drawing is made at oversampling 4, so its coverage of a pixel comes
-    from 4 x 4 points.  Against oops's coverage sampled on the same 4 x 4 points, the limb
-    differs by at most 0.1 px, which isolates where the body is placed from the ripple
-    that point sampling puts in the limb.  Against oops's true coverage, sampled on 8 x 8
-    points, that ripple has a mean near zero, and the center and size fitted to the limb
-    agree within 0.03 px.
+    body center.  The drawing is made at oversampling 4, so its coverage of a limb pixel
+    comes from 16 x 16 points.  Against oops's coverage sampled on the same 16 x 16 points,
+    the limb differs by at most 0.1 px, which isolates where the body is placed from the
+    ripple that sampling puts in the limb.  Against oops's true coverage, sampled on
+    32 x 32 points, the center and size fitted to the limb agree within 0.03 px.
     """
     real, scene = body_twin
     obs, _truth = ObsSim.from_file_with_truth('/tmp/twin.yaml', sim_params=_uniform_disc(scene))

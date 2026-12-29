@@ -7,7 +7,9 @@ its relief is laid out on the detector grid, and so does a body smaller than a
 pixel.  Relief too fine for the detector grid is shaded on the working grid.  An
 albedo spot's edge is drawn on the working grid.  A sample exactly on a smooth
 body's limb lies outside the body, and a cratered body renders in a frame one
-detector pixel tall or wide.
+detector pixel tall or wide.  On an oversampled grid, a limb running along a grid axis
+covers each detector pixel by the fraction of its area inside the body, and each render
+pixel crossed by the outline takes the coverage of a grid supersampled 4 times.
 """
 
 import dataclasses
@@ -24,7 +26,12 @@ from spindoctor.sim.render.bodies.ellipsoid import (
     create_ellipsoid_body,
     render_ellipsoid_body,
 )
-from spindoctor.sim.render.bodies.ellipsoid_grid import limb_band
+from spindoctor.sim.render.bodies.ellipsoid_grid import (
+    coverage_mask,
+    limb_band,
+    silhouette_coverage,
+    silhouette_mask,
+)
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
@@ -542,3 +549,77 @@ def test_an_off_axis_rolled_perspective_body_counts_in_the_unrolled_view() -> No
     unrolled = _perspective_crater_count(0.0, offset_vu=offset)
     assert _perspective_crater_count(math.radians(30.0), offset_vu=offset) == unrolled
     assert _perspective_crater_count(math.radians(-110.0), offset_vu=offset) == unrolled
+
+
+# ----------------------------------------------------------------------------
+# The coverage of the pixels crossed by the outline on an oversampled grid
+# ----------------------------------------------------------------------------
+
+
+def _true_disc_coverage(
+    center: tuple[float, float], radius: float, pixel: tuple[int, int]
+) -> float:
+    """The fraction of a pixel's area inside a disc, integrated over 10000 columns.
+
+    Parameters:
+        center: The disc center (v, u) in pixel corner coordinates.
+        radius: The disc radius in pixels.
+        pixel: The pixel's row and column.
+
+    Returns:
+        The covered fraction.
+    """
+    row, col = pixel
+    u = col + (np.arange(10000) + 0.5) / 10000.0
+    half_chord = np.sqrt(np.maximum(radius**2 - (u - center[1]) ** 2, 0.0))
+    top = np.clip(center[0] - half_chord, row, row + 1.0)
+    bottom = np.clip(center[0] + half_chord, row, row + 1.0)
+    return float(np.mean(bottom - top))
+
+
+def test_a_limb_along_a_grid_axis_covers_each_pixel_by_its_area() -> None:
+    """At oversampling 4 a limb along a grid axis covers each pixel by its true area.
+
+    The top of a disc of radius 40 px crosses its pixels 0.37 px below their top edge,
+    so each is covered by 0.63.  The 4 x 4 render pixels' centers give 0.75.  Each
+    render pixel crossed by the outline is sampled on 4 x 4 points, so the detector
+    pixel's coverage comes from 16 rows of points and lies within half a row, 1/32, of
+    the true coverage.
+    """
+    radius, oversample = 40.0, 4
+    center = (50.37, 50.5)
+    spec = EllipsoidBodySpec(radius * oversample, radius * oversample, radius * oversample)
+    size = 100 * oversample
+    drawn = render_ellipsoid_body(
+        (size, size),
+        (center[0] * oversample, center[1] * oversample),
+        dataclasses.replace(spec, anti_aliasing=1.0),
+        RenderGrid((100, 100), oversample),
+    )
+    coverage = _detector(drawn.silhouette, oversample)
+    for col in range(48, 53):
+        truth = _true_disc_coverage(center, radius, (10, col))
+        assert coverage[10, col] == pytest.approx(truth, abs=1.0 / 32.0)
+
+
+def test_a_crossed_pixel_takes_the_coverage_of_a_supersampled_grid() -> None:
+    """A pixel crossed by the outline is covered as on a grid supersampled 4 times.
+
+    The body has limb relief and is seen in perspective, so the relief outline and the
+    camera's lines of sight both place each sample.  Each pixel's coverage is the
+    fraction of the supersampled grid's 4 x 4 samples inside the body.
+    """
+    size, radius = (40, 44), 15.0
+    arguments: dict[str, Any] = {
+        'semi_b_px': radius * 0.9,
+        'semi_c_px': radius,
+        'rotation_z': 0.4,
+        'sub_observer_lat': 0.3,
+        'view': BodyView(120.0, 6.0, -4.0),
+    }
+    field = synthesize_relief_field(0.03, 15.0, 4)
+    grid = project_ellipsoid(size, (20.3, 21.8), radius, **arguments)
+    fine = project_ellipsoid(size, (20.3, 21.8), radius, anti_aliasing=1.0, **arguments)
+    expected = _detector(silhouette_mask(fine, field).astype(np.float64), 4)
+    coverage = coverage_mask(*silhouette_coverage(grid, field, subsamples=4))
+    np.testing.assert_array_equal(coverage, expected)
