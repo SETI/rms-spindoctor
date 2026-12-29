@@ -1,9 +1,15 @@
-"""The vidicon beam bend and residual image."""
+"""The vidicon beam bend, residual image, and calibrated sky."""
 
 import numpy as np
 import pytest
 
-from spindoctor.sim.render.detector.vidicon import add_residual_image, apply_beam_bend
+from spindoctor.sim.instruments.catalog import instrument_entry
+from spindoctor.sim.render.detector.vidicon import (
+    add_residual_image,
+    add_sky_pattern,
+    apply_beam_bend,
+    frame_sky_dn,
+)
 
 _SIZE = 64
 
@@ -94,3 +100,66 @@ def test_residual_image_disabled_at_zero_amplitude() -> None:
     before = signal.copy()
     add_residual_image(signal, amplitude=0.0, prior='self_offset', offset_v=5, offset_u=5)
     assert np.array_equal(signal, before)
+
+
+def _line_coefficient(seed: int, spread: float) -> float:
+    """The line term's coefficient drawn from a generator of the seed, as the pattern draws it."""
+    return spread * float(np.random.default_rng(seed).standard_normal(5)[0])
+
+
+def test_a_line_gradient_spans_its_coefficient_across_the_field() -> None:
+    """A full-field frame's line term runs from minus to plus its coefficient down the lines."""
+    plane = np.zeros((800, 800))
+    add_sky_pattern(
+        plane, (0.5, 0.0, 0.0, 0.0, 0.0), half_field_px=400.0, rng=np.random.default_rng(4)
+    )
+    edge = _line_coefficient(4, 0.5) * 399.5 / 400.0
+    assert (plane[0, 0], plane[-1, 0]) == pytest.approx((-edge, edge))
+
+
+def test_the_sky_pattern_keeps_the_frame_level() -> None:
+    """Every term averages to 0 over the full field, so the frame's mean level stays."""
+    plane = np.zeros((800, 800))
+    add_sky_pattern(
+        plane, (0.5, 0.2, 0.2, 0.3, 0.3), half_field_px=400.0, rng=np.random.default_rng(1)
+    )
+    assert float(plane.mean()) == pytest.approx(0.0, abs=1e-5)
+
+
+def test_a_smaller_frame_holds_the_middle_of_the_field() -> None:
+    """A frame of half the field reaches half the full field's line gradient at its edge."""
+    plane = np.zeros((400, 400))
+    add_sky_pattern(
+        plane, (0.5, 0.0, 0.0, 0.0, 0.0), half_field_px=400.0, rng=np.random.default_rng(4)
+    )
+    assert plane[-1, 0] == pytest.approx(_line_coefficient(4, 0.5) * 199.5 / 400.0)
+
+
+def test_zero_spreads_leave_the_plane_flat() -> None:
+    """A frame drawn without the pattern keeps its plane."""
+    plane = np.full((16, 16), 3.0)
+    add_sky_pattern(plane, (0.0,) * 5, half_field_px=8.0, rng=np.random.default_rng(1))
+    assert np.array_equal(plane, np.full((16, 16), 3.0))
+
+
+def test_a_scene_sky_level_wins_over_the_draw() -> None:
+    """A scene that states its sky level takes it, drawn or not."""
+    vidicon = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert vidicon is not None
+    assert frame_sky_dn(vidicon, scene_level_dn=-1.25, drawn=True, seed=3) == -1.25
+
+
+def test_an_undrawn_frame_takes_the_camera_median() -> None:
+    """A frame drawn without the camera's noise sits at the camera's median level."""
+    vidicon = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert vidicon is not None
+    level = frame_sky_dn(vidicon, scene_level_dn=None, drawn=False, seed=3)
+    assert level == vidicon.calibrated_sky_dn
+
+
+def test_drawn_levels_scatter_about_the_median_by_the_camera_scatter() -> None:
+    """Over many frames the drawn level's spread is the camera's frame-to-frame scatter."""
+    vidicon = instrument_entry('vgiss_2_wac').detector.vidicon
+    assert vidicon is not None
+    levels = [frame_sky_dn(vidicon, scene_level_dn=None, drawn=True, seed=s) for s in range(2000)]
+    assert float(np.std(levels)) == pytest.approx(vidicon.calibrated_sky_scatter_dn, rel=0.05)

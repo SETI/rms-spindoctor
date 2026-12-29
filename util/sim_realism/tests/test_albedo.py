@@ -27,6 +27,16 @@ def test_a_lommel_seeliger_disc_gives_its_normal_albedo() -> None:
     assert albedo == pytest.approx(0.42, rel=1e-12)
 
 
+def test_the_sky_level_comes_off_the_disc_before_the_albedo() -> None:
+    """A disc of 0.10 times its law on a sky level of 0.0106 I/F measures 0.10."""
+    mu0, mu = _cosines(200)
+    disc = 0.10 * shade_surface(mu0, mu, law='lommel_seeliger') + 0.0106
+    albedo = disc_normal_albedo(
+        disc, mu0, mu, law='lommel_seeliger', phase_angle=_PHASE, sky_if=0.0106
+    )
+    assert albedo == pytest.approx(0.10, rel=1e-12)
+
+
 def test_pixels_near_the_terminator_or_the_limb_do_not_count() -> None:
     """Pixels with either cosine below 0.3 leave the albedo as it was.
 

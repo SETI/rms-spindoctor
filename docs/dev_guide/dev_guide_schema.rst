@@ -73,7 +73,7 @@ field's annotation gives its type and range, and a field with a default is optio
        bloom_fraction: Unit = 0.0
        by_binning: dict[DigitInt, BinnedNoise] = field(default_factory=dict)
        psf: Annotated[Gaussian | Airy, tagged('kind')] = Gaussian('gaussian', 1.0)
-       gain: Float = field(default=1.0, metadata={'boundary': 'truth'})
+       gain: Float = 1.0
 
        def __post_init__(self) -> None:
            if self.saturation_dn > self.full_well_dn:
@@ -127,11 +127,8 @@ The rules behind this example:
   union of two or more dataclasses must be tagged, and every member must declare the
   tag field as a ``Literal``.
 - **Markers for other code go in the field's metadata.** The core never reads them.
-  :func:`~spindoctor.schema.metadata.walk_metadata` collects them for the whole schema,
-  keyed by field path, such as ``by_binning.*.read_noise_dn``. The simulator can use
-  them to sort keys by its information boundary, and the scene editor can read hints
-  for its controls. Two types at one path, such as two members of a tagged union,
-  must mark the fields they share the same way.
+  The scene code keeps each scene field's declaration there (see
+  :mod:`spindoctor.sim.scene.declare`).
 - **A schema is built once, at import.** ``parse`` keeps the checked pydantic adapter
   of every class it has seen for the life of the process, so a class built on the fly
   for each call would be kept again on each call.

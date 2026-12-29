@@ -15,6 +15,7 @@ from util.vgiss_dn_scale.measure_matched_sky import (
     BLOCK_PX,
     BORDER_PX,
     DISTANCE_EDGES_PX,
+    FAR_SKY_PX,
     LIT_ABOVE_SKY_DN,
     NO_SKY_BLOCK,
     TILE_PX,
@@ -27,6 +28,7 @@ from util.vgiss_dn_scale.measure_matched_sky import (
     covered_sky,
     darkest_quarter_levels,
     distance_profile,
+    far_sky_level,
     geomed_to_calib,
     lit_pixels,
 )
@@ -78,6 +80,20 @@ def test_distance_profile_bins_by_distance() -> None:
     assert profile[0]['median_dn'] == 0.0
     assert profile[1]['median_dn'] == 2.0
     assert profile[2]['median_dn'] is None
+
+
+def test_far_sky_leaves_out_the_sky_near_a_lit_pixel() -> None:
+    """Only the sky pixels at least ``FAR_SKY_PX`` from a lit pixel set the far-sky level."""
+    distance = np.tile(np.arange(100.0), (4, 1))
+    level = np.where(distance < FAR_SKY_PX, 5.0, 1.0)
+    sky = np.ones(level.shape, dtype=bool)
+    assert far_sky_level(level, sky, distance) == 1.0
+
+
+def test_a_frame_without_far_sky_has_no_far_sky_level() -> None:
+    """Sky that lies wholly within ``FAR_SKY_PX`` of a lit pixel gives None."""
+    distance = np.full((4, 4), FAR_SKY_PX - 1.0)
+    assert far_sky_level(np.zeros((4, 4)), np.ones((4, 4), dtype=bool), distance) is None
 
 
 def test_block_medians_skip_blocks_less_than_half_sky() -> None:

@@ -6,6 +6,7 @@ holdings or the committed record, and CI runs the file.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,6 +45,7 @@ from util.sim_realism.sim_realism_laws_report import (
     law_study_summary,
     write_law_figures,
 )
+from util.sim_realism.sim_realism_scenes import matched_scene
 
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -329,6 +331,41 @@ def test_a_twin_is_fitted_only_over_the_real_discs_pixels() -> None:
     assert twin.k is None
 
 
+def test_a_twin_states_its_real_frames_bias(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A twin's scene states the bias of its real frame."""
+    scenes: list[dict[str, Any]] = []
+
+    def recorded(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        scenes.append(matched_scene(*args, **kwargs))
+        return scenes[-1]
+
+    monkeypatch.setattr(f'{sim_realism_laws.__name__}.matched_scene', recorded)
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, bias_dn=31.0)
+    _twins_of(disc, ('lambert',), minnaert_k=0.6, limb_peak=False)
+    assert [scene['detector']['bias_dn'] for scene in scenes] == [31.0]
+
+
+def test_a_twin_states_its_real_frames_far_sky_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A twin passes its real frame's far-sky level to its scene, and the record holds it.
+
+    Only a vidicon camera's scene may state the level, and the matched scene's tests cover
+    where the level goes, so this frame's camera renders without it.
+    """
+    levels: list[float | None] = []
+
+    def recorded(*args: Any, calibrated_sky_dn: float | None, **kwargs: Any) -> dict[str, Any]:
+        levels.append(calibrated_sky_dn)
+        return matched_scene(*args, **kwargs)
+
+    monkeypatch.setattr(f'{sim_realism_laws.__name__}.matched_scene', recorded)
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, calibrated_sky_dn=1.5)
+    study = run_law_study(LawStudyInputs(discs=[disc]), laws=('lambert',))
+    assert levels == [1.5]
+    assert [entry['calibrated_sky_dn'] for entry in law_study_summary(study)['discs']] == [1.5]
+
+
 def test_a_disc_without_a_normal_albedo_is_left_out_of_the_study() -> None:
     """A disc whose pixels all lie at an incidence cosine of 0.1 is listed as left out."""
     disc = _sphere_disc('lambert')
@@ -352,6 +389,14 @@ def test_the_study_writes_its_record_block_and_figures(tmp_path: Path) -> None:
         'realism_disc_profiles.png',
         'realism_law_sheet.png',
     ]
+
+
+def test_the_record_holds_each_discs_bias() -> None:
+    """A disc's record entry holds the bias stated by its twins."""
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, bias_dn=31.0)
+    study = run_law_study(LawStudyInputs(discs=[disc]), laws=('lambert',))
+    assert [entry['bias_dn'] for entry in law_study_summary(study)['discs']] == [31.0]
 
 
 def test_the_twin_ceiling_reads_a_scene_mapping() -> None:
