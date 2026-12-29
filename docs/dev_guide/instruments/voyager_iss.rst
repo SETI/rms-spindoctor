@@ -535,7 +535,7 @@ mission and the camera, so the match can tell the four cameras apart. The entry 
 so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-12-27 record in ``util/sim_realism/realism_results/``): 5 frames for
+(the 2026-12-28 record in ``util/sim_realism/realism_results/``): 5 frames for
 ``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
 The record leaves out the one Titan frame. Its matched scene would draw Titan as a
 hard-limbed body, and the production body model leaves Titan out. Each matched scene
@@ -551,7 +551,7 @@ counts are simulated over real. The sky and signal statistics are supported on
 a pair (see Dark-sky ceiling below). The four cameras compare 5 of 5, 8 of 9, 8 of 8,
 and 8 of 8 pairs, and ``vgiss_1_wac`` drops the Io frame C1638927, whose real sky is
 brightened by Io's light. The ratio of the simulated to the real median sky sigma of a
-pair has a median of 1.11, 0.74, 1.49, and 0.72 (quartiles 1.08 to 1.14, 0.73 to 0.78,
+pair has a median of 1.11, 0.74, 1.49, and 0.73 (quartiles 1.08 to 1.14, 0.73 to 0.78,
 1.28 to 1.50, and 0.69 to 0.80). The near-floor fraction and the p95 - p50 spread are
 taken from the frames of the longest exposure stratum only (5 s and longer). That
 stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
@@ -571,7 +571,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - Sky noise (I/F)
      - 4.0e-4
      - 3.5e-4
-     - 0.085
+     - 0.086
      - 1021 / 999
    * - ``vgiss_1_nac``
      - Sky level above the floor (I/F)
@@ -584,7 +584,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - 4.0e-4
      - 2.9e-4
      - 0.20
-     - 3053 / 2989
+     - 3055 / 2989
    * - ``vgiss_1_nac``
      - Constant-row fraction
      - 0.015
@@ -608,19 +608,19 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - 7.3e-5
      - 9.6e-5
      - 0.12
-     - 1616 / 1587
+     - 1614 / 1587
    * - ``vgiss_1_wac``
      - Sky level above the floor (I/F)
      - 2.3e-4
      - 3.3e-4
      - 0.18
-     - 1616 / 1587
+     - 1614 / 1587
    * - ``vgiss_1_wac``
      - Noise at signal (I/F)
      - 8.3e-5
      - 9.6e-5
      - 0.49
-     - 5365 / 5204
+     - 5364 / 5204
    * - ``vgiss_1_wac``
      - Constant-row fraction
      - 0.016
@@ -641,22 +641,22 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_2_nac``
      - Sky noise (I/F)
-     - 4.9e-3
+     - 4.8e-3
      - 3.1e-3
-     - 0.35
-     - 1583 / 1487
+     - 0.34
+     - 1594 / 1487
    * - ``vgiss_2_nac``
      - Sky level above the floor (I/F)
      - 0.015
      - 0.013
-     - 0.27
-     - 1583 / 1487
+     - 0.28
+     - 1594 / 1487
    * - ``vgiss_2_nac``
      - Noise at signal (I/F)
      - 4.9e-3
      - 4.2e-3
-     - 0.089
-     - 4730 / 4445
+     - 0.087
+     - 4763 / 4445
    * - ``vgiss_2_nac``
      - Constant-row fraction
      - 0.017
@@ -677,22 +677,22 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_2_wac``
      - Sky noise (I/F)
-     - 9.1e-4
+     - 9.3e-4
      - 1.3e-3
-     - 0.28
-     - 1463 / 1288
+     - 0.29
+     - 1550 / 1288
    * - ``vgiss_2_wac``
      - Sky level above the floor (I/F)
      - 3.5e-3
      - 3.5e-3
-     - 0.16
-     - 1463 / 1288
+     - 0.19
+     - 1550 / 1288
    * - ``vgiss_2_wac``
      - Noise at signal (I/F)
-     - 9.3e-4
+     - 9.5e-4
      - 1.1e-3
      - 0.29
-     - 4592 / 3853
+     - 4665 / 3853
    * - ``vgiss_2_wac``
      - Constant-row fraction
      - 0.016
@@ -701,13 +701,13 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_2_wac``
      - Near-floor fraction
-     - 0.033
+     - 0.034
      - 0.027
      - --
      - --
    * - ``vgiss_2_wac``
      - p95 - p50 spread (I/F)
-     - 0.023
+     - 0.024
      - 0.024
      - --
      - --
@@ -820,7 +820,7 @@ it.
      - -0.45
      - 0.16
    * - ``vgiss_1_wac``
-     - -8.1e-6
+     - -7.8e-6
      - -4.8e-6
      - 0.00
      - -0.03
@@ -859,10 +859,10 @@ two causes.
   (C1137515), the levels of 74 to 87 DN near Neptune are its limb-darkened disc. The sky
   beside the disc falls from 2.2 DN within 10 pixels of it to 1.1 DN 80 to 160 pixels
   away, and the real darkest quarter, on the far sky, is 0.71 DN. The matched scene
-  centers the disc, whereas the real disc lies off center, so 73 of the 111
-  darkest-quarter patches of the simulated frame lie on the disc. The dark-sky ceiling
-  drops them, and the simulated darkest quarter, from the 38 patches on the sky, is
-  0.28 DN, 0.01 DN above the camera's level.
+  places the disc where the real one lies, 160 px right of the frame's center. The
+  dark-sky ceiling drops 10 of the 134 darkest-quarter patches of the simulated frame,
+  and the simulated darkest quarter, from the other 124, is 0.27 DN, 0.001 DN above the
+  camera's level.
 
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
 the CALIB product: on the same darkest-quarter tiles, the darkest-quarter levels of the
