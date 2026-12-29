@@ -7685,6 +7685,15 @@ instrument, on seven figures of merit:
    ``calibrated_sky_dn``, in raw DN.  Each is null when the matched scene does not state
    it.
 
+   A camera whose entry draws a large-scale sky pattern gives each matched frame a
+   surface of its own.  The real frames of one sequence share their sky, so a camera's
+   real sky levels can rest on fewer independent skies than the number of frames.  The
+   uniform patches, from which the darkest quarter is taken, also cover more of a frame
+   than the dark patches on which a pattern is measured.  A pattern therefore puts the
+   darkest quarter deeper on the uniform patches than on the dark patches.  The Voyager
+   instrument page (:doc:`instruments/voyager_iss`) gives the measurement for its
+   cameras.
+
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
    than the darkest quarter.  A frame can therefore add that statistic even when
