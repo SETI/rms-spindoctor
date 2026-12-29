@@ -63,7 +63,7 @@
     },
     "vgiss_1_wac": {
       "darkest_quarter_dn": {
-        "drawn_surfaces": -0.2853077087538265,
+        "drawn_surfaces": -0.28530770875382644,
         "fitted_surfaces": -0.31704052826139917,
         "patches": -0.32645736087017346
       },
@@ -124,7 +124,7 @@
     },
     "vgiss_2_nac": {
       "darkest_quarter_dn": {
-        "drawn_surfaces": -0.24049980009646832,
+        "drawn_surfaces": -0.24049980009646835,
         "fitted_surfaces": -0.2064128203539599,
         "patches": -0.22442157679926106
       },
@@ -185,7 +185,7 @@
     },
     "vgiss_2_wac": {
       "darkest_quarter_dn": {
-        "drawn_surfaces": -0.23954432467125658,
+        "drawn_surfaces": -0.2395443246712566,
         "fitted_surfaces": -0.2534196738640845,
         "patches": -0.27063252842310737
       },
@@ -244,6 +244,2787 @@
         }
       }
     }
+  },
+  "close_pairs": {
+    "line_difference_dn": {
+      "median": 0.1220694915922304,
+      "p25": 0.043011036591449,
+      "p75": 0.21870868632288806
+    },
+    "other_line_difference_dn_median": 0.5949498984217862,
+    "other_pairs": 11421,
+    "pairs": 78
+  },
+  "frames": [
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3843687793314423,
+      "frame": "C1462337",
+      "line": 0.42911706357860374,
+      "patches": 214,
+      "target": "JUPITER",
+      "time_utc": "1979-01-05T15:26:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3937625488769765,
+      "frame": "C1462341",
+      "line": 0.43720443491486316,
+      "patches": 221,
+      "target": "JUPITER",
+      "time_utc": "1979-01-05T15:30:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.33607436725939155,
+      "frame": "C1462345",
+      "line": 0.3643716653690058,
+      "patches": 219,
+      "target": "JUPITER",
+      "time_utc": "1979-01-05T15:33:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.23836860751936428,
+      "frame": "C1462353",
+      "line": 0.23076898384338965,
+      "patches": 219,
+      "target": "JUPITER",
+      "time_utc": "1979-01-05T15:39:46"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.4179617900941719,
+      "frame": "C1464337",
+      "line": 0.3147098410159969,
+      "patches": 212,
+      "target": "JUPITER",
+      "time_utc": "1979-01-06T07:26:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.23402374777492474,
+      "frame": "C1481948",
+      "line": -0.175778279799429,
+      "patches": 202,
+      "target": "JUPITER",
+      "time_utc": "1979-01-12T04:23:47"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.45713144279234985,
+      "frame": "C1499826",
+      "line": 0.415630915424553,
+      "patches": 182,
+      "target": "JUPITER",
+      "time_utc": "1979-01-18T03:18:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2545580882447533,
+      "frame": "C1538120",
+      "line": -0.06807337435070546,
+      "patches": 148,
+      "target": "JUPITER",
+      "time_utc": "1979-01-30T21:37:23"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2879571387706298,
+      "frame": "C1538858",
+      "line": -0.14062856488619443,
+      "patches": 147,
+      "target": "JUPITER",
+      "time_utc": "1979-01-31T03:43:47"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.22963300687056212,
+      "frame": "C1539042",
+      "line": 0.041279027178941614,
+      "patches": 148,
+      "target": "JUPITER",
+      "time_utc": "1979-01-31T05:06:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3487617639436116,
+      "frame": "C1540916",
+      "line": -0.4652127971543536,
+      "patches": 167,
+      "target": "JUPITER",
+      "time_utc": "1979-01-31T19:58:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.1776094773897393,
+      "frame": "C1541714",
+      "line": -0.6445469916751647,
+      "patches": 140,
+      "target": "JUPITER",
+      "time_utc": "1979-02-01T02:20:35"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.34562311958411984,
+      "frame": "C1542928",
+      "line": -0.3284324414462938,
+      "patches": 144,
+      "target": "JUPITER",
+      "time_utc": "1979-02-01T12:07:47"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.35380875352550556,
+      "frame": "C1543836",
+      "line": -0.36328463259735927,
+      "patches": 134,
+      "target": "JUPITER",
+      "time_utc": "1979-02-01T19:26:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3491803641538668,
+      "frame": "C1544910",
+      "line": -0.42663988818980175,
+      "patches": 139,
+      "target": "JUPITER",
+      "time_utc": "1979-02-02T03:53:23"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3877434247687369,
+      "frame": "C1547034",
+      "line": -0.18482084236095336,
+      "patches": 128,
+      "target": "JUPITER",
+      "time_utc": "1979-02-02T21:00:35"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.4012394310869581,
+      "frame": "C1548642",
+      "line": -0.33210300603806553,
+      "patches": 130,
+      "target": "JUPITER",
+      "time_utc": "1979-02-03T09:54:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.49756722241368356,
+      "frame": "C1548814",
+      "line": -0.35385515287965486,
+      "patches": 128,
+      "target": "JUPITER",
+      "time_utc": "1979-02-03T11:08:35"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.23075143972597612,
+      "frame": "C1571457",
+      "line": 0.10038535836522261,
+      "patches": 188,
+      "target": "JUPITER",
+      "time_utc": "1979-02-11T00:30:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.0432215536463549,
+      "frame": "C1576208",
+      "line": -0.13812148421046344,
+      "patches": 171,
+      "target": "JUPITER",
+      "time_utc": "1979-02-12T14:15:47"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2904317966474579,
+      "frame": "C1578653",
+      "line": -0.2688620688586433,
+      "patches": 169,
+      "target": "JUPITER",
+      "time_utc": "1979-02-13T10:03:47"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.12779823195392576,
+      "frame": "C1611007",
+      "line": 0.08978561963018705,
+      "patches": 119,
+      "target": "JUPITER",
+      "time_utc": "1979-02-24T04:38:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.21260947994388268,
+      "frame": "C1613000",
+      "line": -1.6030450872566373,
+      "patches": 50,
+      "target": "JUPITER",
+      "time_utc": "1979-02-24T20:33:23"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.14476136736452028,
+      "frame": "C1620346",
+      "line": -0.6853888159015067,
+      "patches": 103,
+      "target": "JUPITER",
+      "time_utc": "1979-02-27T07:34:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.10274709255980524,
+      "frame": "C1623336",
+      "line": -0.1340124182821617,
+      "patches": 244,
+      "target": "GANYMEDE",
+      "time_utc": "1979-02-28T07:26:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.39751243619019017,
+      "frame": "C1627046",
+      "line": -0.6249371498642072,
+      "patches": 243,
+      "target": "EUROPA",
+      "time_utc": "1979-03-01T13:10:11"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.30323317893501656,
+      "frame": "C1632302",
+      "line": -0.4311705351064953,
+      "patches": 236,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-03T06:58:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.0911605837336234,
+      "frame": "C1637540",
+      "line": 0.12338963665699854,
+      "patches": 45,
+      "target": "IO",
+      "time_utc": "1979-03-05T01:05:24"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.10893374346230339,
+      "frame": "C1640721",
+      "line": -0.13178476618676552,
+      "patches": 238,
+      "target": "GANYMEDE",
+      "time_utc": "1979-03-06T02:26:12"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.15020396637326572,
+      "frame": "C1641742",
+      "line": 1.8858537194700977,
+      "patches": 63,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T10:42:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.16852846027407153,
+      "frame": "C1644652",
+      "line": 0.690494584340656,
+      "patches": 103,
+      "target": "JUPITER",
+      "time_utc": "1979-03-07T10:02:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.20720897072099026,
+      "frame": "C1655240",
+      "line": 2.0891635922974388,
+      "patches": 40,
+      "target": "JUPITER",
+      "time_utc": "1979-03-10T22:41:32"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.03797976967406888,
+      "frame": "C1738823",
+      "line": 0.02600902411954075,
+      "patches": 249,
+      "target": "SATURN",
+      "time_utc": "1979-04-07T19:15:56"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.0609110575594647,
+      "frame": "C1738938",
+      "line": 1.7027571256523686,
+      "patches": 231,
+      "target": "SATURN",
+      "time_utc": "1979-04-07T20:15:56"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.166674057628704,
+      "frame": "C1739002",
+      "line": 1.8442914010924012,
+      "patches": 229,
+      "target": "SATURN",
+      "time_utc": "1979-04-07T20:35:08"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.1336181514679695,
+      "frame": "C1739006",
+      "line": 1.840310564986272,
+      "patches": 215,
+      "target": "SATURN",
+      "time_utc": "1979-04-07T20:38:20"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.284702508496519,
+      "frame": "C1739038",
+      "line": 2.0649887829049707,
+      "patches": 215,
+      "target": "SATURN",
+      "time_utc": "1979-04-07T21:03:56"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.06531869286693208,
+      "frame": "C3261547",
+      "line": 0.04507320161800099,
+      "patches": 244,
+      "target": "SATURN",
+      "time_utc": "1980-08-27T09:10:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.07094629351401763,
+      "frame": "C3272845",
+      "line": 0.10674894305126854,
+      "patches": 226,
+      "target": "SATURN",
+      "time_utc": "1980-08-31T03:33:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.04969902967724217,
+      "frame": "C3284645",
+      "line": 0.022573015101277488,
+      "patches": 241,
+      "target": "SATURN",
+      "time_utc": "1980-09-04T01:57:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.06601504309415823,
+      "frame": "C3297237",
+      "line": -0.013493822401262852,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-09-08T06:38:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.1255302987931941,
+      "frame": "C3311424",
+      "line": -0.04838488740266698,
+      "patches": 202,
+      "target": "SATURN",
+      "time_utc": "1980-09-13T00:04:34"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.1411174735468803,
+      "frame": "C3311700",
+      "line": -0.07266731555997567,
+      "patches": 238,
+      "target": "SATURN",
+      "time_utc": "1980-09-13T02:09:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2257843017271859,
+      "frame": "C3312048",
+      "line": -0.25404800148011125,
+      "patches": 227,
+      "target": "SATURN",
+      "time_utc": "1980-09-13T05:11:46"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.246843200114637,
+      "frame": "C3315452",
+      "line": -0.41871452133872955,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-09-14T08:26:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.1802064466611648,
+      "frame": "C3315604",
+      "line": -0.2248035725219092,
+      "patches": 231,
+      "target": "SATURN",
+      "time_utc": "1980-09-14T09:24:34"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.12501931477164055,
+      "frame": "C3357039",
+      "line": 0.12973710126743265,
+      "patches": 210,
+      "target": "SATURN",
+      "time_utc": "1980-09-28T05:04:34"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.13524169262240104,
+      "frame": "C3361411",
+      "line": 0.11967521458823817,
+      "patches": 215,
+      "target": "SATURN",
+      "time_utc": "1980-09-29T15:54:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.32979643330315483,
+      "frame": "C3361653",
+      "line": 0.43208638830285134,
+      "patches": 219,
+      "target": "SATURN",
+      "time_utc": "1980-09-29T18:03:46"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.3748568773267094,
+      "frame": "C3400923",
+      "line": 1.814743462480108,
+      "patches": 187,
+      "target": "SATURN",
+      "time_utc": "1980-10-12T20:03:46"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.42839757797488764,
+      "frame": "C3403003",
+      "line": 0.3039914588014846,
+      "patches": 190,
+      "target": "SATURN",
+      "time_utc": "1980-10-13T12:35:46"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.6054103824928974,
+      "frame": "C3410157",
+      "line": 0.6668603685698834,
+      "patches": 166,
+      "target": "SATURN",
+      "time_utc": "1980-10-15T22:06:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3338301255603119,
+      "frame": "C3420456",
+      "line": 0.4213401953411609,
+      "patches": 252,
+      "target": "TITAN",
+      "time_utc": "1980-10-19T08:30:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -1.0820809522256996,
+      "frame": "C3427057",
+      "line": 1.4938520034565568,
+      "patches": 158,
+      "target": "SATURN",
+      "time_utc": "1980-10-21T13:18:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.3127673718444468,
+      "frame": "C3438042",
+      "line": 0.8125920429606761,
+      "patches": 155,
+      "target": "S RINGS",
+      "time_utc": "1980-10-25T05:06:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.19297583734702847,
+      "frame": "C3438930",
+      "line": 0.6665592526315182,
+      "patches": 165,
+      "target": "S RINGS",
+      "time_utc": "1980-10-25T12:09:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2871871041782509,
+      "frame": "C3440116",
+      "line": -0.3814091860281199,
+      "patches": 68,
+      "target": "SATURN",
+      "time_utc": "1980-10-25T21:34:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.6562587778303449,
+      "frame": "C3440322",
+      "line": -0.48247526374464134,
+      "patches": 85,
+      "target": "SATURN",
+      "time_utc": "1980-10-25T23:14:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.20442658600208885,
+      "frame": "C3442756",
+      "line": -0.25483799087700254,
+      "patches": 209,
+      "target": "SATURN",
+      "time_utc": "1980-10-26T18:54:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.1547852331800188,
+      "frame": "C3450702",
+      "line": 0.10832469092030785,
+      "patches": 179,
+      "target": "SATURN",
+      "time_utc": "1980-10-29T09:58:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.21899774692888735,
+      "frame": "C3462826",
+      "line": 0.5275633768422412,
+      "patches": 183,
+      "target": "SATURN",
+      "time_utc": "1980-11-02T11:18:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.18079133954928758,
+      "frame": "C3463842",
+      "line": -0.7971566816746845,
+      "patches": 113,
+      "target": "SATURN",
+      "time_utc": "1980-11-02T19:30:58"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.24108763416653572,
+      "frame": "C3464610",
+      "line": 1.0025884442346205,
+      "patches": 102,
+      "target": "SATURN",
+      "time_utc": "1980-11-03T01:29:22"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.11937832102219861,
+      "frame": "C3470351",
+      "line": -0.25176076269509184,
+      "patches": 173,
+      "target": "SATURN",
+      "time_utc": "1980-11-04T23:38:10"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.5211804261645865,
+      "frame": "C3500302",
+      "line": 10.206118621481309,
+      "patches": 55,
+      "target": "S RINGS",
+      "time_utc": "1980-11-14T22:58:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.23430356854461,
+      "frame": "C3535840",
+      "line": -1.0660506375272352,
+      "patches": 199,
+      "target": "SATURN",
+      "time_utc": "1980-11-26T19:29:23"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.13485162880333407,
+      "frame": "C3538212",
+      "line": -0.666011505880587,
+      "patches": 219,
+      "target": "SATURN",
+      "time_utc": "1980-11-27T14:18:59"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.2907389721147581,
+      "frame": "C3541255",
+      "line": -0.5566274644758042,
+      "patches": 197,
+      "target": "SATURN",
+      "time_utc": "1980-11-28T14:53:23"
+    },
+    {
+      "camera": "vgiss_1_nac",
+      "darkest_quarter_dn": -0.36612311788886853,
+      "frame": "C3578004",
+      "line": -1.0517495720891237,
+      "patches": 229,
+      "target": "SATURN",
+      "time_utc": "1980-12-10T20:36:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4300240797986623,
+      "frame": "C1562040",
+      "line": 0.8427641431717017,
+      "patches": 220,
+      "target": "JUPITER",
+      "time_utc": "1979-02-07T21:05:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4236275553077844,
+      "frame": "C1590558",
+      "line": 0.9881655154251089,
+      "patches": 191,
+      "target": "JUPITER",
+      "time_utc": "1979-02-17T09:19:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4497772255123247,
+      "frame": "C1591555",
+      "line": 0.9508021477095774,
+      "patches": 193,
+      "target": "JUPITER",
+      "time_utc": "1979-02-17T17:17:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1671060173281238,
+      "frame": "C1606720",
+      "line": 0.32573411079730874,
+      "patches": 133,
+      "target": "JUPITER",
+      "time_utc": "1979-02-22T18:24:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.18152454252736294,
+      "frame": "C1610055",
+      "line": 0.271482669478571,
+      "patches": 133,
+      "target": "JUPITER",
+      "time_utc": "1979-02-23T21:16:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.11152881897518731,
+      "frame": "C1613604",
+      "line": -0.013063154646471266,
+      "patches": 125,
+      "target": "JUPITER",
+      "time_utc": "1979-02-25T01:23:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.10633559175667656,
+      "frame": "C1614543",
+      "line": 0.17516035899780896,
+      "patches": 192,
+      "target": "IO",
+      "time_utc": "1979-02-25T09:07:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.10523427793802886,
+      "frame": "C1616105",
+      "line": -0.02816875309765668,
+      "patches": 131,
+      "target": "JUPITER",
+      "time_utc": "1979-02-25T21:24:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1313985948426259,
+      "frame": "C1617757",
+      "line": -0.007989855785669409,
+      "patches": 134,
+      "target": "JUPITER",
+      "time_utc": "1979-02-26T10:54:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.09864154731465219,
+      "frame": "C1620011",
+      "line": -0.10414817840980761,
+      "patches": 120,
+      "target": "JUPITER",
+      "time_utc": "1979-02-27T04:41:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.36746728584134813,
+      "frame": "C1620117",
+      "line": -0.24295481819346426,
+      "patches": 136,
+      "target": "JUPITER",
+      "time_utc": "1979-02-27T05:34:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.270606273892966,
+      "frame": "C1621650",
+      "line": -0.1520508781621742,
+      "patches": 127,
+      "target": "JUPITER",
+      "time_utc": "1979-02-27T18:00:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.41090314339666223,
+      "frame": "C1622314",
+      "line": -0.3689701321138723,
+      "patches": 129,
+      "target": "JUPITER",
+      "time_utc": "1979-02-27T23:07:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4810267679568474,
+      "frame": "C1624302",
+      "line": -0.34072741042478605,
+      "patches": 92,
+      "target": "JUPITER",
+      "time_utc": "1979-02-28T14:57:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2131154876675242,
+      "frame": "C1627528",
+      "line": -0.24871429094046626,
+      "patches": 122,
+      "target": "JUPITER",
+      "time_utc": "1979-03-01T16:55:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2767073077713065,
+      "frame": "C1627716",
+      "line": -0.3406869535753998,
+      "patches": 161,
+      "target": "IO",
+      "time_utc": "1979-03-01T18:21:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4472635215320637,
+      "frame": "C1629306",
+      "line": -0.20850333917404873,
+      "patches": 80,
+      "target": "JUPITER",
+      "time_utc": "1979-03-02T07:01:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4081420079952097,
+      "frame": "C1630041",
+      "line": -0.5243894409078087,
+      "patches": 69,
+      "target": "JUPITER",
+      "time_utc": "1979-03-02T13:05:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.630014613685345,
+      "frame": "C1633334",
+      "line": -1.4235930226766689,
+      "patches": 110,
+      "target": "JUPITER",
+      "time_utc": "1979-03-03T15:24:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.28401155861458083,
+      "frame": "C1633558",
+      "line": 0.2833237240314155,
+      "patches": 57,
+      "target": "JUPITER",
+      "time_utc": "1979-03-03T17:18:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2861118199846702,
+      "frame": "C1633657",
+      "line": 0.2774860662985123,
+      "patches": 38,
+      "target": "JUPITER",
+      "time_utc": "1979-03-03T18:06:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.231013650600689,
+      "frame": "C1636049",
+      "line": -0.2891067972674565,
+      "patches": 118,
+      "target": "IO",
+      "time_utc": "1979-03-04T13:12:36"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.3774293591467137,
+      "frame": "C1636133",
+      "line": -1.2863775533993973,
+      "patches": 52,
+      "target": "JUPITER",
+      "time_utc": "1979-03-04T13:47:48"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1659663061679825,
+      "frame": "C1636833",
+      "line": 0.07710171225330695,
+      "patches": 209,
+      "target": "IO",
+      "time_utc": "1979-03-04T19:23:48"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5741217652774597,
+      "frame": "C1636845",
+      "line": 0.5099979834801658,
+      "patches": 200,
+      "target": "IO",
+      "time_utc": "1979-03-04T19:33:24"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.08445845175919386,
+      "frame": "C1637541",
+      "line": 0.06044986688048505,
+      "patches": 151,
+      "target": "IO",
+      "time_utc": "1979-03-05T01:05:24"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.13359830604694012,
+      "frame": "C1637755",
+      "line": -0.14651118924578,
+      "patches": 194,
+      "target": "IO",
+      "time_utc": "1979-03-05T02:53:24"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5744790133438333,
+      "frame": "C1638224",
+      "line": 1.292771748942346,
+      "patches": 137,
+      "target": "IO",
+      "time_utc": "1979-03-05T06:27:48"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5956838702679086,
+      "frame": "C1639216",
+      "line": 4.534915334062996,
+      "patches": 30,
+      "target": "IO",
+      "time_utc": "1979-03-05T14:22:17"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.9442528191522499,
+      "frame": "C1640611",
+      "line": -0.7853095642355936,
+      "patches": 188,
+      "target": "GANYMEDE",
+      "time_utc": "1979-03-06T01:30:12"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -1.0450138556530009,
+      "frame": "C1640615",
+      "line": -0.26933004183555287,
+      "patches": 193,
+      "target": "GANYMEDE",
+      "time_utc": "1979-03-06T01:33:24"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.09276434422448171,
+      "frame": "C1641254",
+      "line": 0.06651570026429501,
+      "patches": 177,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T06:52:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.08207620144237304,
+      "frame": "C1641705",
+      "line": 0.006076406318267148,
+      "patches": 146,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T10:13:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.322300357614075,
+      "frame": "C1641709",
+      "line": 0.08972396524958004,
+      "patches": 144,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T10:16:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.21865462467743815,
+      "frame": "C1641925",
+      "line": 0.16659458186142803,
+      "patches": 137,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T12:05:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.38027816544239146,
+      "frame": "C1642145",
+      "line": -0.49184289814350035,
+      "patches": 155,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-06T13:57:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5228482070733622,
+      "frame": "C1642153",
+      "line": -0.6677251286510973,
+      "patches": 158,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-06T14:03:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2813958362859411,
+      "frame": "C1642557",
+      "line": 0.2376400989644306,
+      "patches": 194,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-06T17:18:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.15372873895318684,
+      "frame": "C1642601",
+      "line": -0.49314194803530326,
+      "patches": 215,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-06T17:22:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.20916837065873295,
+      "frame": "C1642756",
+      "line": -0.5637739557783848,
+      "patches": 195,
+      "target": "CALLISTO",
+      "time_utc": "1979-03-06T18:54:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.20259689050486474,
+      "frame": "C1643325",
+      "line": -0.3375646512271259,
+      "patches": 158,
+      "target": "JUPITER",
+      "time_utc": "1979-03-06T23:17:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2936222946185968,
+      "frame": "C1643851",
+      "line": -0.3394697552479733,
+      "patches": 212,
+      "target": "JUPITER",
+      "time_utc": "1979-03-07T03:38:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.30135988649095924,
+      "frame": "C1647207",
+      "line": -0.3670416140037126,
+      "patches": 172,
+      "target": "JUPITER",
+      "time_utc": "1979-03-08T06:14:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4334485995337045,
+      "frame": "C1647427",
+      "line": -0.4875277590691183,
+      "patches": 170,
+      "target": "JUPITER",
+      "time_utc": "1979-03-08T08:06:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5082770475175376,
+      "frame": "C1647806",
+      "line": -0.5999250532281586,
+      "patches": 209,
+      "target": "JUPITER",
+      "time_utc": "1979-03-08T11:02:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.3870803434396102,
+      "frame": "C1663505",
+      "line": 1.2188517588610785,
+      "patches": 127,
+      "target": "JUPITER",
+      "time_utc": "1979-03-13T16:36:45"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4525098551627631,
+      "frame": "C3445127",
+      "line": 0.6479275435938819,
+      "patches": 214,
+      "target": "SATURN",
+      "time_utc": "1980-10-27T13:40:34"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5055984120176624,
+      "frame": "C3447145",
+      "line": 0.7593683014751187,
+      "patches": 234,
+      "target": "SATURN",
+      "time_utc": "1980-10-28T05:54:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.45342663360019797,
+      "frame": "C3447405",
+      "line": 0.666519725288354,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-10-28T07:46:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5495544211365999,
+      "frame": "C3448133",
+      "line": 1.0230100460855454,
+      "patches": 239,
+      "target": "SATURN",
+      "time_utc": "1980-10-28T13:45:22"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.33739064807651364,
+      "frame": "C3451537",
+      "line": 0.47322316752873317,
+      "patches": 240,
+      "target": "SATURN",
+      "time_utc": "1980-10-29T16:47:46"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.3361568437803112,
+      "frame": "C3456409",
+      "line": 0.4111331187946593,
+      "patches": 240,
+      "target": "SATURN",
+      "time_utc": "1980-10-31T07:37:22"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.3979248839389222,
+      "frame": "C3456629",
+      "line": 0.5783420578711036,
+      "patches": 238,
+      "target": "SATURN",
+      "time_utc": "1980-10-31T09:29:22"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2898060671084113,
+      "frame": "C3457947",
+      "line": 0.3599139871293815,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-10-31T20:07:46"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.33864567883581664,
+      "frame": "C3458139",
+      "line": 0.5112238381015952,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-10-31T21:37:22"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.29900140011150955,
+      "frame": "C3464123",
+      "line": 0.39141334609450695,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-11-02T21:37:22"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.25855542256858777,
+      "frame": "C3465900",
+      "line": 0.18959286891866597,
+      "patches": 222,
+      "target": "SATURN",
+      "time_utc": "1980-11-03T11:42:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2504834757750605,
+      "frame": "C3468425",
+      "line": 0.2817669270945863,
+      "patches": 220,
+      "target": "SATURN",
+      "time_utc": "1980-11-04T08:02:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4132251868187235,
+      "frame": "C3469934",
+      "line": 0.5507812872793372,
+      "patches": 217,
+      "target": "SATURN",
+      "time_utc": "1980-11-04T20:10:10"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.3143285986951547,
+      "frame": "C3469945",
+      "line": 0.33803868742549337,
+      "patches": 212,
+      "target": "SATURN",
+      "time_utc": "1980-11-04T20:18:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2665186393041841,
+      "frame": "C3470002",
+      "line": 0.2771004887162612,
+      "patches": 206,
+      "target": "SATURN",
+      "time_utc": "1980-11-04T20:32:34"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1822668207475155,
+      "frame": "C3472335",
+      "line": 0.2029461664054335,
+      "patches": 210,
+      "target": "SATURN",
+      "time_utc": "1980-11-05T15:22:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2395339755472743,
+      "frame": "C3475030",
+      "line": 0.2569198325680237,
+      "patches": 186,
+      "target": "SATURN",
+      "time_utc": "1980-11-06T12:54:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.21237751197279056,
+      "frame": "C3475650",
+      "line": 0.12417069332420017,
+      "patches": 212,
+      "target": "SATURN",
+      "time_utc": "1980-11-06T17:58:58"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.33061436412627193,
+      "frame": "C3475836",
+      "line": 0.3883253554493626,
+      "patches": 207,
+      "target": "SATURN",
+      "time_utc": "1980-11-06T19:23:46"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.44940763953155205,
+      "frame": "C3501934",
+      "line": -0.9847482397267431,
+      "patches": 177,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T12:08:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.6981621946436131,
+      "frame": "C3503314",
+      "line": -0.9890016360412992,
+      "patches": 210,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T23:08:35"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5030980020573717,
+      "frame": "C3503318",
+      "line": -0.8495875673416087,
+      "patches": 223,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T23:11:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5224812343286023,
+      "frame": "C3503322",
+      "line": -0.8517087924564626,
+      "patches": 221,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T23:14:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.4281776626955407,
+      "frame": "C3503326",
+      "line": -0.5770908100893023,
+      "patches": 253,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T23:18:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.5774927183713241,
+      "frame": "C3503330",
+      "line": -0.8351916923454636,
+      "patches": 229,
+      "target": "SATURN",
+      "time_utc": "1980-11-15T23:21:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.9617799129176428,
+      "frame": "C3505726",
+      "line": -2.0501623497856523,
+      "patches": 180,
+      "target": "SATURN",
+      "time_utc": "1980-11-16T18:26:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1541441861245243,
+      "frame": "C3507308",
+      "line": -0.5340658768039047,
+      "patches": 175,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T07:03:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.15712038098317582,
+      "frame": "C3507408",
+      "line": -0.5987398303361822,
+      "patches": 197,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T07:51:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.1972764794063162,
+      "frame": "C3507450",
+      "line": -0.582266010677621,
+      "patches": 162,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T08:25:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.42013194296585255,
+      "frame": "C3507850",
+      "line": -0.8677273864973485,
+      "patches": 208,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T11:37:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.631998242259542,
+      "frame": "C3508626",
+      "line": -1.0039408729688355,
+      "patches": 194,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T17:42:11"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.6380321096385844,
+      "frame": "C3509002",
+      "line": -1.0728938787379285,
+      "patches": 212,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T20:34:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.6290454053169472,
+      "frame": "C3509402",
+      "line": -1.1342861620811475,
+      "patches": 185,
+      "target": "SATURN",
+      "time_utc": "1980-11-17T23:46:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.36843669940417034,
+      "frame": "C3532231",
+      "line": 0.7795490776414604,
+      "patches": 233,
+      "target": "SATURN",
+      "time_utc": "1980-11-25T14:31:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.12892575130317319,
+      "frame": "C3538215",
+      "line": 0.21995576853817161,
+      "patches": 228,
+      "target": "SATURN",
+      "time_utc": "1980-11-27T14:18:59"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.15176693330597701,
+      "frame": "C3570921",
+      "line": 0.2251368882020175,
+      "patches": 236,
+      "target": "SATURN",
+      "time_utc": "1980-12-08T11:59:47"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.2457908540867424,
+      "frame": "C3576813",
+      "line": 0.6148242269218751,
+      "patches": 233,
+      "target": "SATURN",
+      "time_utc": "1980-12-10T11:05:23"
+    },
+    {
+      "camera": "vgiss_1_wac",
+      "darkest_quarter_dn": -0.21103662514576293,
+      "frame": "C3581215",
+      "line": -0.25430279806001044,
+      "patches": 235,
+      "target": "SATURN",
+      "time_utc": "1980-12-11T22:18:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.07650524249168297,
+      "frame": "C0964713",
+      "line": -0.03904192987709412,
+      "patches": 144,
+      "target": "NEPTUNE",
+      "time_utc": "1989-06-28T01:28:52"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.07516544400863284,
+      "frame": "C0964932",
+      "line": -0.1277709257476846,
+      "patches": 150,
+      "target": "NEPTUNE",
+      "time_utc": "1989-06-28T03:20:04"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.37303651282839456,
+      "frame": "C1018608",
+      "line": 1.129869813059666,
+      "patches": 98,
+      "target": "NEPTUNE",
+      "time_utc": "1989-07-16T00:36:49"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.42843319670283275,
+      "frame": "C1029327",
+      "line": -1.3112953838034875,
+      "patches": 78,
+      "target": "NEPTUNE",
+      "time_utc": "1989-07-19T14:28:01"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.27600541523102984,
+      "frame": "C1056103",
+      "line": 0.860097158152866,
+      "patches": 141,
+      "target": "NEPTUNE",
+      "time_utc": "1989-07-28T12:32:48"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.1848733524808872,
+      "frame": "C1076634",
+      "line": 0.41251540015712446,
+      "patches": 144,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-04T08:57:35"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2534853113090214,
+      "frame": "C1079550",
+      "line": 0.4485057561785505,
+      "patches": 139,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-05T08:22:23"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.16484980679206207,
+      "frame": "C1088758",
+      "line": 0.02175210834637309,
+      "patches": 126,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-08T10:04:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.30270252928559915,
+      "frame": "C1114354",
+      "line": -0.12561000670881484,
+      "patches": 84,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-16T22:49:34"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.3107174840326534,
+      "frame": "C1117403",
+      "line": -0.315280134930301,
+      "patches": 74,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-17T22:56:45"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.21521610863891538,
+      "frame": "C1126616",
+      "line": -0.34737316164261517,
+      "patches": 149,
+      "target": "TRITON",
+      "time_utc": "1989-08-21T00:43:09"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.18641218672223175,
+      "frame": "C1137210",
+      "line": 0.2267658736430443,
+      "patches": 54,
+      "target": "TRITON",
+      "time_utc": "1989-08-24T13:26:21"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.24908758574457618,
+      "frame": "C1137232",
+      "line": 0.2651588881427761,
+      "patches": 57,
+      "target": "TRITON",
+      "time_utc": "1989-08-24T13:43:57"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.18462073564393489,
+      "frame": "C1138639",
+      "line": 0.006824673614123394,
+      "patches": 75,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T01:01:33"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.22000795475664092,
+      "frame": "C1165413",
+      "line": -0.3807128559262654,
+      "patches": 129,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-02T23:04:44"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2852881349368164,
+      "frame": "C1169815",
+      "line": -0.9664241779763763,
+      "patches": 51,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-04T10:18:20"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.02990625554850633,
+      "frame": "C1212938",
+      "line": 0.0784180400627237,
+      "patches": 49,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-18T19:24:42"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.1463922525671313,
+      "frame": "C1213508",
+      "line": 0.3653586512824684,
+      "patches": 62,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-18T23:48:42"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.17118810774771365,
+      "frame": "C1838205",
+      "line": 0.2623412209883349,
+      "patches": 153,
+      "target": "JUPITER",
+      "time_utc": "1979-04-25T00:34:28"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2583381841065656,
+      "frame": "C1838217",
+      "line": 0.3597827344589691,
+      "patches": 149,
+      "target": "JUPITER",
+      "time_utc": "1979-04-25T00:44:04"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.24675389405245174,
+      "frame": "C1838221",
+      "line": 0.36166061718915987,
+      "patches": 152,
+      "target": "JUPITER",
+      "time_utc": "1979-04-25T00:47:16"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.3899447579209554,
+      "frame": "C1981028",
+      "line": 0.1110105375417742,
+      "patches": 130,
+      "target": "JUPITER",
+      "time_utc": "1979-06-11T15:16:49"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.40114810796499834,
+      "frame": "C1984248",
+      "line": 0.9939993074996043,
+      "patches": 55,
+      "target": "JUPITER",
+      "time_utc": "1979-06-12T17:08:48"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.3970167015970927,
+      "frame": "C1990219",
+      "line": 0.004269069559515892,
+      "patches": 102,
+      "target": "JUPITER",
+      "time_utc": "1979-06-14T16:45:36"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.5353416883670974,
+      "frame": "C1992213",
+      "line": 1.5518525863044155,
+      "patches": 135,
+      "target": "JUPITER",
+      "time_utc": "1979-06-15T08:40:48"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.20524593334158459,
+      "frame": "C2011810",
+      "line": -0.8955548790030772,
+      "patches": 38,
+      "target": "JUPITER",
+      "time_utc": "1979-06-21T21:26:24"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.48951521561400124,
+      "frame": "C2023716",
+      "line": -0.6608671706900557,
+      "patches": 82,
+      "target": "JUPITER",
+      "time_utc": "1979-06-25T20:43:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.22389430121423093,
+      "frame": "C2032414",
+      "line": -0.01950193480479856,
+      "patches": 75,
+      "target": "JUPITER",
+      "time_utc": "1979-06-28T18:17:35"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.09832932598356986,
+      "frame": "C2035142",
+      "line": -0.12665859686630984,
+      "patches": 161,
+      "target": "CALLISTO",
+      "time_utc": "1979-06-29T16:15:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.20008855618314525,
+      "frame": "C2036010",
+      "line": 0.18373596531070213,
+      "patches": 104,
+      "target": "JUPITER",
+      "time_utc": "1979-06-29T23:02:23"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.13408158569029843,
+      "frame": "C2040933",
+      "line": -0.20016591005494522,
+      "patches": 155,
+      "target": "GANYMEDE",
+      "time_utc": "1979-07-01T14:32:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.11373392252547954,
+      "frame": "C2052344",
+      "line": 0.16361227258194938,
+      "patches": 124,
+      "target": "EUROPA",
+      "time_utc": "1979-07-05T09:53:35"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.13368494815895648,
+      "frame": "C2059223",
+      "line": -0.3562147564989122,
+      "patches": 164,
+      "target": "IO",
+      "time_utc": "1979-07-07T16:48:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.1488556206259773,
+      "frame": "C2063101",
+      "line": -1.0271264024748306,
+      "patches": 39,
+      "target": "GANYMEDE",
+      "time_utc": "1979-07-08T23:43:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.07415318376086605,
+      "frame": "C2065159",
+      "line": -0.20150768808173264,
+      "patches": 78,
+      "target": "EUROPA",
+      "time_utc": "1979-07-09T16:29:34"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.16123434874521148,
+      "frame": "C2066818",
+      "line": -0.04768711618381531,
+      "patches": 144,
+      "target": "IO",
+      "time_utc": "1979-07-10T05:32:46"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.5584789618772805,
+      "frame": "C2451859",
+      "line": -0.9438899976207827,
+      "patches": 138,
+      "target": "URANUS",
+      "time_utc": "1985-11-08T02:53:42"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.6483335389435343,
+      "frame": "C2511621",
+      "line": -0.9966153127461195,
+      "patches": 140,
+      "target": "URANUS",
+      "time_utc": "1985-11-28T00:47:16"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.61474393729373,
+      "frame": "C2512025",
+      "line": -1.120407215911603,
+      "patches": 146,
+      "target": "URANUS",
+      "time_utc": "1985-11-28T04:02:28"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.8432251806139979,
+      "frame": "C2513815",
+      "line": -1.2982195058632853,
+      "patches": 144,
+      "target": "URANUS",
+      "time_utc": "1985-11-28T18:18:28"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.27481604264678783,
+      "frame": "C2575239",
+      "line": -0.733713183354729,
+      "patches": 109,
+      "target": "URANUS",
+      "time_utc": "1985-12-19T05:49:37"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2877599250216882,
+      "frame": "C2600835",
+      "line": 0.4792675808242689,
+      "patches": 143,
+      "target": "URANUS",
+      "time_utc": "1985-12-27T18:34:24"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.36847784791886634,
+      "frame": "C2602422",
+      "line": 0.5053961491316973,
+      "patches": 51,
+      "target": "URANUS",
+      "time_utc": "1985-12-28T07:12:00"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.16363761491824447,
+      "frame": "C2604641",
+      "line": 0.2812315480378601,
+      "patches": 139,
+      "target": "URANUS",
+      "time_utc": "1985-12-29T01:03:12"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.10751893099978266,
+      "frame": "C2604813",
+      "line": -0.03582748063662097,
+      "patches": 141,
+      "target": "URANUS",
+      "time_utc": "1985-12-29T02:16:48"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.4032138072529644,
+      "frame": "C2627346",
+      "line": 0.4612883484762419,
+      "patches": 127,
+      "target": "URANUS",
+      "time_utc": "1986-01-05T14:43:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.250158235755086,
+      "frame": "C2645418",
+      "line": 0.3747888427794909,
+      "patches": 91,
+      "target": "URANUS",
+      "time_utc": "1986-01-11T15:08:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.18390816085126577,
+      "frame": "C2645632",
+      "line": 0.3577708494449947,
+      "patches": 118,
+      "target": "URANUS",
+      "time_utc": "1986-01-11T16:55:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.15558339622835002,
+      "frame": "C2654915",
+      "line": 0.06031407222622455,
+      "patches": 96,
+      "target": "URANUS",
+      "time_utc": "1986-01-14T19:06:22"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.29458493768385036,
+      "frame": "C2655425",
+      "line": 0.3409728322235493,
+      "patches": 87,
+      "target": "URANUS",
+      "time_utc": "1986-01-14T23:14:22"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.07780091334761505,
+      "frame": "C2657852",
+      "line": 0.19454357916345083,
+      "patches": 151,
+      "target": "OBERON",
+      "time_utc": "1986-01-15T18:47:58"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.3235172326832593,
+      "frame": "C2677628",
+      "line": -0.30091556162162225,
+      "patches": 157,
+      "target": "TITANIA",
+      "time_utc": "1986-01-22T08:52:46"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.17256516668480176,
+      "frame": "C4213002",
+      "line": 0.1870672952719658,
+      "patches": 148,
+      "target": "SATURN",
+      "time_utc": "1981-06-24T14:55:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.166014598748123,
+      "frame": "C4215106",
+      "line": 0.13135496650014836,
+      "patches": 168,
+      "target": "SATURN",
+      "time_utc": "1981-06-25T07:47:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2346130396617278,
+      "frame": "C4230454",
+      "line": 0.41890087280956256,
+      "patches": 157,
+      "target": "SATURN",
+      "time_utc": "1981-06-30T10:49:35"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.14071497070822675,
+      "frame": "C4233631",
+      "line": -0.11774868752890438,
+      "patches": 168,
+      "target": "SATURN",
+      "time_utc": "1981-07-01T12:07:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.19272710710858032,
+      "frame": "C4248221",
+      "line": 0.23272671916760287,
+      "patches": 148,
+      "target": "SATURN",
+      "time_utc": "1981-07-06T08:47:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.32009496591890824,
+      "frame": "C4249813",
+      "line": -0.2214637597773555,
+      "patches": 146,
+      "target": "SATURN",
+      "time_utc": "1981-07-06T21:28:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.3707944920059938,
+      "frame": "C4282147",
+      "line": 0.0022351737576872255,
+      "patches": 132,
+      "target": "SATURN",
+      "time_utc": "1981-07-17T16:19:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.25364284542281323,
+      "frame": "C4285547",
+      "line": 0.3997579573660555,
+      "patches": 151,
+      "target": "SATURN",
+      "time_utc": "1981-07-18T19:31:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.10786355737727574,
+      "frame": "C4303855",
+      "line": -0.05072464417761638,
+      "patches": 93,
+      "target": "SATURN",
+      "time_utc": "1981-07-24T22:02:23"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.4417539172146,
+      "frame": "C4304646",
+      "line": -1.3443264440337783,
+      "patches": 134,
+      "target": "SATURN",
+      "time_utc": "1981-07-25T04:19:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.2699599816161892,
+      "frame": "C4311547",
+      "line": -1.1735291225770839,
+      "patches": 124,
+      "target": "SATURN",
+      "time_utc": "1981-07-27T11:31:59"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.27710288540725114,
+      "frame": "C4352359",
+      "line": -0.46340776947354745,
+      "patches": 100,
+      "target": "SATURN",
+      "time_utc": "1981-08-10T02:05:37"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.22442157679926106,
+      "frame": "C4356555",
+      "line": -1.1662532889115482,
+      "patches": 70,
+      "target": "SATURN",
+      "time_utc": "1981-08-11T11:38:24"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.056970914294501324,
+      "frame": "C4400608",
+      "line": -0.07070972979685121,
+      "patches": 201,
+      "target": "S RINGS",
+      "time_utc": "1981-08-26T03:48:47"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.07109046851039486,
+      "frame": "C4400706",
+      "line": -0.11199106729421113,
+      "patches": 193,
+      "target": "TETHYS",
+      "time_utc": "1981-08-26T04:35:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.08000944101863834,
+      "frame": "C4400716",
+      "line": -0.1372913842569253,
+      "patches": 191,
+      "target": "TETHYS",
+      "time_utc": "1981-08-26T04:43:11"
+    },
+    {
+      "camera": "vgiss_2_nac",
+      "darkest_quarter_dn": -0.7348092590055888,
+      "frame": "C4413956",
+      "line": -1.1991917314738023,
+      "patches": 99,
+      "target": "SATURN",
+      "time_utc": "1981-08-30T14:51:11"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.16180540825968348,
+      "frame": "C0976630",
+      "line": -0.22415278558404728,
+      "patches": 126,
+      "target": "NEPTUNE",
+      "time_utc": "1989-07-02T00:54:27"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.370675252093692,
+      "frame": "C1048456",
+      "line": -0.5250592070970836,
+      "patches": 158,
+      "target": "NEPTUNE",
+      "time_utc": "1989-07-25T23:39:12"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.21660526355472065,
+      "frame": "C1088411",
+      "line": -0.6201319418387992,
+      "patches": 193,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-08T07:03:11"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.33488960563376713,
+      "frame": "C1112900",
+      "line": -0.727649507381768,
+      "patches": 64,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-16T10:54:22"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.26784851603295734,
+      "frame": "C1113101",
+      "line": 0.3094181374931462,
+      "patches": 63,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-16T12:31:10"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.2712186136131136,
+      "frame": "C1133500",
+      "line": -0.4384099305243797,
+      "patches": 177,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-23T07:42:21"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.31710296235576907,
+      "frame": "C1133939",
+      "line": -0.2981678795757038,
+      "patches": 37,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-23T11:25:33"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.36275972416134816,
+      "frame": "C1134652",
+      "line": -0.8068547454045255,
+      "patches": 154,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-23T17:11:57"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.254125998850951,
+      "frame": "C1139811",
+      "line": -0.6263607729253954,
+      "patches": 193,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T10:15:09"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.47867227364652903,
+      "frame": "C1139817",
+      "line": -0.6874875219261072,
+      "patches": 201,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T10:19:57"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.5042717382803539,
+      "frame": "C1139823",
+      "line": -0.7454756969322601,
+      "patches": 202,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T10:24:45"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.3613828143719815,
+      "frame": "C1139929",
+      "line": -0.654615694554501,
+      "patches": 80,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T11:17:33"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.2700464432331011,
+      "frame": "C1139940",
+      "line": -0.5624634627485111,
+      "patches": 86,
+      "target": "TRITON",
+      "time_utc": "1989-08-25T11:26:21"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.476783128088057,
+      "frame": "C1140544",
+      "line": -1.0044581597504136,
+      "patches": 155,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-25T16:17:33"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.28932608077347544,
+      "frame": "C1141811",
+      "line": -0.204775093604043,
+      "patches": 189,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-26T02:15:09"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.29259630350773524,
+      "frame": "C1141941",
+      "line": -0.18729169595335704,
+      "patches": 169,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-26T03:27:09"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.4272352726806905,
+      "frame": "C1142459",
+      "line": -0.39327395881246807,
+      "patches": 193,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-26T07:41:33"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.4460618736015385,
+      "frame": "C1143713",
+      "line": -0.4497909697896562,
+      "patches": 194,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-26T17:28:45"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.42080790920312316,
+      "frame": "C1145726",
+      "line": -0.9730577101268824,
+      "patches": 219,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-27T09:39:09"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.6854696865451024,
+      "frame": "C1146925",
+      "line": -0.8063830669323719,
+      "patches": 64,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-27T19:14:21"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.10181221220253289,
+      "frame": "C1155410",
+      "line": -0.05770454983182688,
+      "patches": 63,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-30T15:02:20"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.38382160209248917,
+      "frame": "C1157251",
+      "line": -0.591500132039685,
+      "patches": 187,
+      "target": "NEPTUNE",
+      "time_utc": "1989-08-31T05:59:08"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.26621627016390614,
+      "frame": "C1201031",
+      "line": 0.5445843087061567,
+      "patches": 220,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-14T20:07:07"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.29803286336133805,
+      "frame": "C1212948",
+      "line": 0.6832443659443863,
+      "patches": 72,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-18T19:32:42"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.005931809003915489,
+      "frame": "C1213518",
+      "line": -0.007805415792152357,
+      "patches": 63,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-18T23:56:42"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.33284721504980774,
+      "frame": "C1224424",
+      "line": -0.5862454293541493,
+      "patches": 84,
+      "target": "NEPTUNE",
+      "time_utc": "1989-09-22T15:13:30"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.8165465963433172,
+      "frame": "C1972346",
+      "line": 1.5153668046661481,
+      "patches": 249,
+      "target": "JUPITER",
+      "time_utc": "1979-06-08T17:55:13"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.770167705799802,
+      "frame": "C1972348",
+      "line": 1.459645447479257,
+      "patches": 239,
+      "target": "JUPITER",
+      "time_utc": "1979-06-08T17:56:49"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.6712939108297362,
+      "frame": "C2001141",
+      "line": 1.0517683841154086,
+      "patches": 227,
+      "target": "JUPITER",
+      "time_utc": "1979-06-18T08:15:12"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.4621039883011848,
+      "frame": "C2011552",
+      "line": 0.859376955884061,
+      "patches": 206,
+      "target": "JUPITER",
+      "time_utc": "1979-06-21T19:36:00"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.20590682570454844,
+      "frame": "C2030646",
+      "line": 0.4285809169734071,
+      "patches": 172,
+      "target": "JUPITER",
+      "time_utc": "1979-06-28T04:17:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.11733095754095801,
+      "frame": "C2033702",
+      "line": 0.07306190522229355,
+      "patches": 180,
+      "target": "JUPITER",
+      "time_utc": "1979-06-29T04:30:23"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.02373227230048504,
+      "frame": "C2034634",
+      "line": 0.015633027872481605,
+      "patches": 171,
+      "target": "CALLISTO",
+      "time_utc": "1979-06-29T12:08:47"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.03712589634796548,
+      "frame": "C2038146",
+      "line": -0.05544523259842252,
+      "patches": 212,
+      "target": "GANYMEDE",
+      "time_utc": "1979-06-30T16:18:23"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.0958338842360616,
+      "frame": "C2042856",
+      "line": -0.0019643884368699682,
+      "patches": 162,
+      "target": "JUPITER",
+      "time_utc": "1979-07-02T06:01:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.11569116182312467,
+      "frame": "C2045411",
+      "line": 0.11409571607670613,
+      "patches": 164,
+      "target": "JUPITER",
+      "time_utc": "1979-07-03T02:13:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.243854694287567,
+      "frame": "C2050231",
+      "line": -0.28386067051009795,
+      "patches": 147,
+      "target": "JUPITER",
+      "time_utc": "1979-07-04T16:54:23"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.16343526489385915,
+      "frame": "C2051741",
+      "line": -0.16780484598557255,
+      "patches": 130,
+      "target": "JUPITER",
+      "time_utc": "1979-07-05T05:01:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.17919622144279018,
+      "frame": "C2059304",
+      "line": -0.2161886450921809,
+      "patches": 182,
+      "target": "JUPITER",
+      "time_utc": "1979-07-07T17:21:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.14342371843700072,
+      "frame": "C2060627",
+      "line": -0.139414523373068,
+      "patches": 225,
+      "target": "CALLISTO",
+      "time_utc": "1979-07-08T04:03:59"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.20971164062244785,
+      "frame": "C2063539",
+      "line": -0.21685621952912626,
+      "patches": 144,
+      "target": "GANYMEDE",
+      "time_utc": "1979-07-09T03:25:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.3159445625056223,
+      "frame": "C2511102",
+      "line": -0.5024145029011367,
+      "patches": 189,
+      "target": "URANUS",
+      "time_utc": "1985-11-27T20:32:04"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.24792492779173647,
+      "frame": "C2574855",
+      "line": -0.36391511125635667,
+      "patches": 213,
+      "target": "URANUS",
+      "time_utc": "1985-12-19T02:50:25"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -1.017146912169256,
+      "frame": "C2575612",
+      "line": -1.630327111179469,
+      "patches": 40,
+      "target": "URANUS",
+      "time_utc": "1985-12-19T08:40:01"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.26656473477862663,
+      "frame": "C2577949",
+      "line": -0.47074369334397465,
+      "patches": 197,
+      "target": "URANUS",
+      "time_utc": "1985-12-20T03:33:37"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.05480162571142312,
+      "frame": "C2602203",
+      "line": -0.03586152256429835,
+      "patches": 223,
+      "target": "URANUS",
+      "time_utc": "1985-12-28T05:20:48"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.25841950210120435,
+      "frame": "C2632447",
+      "line": 0.25853765907592463,
+      "patches": 235,
+      "target": "URANUS",
+      "time_utc": "1986-01-07T07:31:58"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.854645108370089,
+      "frame": "C2643011",
+      "line": 1.2401959705703927,
+      "patches": 199,
+      "target": "URANUS",
+      "time_utc": "1986-01-10T19:51:11"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.10313811825570807,
+      "frame": "C2644052",
+      "line": 0.06997624761305557,
+      "patches": 224,
+      "target": "URANUS",
+      "time_utc": "1986-01-11T04:23:59"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.6403805263459976,
+      "frame": "C2651226",
+      "line": 1.029216918337045,
+      "patches": 203,
+      "target": "URANUS",
+      "time_utc": "1986-01-13T13:39:10"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.2959645686471486,
+      "frame": "C2657051",
+      "line": -0.5957283894352481,
+      "patches": 47,
+      "target": "URANUS",
+      "time_utc": "1986-01-15T12:23:10"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.14348557022628688,
+      "frame": "C2661122",
+      "line": 0.18237749597587033,
+      "patches": 129,
+      "target": "URANUS",
+      "time_utc": "1986-01-16T20:43:58"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1675611515790194,
+      "frame": "C2663710",
+      "line": 0.24389878100814372,
+      "patches": 131,
+      "target": "URANUS",
+      "time_utc": "1986-01-17T17:22:22"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.17710288729342874,
+      "frame": "C2663806",
+      "line": 0.21750555371995944,
+      "patches": 132,
+      "target": "URANUS",
+      "time_utc": "1986-01-17T18:07:10"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1572340399449247,
+      "frame": "C2664322",
+      "line": 0.217492423884528,
+      "patches": 122,
+      "target": "URANUS",
+      "time_utc": "1986-01-17T22:19:58"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.20966098769269492,
+      "frame": "C2666327",
+      "line": 0.47998160059702233,
+      "patches": 130,
+      "target": "URANUS",
+      "time_utc": "1986-01-18T14:23:58"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1953689858357547,
+      "frame": "C2671724",
+      "line": -0.19257257442029152,
+      "patches": 227,
+      "target": "URANUS",
+      "time_utc": "1986-01-20T09:37:34"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.3015927065968516,
+      "frame": "C2680949",
+      "line": -0.10482004093119068,
+      "patches": 139,
+      "target": "URANUS",
+      "time_utc": "1986-01-23T11:33:34"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.714167229691403,
+      "frame": "C2684017",
+      "line": 0.2730856574016305,
+      "patches": 127,
+      "target": "URANUS",
+      "time_utc": "1986-01-24T11:55:57"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.24118654924810023,
+      "frame": "C2686212",
+      "line": -0.14642442594103233,
+      "patches": 54,
+      "target": "URANUS",
+      "time_utc": "1986-01-25T05:27:57"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.2496015016600761,
+      "frame": "C2686224",
+      "line": -0.3995303923651914,
+      "patches": 53,
+      "target": "URANUS",
+      "time_utc": "1986-01-25T05:37:33"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.4574798131652975,
+      "frame": "C2686236",
+      "line": -0.5789589351281876,
+      "patches": 42,
+      "target": "URANUS",
+      "time_utc": "1986-01-25T05:47:09"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.3832438734189165,
+      "frame": "C2686300",
+      "line": -0.5604574986362473,
+      "patches": 53,
+      "target": "URANUS",
+      "time_utc": "1986-01-25T06:06:21"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.40339276156547355,
+      "frame": "C4340140",
+      "line": 0.4391513982253456,
+      "patches": 242,
+      "target": "SATURN",
+      "time_utc": "1981-08-06T00:12:01"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.4084157765709737,
+      "frame": "C4340154",
+      "line": 0.46809511424487577,
+      "patches": 244,
+      "target": "SATURN",
+      "time_utc": "1981-08-06T00:23:13"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.334970077527194,
+      "frame": "C4340208",
+      "line": 0.4460170073498687,
+      "patches": 239,
+      "target": "SATURN",
+      "time_utc": "1981-08-06T00:34:25"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.33737662222263287,
+      "frame": "C4340222",
+      "line": 0.33431847253226427,
+      "patches": 240,
+      "target": "SATURN",
+      "time_utc": "1981-08-06T00:45:37"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.525075221995964,
+      "frame": "C4344448",
+      "line": 0.8243099217044515,
+      "patches": 238,
+      "target": "SATURN",
+      "time_utc": "1981-08-07T10:40:49"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.22361778189591863,
+      "frame": "C4348949",
+      "line": 0.18786706449071902,
+      "patches": 229,
+      "target": "SATURN",
+      "time_utc": "1981-08-08T22:43:13"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.33679433401310277,
+      "frame": "C4352852",
+      "line": 0.3078375439373321,
+      "patches": 240,
+      "target": "SATURN",
+      "time_utc": "1981-08-10T05:57:37"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.40891182856570163,
+      "frame": "C4356039",
+      "line": 0.9522299664834964,
+      "patches": 229,
+      "target": "SATURN",
+      "time_utc": "1981-08-11T07:21:36"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1618940163961067,
+      "frame": "C4356926",
+      "line": 0.09594914933043874,
+      "patches": 231,
+      "target": "SATURN",
+      "time_utc": "1981-08-11T14:24:48"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1649982827678491,
+      "frame": "C4371959",
+      "line": -0.1981825908333704,
+      "patches": 211,
+      "target": "SATURN",
+      "time_utc": "1981-08-16T14:51:12"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.22878855655367447,
+      "frame": "C4377551",
+      "line": -0.34198733237743856,
+      "patches": 203,
+      "target": "SATURN",
+      "time_utc": "1981-08-18T11:32:47"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1592669562145237,
+      "frame": "C4380947",
+      "line": -0.18172792228242984,
+      "patches": 186,
+      "target": "SATURN",
+      "time_utc": "1981-08-19T14:41:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.17453675087702547,
+      "frame": "C4383615",
+      "line": -0.1312632593027691,
+      "patches": 177,
+      "target": "SATURN",
+      "time_utc": "1981-08-20T11:51:59"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.17746213734414762,
+      "frame": "C4386852",
+      "line": 0.03584409452065032,
+      "patches": 161,
+      "target": "SATURN",
+      "time_utc": "1981-08-21T13:57:35"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.1840170365444783,
+      "frame": "C4409021",
+      "line": 0.4652022629304975,
+      "patches": 101,
+      "target": "SATURN",
+      "time_utc": "1981-08-28T23:11:11"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.23915395864653122,
+      "frame": "C4410832",
+      "line": -1.08144400422291,
+      "patches": 234,
+      "target": "S RINGS",
+      "time_utc": "1981-08-29T13:43:59"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -1.221951700768197,
+      "frame": "C4416938",
+      "line": 3.1997806289438877,
+      "patches": 74,
+      "target": "SATURN",
+      "time_utc": "1981-08-31T14:36:46"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -1.4663101373710266,
+      "frame": "C4418655",
+      "line": 4.614298624763726,
+      "patches": 56,
+      "target": "SATURN",
+      "time_utc": "1981-09-01T04:26:22"
+    },
+    {
+      "camera": "vgiss_2_wac",
+      "darkest_quarter_dn": -0.9327526241146211,
+      "frame": "C4420520",
+      "line": 3.0459274181239526,
+      "patches": 79,
+      "target": "SATURN",
+      "time_utc": "1981-09-01T19:10:22"
+    }
+  ],
+  "moon_frames": {
+    "cameras": {
+      "vgiss_1_nac": {
+        "moon_darkest_quarter_dn": -0.20608346119865997,
+        "moon_frames": 6,
+        "p_one_sided": 0.18144,
+        "planet_darkest_quarter_dn": -0.24108763416653572,
+        "planet_frames": 63
+      },
+      "vgiss_1_wac": {
+        "moon_darkest_quarter_dn": -0.2790515720286238,
+        "moon_frames": 16,
+        "p_one_sided": 0.45295,
+        "planet_darkest_quarter_dn": -0.33338560395329153,
+        "planet_frames": 68
+      },
+      "vgiss_2_nac": {
+        "moon_darkest_quarter_dn": -0.13408158569029843,
+        "moon_frames": 15,
+        "p_one_sided": 0.00012,
+        "planet_darkest_quarter_dn": -0.2559905147646894,
+        "planet_frames": 54
+      },
+      "vgiss_2_wac": {
+        "moon_darkest_quarter_dn": -0.254125998850951,
+        "moon_frames": 9,
+        "p_one_sided": 0.18902,
+        "planet_darkest_quarter_dn": -0.28932608077347544,
+        "planet_frames": 73
+      }
+    },
+    "pooled_p_one_sided": 0.00426
   },
   "unit_notes": "DN are calibrated DN: CALIB I/F times the frame DN per unit I/F of measure_sky.py. Coordinates v and u run from -1 to 1 across the raw frame lines and samples; the terms are v, u, (3 v^2 - 1) / 2, (3 u^2 - 1) / 2, and v u."
 }
