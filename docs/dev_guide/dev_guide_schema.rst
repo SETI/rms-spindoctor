@@ -126,6 +126,9 @@ The rules behind this example:
   The tag picks the member, so a problem is reported against that member alone. A
   union of two or more dataclasses must be tagged, and every member must declare the
   tag field as a ``Literal``.
+- **Markers for other code go in the field's metadata.** The core never reads them.
+  The scene code keeps each scene field's declaration there (see
+  :mod:`spindoctor.sim.scene.declare`).
 - **A schema is built once, at import.** ``parse`` keeps the checked pydantic adapter
   of every class it has seen for the life of the process, so a class built on the fly
   for each call would be kept again on each call.
