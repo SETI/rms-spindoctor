@@ -314,9 +314,10 @@ class BodyDiscCorrelateNav(NavTechnique):
                 floor_px=self.tuning.model_error_floor_px,
             )
             # A body's departure from its ellipsoid moves the correlation peak.  Each
-            # disc feature's position covariance gives how far it can move the peak.  Only a disc read at the
-            # measured offset moved the peak.  Of those, the largest term by trace is
-            # added, as the size term above uses the largest body's extent.
+            # disc feature's position covariance gives how far it can move the peak.
+            # Only a disc read at the measured offset moved the peak.  Of those, the
+            # largest term by trace is added, as the size term above uses the largest
+            # body's extent.
             read_discs = _discs_read_at_offset(
                 eligible, ~np.asarray(context.unread_mask_ext, bool), (dv, du)
             )
