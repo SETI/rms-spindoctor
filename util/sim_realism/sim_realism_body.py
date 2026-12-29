@@ -12,7 +12,7 @@ rings, and the planet's shadow.  On the Cassini NAC cohort the three clipped dis
 50.5%, 75.3%, and 92.6% of their interior pixels clipped, and the rest have at most
 0.0011%, so the choice of 1% does not decide any frame.  Which pixels are clipped comes
 from the raw product: on a raw-DN cohort it is the frame itself, and on a calibrated
-cohort it is the raw product a mission's frame reader opens beside the calibrated one
+cohort it is the raw product opened beside the calibrated one by a mission's frame reader
 (:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A calibrated cohort whose
 mission has no such reader is taken as unclipped.
 

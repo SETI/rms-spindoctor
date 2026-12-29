@@ -2801,9 +2801,10 @@ technique:
 - ``roll_ring_edges``: the A ring at 20 km/px, seen at a ring opening of 15 degrees, in
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
-  so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part: over the 24 draws its roll lies 0.014 to 0.050 degrees from the planted one. The edge regime of the production
-  ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
+  so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only
+  in part: over the 24 draws its roll lies 0.014 to 0.050 degrees from the planted one.
+  The edge regime of the production ring model, described under :ref:`the ring catalog
+  scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc
@@ -5734,11 +5735,11 @@ ways:
 
 - A body takes the Sun's direction turned by the angle between the optical axis and the
   line of sight to its center (:func:`~spindoctor.sim.shared.lighting.body_light`). So
-  does an orthographic ring system whose scene states a range. The turn changes the phase
-  angle and, slightly, the illumination angle. Without it, a ring center far off the axis
-  can be lit on the wrong face. On ``N1867601758``, whose ring center is 54 degrees off
-  the axis, the stated angles put the Sun on the unlit side of the rings, and the turned
-  angles put it on the lit side.
+  does an orthographic ring system whose scene gives the camera's distance (``range_km``).
+  The turn changes the phase angle and, slightly, the illumination angle. Without it, a
+  ring center far off the axis can be lit on the wrong face. On ``N1867601758``, whose
+  ring center is 54 degrees off the axis, the stated angles put the Sun on the unlit side
+  of the rings, and the turned angles put it on the lit side.
 - A perspective ring system takes the stated direction as a vector in the camera's frame.
   It finds the vector's components along the ring axes used by its sight rays. Those axes
   are in the camera's frame too, so the components are exact without a turn.
@@ -5760,7 +5761,7 @@ sight, away from the axes of the orthographic view. The difference can change wh
 is lit. With these values, the turned direction puts the Sun 3 degrees below the ring
 plane, and the perspective view's ring axes put it 5 degrees above:
 
-- the ring center 45 degrees off the optical axis;
+- the ring center 45 degrees off the optical axis along +u;
 - an opening angle of 10 degrees and a node angle of -45 degrees;
 - an illumination angle of 180 degrees and a phase angle of 45 degrees.
 
@@ -5792,8 +5793,8 @@ returns the phase angle used, which is the one asked for whenever it lies in ran
 example, a Sun wanted on the ring pole, at an elevation of 90 degrees, has only one phase
 angle: the pole's angle from the optical axis.
 
-Two directions give the wanted elevation at a phase angle. The helper returns the one at
-the larger illumination angle, counted from the direction of the pole's image.
+Two directions give the wanted elevation at a phase angle. Of the two, the helper returns
+the one whose illumination angle, measured from the image of the pole, is larger.
 
 **Photometry and compositing.** A ring pixel's brightness comes from its composed optical
 depth and from the viewing and lighting geometry, through the single-scattering closed
@@ -6596,7 +6597,7 @@ the real frame holds. A ring twin draws four things:
 The twin leaves out the rings beyond the table, any region that cannot be measured, and
 the rings of every other planet. The generator logs each omission for each image
 (``undrawn_in_view``), so that a reader cannot mistake the twin of a ring frame for a
-whole one. The generator's notes also list each catalog gap or ringlet that has no
+complete one. The generator's notes also list each catalog gap or ringlet that has no
 optical depth of its own in the table. Such a feature is not drawn from the catalog, and
 the table's values stay at its radii. Every ring key written by a twin is in km.
 
@@ -6609,25 +6610,25 @@ shows what the SPICE pointing predicts at ``q - d``, where ``d`` is the planted 
 Each sample is therefore read at ``q - d``. That set of positions is the twin's footprint.
 The ring plane's fit, the radial bounds of the view, and the list of omissions all read
 the same footprint. The test for rings in view, the radial bounds, and the list of
-omissions leave out a sample whose ring point lies behind the planet's disc. The ring
-points hidden behind the disc therefore do not start the brightness fit, and the list of
-omissions leaves them out. A ring point in front of the disc stays. The navigator's ring
-model applies the same depth test to its edges. The plane's fit keeps the
-hidden points, which lie on the plane all the same. On ``W1641130694``, a wide-angle frame
-of Saturn's whole disc, 266 of the 786 samples that meet the main rings lie behind the
-disc. Three of the library's frames of Saturn have such samples on the main rings. They
-are 17 of the 105 in ``N1447064164``, taken on the approach to Saturn, 2 of the 14 in
-``C3446143``, and 3 of the 18 in ``C3448723``. The brightness fit does not measure a
-region on any of the three, with or without the depth test.
+omissions leave out a sample whose ring point lies behind the planet's disc, as the
+navigator's ring model does for its edges. A ring point in front of the disc stays. The
+plane's fit keeps the hidden points, which lie on the plane all the same. On
+``W1641130694``, a wide-angle frame of Saturn's whole disc outside the image library, 266
+of the 786 samples that meet the main rings lie behind the disc. Three frames of the image
+library have such samples on the main rings. They are 17 of the 105 in ``N1447064164``,
+taken on the approach to Saturn, 2 of the 14 in ``C3446143``, and 3 of the 18 in
+``C3448723``. The brightness fit does not measure a region on any of the three, with or
+without the depth test.
 
 - Saturn's rings are in view when a sample lies between 74,000 and 136,770 km, the span of
   the main ring regions. The table covers that span. The twin draws the rings only when
   the configuration holds Saturn's ring catalog, because it draws the catalog's gaps and
   ringlets. Without the catalog, the twin does not draw the rings, and the list of
   omissions has a line for each region in view with that reason.
-- When no sample sees the main rings, the twin draws them if the sunlight reaching the
-  planet's lit surface in a sample crosses that span (see *Region sheets* below). The
-  rings are then drawn for their shadow on the planet alone.
+- When no sample sees the main rings, the twin draws them if, for some sample that sees
+  the planet's lit surface, the sunlight reaching that point crosses the ring plane inside
+  that span (see *Region sheets* below). The rings are then drawn for their shadow on the
+  planet alone.
 - Another planet's rings are in view when a sample that does not look at the planet lies
   on the ring plane inside oops's limit of the outermost ring. That ring is Jupiter's main
   ring, Uranus's mu ring, or Neptune's Adams ring. The test is the same whether or not the
@@ -6674,9 +6675,10 @@ planet is drawn with the perspective value, which puts its pole on the ring pole
 with the value from the planet's own frame to 2 millidegrees. The orthographic value, 180
 minus the node angle, would differ by 8.9 degrees.
 
-If every region was declined, or the caller did not give any brightness factors, the twin
-does not draw any ring feature. The scene then has no ring system. Saturn keeps the entry
-written from its own frame, since the fitted origin would move it for no purpose.
+If the caller gives an empty set of brightness factors, or the table is zero across every
+sheet in view, the twin does not draw any ring feature. The scene then has no ring system.
+Saturn keeps the entry written from its own frame, since the fitted origin would move it
+for no purpose.
 
 The ring structure
 ^^^^^^^^^^^^^^^^^^
@@ -6686,9 +6688,9 @@ simulator (``spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``, loaded by
 ``spindoctor.sim.twin_rings.load_saturn_tau``). The table gives the effective normal
 optical depth and an effective albedo at each radius. The effective albedo is the
 renderer's ring albedo. Its value at each radius fits both profiles described below. It
-takes up what the photometry leaves out, so it can exceed 1. Its source is the Voyager ISS
-radial ring profiles of Showalter and Gordon (2004): volume ``VG_2810``, data set
-``VG1/VG2-SR-ISS-4-PROFILES-V1.0``. It uses two of the profiles:
+takes up what the photometry leaves out, so it can exceed 1. The table's source is the
+Voyager ISS radial ring profiles of Showalter and Gordon (2004): volume ``VG_2810``, data
+set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``. It uses two of the profiles:
 
 - the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``), taken 1981-08-25 at a phase
   angle of 47, an incidence angle of 81.95, and an emission angle of 66.7 degrees;
@@ -6778,23 +6780,25 @@ part of its region inside the view's radii, widened by a quarter of the view's r
 plus 200 km. The view's radii are those of the samples taken every 16 pixels. When the
 planet's sunlit surface is in view, the sunlight reaching it crosses the ring plane at
 radii that can lie outside the view, and the rings there cast their shadow on the planet.
-The same samples give these crossings (``ring_shadow_radii``), and a sheet then covers its
-region from the widened view out to the crossings, widened by a quarter of their radial
-span plus 200 km. The catalog's features cover the same radii.
+The same samples give these crossings (``ring_shadow_radii``). A sheet then also covers
+its region out to the crossings, widened by a quarter of their radial span plus 200 km.
+The catalog's features cover the same radii. When a main ring is in view, every region is
+drawn, at its measured factor or at its stand-in factor (see *Stand-in factors* below),
+and so is its shadow. The twin leaves a sheet out when the table is zero across it. It
+also leaves a sheet out when the sheet's span holds fewer than two distinct radii at four
+decimals, the precision of the written profile.
 
 When no sample sees the main rings, the crossings alone set the radii covered, and the
 generator does not measure any region. Every region then takes a factor of 1, the table's
 albedo as it is. A region out of view does not need a measured factor. Its light does not
 reach the frame, and its shadow depends only on its optical depth. A note in the
 generator's output says that the rings are drawn for their shadow alone. On
-``N1485648039``, which shows Saturn's northern hemisphere with no main ring in view, the
-sunlight reaching the lit surface crosses the rings from 97,000 to 141,000 km. An
+``N1485648039``, which shows Saturn's northern hemisphere while every main ring lies
+outside the frame, the sunlight reaching the lit surface crosses the rings from 97,000 to
+141,000 km. An
 integration test renders the twin with and without its rings. Over the planet's lit
 pixels, the twin with its rings is 0.22 times as bright as the twin without them, in the
-median. When a main ring is in view, every region is drawn, at its measured factor or at
-its stand-in factor (see *Stand-in factors* below), and so is its shadow. The twin leaves a sheet out when the table is
-zero across it. It also leaves a sheet out when the sheet's span holds fewer than two
-distinct radii at four decimals, the precision of the written profile.
+median.
 
 The A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, modes
 included, so that edge lies where the navigator predicts it. The table is blurred across
@@ -6813,17 +6817,26 @@ the table around each of these features:
 
 - A feature's window is its edges widened by 10 km and by the orbit's reach. The reach is
   the eccentric term, plus the amplitudes of the radial modes, plus the orbit's
-  uncertainty, plus the largest radial shift of the orbit's height in the twin's view.
-  The view shows a point above the ring plane at a larger or smaller radius. At an opening
-  angle of 5 degrees, the shift is more than 11 times the height.
+  uncertainty. The window covers the feature's radii in the ring plane, which is where the
+  table holds the feature.
+- The view shows a point above the ring plane at a larger or smaller radius, so a drawn
+  edge also moves with the orbit's height. At an opening angle of 5 degrees, the shift is
+  more than 11 times the height. Near the ring plane the shift grows large. At an opening
+  angle of 0.01 degrees from 1,000,000 km, the Strange ringlet's height moves its edges by
+  up to 47,655 km. The window leaves that shift out, so a view near the ring plane keeps
+  the table beside each feature.
 - Overlapping windows merge. Each end of a merged window has a level and an albedo, read
   from the table over the 8 km just outside that end. The level is the table's median
   there, and the albedo is the table's mean there, weighted by optical depth.
 - Inside a merged window, the table is replaced by three flat pieces. The middle piece
-  runs from the innermost feature edge in the window, moved inward by its reach, to the
-  outermost, moved outward by its reach. The catalog's features draw every edge in it. Its
-  level is the smaller of the two end levels. Its albedo is the table's mean over both 8
-  km spans together, weighted by optical depth.
+  runs from the innermost feature edge in the window to the outermost. Each of its ends
+  lies beyond its edge by the reach, plus the shift of the edge's height up to the
+  window's margin of 10 km. The catalog's features draw every edge in it. Its level is the
+  smaller of the two end levels. Its albedo is the table's mean over both 8 km spans
+  together, weighted by optical depth.
+- When the table has no sample beyond either end of a merged window, the window keeps the
+  table, and its features are not drawn. The generator's notes list each such feature in
+  the view.
 - The piece between each end of the window and the middle piece takes that end's level and
   albedo.
 - The middle piece's ends are circles, but an eccentric edge moves in and out with
@@ -6831,16 +6844,17 @@ the table around each of these features:
   ringlet called a shoulder fills the space from the circle to the drawn edge. It carries
   the difference of the two levels, and its albedo makes up that end's albedo. It takes
   the region factor of that side. The ring beside a gap therefore keeps its own optical
-  depth and albedo up to the gap's edge at every longitude.
+  depth and albedo up to the gap's edge at every longitude. The shoulder at the B ring's
+  outer edge differs, because its two sides take different factors (see *Region boundary
+  at the Huygens gap* below).
 - The pieces meet in steps. Each step is two samples 0.001 km apart, one with the values
   on each side. Interpolated between the table's samples, 4 km apart, a change would be a
   ramp that can reach past an edge.
 - A gap's optical depth is the middle piece's level less the table's median over the gap's
   interior. The interior is the samples at least 10 km inside its edges, each moved toward
-  the gap's middle by its reach, less the window of any feature nested in it. That window
-  leaves out the height in the twin's view, because the table holds the feature at its
-  radius in the Voyager images. With fewer than 3 such samples, the gap's optical depth is
-  the table's deficit below the middle piece's level, spread over the gap's width.
+  the gap's middle by its reach, less the window of any feature nested in it. With fewer
+  than 3 such samples, the gap's optical depth is the table's deficit below the middle
+  piece's level, spread over the gap's width.
 - A ringlet's optical depth is the table's excess over the middle piece's level. The
   excess is summed from 15 km inward of its inner edge to 15 km outward of its outer edge,
   and spread over its width. A ringlet narrower than the profile's resolution thus keeps
@@ -6863,10 +6877,10 @@ there, weighted by their optical depths. A gap lowers the optical depth at a rad
 it does not enter the weighted mean. The sheet therefore stays in the mean inside a gap,
 and the twin sets its albedo and each ringlet's to compensate:
 
-- Between a gap's edges, each moved toward the gap's middle by its reach, the sheet takes
-  the table's albedo over the gap's interior, weighted by optical depth. Where the
-  interior has no optical depth, the sheet takes the table's median albedo over the
-  interior. That albedo starts and ends as a step.
+- Between a gap's edges, each moved toward the gap's middle as far as the middle piece's
+  ends lie beyond them, the sheet takes the table's albedo over the gap's interior,
+  weighted by optical depth. Where the interior has no optical depth, the sheet takes the
+  table's median albedo over the interior. That albedo starts and ends as a step.
 - A ringlet's albedo is chosen so that the composed albedo at its center is the table's
   albedo over the ringlet, weighted by optical depth. The mean counts the sheet and every
   ringlet around it. When the table's albedo over a ringlet is below anything that mean
@@ -6916,11 +6930,11 @@ the Maxwell ringlet.
 epoch to the light's departure from each ring point in the frame. The scene's renderer
 advances every orbit to the scene's time, the observation's midtime. The twin therefore
 writes its ring epoch as the catalog's epoch plus the light time from the ring center to
-the camera, read with the ring plane. Each orbit then lies at its position for the light's
-departure from the ring center. A ring point's light time differs from the center's by at
-most its radius over the speed of light, under 0.5 s for the main rings. The models of the
-brightness fit use the same epoch. The observation's midtime picks the catalog's dated
-features.
+the camera, computed when the ring plane is fitted. Each orbit then lies at its position
+for the light's departure from the ring center. A ring point's light time differs from the
+center's by at most its radius over the speed of light, under 0.5 s for the main rings.
+The models of the brightness fit use the same epoch. The observation's midtime picks the
+catalog's dated features.
 
 Region brightness
 ^^^^^^^^^^^^^^^^^
@@ -6937,12 +6951,15 @@ table's albedo as it is.
 - the same scene without the rings;
 - the blank sky, without bodies or a ring system.
 
-A region whose rings clip the rings model, where the scene without the rings is below the
-clip, is drawn again at a quarter of its factor. This repeats up to 3 times, down to 1/64
-of the table's albedo. A clipped plateau does not scale with the albedo, so a bright
-region would otherwise keep only its dimmest pixels. On ``N1549740663``, the rings model
-at a factor of 1 clips 26,093 of the B ring's 26,191 candidate pixels, while the real
-frame holds them at 0.0006 to 0.0058 I/F, below its clip of 0.0087.
+When the rings drive a region's pixels to the clip level in the rings model, and the scene
+without the rings is below the clip there, the region is drawn again at a quarter of its
+factor. This repeats up to 3 times, down to 1/64 of the table's albedo. A region's pixels
+are those of the fit, so the B ring's end at the Huygens gap's drawn edge holds here too
+(see *Region boundary at the Huygens gap* below). A clipped plateau does not scale with
+the albedo, so a bright region would otherwise keep only its dimmest pixels. On
+``N1549740663``, the rings model at a factor of 1 clips 26,093 of the B ring's 26,191
+candidate pixels, while the real frame holds them at 0.0006 to 0.0058 I/F, below its clip
+of 0.0087.
 
 Each drawing has the camera's PSF and uses the twin's ring epoch (see *Orbit time* above).
 Each leaves out the stars, the faint-star sky, the noise, the cosmic rays, and the
@@ -7049,22 +7066,27 @@ put the factor at no less than 0.644.
 **Stand-in factors.** A region that is not measured is drawn at the median of the
 factors measured on the frame (``stand_in_factors``). When the frame has no measured
 region, every region is drawn at a factor of 1. The twin's notes give each such region,
-the reason the fit gives, and the factor drawn. The rule comes from the survey's ring
-frames. On the 7 frames with at least 2 measured regions and the navigator's offset
-confirmed by eye, each of the 18 measured factors was predicted from the others on its
-frame. The median of the others missed by 23 percent in the median, and the nearest
-measured region missed by 29 percent. A ring in front of the planet's disc has no clean
-pixel, because the planet's light behind it does not scale with the ring's albedo. On
-``N1632165444``, the A ring crosses the disc and has no clean pixel, and no other region is
-in view, so the A ring is drawn at a factor of 1.
+the reason given by the fit, and the factor drawn. The rule was chosen on seven Cassini
+ring frames, each with at least two measured regions: ``N1549740663``, ``N1719734859``,
+``N1851728792``, ``N1869314818``, ``N1872471216``, ``W1542902326``, and ``W1609825866``.
+Each frame's twin was measured with the offset of the frame's navigation record planted.
+Each of the 17 measured factors was then predicted from the others on its frame. The
+median of the others missed the measured factor by 22 percent in the median, and the
+nearest measured region missed it by 27 percent. A ring in front of the planet's disc has
+no clean pixel, because the planet's light behind it does not scale with the ring's
+albedo. On ``N1632165444``, the A ring crosses the disc and has no clean pixel. No other
+region is in view, so the A ring is drawn at a factor of 1.
 
 **Region boundary at the Huygens gap.** The Huygens gap's inner edge is the B ring's outer
-edge, and it lies up to 119.5 km from its semimajor axis. When the gap is drawn, its inner
-shoulder carries the B ring's level and factor out to the drawn edge (see *Gaps and
-ringlets* above). The B ring's sheet then ends, and the Cassini Division's starts, on the
-shoulder's circle, so the middle piece of the gap's window takes the Cassini Division's
-factor. The fit follows the same edge: a pixel belongs to the B ring when its radius lies
-inside the edge's radius at its longitude, and to the Cassini Division outside it. On
+edge, and it lies up to 119.5 km from its semimajor axis. When the gap is drawn, the B
+ring's sheet ends on the circle where the middle piece of the gap's window starts. The
+inner shoulder carries the B ring's whole level, at the B ring's factor, from that circle
+out to the drawn edge (see *Gaps and ringlets* above). The Cassini Division's sheet starts
+on the circle as far outside the edge's semimajor axis. A ringlet carries the middle
+piece from the drawn edge out to that circle, at the Cassini Division's factor. The B
+ring's brightness beside the edge therefore scales with the B ring's factor alone. The
+fit follows the same edge: a pixel belongs to the B ring when its radius lies inside the
+edge's radius at its longitude, and to the Cassini Division outside it. On
 ``N1627300636``, which holds the B ring's outer edge, the Cassini Division has too few
 clean pixels and is drawn at the B ring's factor. The twin's edge then lies 0.05 px
 inside the production model's edge, and the real frame's lies 0.87 px outside it.
@@ -7085,9 +7107,12 @@ inside the production model's edge, and the real frame's lies 0.87 px outside it
   matches a factor of 0.38 at 38 km inside the B ring's outer edge and 0.68 at 3 km inside
   it. The B ring's one factor of 0.376 is the fit across that span.
 
-**Measured factors.** The table gives the factors measured on the library's six ring
-frames, with the clean pixels for each. Each frame is measured with its verified offset
-from the image library planted, as the generator plants the offset of a navigation record.
+**Measured factors.** This section and the next measure six ring frames of the image
+library: ``N1467344214``, ``N1486991973``, ``N1747232897``, ``N1863267861``,
+``N1867601758``, and ``N1492091163``. The table gives the factors measured on them, with
+the clean pixels for each. Each frame's twin is measured with the frame's verified offset
+from the image library planted in it, the way the generator plants the offset from a
+navigation record.
 
 .. list-table::
    :header-rows: 1
@@ -7111,7 +7136,7 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1747232897``
      - Cassini Division
      - 1.34
-     - 50,206
+     - 50,047
    * - ``N1747232897``
      - A
      - 1.40
@@ -7134,8 +7159,9 @@ Placement accuracy
 
 A catalog edge drawn by the twin lies where the production ring model puts it on the real
 frame. Three integration tests measure edges at their half level, and a fourth measures
-two of those edges against their full step. A survey measures every ring frame of the
-image library. A fifth test navigates a twin that has a planted offset.
+two of those edges against their full step. Every circular catalog edge in view is then
+measured on the six ring frames of *Measured factors* above. A fifth test navigates a twin
+that has a planted offset.
 
 **Edges at the half level.** Two tests render the twin without a planted offset, with only
 its A ring sheet and catalog gaps, and without stars, PSF, or noise. For each row, they
@@ -7169,9 +7195,10 @@ tests. The tolerance is 0.25 px on the median. The medians are 0.00 px at the in
 and +0.06 px at the outer edge. If the whole window had one level and the table's mean
 albedo over the window, gap included, they would be +17.4 px and +17.8 px.
 
-**Every ring frame.** The same twin was measured on each of the library's six ring frames,
-with every region drawn at a factor of 1. Each edge was located by the centroid of the
-pixel differences across it. The table gives each circular catalog edge in view.
+**Six ring frames.** A twin of each of the six ring frames, built as for the half-level
+tests, was measured with every region drawn at a factor of 1. Each edge was located by the
+centroid of the pixel differences across it. The table gives each circular catalog edge in
+view.
 
 .. list-table::
    :header-rows: 1
@@ -9135,15 +9162,12 @@ reason.
 **Clipped discs.**  A real disc that reaches the camera's saturation level reads one
 flat level over its brightest part, so its limb rises to a plateau and its I/F is the
 clip level.  A disc counts as clipped when at least 1% of its interior pixels are
-clipped.  For a calibrated Cassini frame the test reads the raw product beside the
-calibrated one, because calibration rescales each pixel and the flat top then reads
-many values.  There a pixel is clipped when its raw DN reaches the raw camera block's
-saturation level for the frame's readout mode and gain state.  A frame sent through the
-12-to-8-bit table is first decoded through the calibration volume's inverse table.  On a
-raw-DN cohort the test reads the frame itself, at the camera's saturation level.  A
-clipped disc has no real limb and no albedo.  Of the 26 Cassini frames whose matched
-frame renders a body (25 NAC and 1 WAC), three have one, with 50.5% to 92.6% of their
-disc interior clipped.  No other frame has more than 0.0011% of its disc clipped.
+clipped.  Calibration rescales each pixel, so the flat top reads many values in a
+calibrated product.  A calibrated frame's clipped pixels therefore come from its raw
+product, when the instrument records them there.  An instrument chapter describes such a
+raw product and gives the counts of clipped discs.  On a raw-DN cohort the test reads
+the frame itself, at the camera's saturation level.  A clipped disc has no real limb and
+no albedo.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The

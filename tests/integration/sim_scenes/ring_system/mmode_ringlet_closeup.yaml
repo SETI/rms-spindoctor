@@ -52,7 +52,7 @@ time: 255052865.184
 # The Sun stands 27 degrees above the ring plane, on the observer's side.  At the ring point
 # on the optical axis, the observer stands 65.2 degrees above the ring plane.  The phase angle
 # at that point is 38.2 degrees, the difference of the two elevations.  It is the smallest
-# phase angle allowed by the Sun's elevation.
+# phase angle allowed by the two elevations.
 sun:
   distance_au: 9.2741
   illumination_angle: 194.1872

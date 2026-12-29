@@ -272,16 +272,17 @@ first and last columns, so the 4095 DN level flags their clipped pixels.
 
 The raw blocks' ``noise.saturation_by_state`` table lowers the level for the readout mode
 and gain state whose full well comes first, and a frame whose mode and gain state it
-leaves out reads ``saturation_dn``. The table has one entry in each block, full frames at
-95 e-/DN: 1500 DN for the narrow angle camera and 1150 DN for the wide angle camera. Each
-sits below the lowest plateau measured on real frames at that state, with room for the
-read noise. Of 125 sampled narrow angle frames the star cores plateau at 1625 to 1732 DN
-and the Titan bleed columns at 1556 to 1596 DN, over a bias of 79 to 80 DN. Of 153 sampled
-wide angle frames the star cores plateau at 1402 to 1436 DN and the Saturn bleed columns
-at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87 and 128 have a pixel
-at or above the new level and below 4095 DN, which the 4095 DN level did not flag. The
-mask compares the raw DN with its bias, so the levels include it.
-A label that does not give a gain state reads ``saturation_dn``, and a warning says so.
+leaves out reads ``saturation_dn``. The table has one entry in each block, frames read out
+in mode ``FULL`` at 95 e-/DN: 1500 DN for the narrow angle camera and 1150 DN for the wide
+angle camera. Each sits below the lowest plateau measured on real frames at that state,
+with room for the read noise. Of 125 sampled narrow angle frames the star cores plateau at
+1625 to 1732 DN and the Titan bleed columns at 1556 to 1596 DN, over a bias of 79 to 80
+DN. Of 153 sampled wide angle frames the star cores plateau at 1402 to 1436 DN and the
+Saturn bleed columns at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87
+and 128 have a pixel at or above the table's level and below 4095 DN, which the 4095 DN
+level did not flag. The mask compares the raw DN with its bias, so the levels include it.
+A label that does not give a gain state reads ``saturation_dn``, and a warning in the
+image log gives the label's gain value.
 
 A calibrated frame's clipped pixels come from its raw product
 (``ObsCassiniISS.clipped_pixels``). Calibration rescales every pixel, so a clipped plateau
@@ -289,13 +290,17 @@ reads many levels in the calibrated product. The raw product lies under ``volume
 the calibrated one under ``calibrated/``. The raw product's name is the calibrated name
 without ``_CALIB``. A pixel is clipped when its raw DN reaches the raw block's level for
 the frame's readout mode and gain state. At 95 e-/DN the full well fills before the ADC
-ceiling is reached, so a full frame at that gain clips at its full well. A frame sent
-through the 12-to-8-bit table is first decoded to 12-bit DN through the calibration
-volume's inverse table. An ``8LSB`` frame kept only the low 8 bits of each pixel, so its
-clipped pixels are not known. A table frame whose raw product is in the holdings but whose
-inverse table cannot be retrieved raises an error. A twin's ring brightness fit and the
-realism match both read these pixels (see :doc:`../dev_guide_simulator`). They are not
-read for a simulated twin of a Cassini frame, whose pixels come from the renderer.
+ceiling is reached, so a frame read out in mode ``FULL`` at that gain clips at its full
+well. A frame sent through the 12-to-8-bit table is first decoded to 12-bit DN through the
+calibration volume's inverse table. An ``8LSB`` frame kept only the low 8 bits of each
+pixel, so its clipped pixels are not known. A frame sent through the table whose raw
+product is in the holdings but whose inverse table cannot be retrieved raises an error. A
+twin's ring brightness fit and the realism match both read these pixels (see
+:doc:`../dev_guide_simulator`). They are not read for a simulated twin of a Cassini
+frame, whose pixels come from the renderer. In the realism match, three of the 26 Cassini
+frames whose matched frame renders a body (25 NAC and 1 WAC) have a clipped disc, with
+50.5% to 92.6% of the disc interior clipped. No other frame has more than 0.0011% of its
+disc clipped.
 
 A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
 reads a raw frame through ``ObsCassiniISS.linear_data``. A raw frame sent through the

@@ -1437,7 +1437,7 @@ def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
 def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no ring in view, the regions crossed by the sunlight are drawn at a factor of 1.
+    """When no ring is in view, the regions crossed by the sunlight take a factor of 1.
 
     No region is measured on the real frame, and a note says why the rings are drawn.
     """
@@ -1513,9 +1513,10 @@ def test_an_unmeasured_region_is_drawn_at_the_median_of_the_measured_factors(
 def test_a_frame_without_a_measured_region_draws_its_rings_at_the_packaged_albedo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A fit that measures no region draws every region at a factor of 1.
+    """A fit that does not measure any region draws every region at a factor of 1.
 
-    A ring in front of the planet's disc has no clean pixel, so its region is drawn so.
+    A ring in front of the planet's disc has no clean pixel, so its region is drawn at a
+    factor of 1.
     """
     unmeasured = _measured_twin(
         monkeypatch,
@@ -1560,10 +1561,11 @@ _SHADOW_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1485648039'}
 def test_a_saturn_close_up_under_the_ring_shadow_draws_the_shadow() -> None:
     """The twin of N1485648039 darkens the planet where the rings' shadow falls.
 
-    The frame shows Saturn's northern hemisphere from 0.08 degrees below the ring plane, with
-    no main ring in view.  The sunlight reaching the lit surface crosses the ring plane from
-    97,000 to 141,000 km, through the B ring and the A ring.  Over the planet's lit pixels in
-    the twin drawn without rings, the median ratio of the twin to that drawing is 0.22.
+    The frame shows Saturn's northern hemisphere from 0.08 degrees below the ring plane.
+    Every main ring lies outside the frame.  The sunlight reaching the lit surface crosses
+    the ring plane from 97,000 to 141,000 km, through the B ring and the A ring.  Over the
+    planet's lit pixels in the twin drawn without rings, the median ratio of the twin to
+    that drawing is 0.22.
     """
     real = load_real_frame(RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)
     written = build_twin_scene(real, RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)

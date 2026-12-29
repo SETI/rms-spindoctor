@@ -12,8 +12,9 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured
 on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  An unmeasured region is
 drawn at the median of the frame's measured factors, or at the packaged albedo when the
-frame has no measured region, and the twin's notes give the reason and the factor drawn.  When no main ring is in view and the rings shadow the planet's lit
-surface, the twin draws them for that shadow alone, at the packaged albedo.  A twin does
+frame has no measured region, and the twin's notes give the reason and the factor drawn.
+When no main ring is in view and the rings shadow the planet's lit surface, the twin draws
+them for that shadow alone, at the packaged albedo.  A twin does
 not draw every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the
 twin, and any planet whose rings cannot be drawn, so the run log shows that the twin of a
 ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
@@ -215,9 +216,9 @@ def ring_radii_in_view(
             footprint on the ring plane moves with it.
         off_disc: True to keep only the pixels off the planet's disc.  A pixel whose line
             of sight meets the planet is left out, whether its ring point lies behind the
-            planet or in front of it.  The default, False, keeps every pixel that sees the
-            ring plane: a ring point in front of the planet's disc is kept, and one behind
-            it is left out, as the navigator's ring model leaves it out.
+            planet or in front of it.  False, the default, keeps every pixel that sees the
+            ring plane except one whose ring point lies behind the planet's disc, which
+            the navigator's ring model also leaves out.
 
     Returns:
         The radius of each sampled pixel that sees the planet's ring plane.  The array is
@@ -236,7 +237,8 @@ def ring_radii_in_view(
         valid &= ~np.broadcast_to(np.asarray(hit.vals, dtype=bool), values.shape)
     else:
         # The grid holds a few thousand samples, so the depth test's transient memory,
-        # about a kilobyte a sample, stays small without the navigator's strips.
+        # about a kilobyte a sample, stays small without being split into strips, as the
+        # navigator does.
         hidden = backplane.where_in_front(obs.oops_key(planet.lower()), ring_key)
         valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
     result: NDArrayFloatType = values[valid]
@@ -334,8 +336,9 @@ def ring_planet(
         hold.  A ring optical-depth profile is stored for the planet, which is true of
         Saturn alone.  The configuration holds the planet's ring catalog, the source of
         the drawn gaps and ringlets.  A sampled pixel sees a drawable part of the rings
-        (:func:`ring_radii_in_view`), or the sunlight reaching a sampled pixel's lit
-        surface of the planet crosses a drawable part (:func:`ring_shadow_radii`).
+        (:func:`ring_radii_in_view`).  Or, for a sampled pixel that sees the planet's lit
+        surface, the sunlight reaching that point crosses a drawable part
+        (:func:`ring_shadow_radii`).
     """
     planet = obs.closest_planet
     if (

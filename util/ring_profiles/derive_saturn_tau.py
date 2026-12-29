@@ -289,8 +289,9 @@ class Closure:
         region: The region's name.
         side: ``lit`` or ``dark``, the face seen by the profile.
         measured: The region's mean measured I/F.
-        predicted: The renderer's mean I/F with the region's best single albedo.
-        albedo: That albedo.
+        predicted: The renderer's mean I/F over the region, with the region's best single
+            albedo, or with the albedo at each radius when one is given.
+        albedo: The region's best single albedo.
         rms_relative: The root-mean-square of the sample residuals over the region's mean
             measured I/F.
     """

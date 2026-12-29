@@ -179,8 +179,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Returns:
             The pixels.  This default returns the frame's pixels as they are.  An
-            instrument whose products can hold encoded DN overrides it, as Cassini ISS
-            does.
+            instrument whose products can hold encoded DN overrides it.
 
         Raises:
             ValueError: If the product's pixels cannot be put on a linear scale.  The

@@ -12,9 +12,9 @@ exposure_sec: 0.45
 # and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
 # degrees in phase, and 12 degrees in the ring opening. Every ring radius in a counted
 # frame lies between 74,000 and 137,000 km. The counted frames are shot through two
-# broadband filters at gain state 2 (Cassini ISS PDS3 index tables). No frame falls
-# within 5 degrees of the scene's Sun elevation. That is fewer than 20, so the window in
-# the Sun's elevation is kept at 12 degrees. Among the 323 frames in it, 273 are shot
+# broadband filters at gain state 2 (Cassini ISS PDS3 index tables). No frame has its
+# Sun within 5 degrees of the scene's Sun elevation, and 20 are needed, so the window in
+# the Sun's elevation is widened to 12 degrees. Among the 323 frames in it, 273 are shot
 # through CL1 + CL2, the most common combination, with the Sun 21.1 to 23.6 degrees
 # above the rings. Each of their exposures is scaled to the scene's Sun by the ratio of
 # the sines of the two elevations. The median of the scaled exposures, 0.45 s, is the
