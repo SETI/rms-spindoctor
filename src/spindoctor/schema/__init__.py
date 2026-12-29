@@ -4,8 +4,7 @@ A schema is a plain frozen dataclass, and pydantic parses a mapping into it
 (:mod:`spindoctor.schema.core`).  Every problem found is reported in one
 :class:`~spindoctor.schema.errors.SchemaError` (:mod:`spindoctor.schema.errors`).  The
 mapping comes from a stack of YAML files merged in order under a rule for null
-(:mod:`spindoctor.schema.layers`).  Markers that fields carry for other code are
-collected by :mod:`spindoctor.schema.metadata`.
+(:mod:`spindoctor.schema.layers`).
 
 The package imports nothing else from ``spindoctor``, so both the simulator and the
 configuration code can build on it.
@@ -46,10 +45,8 @@ from spindoctor.schema.layers import (
     resolve_bases,
     split_entries,
 )
-from spindoctor.schema.metadata import ELEMENT, walk_metadata
 
 __all__ = [
-    'ELEMENT',
     'SCHEMA_CONFIG',
     'Bool',
     'DigitInt',
@@ -79,5 +76,4 @@ __all__ = [
     'resolve_bases',
     'split_entries',
     'tagged',
-    'walk_metadata',
 ]

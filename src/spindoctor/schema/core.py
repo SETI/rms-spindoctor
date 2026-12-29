@@ -43,8 +43,6 @@ The conventions every schema follows:
 - **Write a polymorphic entry as a tagged union**: every member is a schema dataclass
   with a ``Literal`` tag field, and the union is ``Annotated[A | B, tagged('kind')]``.
   A union of two or more dataclasses must be tagged.
-- **Carry markers for other code** in ``dataclasses.field(metadata={...})``.  The core
-  never reads them; :func:`spindoctor.schema.metadata.walk_metadata` collects them.
 - **Build a schema once, at import.**  :func:`parse` keeps the checked pydantic adapter
   of every class it has seen, keyed by the class, for the life of the process.
 
