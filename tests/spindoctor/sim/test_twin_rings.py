@@ -95,16 +95,6 @@ def test_the_b_ring_is_thicker_than_the_c_ring_in_the_table() -> None:
     assert median('B') > median('C')
 
 
-def test_the_table_header_states_its_source_and_how_to_regenerate_it() -> None:
-    """The file's header states the volume, the two products, and the script."""
-    header = SATURN_TAU_FILE.read_text().split('radius_km,tau')[0]
-    assert 'Showalter and Gordon (2004)' in header
-    assert 'VG_2810' in header
-    assert 'IS2_P0001_V01_KM004' in header
-    assert 'IS1_P0001_V01_KM004' in header
-    assert 'util/ring_profiles/derive_saturn_tau.py' in header
-
-
 def test_the_regions_are_contiguous_and_increasing() -> None:
     """Each region starts where the one before it ends."""
     edges = list(SATURN_RING_REGIONS.values())

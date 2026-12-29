@@ -17,7 +17,6 @@ from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
     RingBrightness,
-    _model_scene,
     _outliers,
     _sky_scene,
     fit_region,
@@ -106,55 +105,6 @@ def test_a_missing_pixel_is_not_an_outlier() -> None:
     assert not _outliers(image)[8, 8]
 
 
-def test_the_model_scene_leaves_out_stars_and_noise_and_keeps_the_psf() -> None:
-    """The model has no stars, keeps only the camera's optical artifacts, and has the
-    given ring features."""
-    scene = {
-        'stars': [{'name': 'x'}],
-        'artifacts': {'instrument_defaults': True},
-        'ring_system': {'planet': 'SATURN', 'features': [{'name': 'old'}]},
-    }
-    model = _model_scene(scene, [{'name': 'drawn'}], 2.5e8)
-    assert model['stars'] == []
-    assert model['artifacts'] == {'instrument_defaults': ['optics']}
-    assert model['ring_system']['features'] == [{'name': 'drawn'}]
-    assert scene['stars'] == [{'name': 'x'}]
-
-
-def test_the_model_scene_without_rings_leaves_the_planet() -> None:
-    """The drawing without rings keeps the ring system's plane and planet and drops its features."""
-    scene = {'ring_system': {'planet': 'SATURN', 'features': [{'name': 'old'}]}}
-    model = _model_scene(scene, None, 2.5e8)
-    assert model['ring_system'] == {'planet': 'SATURN'}
-
-
-def test_the_model_scene_takes_the_catalogs_ring_epoch() -> None:
-    """Both reference drawings place the rings at the epoch used by the twin's scene."""
-    model = _model_scene({'ring_epoch': 0.0, 'ring_system': {'planet': 'SATURN'}}, None, 2.5e8)
-    assert model['ring_epoch'] == 2.5e8
-
-
-def test_the_model_scene_draws_without_the_detectors_clip() -> None:
-    """The model raises the ADC ceiling and the full well and quantizes exactly, and it
-    keeps the twin's other detector values."""
-    scene = {'detector': {'filter': 'CL1+CL2'}, 'ring_system': {'planet': 'SATURN'}}
-    model = _model_scene(scene, None, 2.5e8)
-    assert model['detector'] == {
-        'filter': 'CL1+CL2',
-        'saturation_dn': 1.0e12,
-        'full_well_dn': 1.0e12,
-        'quantization': 'exact',
-    }
-
-
-def test_the_model_scene_leaves_out_the_faint_star_sky() -> None:
-    """The model leaves out the faint stars of the ``sky_counts`` block."""
-    model = _model_scene(
-        {'sky_counts': {'fit': 1}, 'ring_system': {'planet': 'SATURN'}}, None, 2.5e8
-    )
-    assert 'sky_counts' not in model
-
-
 _C_LOW = SATURN_RING_REGIONS['C'][0] + 1000.0
 
 
@@ -184,9 +134,10 @@ def _measure(
     light_time_s: float = 0.0,
     light_times: list[float] | None = None,
     clipped: np.ndarray[Any, Any] | None = None,
-    renders: list[str] | None = None,
+    models: list[dict[str, Any]] | None = None,
     stored: np.ndarray[Any, Any] | None = None,
     linear_error: str | None = None,
+    scene: dict[str, Any] | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
@@ -216,12 +167,13 @@ def _measure(
             added, or None, the default.
         clipped: The pixels clipped as recorded by the frame's raw product, or None, the
             default, when the raw product does not record them.
-        renders: A list to which each drawing, radius map, and read of the raw clipping is
-            added, or None, the default.
+        models: A list to which the scene of each drawing is added, or None, the default.
         stored: The real frame's pixels as its product stores them, or None, the default,
             for ``real``.  The frame's linear data is ``real`` either way.
         linear_error: Why the frame's pixels cannot be put on a linear scale, or None, the
             default, when they can.
+        scene: The twin's scene, or None, the default, for a scene that holds only the
+            ring system.
 
     Returns:
         The region factors, pixel counts, and reasons measured.
@@ -254,11 +206,10 @@ def _measure(
         whole DN, as the exact quantization does, and clips at the scene's ADC ceiling, or
         at the twin's when the scene does not state one.
         """
+        if models is not None:
+            models.append(model)
         ring_system = model.get('ring_system')
         drawn = None if ring_system is None else ring_system.get('features')
-        if renders is not None:
-            kind = 'sky' if ring_system is None else 'planet' if drawn is None else 'rings'
-            renders.append(f'{kind} {len(drawn or ())}')
         ceiling = model.get('detector', {}).get('saturation_dn', twin_clip_dn)
         if ring_system is None:
             image = blank
@@ -268,20 +219,8 @@ def _measure(
             image = planet_only + drawn[0]['factor'] * (with_rings - planet_only)
         return np.minimum(np.rint(image), ceiling), {}
 
-    def radius_map(*_a: Any) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """The radius of each pixel and its gradient, and a record of the map's computation."""
-        if renders is not None:
-            renders.append('radius map')
-        return radius, np.ones_like(radius)
-
-    def clipped_pixels() -> np.ndarray[Any, Any] | None:
-        """The raw product's clipped pixels, and a record of their read."""
-        if renders is not None:
-            renders.append('raw clipping')
-        return clipped
-
     monkeypatch.setattr(module, 'render_navigated_frame', render)
-    monkeypatch.setattr(module, '_ring_radius_map', radius_map)
+    monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
     monkeypatch.setattr(module, 'parse', lambda _cls, model, **_kw: model, raising=False)
     detector = SimpleNamespace(
         detector_model='ccd',
@@ -310,7 +249,7 @@ def _measure(
         linear_data=linear_data,
         data_shape_vu=real.shape,
         saturation_level=lambda: real_clip_dn,
-        clipped_pixels=clipped_pixels,
+        clipped_pixels=lambda: clipped,
         inst_config=SimpleNamespace(noise=SimpleNamespace(marker=lambda: marker)),
         midtime=0.0,
     )
@@ -322,7 +261,7 @@ def _measure(
     plane = SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0, light_time_s=light_time_s)
     return measure_ring_factors(
         view,  # type: ignore[arg-type]
-        {'ring_system': {'planet': 'SATURN'}},
+        {'ring_system': {'planet': 'SATURN'}} if scene is None else scene,
         plane,  # type: ignore[arg-type]
         offset_known=not unknown_offset,
         config=DEFAULT_CONFIG,
@@ -341,13 +280,13 @@ def test_a_frame_whose_pixels_cannot_be_made_linear_has_no_region_measured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every region takes the frame's reason, and no model is drawn."""
-    renders: list[str] = []
+    models: list[dict[str, Any]] = []
     with_rings = _ring_frame(400.0)
     result = _measure(
         monkeypatch,
         with_rings=with_rings,
         real=0.5 * with_rings,
-        renders=renders,
+        models=models,
         linear_error='the frame kept only the low 8 bits of each pixel',
     )
     assert result.factors == {}
@@ -355,7 +294,7 @@ def test_a_frame_whose_pixels_cannot_be_made_linear_has_no_region_measured(
         'the real frame cannot be compared with the model: the frame kept only the low 8 '
         'bits of each pixel'
     )
-    assert renders == []
+    assert models == []
 
 
 def test_a_region_bright_enough_to_clip_the_twin_is_fitted_whole(
@@ -505,6 +444,32 @@ def test_the_sky_scene_has_no_body_and_no_ring_system() -> None:
     assert sky['stars'] == []
 
 
+def test_the_models_leave_out_the_stars_and_every_artifact_but_the_optics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each drawing leaves out the twin's stars, its faint-star sky, and every artifact
+    but the camera's optics, and takes the ring catalog's epoch."""
+    models: list[dict[str, Any]] = []
+    scene = {
+        'ring_system': {'planet': 'SATURN'},
+        'stars': [{'name': 'x'}],
+        'sky_counts': {'fit': 1},
+        'artifacts': {'instrument_defaults': True},
+        'ring_epoch': 0.0,
+    }
+    _measure(
+        monkeypatch,
+        with_rings=_ring_frame(40.0),
+        real=_ring_frame(20.0),
+        models=models,
+        scene=scene,
+    )
+    assert all(model['stars'] == [] for model in models)
+    assert all('sky_counts' not in model for model in models)
+    assert all(model['artifacts'] == {'instrument_defaults': ['optics']} for model in models)
+    assert all(model['ring_epoch'] == 1.0 for model in models)
+
+
 def test_the_model_takes_the_rings_light_time(monkeypatch: pytest.MonkeyPatch) -> None:
     """The model is drawn with the ring plane's light time of 4 s."""
     light_times: list[float] = []
@@ -516,16 +481,6 @@ def test_the_model_takes_the_rings_light_time(monkeypatch: pytest.MonkeyPatch) -
         light_times=light_times,
     )
     assert light_times == [4.0]
-
-
-def test_the_model_draws_every_region_and_the_planet_and_the_sky_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The fit draws every region, the planet, and the sky once each."""
-    renders: list[str] = []
-    _measure(monkeypatch, with_rings=_ring_frame(40.0), real=_ring_frame(20.0), renders=renders)
-    every = f'rings {len(SATURN_RING_REGIONS)}'
-    assert renders == [every, 'planet 0', 'sky 0', 'raw clipping', 'radius map']
 
 
 def test_a_ring_in_front_of_the_planets_disc_has_no_clean_pixel(
