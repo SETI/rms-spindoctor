@@ -34,7 +34,7 @@ amplitude of an edge wave, is a draw over the size of an effect at the frame's s
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -203,7 +203,7 @@ def pin_ring_epoch(scene: dict[str, Any]) -> None:
         scene.setdefault('sun', {})['distance_au'] = RING_EPOCH_SUN_DISTANCE_AU
 
 
-def frame_rad_per_px(scene: dict[str, Any]) -> float:
+def frame_rad_per_px(scene: Mapping[str, Any]) -> float:
     """The angle one pixel of a scene's frame spans.
 
     Parameters:

@@ -63,6 +63,7 @@ from util.sim_realism.limb_peak import (
 from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -240,11 +241,36 @@ class LimbOrientation:
         return np.asarray(rel / lengths, dtype=np.float64)
 
 
+def _axis_offset_px(scene: Mapping[str, Any], body: Mapping[str, Any]) -> tuple[float, float]:
+    """A matched body's center less the frame center, in pixels along v and u."""
+    return (
+        float(body['center_v']) - float(scene['size_v']) / 2.0,
+        float(body['center_u']) - float(scene['size_u']) / 2.0,
+    )
+
+
+def _matched_body_light(scene: Mapping[str, Any], body: Mapping[str, Any]) -> tuple[float, float]:
+    """The illumination and phase angles, in degrees, that light a matched body.
+
+    The scene states the Sun for a body on the optical axis, and the renderer turns it by
+    the body's offset from the axis (:func:`~spindoctor.sim.shared.lighting.body_light`).
+    """
+    offset_v, offset_u = _axis_offset_px(scene, body)
+    return body_light(
+        float(scene['sun']['illumination_angle']),
+        float(scene['sun']['phase_angle']),
+        offset_v_px=offset_v,
+        offset_u_px=offset_u,
+        rad_per_px=frame_rad_per_px(scene),
+    )
+
+
 def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
     """The orientation of a matched scene's one body.
 
     The scene states its center as a pixel-corner position, half a pixel above the
-    image's pixel-centric one on each axis.
+    image's pixel-centric one on each axis.  The light comes from the direction that
+    lights the body where it sits.
 
     Parameters:
         scene: The matched scene.
@@ -258,7 +284,7 @@ def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
             float(body['center_v']) - PIXEL_CENTER_TO_CORNER_PX,
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX,
         ),
-        light_deg=float(scene['sun']['illumination_angle']),
+        light_deg=_matched_body_light(scene, body)[0],
     )
 
 
@@ -465,10 +491,11 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     A matched limb scene holds one sphere.  Its center is a pixel-corner position, so
     its pixel-centric center lies half a pixel lower on each axis, and its silhouette is
     the circle of the semi-axis ``semi_a_km`` around that center.  Only the lit half of the
-    circle has an edge to measure.  At the limb point in the direction ``r`` from the
-    center, the cosine of the solar incidence is ``sin(phase)`` times the component of
-    ``r`` along the direction the light comes from in the image (``illumination_angle``
-    0 is the top of the image, 90 the right).  A vertex whose direction gives a cosine
+    circle has an edge to measure, under the light that lights the sphere where it sits.
+    At the limb point in the direction ``r`` from the center, the cosine of the solar
+    incidence is ``sin(phase)`` times the component of ``r`` along the direction the light
+    comes from in the image (an illumination angle of 0 is the top of the image, 90 the
+    right).  A vertex whose direction gives a cosine
     of 0 or less gets NaN, whatever the normal it is traced along.  At zero phase the
     light comes from behind the camera and lights the whole limb, so every vertex keeps
     its silhouette.
@@ -501,9 +528,9 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         ]
     )
-    light_angle = np.radians(float(scene['sun']['illumination_angle']))
+    illumination_deg, phase_deg = _matched_body_light(scene, body)
+    light_angle = np.radians(illumination_deg)
     toward_light_vu = np.array([-np.cos(light_angle), np.sin(light_angle)])
-    phase_deg = float(scene['sun']['phase_angle'])
     sin_phase = float(np.sin(np.radians(phase_deg)))
 
     def offsets(

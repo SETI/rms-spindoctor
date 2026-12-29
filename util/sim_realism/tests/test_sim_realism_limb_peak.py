@@ -35,7 +35,7 @@ _CENTER_EXTFOV = (60.0 + _MARGIN_VU[0], 60.0 + _MARGIN_VU[1])
 
 
 def _sphere_scene(center_vu: tuple[float, float], radius: float) -> dict[str, Any]:
-    """A matched-style scene holding one sphere at a pixel-corner center, lit from +u."""
+    """One sphere at a pixel-corner center on a 121 px frame, lit from +u."""
     return {
         'bodies': [
             {
@@ -49,6 +49,8 @@ def _sphere_scene(center_vu: tuple[float, float], radius: float) -> dict[str, An
             }
         ],
         'instrument': 'coiss_nac',
+        'size_v': 121,
+        'size_u': 121,
         'sun': {'illumination_angle': 90.0, 'phase_angle': 30.0},
     }
 
