@@ -6990,7 +6990,7 @@ offset from a navigation record.
      - Clean pixels
    * - ``N1467344214``
      - C
-     - 0.76
+     - 0.79
      - 130,244
    * - ``N1747232897``
      - B
@@ -7007,10 +7007,10 @@ offset from a navigation record.
    * - ``N1863267861``
      - A
      - 1.26
-     - 441,208
+     - 441,290
    * - ``N1867601758``
      - A
-     - 1.80
+     - 1.83
      - 231,629
    * - ``N1486991973``
      - none, the Cassini Division and the A ring have no clean pixel
