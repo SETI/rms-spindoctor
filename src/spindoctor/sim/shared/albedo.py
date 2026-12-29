@@ -17,7 +17,7 @@ import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 import numpy as np
 
@@ -35,13 +35,14 @@ __all__ = [
     'MethaneBandWarning',
     'MinnaertPhaseProfile',
     'MinnaertPhaseWarning',
+    'WeightedMinnaertCurves',
     'body_phase_profile',
+    'bracketing_minnaert_curves',
     'derive_geometric_albedo',
     'derive_normal_albedo',
     'disc_nodes',
     'minnaert_curve_albedo',
     'minnaert_phase_profile',
-    'nearest_minnaert_curve',
     'phase_curve_disc_reflectance',
     'warn_unmatched_methane_band',
     'zero_phase_disc_mean',
@@ -322,6 +323,10 @@ class MethaneBandWarning(UserWarning):
     """A methane-band frame takes a curve measured outside the band of its filter."""
 
 
+#: The measured curves taken by a scene, each with its weight; the weights sum to 1.
+WeightedMinnaertCurves: TypeAlias = tuple[tuple['AlbedoMinnaertCurve', float], ...]
+
+
 @dataclass(frozen=True)
 class MinnaertPhaseProfile:
     """How a body's Minnaert coefficient changes with phase, from its curves of one kind.
@@ -500,16 +505,21 @@ def body_phase_profile(
     )
 
 
-def nearest_minnaert_curve(
+def bracketing_minnaert_curves(
     curves: 'Sequence[AlbedoMinnaertCurve]',
     wavelength_nm: float | None,
     *,
     methane_band: bool,
-) -> 'AlbedoMinnaertCurve':
-    """The measured curve of a scene's kind of band whose wavelength is nearest the scene's.
+) -> WeightedMinnaertCurves:
+    """The measured curves of a scene's kind of band that bracket its wavelength, with weights.
 
-    A continuum filter takes one of the continuum curves.  A methane-band filter takes one of
-    the methane-band curves, or one of the continuum curves when the body has none.
+    A continuum filter reads the continuum curves.  A methane-band filter reads the
+    methane-band curves, or the continuum curves when the body has none.  A scene whose
+    wavelength lies between two of those curves takes both, weighted linearly in
+    wavelength: the curve at the nearer wavelength weighs more, and the two weights sum to
+    1.  At 600 nm, between curves at 568.2 and 633.8 nm, the weights are 0.515 and 0.485.
+    A scene at a curve's own wavelength or beyond the outermost curve takes that one curve,
+    with a weight of 1, and so does a scene whose kind has one curve.
 
     Parameters:
         curves: A body's measured curves, one of which is the row's default.
@@ -518,75 +528,94 @@ def nearest_minnaert_curve(
         methane_band: Whether the scene's filter passes a methane absorption band.
 
     Returns:
-        The curve with the nearest wavelength among the candidates, the first of two that are
-        equally near; the row's default curve when ``wavelength_nm`` is None.
+        One or two curves, each with a positive weight, in increasing wavelength; the
+        row's default curve, with a weight of 1, when ``wavelength_nm`` is None.
     """
     if wavelength_nm is None:
-        return next(curve for curve in curves if curve.default)
-    candidates = [curve for curve in curves if curve.methane_band == methane_band] or [
-        curve for curve in curves if not curve.methane_band
-    ]
-    return min(candidates, key=lambda curve: abs(curve.wavelength_nm - wavelength_nm))
+        return ((next(curve for curve in curves if curve.default), 1.0),)
+    candidates = sorted(
+        [curve for curve in curves if curve.methane_band == methane_band]
+        or [curve for curve in curves if not curve.methane_band],
+        key=lambda curve: curve.wavelength_nm,
+    )
+    if wavelength_nm <= candidates[0].wavelength_nm:
+        return ((candidates[0], 1.0),)
+    if wavelength_nm >= candidates[-1].wavelength_nm:
+        return ((candidates[-1], 1.0),)
+    # A load refuses a row with two curves of one wavelength, so low and high differ.
+    upper = next(
+        index for index, curve in enumerate(candidates) if curve.wavelength_nm >= wavelength_nm
+    )
+    low, high = candidates[upper - 1], candidates[upper]
+    weight = (wavelength_nm - low.wavelength_nm) / (high.wavelength_nm - low.wavelength_nm)
+    return tuple(item for item in ((low, 1.0 - weight), (high, weight)) if item[1] > 0.0)
 
 
 def warn_unmatched_methane_band(
-    curve: 'AlbedoMinnaertCurve', wavelength_nm: float | None, *, name: str
+    curves: WeightedMinnaertCurves, wavelength_nm: float | None, *, name: str
 ) -> None:
     """Warn when a methane-band frame takes a curve measured outside its filter's band.
 
     A curve was measured in the filter's band when it is a methane-band curve within
-    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  Any other curve issues one
-    :class:`MethaneBandWarning`.  A methane-band filter without an effective wavelength takes
-    the row's default curve, which is always a continuum curve, so it warns.
+    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  When any curve taken by the
+    frame was measured outside the band, the call issues one :class:`MethaneBandWarning`.
+    A methane-band filter without an effective wavelength takes the row's default curve,
+    which is always a continuum curve, so it warns.
 
     Parameters:
-        curve: The curve chosen for the frame (:func:`nearest_minnaert_curve`).
+        curves: The curves taken by the frame, each with its weight
+            (:func:`bracketing_minnaert_curves`).
         wavelength_nm: The effective wavelength of the frame's methane-band filter, in nm, or
             None for a filter that has none.
         name: The body's name, for the message of the warning.
     """
-    if curve.methane_band and (
-        wavelength_nm is None or abs(curve.wavelength_nm - wavelength_nm) <= METHANE_BAND_MATCH_NM
-    ):
+    outside = [
+        curve
+        for curve, _ in curves
+        if not curve.methane_band
+        or (
+            wavelength_nm is not None
+            and abs(curve.wavelength_nm - wavelength_nm) > METHANE_BAND_MATCH_NM
+        )
+    ]
+    if not outside:
         return
     where = "of the frame's filter" if wavelength_nm is None else f'at {wavelength_nm:g} nm'
-    warnings.warn(
-        f'{name} has no measured disc photometry in the methane band {where}: '
-        f'the disc takes the brightness of {curve.band}, measured at {curve.wavelength_nm:g} '
-        'nm, outside that band.',
-        MethaneBandWarning,
-        stacklevel=2,
-    )
+    if len(curves) == 1:
+        message = (
+            f'{name} has no measured disc photometry in the methane band {where}: the disc '
+            f'takes the brightness of {outside[0].band}, measured at '
+            f'{outside[0].wavelength_nm:g} nm, outside that band.'
+        )
+    else:
+        (low, _), (high, _) = curves
+        which = (
+            'both were measured'
+            if len(outside) == 2
+            else f'the curve at {outside[0].wavelength_nm:g} nm was measured'
+        )
+        message = (
+            f"{name}'s disc in the methane band {where} takes a brightness interpolated "
+            f'between {low.band}, measured at {low.wavelength_nm:g} nm, and {high.band}, '
+            f'measured at {high.wavelength_nm:g} nm, and {which} outside that band.'
+        )
+    warnings.warn(message, MethaneBandWarning, stacklevel=2)
 
 
-def minnaert_curve_albedo(
-    curve: 'AlbedoMinnaertCurve',
-    phase_angle: float,
-    *,
-    profile: MinnaertPhaseProfile,
-    name: str,
+def _measured_curve_albedo(
+    curve: 'AlbedoMinnaertCurve', g_deg: float, *, profile: MinnaertPhaseProfile, name: str
 ) -> float:
-    """The Minnaert coefficient a measured curve gives at a phase.
-
-    Inside the curve's measured range the coefficient is interpolated linearly in phase
-    between the centers of the curve's bins, and beyond the outermost centers it is the end
-    bin's value.  Outside the measured range it follows the body's phase profile, scaled to
-    the curve's value at the nearer end of the range, so the coefficient is continuous
-    there.  Beyond the profile's own range the coefficient holds its value at the
-    profile's nearer end.  A phase outside both the measured range and the profile's range
-    issues one :class:`MinnaertPhaseWarning`.
+    """The Minnaert coefficient one measured curve gives at a phase.
 
     Parameters:
         curve: The body's measured Minnaert curve.
-        phase_angle: The scene's phase angle, in radians.
-        profile: The phase profile followed by the curve outside its measured range
-            (:func:`body_phase_profile`).
+        g_deg: The scene's phase angle, in degrees, 0 or more.
+        profile: The phase profile followed by the curve outside its measured range.
         name: The body's name, for the message of the warning.
 
     Returns:
-        The coefficient ``K`` of the law ``K * mu0**k * mu**(k - 1)``, with the curve's ``k``.
+        The coefficient (see :func:`minnaert_curve_albedo`).
     """
-    g_deg = abs(math.degrees(phase_angle))
     # A phase stated in degrees comes back from radians within rounding of its value, so
     # the ends of the ranges are matched to within that rounding.
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
@@ -601,7 +630,44 @@ def minnaert_curve_albedo(
             "disc takes the curve's coefficient at the nearer end of the phase profile's "
             'range.',
             MinnaertPhaseWarning,
-            stacklevel=2,
+            stacklevel=3,
         )
     end = low if g_deg < low else high
     return _curve_value(curve, end) * profile.at(g_deg) / profile.at(end)
+
+
+def minnaert_curve_albedo(
+    curves: WeightedMinnaertCurves,
+    phase_angle: float,
+    *,
+    profile: MinnaertPhaseProfile,
+    name: str,
+) -> float:
+    """The Minnaert coefficient a scene's measured curves give at a phase.
+
+    The coefficient is the weighted sum of each curve's coefficient at the phase.  Inside a
+    curve's measured range its coefficient is interpolated linearly in phase between the
+    centers of the curve's bins, and beyond the outermost centers it is the end bin's
+    value.  Outside the measured range it follows the body's phase profile, scaled to the
+    curve's value at the nearer end of the range, so the coefficient is continuous there.
+    Beyond the profile's own range the coefficient holds its value at the profile's nearer
+    end.  Each curve whose measured range and the profile's range both leave out the phase
+    issues one :class:`MinnaertPhaseWarning`.
+
+    Parameters:
+        curves: The body's measured Minnaert curves taken by the scene, each with its
+            weight (:func:`bracketing_minnaert_curves`).
+        phase_angle: The scene's phase angle, in radians.
+        profile: The phase profile followed by the curves outside their measured ranges
+            (:func:`body_phase_profile`).  The curves are all of one kind, so they share it.
+        name: The body's name, for the message of the warning.
+
+    Returns:
+        The coefficient ``K`` of the law ``K * mu0**k * mu**(k - 1)``, with ``k`` the
+        weighted sum of the curves' exponents.
+    """
+    g_deg = abs(math.degrees(phase_angle))
+    total = 0.0
+    for curve, weight in curves:
+        total += weight * _measured_curve_albedo(curve, g_deg, profile=profile, name=name)
+    return total

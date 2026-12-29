@@ -200,8 +200,8 @@ class AlbedoMinnaertCurve:
         measured_phase_max_deg: The largest phase of any frame that the bins use.
         band: The filter and camera the frames were taken in, as the source calls them.
         wavelength_nm: The effective wavelength of the passband the frames were taken in,
-            in nm.  A scene takes the curve of its filter's kind whose wavelength is nearest
-            its filter's.
+            in nm.  A scene takes the curves of its filter's kind whose wavelengths bracket
+            its filter's, interpolated linearly in wavelength.
         cameras: The simulator's camera names whose frames the curve was measured on.  They
             are provenance, and the choice of curve does not read them.
         source: Where the values come from: the measurement, its frame set, and its masking.
@@ -284,10 +284,12 @@ class BodyAlbedoEntry:
             A simulated body with a curve takes its disc-integrated brightness at the
             scene's phase from it.
         minnaert_curves: The body's measured Minnaert laws, one for each passband, or None
-            for a body that has none.  A simulated body that leaves its law out takes the law
-            of one curve: the curve of its filter's kind (continuum or methane band) whose
-            effective wavelength is nearest the scene's.  A body that leaves its normal
-            albedo out takes that curve's coefficient at the scene's phase.
+            for a body that has none.  A simulated body takes the curves of its filter's kind
+            (continuum or methane band) whose effective wavelengths bracket the scene's,
+            interpolated linearly in wavelength.  A body that leaves its law out takes the
+            Minnaert law, and one that leaves its exponent out takes the interpolated
+            exponent.  A body that leaves its normal albedo out takes the interpolated
+            coefficient at the scene's phase.
             A row carries a phase curve or Minnaert curves, not both.
     """
 

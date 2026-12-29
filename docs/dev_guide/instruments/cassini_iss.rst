@@ -1622,7 +1622,7 @@ measured curves:
      - 455.47
 
 The calibrated entries share the raw entry's table. The simulator reads the wavelength to
-choose a body's measured Minnaert curve (see :ref:`the simulator guide
+choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
 <sim-minnaert-curves>`). A scene without a filter takes its camera's clear combination.
 
 .. _coiss-jupiter-frames:
@@ -1732,19 +1732,40 @@ its high-phase run, 119.7 to 139.0 degrees. The wide-angle curves end at 91.1 de
 below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
 
 Each curve's wavelength is the effective wavelength of its camera's combination in
-``na_effwl.tab`` or ``wa_effwl.tab``. A scene of Jupiter takes the row's curve nearest its
-combination's effective wavelength. A scene through one of the six combinations of the
-curves takes that combination's curve. Through the clear combination of either camera
-(651.06 nm narrow, 633.82 nm wide) the scene takes the wide-angle ``CL1+RED`` curve, at
-647.24 nm. Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so
-the scene takes Jupiter's curve at 607.62 nm, the nearest. Through ``CL1+CB1``, at 619.3
-nm, the scene takes the Voyager ``ORANGE`` curve at 615 nm.
+``na_effwl.tab`` or ``wa_effwl.tab``. A scene of Jupiter takes the two curves of the row
+that bracket its combination's effective wavelength, interpolated linearly in wavelength.
+A scene through one of the six combinations of the curves takes that combination's curve
+at a weight of 0.999 or more. The scene's wavelength, from the passband table, differs
+from the curve's by up to 0.02 nm (see the table above), so the neighboring curve takes the
+rest of the weight. Other combinations take two curves:
 
-Through the narrow-angle ``CL1+BL2`` combination, at 441.0 nm, the scene takes the
-narrow-angle ``BL1+CL2`` curve, 14.5 nm away. Where two measured curves disagree, filters
-near each other in wavelength take different values. The :ref:`simulator report
-<sim-report-known-gaps>` lists the pairs of filters within 25 nm of each other whose
-values on Jupiter differ by more than 20%.
+.. list-table::
+   :header-rows: 1
+
+   * - Combination
+     - Wavelength (nm)
+     - Curves taken, with their weights
+   * - narrow-angle ``CL1+BL2``
+     - 441.0
+     - 0.41 of the wide-angle ``CL1+VIO`` curve (419.82 nm) and 0.59 of the narrow-angle
+       ``BL1+CL2`` curve (455.47 nm)
+   * - narrow-angle ``RED+GRN``
+     - 601.0
+     - 0.29 of the Voyager ``GREEN`` curve (585 nm) and 0.71 of the New Horizons LORRI
+       curve (607.62 nm)
+   * - narrow-angle ``CL1+CB1``
+     - 619.3
+     - 0.87 of the Voyager ``ORANGE`` curve (615 nm) and 0.13 of the wide-angle
+       ``CL1+RED`` curve (647.24 nm)
+   * - wide-angle ``CL1+CL2``
+     - 633.82
+     - 0.42 of the Voyager ``ORANGE`` curve and 0.58 of the wide-angle ``CL1+RED`` curve
+
+Through every continuum combination above 647.24 nm, the narrow-angle clear combination
+(651.06 nm) among them, the scene takes the wide-angle ``CL1+RED`` curve, the
+longest-wavelength curve of the row. Through the ultraviolet combinations, 266.3 to 345.5
+nm, it takes the Voyager ``VIOLET`` curve, at 400 nm, the shortest. The :ref:`simulator
+report <sim-report-known-gaps>` gives the limits of these curves.
 
 The narrow-angle entry lists ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a
 methane absorption band (``methane_band_filters``). The wide-angle entry lists ``MT2`` and
@@ -1754,7 +1775,9 @@ nm on the wide-angle camera. A scene through a combination with one of them take
 methane-band curve. Jupiter's only methane-band curve is the Voyager ``CH4_JS`` curve, at
 619 nm. Through ``MT1`` the scene takes it. Through ``MT2`` or ``MT3`` the scene takes it
 too, and warns that the curve was measured in another band. A methane-band scene of Saturn
-takes the nearest continuum curve and warns.
+takes its continuum curves and warns. Through ``MT1`` it takes 0.23 of Saturn's 568.2 nm
+curve and 0.77 of its 633.8 nm curve. Through ``MT2`` or ``MT3`` it takes the 633.8 nm
+curve.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

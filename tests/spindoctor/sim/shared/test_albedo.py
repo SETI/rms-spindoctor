@@ -1,19 +1,26 @@
 """How a body's measured Minnaert curves are chosen for a frame and read at its phase."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, typed_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_scene
 
 from spindoctor.config.sections_models import AlbedoMinnaertBin, AlbedoMinnaertCurve
+from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.truth_body import BodyPhotometry
 from spindoctor.sim.shared.albedo import (
     MethaneBandWarning,
+    MinnaertPhaseWarning,
     body_phase_profile,
+    bracketing_minnaert_curves,
     minnaert_curve_albedo,
     minnaert_phase_profile,
+    warn_unmatched_methane_band,
 )
 
 
@@ -54,7 +61,9 @@ def test_a_curve_follows_the_phase_profile_outside_its_measured_range() -> None:
     )
     narrow = _curve([(40.0, 50.0, 0.5875), (50.0, 60.0, 0.6125)], 45.0, 55.0)
     profile = body_phase_profile((wide, narrow), narrow)
-    albedo = minnaert_curve_albedo(narrow, float(np.radians(80.0)), profile=profile, name='TEST')
+    albedo = minnaert_curve_albedo(
+        ((narrow, 1.0),), float(np.radians(80.0)), profile=profile, name='TEST'
+    )
     assert albedo == pytest.approx(0.675, rel=1e-12)
 
 
@@ -72,27 +81,112 @@ def _placed_photometry(body: str, instrument: str, filter_name: str) -> BodyPhot
     return placed.body.photometry
 
 
-@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MethaneBandWarning')
+def _row_curves(body: str) -> tuple[AlbedoMinnaertCurve, ...]:
+    """The measured Minnaert curves of a body's row of the albedo table."""
+    row = body_albedo_row(body)
+    assert row is not None
+    assert row.minnaert_curves is not None
+    return row.minnaert_curves
+
+
+def _row_curve(body: str, wavelength_nm: float) -> AlbedoMinnaertCurve:
+    """The curve of a body's row measured at a wavelength."""
+    return next(curve for curve in _row_curves(body) if curve.wavelength_nm == wavelength_nm)
+
+
+#: The weight of Saturn's 568.2 nm curve at 600 nm; its 633.8 nm curve takes the rest.
+_SATURN_600_WEIGHT = (633.81717 - 600.0) / (633.81717 - 568.21414)
+
+
+def test_a_wavelength_between_two_curves_takes_both_weighted_linearly() -> None:
+    """At 600 nm Saturn's curves at 568.2 and 633.8 nm weigh 0.515 and 0.485."""
+    taken = bracketing_minnaert_curves(_row_curves('SATURN'), 600.0, methane_band=False)
+    curves = [curve for curve, _ in taken]
+    weights = [weight for _, weight in taken]
+    assert curves == [_row_curve('SATURN', 568.21414), _row_curve('SATURN', 633.81717)]
+    assert weights == pytest.approx([_SATURN_600_WEIGHT, 1.0 - _SATURN_600_WEIGHT], rel=1e-12)
+
+
+def test_a_wavelength_between_two_curves_draws_their_weighted_coefficient() -> None:
+    """A Saturn at 600 nm and 30 deg takes the weighted sum of the two curves' coefficients."""
+    curves = _row_curves('SATURN')
+    profile = body_phase_profile(curves, curves[0])
+    low, high = _row_curve('SATURN', 568.21414), _row_curve('SATURN', 633.81717)
+    expected = sum(
+        weight
+        * minnaert_curve_albedo(((curve, 1.0),), np.radians(30.0), profile=profile, name='SATURN')
+        for curve, weight in ((low, _SATURN_600_WEIGHT), (high, 1.0 - _SATURN_600_WEIGHT))
+    )
+    body = lit_body(
+        disc_body(32.0, 32.0, 20.0, name='SATURN'), phase_angle=30.0, wavelength_nm=600.0
+    )
+    albedo = effective_normal_albedo(body, phase_angle=np.radians(30.0))
+    assert albedo == pytest.approx(expected, rel=1e-12)
+
+
 @pytest.mark.parametrize(
-    ('filter_name', 'band'),
-    [
-        ('CL1+CB1', 'Voyager ISS ORANGE, vgiss_1_wac, vgiss_2_nac, vgiss_2_wac'),
-        ('CL1+MT1', 'Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac'),
-    ],
-    ids=['continuum', 'methane'],
+    ('wavelength_nm', 'curve_nm'),
+    [(400.0, 462.86494), (917.0, 633.81717)],
+    ids=['below', 'above'],
 )
-def test_a_filter_takes_the_nearest_curve_of_its_kind_of_band(filter_name: str, band: str) -> None:
-    """Jupiter through CB1 (619.3 nm) and MT1 (619.0 nm) takes ORANGE and CH4_JS, in turn."""
-    curve = _placed_photometry('JUPITER', 'coiss_nac', filter_name).curve
-    assert curve is not None
-    assert curve.band == band
+def test_a_wavelength_beyond_the_outermost_curve_takes_that_curve(
+    wavelength_nm: float, curve_nm: float
+) -> None:
+    """Saturn's continuum curves span 462.9 to 633.8 nm."""
+    taken = bracketing_minnaert_curves(_row_curves('SATURN'), wavelength_nm, methane_band=False)
+    assert taken == ((_row_curve('SATURN', curve_nm), 1.0),)
+
+
+def test_a_kind_with_one_curve_takes_that_curve() -> None:
+    """Jupiter's one methane-band curve, at 619 nm, serves a methane-band filter at 727 nm."""
+    taken = bracketing_minnaert_curves(_row_curves('JUPITER'), 727.4, methane_band=True)
+    assert taken == ((_row_curve('JUPITER', 619.0), 1.0),)
+
+
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MethaneBandWarning')
+def test_a_methane_band_filter_on_its_bands_curve_does_not_warn() -> None:
+    """Jupiter through MT1, at 619.0 nm, takes the CH4_JS curve alone."""
+    curves = _placed_photometry('JUPITER', 'coiss_nac', 'CL1+MT1').curves
+    assert curves == ((_row_curve('JUPITER', 619.0), 1.0),)
+
+
+def _methane_curve(wavelength_nm: float) -> AlbedoMinnaertCurve:
+    """A methane-band curve measured at a wavelength."""
+    return replace(
+        _curve([(0.0, 20.0, 1.0)], 0.0, 20.0),
+        wavelength_nm=wavelength_nm,
+        band=f'CH4 {wavelength_nm:g}',
+        default=False,
+        methane_band=True,
+    )
+
+
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MethaneBandWarning')
+def test_a_methane_band_filter_between_two_curves_of_its_band_does_not_warn() -> None:
+    """Curves at 885 and 895 nm both lie within 25 nm of a filter at 889 nm."""
+    curves = ((_methane_curve(885.0), 0.6), (_methane_curve(895.0), 0.4))
+    warn_unmatched_methane_band(curves, 889.0, name='TEST')
+
+
+def test_a_methane_band_filter_between_its_band_and_another_warns_once() -> None:
+    """Of curves at 719 and 889 nm, only the second lies more than 25 nm from 727 nm."""
+    curves = ((_methane_curve(719.0), 162.0 / 170.0), (_methane_curve(889.0), 8.0 / 170.0))
+    with pytest.warns(MethaneBandWarning) as caught:
+        warn_unmatched_methane_band(curves, 727.0, name='TEST')
+    assert len(caught) == 1
+    assert str(caught[0].message) == (
+        "TEST's disc in the methane band at 727 nm takes a brightness interpolated between "
+        'CH4 719, measured at 719 nm, and CH4 889, measured at 889 nm, and the curve at 889 '
+        'nm was measured outside that band.'
+    )
 
 
 @pytest.mark.parametrize(
-    ('body', 'filter_name', 'message'),
+    ('body', 'instrument', 'filter_name', 'message'),
     [
         (
             'SATURN',
+            'coiss_nac',
             'CL1+MT2',
             'SATURN has no measured disc photometry in the methane band at 727.415 nm: the disc '
             'takes the brightness of Cassini ISS CL1+CL2, wide-angle camera, measured at '
@@ -100,20 +194,34 @@ def test_a_filter_takes_the_nearest_curve_of_its_kind_of_band(filter_name: str, 
         ),
         (
             'JUPITER',
+            'coiss_nac',
             'CL1+MT3',
             'JUPITER has no measured disc photometry in the methane band at 889.196 nm: the '
             'disc takes the brightness of Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac, '
             'measured at 619 nm, outside that band.',
         ),
+        (
+            'NEPTUNE',
+            'vgiss_2_wac',
+            'CH4_U',
+            "NEPTUNE's disc in the methane band at 540 nm takes a brightness interpolated "
+            'between Voyager ISS BLUE, vgiss_2_nac, vgiss_2_wac, measured at 480 nm, and '
+            'Voyager ISS GREEN, vgiss_2_nac, vgiss_2_wac, measured at 585 nm, and both were '
+            'measured outside that band.',
+        ),
     ],
-    ids=['no-methane-curve', 'other-band'],
+    ids=['no-methane-curve', 'other-band', 'two-continuum-curves'],
 )
 def test_a_methane_band_frame_without_a_curve_of_its_band_warns_once(
-    body: str, filter_name: str, message: str
+    body: str, instrument: str, filter_name: str, message: str
 ) -> None:
-    """Saturn has no methane-band curve, and Jupiter's 619 nm curve is far from 889 nm."""
+    """Saturn and Neptune have no methane-band curve, and Jupiter's lies far from 889 nm.
+
+    Saturn's 727 nm filter lies beyond its last continuum curve, and Neptune's 540 nm filter
+    lies between two.  Jupiter's one methane-band curve is at 619 nm.
+    """
     with pytest.warns(MethaneBandWarning) as caught:
-        _placed_photometry(body, 'coiss_nac', filter_name)
+        _placed_photometry(body, instrument, filter_name)
     assert len(caught) == 1
     assert str(caught[0].message) == message
 
@@ -145,3 +253,20 @@ def test_a_methane_band_frame_without_an_effective_wavelength_warns_for_a_contin
         'the disc takes the brightness of Voyager ISS GREEN, vgiss_1_wac, vgiss_2_wac, '
         'measured at 585 nm, outside that band.'
     )
+
+
+def test_a_curve_outside_its_range_and_the_profiles_warns_for_itself_alone() -> None:
+    """At 111 deg the wide curve and its profile end at 100 deg, and the far curve is measured.
+
+    The far curve's range does not overlap the wide curve's, so the profile is the wide
+    curve's alone.
+    """
+    wide = replace(_curve([(0.0, 50.0, 1.0), (50.0, 100.0, 2.0)], 0.0, 100.0), band='wide')
+    far = replace(_curve([(108.0, 114.0, 3.0)], 110.0, 112.0), band='far')
+    profile = minnaert_phase_profile((wide, far))
+    with pytest.warns(MinnaertPhaseWarning) as caught:
+        minnaert_curve_albedo(
+            ((wide, 0.5), (far, 0.5)), float(np.radians(111.0)), profile=profile, name='TEST'
+        )
+    assert len(caught) == 1
+    assert 'the measured frames of wide cover 0 to 100 degrees' in str(caught[0].message)

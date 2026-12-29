@@ -790,7 +790,8 @@ The rows and their sources are as follows. Every value is a geometric albedo.
 - **Jupiter** 0.538, **Uranus** 0.488, and **Neptune** 0.442, in V (0.549 um): Mallama,
   Krobusek, and Pavlov (2017, Icarus), Table 7, with the wavelength from their Table 1.
   Each row also carries measured Minnaert curves (see :ref:`below
-  <config-body-jupiter-curves>`), and a simulated disc of the planet takes one of them.
+  <config-body-jupiter-curves>`), and a simulated disc of the planet takes the two that
+  bracket its filter's wavelength.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
   the Hubble Space Telescope at true opposition. That paper is the primary source and was
@@ -861,16 +862,20 @@ that does not lie in the first and last bins, two curves of one wavelength, a li
 the number of curves that set ``default`` is not one, and a default curve that sets
 ``methane_band``.
 
-A scene through a methane-band filter takes a methane-band curve, and a scene through any
-other filter takes a continuum curve. Of those, the scene takes the curve whose
-``wavelength_nm`` is nearest the effective wavelength of its camera and filter. A
-methane-band scene of a body without a methane-band curve takes the nearest continuum
-curve. The rows of Saturn, Uranus, and Neptune have no methane-band curve. A methane-band
-scene issues one warning when its curve was measured outside the filter's band. Such a
-curve is a continuum curve, or a methane-band curve more than 25 nm from the filter's
-wavelength. A scene whose camera or filter has no effective wavelength takes the default
-curve. The :ref:`simulator guide <sim-minnaert-curves>` describes the choice and the
-warning. The ``cameras`` key records provenance and does not choose the curve.
+A scene through a methane-band filter takes methane-band curves, and a scene through any
+other filter takes continuum curves. Of those, the scene takes the two whose
+``wavelength_nm`` values bracket the effective wavelength of its camera and filter. The
+two curves' exponents and coefficients are interpolated linearly in wavelength. For
+example, a scene at 600 nm takes 0.515 of Saturn's 568.2 nm curve and 0.485 of its 633.8
+nm curve. A scene beyond the outermost curve of its kind takes that curve, and a kind with
+one curve gives that curve. A methane-band scene of a body without a methane-band curve
+takes the continuum curves in the same way. The rows of Saturn, Uranus, and Neptune have
+no methane-band curve. A methane-band scene issues one warning when one of its curves was
+measured outside the filter's band. Such a curve is a continuum curve, or a methane-band
+curve more than 25 nm from the filter's wavelength. A scene whose camera or filter has no
+effective wavelength takes the default curve. The :ref:`simulator guide
+<sim-minnaert-curves>` describes the choice, the reason for interpolating, and the
+warning. The ``cameras`` key records provenance and does not choose the curves.
 
 A curve gives its own bins' values inside its measured range. Outside that range it
 follows the body's phase profile, scaled to the curve's value at the nearer end of the
@@ -895,10 +900,10 @@ at the end bin's value beyond them. The chain is built in steps:
 
 The profile covers the phases from the smallest to the largest measured phase of its
 chained curves. Between two sample phases the profile is interpolated linearly. Beyond its
-range the profile holds its end value. A scene at a phase outside both its curve's
-measured range and the profile's range takes the curve's coefficient at the profile's
-nearer end. It issues the phase warning of the :ref:`simulator guide
-<sim-minnaert-curves>`. Each curve keeps its own exponent.
+range the profile holds its end value. At a phase outside both a curve's measured range
+and the profile's range, the scene takes that curve's coefficient at the profile's nearer
+end. It issues the phase warning of the :ref:`simulator guide <sim-minnaert-curves>`.
+Each curve keeps its own exponent.
 
 Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
 of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
@@ -1035,8 +1040,8 @@ into a single bin. The edges of that bin are the smallest and largest phase of i
 rounded outward to 0.1 degree, and the curve is a constant. A scene chooses among these
 curves by the rule given above for every row, and each row's default is the ``GREEN``
 curve. Jupiter's ``CH4_JS`` curve is its only methane-band curve. Each camera's instrument
-chapter gives the effective wavelengths of its filters. It also lists the filters whose
-Jupiter scenes take the LORRI curve, a Cassini curve, or the ``CH4_JS`` curve.
+chapter gives the effective wavelengths of its filters. It also gives the curves of
+Jupiter's row that bracket some of those wavelengths, with their weights.
 
 A frame's free exponent is the ``k`` of its Minnaert fit with ``k`` left free. Every frame
 is first fitted at a starting exponent of 0.85. Each curve's exponent ``k`` is the median

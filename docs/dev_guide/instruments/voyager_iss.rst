@@ -1290,8 +1290,8 @@ scales are not interchangeable.
 .. _vgiss-filter-wavelengths:
 
 **Filter wavelengths.** Each camera's entry states ``effective_wavelength_nm`` for each
-filter of its DN scale table, used by the simulator to choose a body's measured
-Minnaert curve by the nearest wavelength (see :ref:`the simulator guide
+filter of its DN scale table, used by the simulator to choose and weight a body's
+measured Minnaert curves by wavelength (see :ref:`the simulator guide
 <sim-minnaert-curves>`). The values are the center wavelengths of the filter
 descriptions carried by the four re-calibrated volumes: VGISS_5101, VGISS_6101,
 VGISS_7201, and VGISS_8201, in ``DOCUMENT/FILTERS/VG1_NA_<filter>.HTM``,
@@ -1350,17 +1350,22 @@ one.
      - ``vgiss_1_wac``
 
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
-which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. In Jupiter's
-row the nearest curve is the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
-frames. Every filter of each camera's DN scale table has a published value.
+which lies below the 462.9 nm curve, the shortest-wavelength curve of Saturn's row in the
+albedo table, so a scene of Saturn takes that curve. In Jupiter's row 460 nm lies between
+the 455.5 nm curve, measured on Cassini narrow-angle ``BL1+CL2`` frames, and the 462.9 nm
+curve, measured on Cassini wide-angle ``CL1+BL1`` frames. A scene of Jupiter takes 0.39 of
+the first and 0.61 of the second. Every filter of each camera's DN scale table has a
+published value.
 
 The wide-angle entries list ``CH4_JS`` (and ``vgiss_2_wac`` also ``CH4_U``) as the filters
 that pass a methane absorption band (``methane_band_filters``). A scene through one of them
 takes a methane-band curve. A scene of Jupiter through ``CH4_JS`` takes Jupiter's
 ``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes
 the same curve, 79 nm away, and warns that the curve was measured in another band. A
-methane-band scene of Saturn, Uranus, or Neptune takes the nearest continuum curve and
-warns.
+methane-band scene of Saturn, Uranus, or Neptune takes the planet's continuum curves and
+warns. Through ``CH4_U`` a scene of Saturn takes 0.27 of its 462.9 nm curve and 0.73 of
+its 568.2 nm curve. Scenes of Uranus and Neptune through ``CH4_U`` take 0.43 of their
+``BLUE`` curve, at 480 nm, and 0.57 of their ``GREEN`` curve, at 585 nm.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
@@ -3209,11 +3214,14 @@ curve's run of bins and leaves the other runs out (see :ref:`the configuration g
   the frames near 137 degrees form a second run of one bin, and the curves leave it out.
 
 A scene of Jupiter through ``BLUE``, ``VIOLET``, ``GREEN``, or ``ORANGE`` takes its
-filter's curve. A scene of Jupiter through ``CLEAR`` takes the 462.9 nm curve, measured on
-Cassini wide-angle ``CL1+BL1`` frames. Where two measured curves disagree, filters near
-each other in wavelength take different values. The :ref:`simulator report
-<sim-report-known-gaps>` lists the pairs of filters within 25 nm of each other whose
-values on Jupiter differ by more than 20%.
+filter's curve alone. A scene through another filter takes the two curves of Jupiter's
+row that bracket the filter's wavelength, interpolated linearly in wavelength. Through
+``CLEAR``, at 460 nm, it takes 0.39 of the 455.5 nm curve, measured on Cassini
+narrow-angle ``BL1+CL2`` frames, and 0.61 of the 462.9 nm curve, measured on Cassini
+wide-angle ``CL1+BL1`` frames. Through ``SODIUM``, at 589 nm, it takes 0.82 of the
+``GREEN`` curve and 0.18 of the New Horizons LORRI curve, at 607.62 nm. Through ``UV``,
+at 325 nm, it takes the ``VIOLET`` curve, the shortest-wavelength curve of the row. The
+:ref:`simulator report <sim-report-known-gaps>` gives the limits of these curves.
 
 Image library and test coverage
 ===============================

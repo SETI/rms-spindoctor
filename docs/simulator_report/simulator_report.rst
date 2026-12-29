@@ -1779,60 +1779,60 @@ cannot close, it is recorded here rather than force-fitted:
 
    At cosines of 0.9 and 0.3 the errors stay within 6% of these.
 
-5. **Giant-planet brightness across filters.**  A giant planet's disc takes the
-   coefficient of the measured Minnaert curve of its filter's kind nearest the filter's
-   wavelength.  Outside the curve's measured range, the curve follows the planet's phase
-   profile (see :ref:`the Minnaert curves <sim-minnaert-curves>`).  Each curve keeps its
-   measured values inside its measured range, so where two measured curves disagree, two
-   filters near each other in wavelength take different values.  On Jupiter, four pairs
-   of continuum filters within 25 nm of each other differ by more than 20% at one of the
-   phases 5, 30, 60, 90, 120, and 140 degrees:
+5. **Giant-planet brightness across filters.**  A giant planet's disc takes the two
+   measured Minnaert curves of its filter's kind whose wavelengths bracket the filter's,
+   interpolated linearly in wavelength (see :ref:`the Minnaert curves
+   <sim-minnaert-curves>`). Outside a curve's measured range, the curve follows the
+   planet's phase profile. The values below are the coefficient ``K`` at the phases
+   stated. The interpolation has four limits.
+
+   *No Jupiter curve below 400 nm.*  Jupiter's shortest-wavelength curve is the Voyager
+   ISS ``VIOLET`` curve, at 400 nm. The ultraviolet filters, 266 to 345 nm, take that
+   curve, which gives 0.435 at 5 degrees and 0.548 at 120 degrees. Jupiter's coefficient
+   rises with wavelength through the blue: at 5 degrees its curves give 0.435 at 400 nm,
+   0.534 at 419.8 nm, and 0.695 at 480 nm. An ultraviolet frame of Jupiter therefore
+   comes out too bright. Saturn's shortest-wavelength curve is at 462.9 nm, and a scene
+   of Saturn through a filter from 266 to 460 nm takes it.
+
+   *Reversals between neighboring curves.*  Between two neighboring curves the
+   coefficient follows a straight line in wavelength. Where the longer-wavelength curve
+   gives the lower value, the coefficient falls with wavelength between them. Three pairs
+   of Jupiter's continuum curves do so at some or all of the phases 5, 30, 60, 90, 120,
+   and 140 degrees:
 
    .. list-table::
       :header-rows: 1
 
-      * - Filters (curve taken)
-        - Largest difference
-        - Values
-      * - Cassini ISS wide-angle ``CL1+VIO``, 419.8 nm (its own curve); Cassini ISS
-          narrow-angle ``CL1+BL2``, 441.0 nm (the narrow-angle ``BL1+CL2`` curve)
-        - 37% at 120 degrees
-        - 0.659 and 0.905
-      * - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm (its own curve); Voyager ISS
-          ``BLUE``, 480 nm (its own curve)
-        - 35% at 140 degrees
-        - 1.286 and 1.731
-      * - Voyager ISS ``VIOLET``, 400 nm (its own curve); Cassini ISS wide-angle
-          ``CL1+VIO``, 419.8 nm (its own curve)
-        - 23% at 5 degrees
-        - 0.435 and 0.534
-      * - Voyager ISS ``CLEAR``, 460 nm (the Cassini ISS wide-angle ``CL1+BL1`` curve);
-          Voyager ISS ``BLUE``, 480 nm (its own curve)
-        - 21% at 140 degrees
-        - 1.426 and 1.731
+      * - Curves
+        - Fall at the longer wavelength
+      * - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm; Cassini ISS wide-angle
+          ``CL1+BL1``, 462.9 nm
+        - 2.9% at 5 degrees (0.646 and 0.627), 1.1% to 3.1% from 30 to 90 degrees, and
+          10.5% at 120 degrees (0.9045 and 0.8093); at 140 degrees the second is 10.9%
+          higher
+      * - Cassini ISS narrow-angle ``CL1+GRN``, 569.2 nm; Voyager ISS ``GREEN``, 585 nm
+        - 9.7% to 10.9% at every phase (0.878 and 0.793 at 5 degrees)
+      * - New Horizons LORRI, 607.6 nm; Voyager ISS ``ORANGE``, 615 nm
+        - 6.0% to 8.8% at every phase (0.853 and 0.799 at 5 degrees)
 
-   Each difference comes from the measured curves.  Two curves can disagree where both
-   are measured, and a curve outside its measured range follows the profile from its own
-   end value.  The ``BL1+CL2`` and ``BLUE`` curves are both measured near 139 degrees,
-   where their bins centered at 138.75 degrees give 1.23 and 1.62.  At 127.5 degrees they
-   give 1.124 and 0.896, so their measured slopes differ.  The ``CL1+VIO`` curve is
-   measured from 60.8 to 77.2 degrees, inside the measured range of the ``BL1+CL2``
-   curve.  Their bins centered at 67.5 degrees give 0.465 and 0.564, 21% apart.  The
-   ``CL1+BL2`` combination lies 21.2 nm from the ``CL1+VIO`` curve and 14.5 nm from the
-   ``BL1+CL2`` curve, so it takes the second.  At 120 degrees the ``BL1+CL2`` curve is
-   measured, and the ``CL1+VIO`` curve follows Jupiter's phase profile.  The profile
-   rises less between 77 and 120 degrees than the ``BL1+CL2`` curve does.  The
-   ``CL1+VIO`` and ``VIOLET`` curves do not overlap.  At 5 degrees each follows the
-   profile, scaled to its own value at the low end of its measured range.  That end is at
-   60.8 degrees for the ``CL1+VIO`` curve and at 116.0 degrees for the ``VIOLET`` curve.
-   The ``CLEAR`` filter takes the ``CL1+BL1`` curve, which ends at 90.6 degrees.  At 140
-   degrees that curve follows the profile, and the ``BLUE`` curve is measured.
+   *One profile shape for each kind.*  Outside its measured range, every curve of a kind
+   follows the same phase profile, whatever its wavelength. Measured curves change with
+   phase in different ways. Between the bins centered at 127.5 and 138.75 degrees,
+   Jupiter's 455.5 nm curve rises 9% (1.124 to 1.230) and its 480 nm curve rises 81%
+   (0.896 to 1.620). Jupiter's continuum profile rises 63% there. The 462.9 nm curve,
+   measured only up to 90.6 degrees, therefore rises 63% between those two phases.
+
+   *Curves from different years and cameras.*  Jupiter's curves come from Voyager ISS
+   frames of 1979, Cassini ISS frames of 2000, and New Horizons LORRI frames of 2007.
+   Each of the reversals above lies between curves of two different cameras. The
+   Cassini wide-angle and narrow-angle ``CL1+GRN`` curves lie 1 nm apart, at 568.2 and
+   569.2 nm, and differ by 6.2% to 7.4% (0.817 and 0.878 at 5 degrees).
 
    Jupiter's only methane-band curve is measured at 619 nm.  A frame through a
    methane-band filter of another band takes that curve and warns, so its disc has the
    brightness of the 619 nm band.  Each camera's instrument chapter lists its
    methane-band filters and the curves they take.  A methane-band frame of Saturn,
-   Uranus, or Neptune takes a continuum curve and warns, and its disc comes out too
+   Uranus, or Neptune takes continuum curves and warns, and its disc comes out too
    bright.
 
 Example scenes

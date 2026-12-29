@@ -56,30 +56,34 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has minnaert_curves takes one curve of the kind of its scene's
-# filter.  A filter that passes a methane absorption band (an instrument entry's
-# methane_band_filters) takes a curve that sets methane_band, and any other filter takes a
-# continuum curve.  Of those, the body takes the one whose wavelength_nm is nearest the
-# effective wavelength of its scene's camera and filter
-# (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  A scene that does not
-# set a filter takes its camera's clear combination.  A methane-band filter on a body
-# without a methane-band curve takes the nearest continuum curve.  A continuum curve, or a
-# methane-band curve more than 25 nm from the filter, was measured in another band.  When a
-# methane-band scene takes such a curve and it gives the body's normal albedo, the scene
-# warns once.
-# A scene whose camera or filter has no effective wavelength takes the default curve.
+# A simulated body whose row has minnaert_curves takes the curves of the kind of its
+# scene's filter.  A filter that passes a methane absorption band (an instrument entry's
+# methane_band_filters) takes curves that set methane_band, and any other filter takes
+# continuum curves.  Of those, the body takes the two whose wavelength_nm values bracket
+# the effective wavelength of its scene's camera and filter
+# (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  Their exponents and
+# coefficients are interpolated linearly in wavelength: at 600 nm, Saturn takes 0.515 of
+# its 568.2 nm curve and 0.485 of its 633.8 nm curve.  A wavelength beyond the outermost
+# curve of the kind takes that curve, and a kind with one curve gives that curve.  A
+# scene that does not set a filter takes its camera's clear combination.  A methane-band
+# filter on a body without a methane-band curve takes the continuum curves in the same
+# way.  A continuum curve, or a methane-band curve more than 25 nm from the filter, was
+# measured in another band.  When a methane-band scene takes such a curve and its curves
+# give the body's normal albedo, the scene warns once.  A scene whose camera or filter
+# has no effective wavelength takes the default curve.
 #
 # Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
 # stated.  A body that leaves photometric_law or minnaert_k out draws with the Minnaert law
-# or the exponent of the curve.  A body that leaves normal_albedo out and is drawn with the
-# Minnaert law and the curve's exponent takes the curve's coefficient at the scene's phase.
-# Inside the curve's measured range (measured_phase_min_deg to measured_phase_max_deg) the
-# coefficient is linear between the bins' centers and holds the end bins' values beyond the
-# outermost centers.  Outside that range it follows the body's phase profile, scaled to the
-# curve's value at the nearer end of the range, so the coefficient is continuous there.
-# Beyond the profile's range the profile holds its end value, so the coefficient holds its
-# value at the profile's nearer end.  A phase outside both ranges issues one warning (see
-# spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with another law or
+# or the interpolated exponent.  A body that leaves normal_albedo out and is drawn with the
+# Minnaert law and the interpolated exponent takes the interpolated coefficient at the
+# scene's phase.  Each curve is read at that phase on its own.  Inside the curve's measured
+# range (measured_phase_min_deg to measured_phase_max_deg) its coefficient is linear
+# between the bins' centers and holds the end bins' values beyond the outermost centers.
+# Outside that range it follows the body's phase profile, scaled to the curve's value at
+# the nearer end of the range, so the coefficient is continuous there.  Beyond the
+# profile's range the profile holds its end value, so the coefficient holds its value at
+# the profile's nearer end.  A phase outside both ranges of a curve issues one warning
+# for that curve (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with another law or
 # exponent takes the normal albedo derived from its row's value.  A polyhedral_mesh body is
 # drawn with Lambert shading, so it takes that derived value.  The navigator reads only
 # quantity and value.

@@ -475,8 +475,8 @@ The zero point lies within 0.03 mag of both rates. Redder stars read brighter, b
 and the simulator draws every star at the one zero point.
 
 **Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.6``, for
-the camera's one passband, used by the simulator to choose a body's measured Minnaert
-curve by the nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
+the camera's one passband, used by the simulator to choose and weight a body's measured
+Minnaert curves by wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
 It is the LORRI pivot wavelength, 607.6 nm, at which Cheng et al. 2008 (Space Sci. Rev.
 140, 189) report spectral radiance. Equation 3 on page 27 of
 ``document/lorri_ssr.pdf`` (volume NHLALO_1001) gives the response to the average Pluto
@@ -582,19 +582,22 @@ width, the disc profile, and the law) are unchecked.
 
 **Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
 on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
-wavelength is 607.62 nm, the pivot wavelength in the FITS header of each product. It is
-Jupiter's curve nearest the camera's configured wavelength, 607.6 nm, so a LORRI scene of
-Jupiter takes it. The curve is a constant, with an exponent ``k`` of 0.95 and a
-coefficient ``K`` of 0.853. It holds 5 frames of the whole disc, at 9.41 to 9.83 degrees
-of phase. A frame's phase is the mean over the pixels kept by its fit. In every measured
-frame that meets the frame limits, the frame's phase differs from the summary table's
-phase at the planet's center by less than 0.6 degrees. The curve's published measured
-range is 9.40 to 9.84 degrees. That range does not overlap any other curve of Jupiter's,
-so the curve stays out of Jupiter's phase profile. Outside the range, the curve follows
-the profile, scaled to the curve's value (see :ref:`the simulator guide
+wavelength is 607.62 nm, the pivot wavelength in the FITS header of each product. The
+camera's configured wavelength, 607.6 nm, lies between this curve and the Voyager
+``GREEN`` curve at 585 nm. A LORRI scene of Jupiter therefore takes 0.999 of this curve
+and 0.001 of the ``GREEN`` curve. The curve is a constant, with an exponent ``k`` of 0.95
+and a coefficient ``K`` of 0.853. It holds 5 frames of the whole disc, at 9.41 to 9.83
+degrees of phase. A frame's phase is the mean over the pixels kept by its fit. In every
+measured frame that meets the frame limits, the frame's phase differs from the summary
+table's phase at the planet's center by less than 0.6 degrees. The curve's published
+measured range is 9.40 to 9.84 degrees. That range does not overlap any other curve of
+Jupiter's, so the curve stays out of Jupiter's phase profile. Outside the range, the curve
+follows the profile, scaled to the curve's value (see :ref:`the simulator guide
 <sim-minnaert-curves>`). The profile covers 12.47 to 149.22 degrees, so between 9.84 and
 12.47 degrees, and below 9.40 degrees, the coefficient holds 0.853 and the scene issues
-the phase warning.
+the phase warning. The ``GREEN`` curve's measured range and the profile both start at
+12.47 degrees, and below 12.47 degrees that curve issues the phase warning. A scene at a
+phase inside this curve's measured range therefore warns as well.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface

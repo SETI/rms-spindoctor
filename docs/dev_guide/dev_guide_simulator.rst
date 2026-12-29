@@ -3745,60 +3745,78 @@ of phase, fitted on frames of the body through one filter combination (see
 emission. Each curve states the effective wavelength of the passband it was measured in and
 the cameras the frames come from.
 
-*Which curve.*  The scene's camera and filter give an effective wavelength
+*Which curves.*  The scene's camera and filter give an effective wavelength
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
 passband table gives the solar-weighted mean wavelength of the scene's combination; the
 Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
 camera gives the wavelength stated by its entry for the filter, a published value given
-with its source in the camera's instrument chapter. A scene that
-names no filter takes its camera's clear combination. A filter that passes a methane
-absorption band takes a curve measured in a methane band, and any other filter takes a
-continuum curve. Each camera's entry lists its methane-band filter elements
-(``methane_band_filters``), and a combination with one of them is a methane-band filter.
-Of the curves of the filter's kind, the one whose wavelength is nearest applies. A camera
-or filter that has no effective wavelength takes the row's default curve, which for Saturn
-is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
+with its source in the camera's instrument chapter. A scene that does not set a filter
+takes its camera's clear combination. A filter that passes a methane absorption band takes
+curves measured in a methane band, and any other filter takes continuum curves. Each
+camera's entry lists its methane-band filter elements (``methane_band_filters``), and a
+combination with one of them is a methane-band filter.
+Of the curves of the filter's kind, the scene takes the two whose wavelengths bracket its
+own. Each curve is read at the scene's phase (see *Phase* below). The coefficient and the
+exponent are then interpolated linearly in wavelength between the two curves. For
+example, Saturn's curves lie at 568.2 and 633.8 nm, so a scene at 600 nm takes 0.515 of
+the first and 0.485 of the second. A scene beyond the outermost curve of its kind takes
+that curve, and a kind with one curve gives that curve. A camera or filter that has no
+effective wavelength takes the row's default curve, which for Saturn is the CL1+CL2 curve
+and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
 
-A methane-band filter on a body without a methane-band curve takes the nearest continuum
-curve. The filters of a methane band lie within a few nm of each other, and the bands lie
-much farther apart. A methane-band curve more than 25 nm from the filter
+The curves are interpolated because a planet's coefficient changes with wavelength
+between them. At 5 degrees of phase Jupiter's curves give 0.435 at 400 nm, 0.534 at
+419.8 nm, 0.646 at 455.5 nm, 0.627 at 462.9 nm, and 0.695 at 480 nm. The coefficient
+rises through the blue, as Jupiter's spectrum does. If a scene took only the nearest
+curve, its coefficient would jump from one curve's value to the next halfway between
+their wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would
+take the whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the
+455.5 nm curve, which give 0.600 at 5 degrees.
+
+A methane-band filter on a body without a methane-band curve takes the continuum curves in
+the same way. The filters of a methane band lie within a few nm of each other, and the
+bands lie much farther apart. A methane-band curve more than 25 nm from the filter
 (:data:`~spindoctor.sim.shared.albedo.METHANE_BAND_MATCH_NM`) was therefore measured in
 another band. A continuum curve was always measured in another band. A scene through a
 methane-band filter issues one :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`
-(a ``UserWarning``) when the chosen curve gives the body's albedo and was measured in
-another band. A methane-band filter that has no effective wavelength takes the row's
-default curve, a continuum curve, so it warns too. The disc then has the brightness
-measured in another band. A continuum curve makes the disc too bright, because methane
-absorbs the light of the filter's band. A methane-band curve of another band gives the
-brightness of that band (see :ref:`the simulator report <sim-report-known-gaps>`).
+(a ``UserWarning``) when its curves give the body's albedo and either of them was measured
+in another band. Two methane-band curves of the filter's band do not warn. A methane-band
+filter that has no effective wavelength takes the row's default curve, a continuum curve,
+so it warns too. The disc then has the brightness measured in another band. A continuum
+curve makes the disc too bright, because methane absorbs the light of the filter's band. A
+methane-band curve of another band gives the brightness of that band (see :ref:`the
+simulator report <sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
-exponent, and curve when the scene is composed, and the lit body carries the result. The
+exponent, and curves when the scene is composed, and the lit body carries the result. The
 renderer and the scene editor both read it. The rule is:
 
-* A key the body states (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is used as
-  stated.
+* A key stated by the body (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is used
+  as stated.
 * A body that leaves ``photometric_law`` out draws the Minnaert law, and one that leaves
-  ``minnaert_k`` out takes the curve's exponent. A row without curves gives the declared
-  defaults.
+  ``minnaert_k`` out takes the exponent interpolated between its curves. A row without
+  curves gives the declared defaults.
 * A body that leaves ``normal_albedo`` out and is drawn with the Minnaert law at the
-  curve's exponent takes the curve's ``K`` at the scene's phase, interpolated linearly in
-  phase between bin centers. A body drawn with another law or exponent takes the normal
-  albedo that the row's ``value`` gives under that law, as a row without curves does. A
-  mesh body is shaded with Lambert, so it takes that value too.
+  interpolated exponent takes the interpolated ``K`` at the scene's phase. Each curve's
+  ``K`` is interpolated linearly in phase between its bin centers. A body drawn with
+  another law or exponent takes the normal albedo that the row's ``value`` gives under
+  that law, as a row without curves does. A mesh body is shaded with Lambert, so it takes
+  that value too.
 
-*Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value.
-A phase outside the measured range takes the value of the body's phase profile, scaled to
-the curve's value at the nearer end of the range, so ``K`` is continuous there. The phase
-profile joins the body's curves of one kind, continuum or methane band, where their
-measured ranges overlap. Its construction is in :ref:`the configuration guide
+*Phase.*  Each curve is read at the scene's phase on its own. Beyond the centers of the
+first and last bins, a curve's ``K`` takes the end bin's value. At a phase outside the
+curve's measured range, its ``K`` follows the body's phase profile, scaled to the curve's
+value at the nearer end of the range, so ``K`` is continuous there. The phase profile
+joins the body's curves of one kind, continuum or methane band, where their measured
+ranges overlap. Its construction is in :ref:`the configuration guide
 <config-body-albedo-table>`. Beyond the profile's own range the profile holds its end
-value. A phase outside both the curve's measured range and the profile's range issues one
-``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun distance table issues a
-``SunDistanceTableWarning``. The warning is issued where the albedo is read, so it names a
-body that the renderer or the editor reads. A scene never refuses a disc for its phase or
-its filter. The suite turns warnings into errors, except that committed ring scenes put an
-undrawn Saturn at zero phase, and ``pyproject.toml`` lets that warning through.
+value. Each curve whose measured range and the profile's range both leave out the scene's
+phase issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun distance table
+issues a ``SunDistanceTableWarning``. The warning is issued where the albedo is read, so
+its message refers only to a body read by the renderer or the editor. A scene never
+refuses a disc for its phase or its filter. The suite turns warnings into errors, except
+that committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml``
+lets that warning through.
 
 Saturn has curves for three passbands, the Cassini ISS CL1+GRN, CL1+CL2 (the default),
 and CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of
@@ -3840,22 +3858,22 @@ through that filter (the frame selection and masking are in the table's ``source
 
 Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
 combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-angle
-scene's wavelength is that of its own passband, and it picks the nearest curve: through
-``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
-and takes the CL1+GRN curve.
+scene's wavelength is that of its own passband. Through ``CL1+CL2`` it is 651.1 nm, beyond
+the CL1+CL2 curve, so the scene takes that curve. Through ``CL1+GRN`` it is 569.2 nm, and
+the scene takes 0.984 of the CL1+GRN curve and 0.016 of the CL1+CL2 curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
 cameras. Each curve comes from the frames of one camera and filter, or from those of one
 filter on every camera of a mission that carries it. Each curve's ``wavelength_nm`` is the
-wavelength of the passband of its frames. A scene takes the curve of its filter's kind
-nearest its own wavelength, whichever camera measured the curve. Each curve covers a short
-range of phase. A scene at a phase outside a curve's measured range takes the body's phase
-profile, scaled to the curve's value at the nearer end of that range. Jupiter's continuum
-profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve is a single bin, a
-constant, so the profiles of Uranus and Neptune are flat. The method is in :ref:`the
-configuration guide <config-body-jupiter-curves>`. Each camera's instrument chapter gives
-its curves, with their wavelengths and measured ranges, and the curves taken by its
-filters.
+wavelength of the passband of its frames. A scene takes the curves of its filter's kind
+that bracket its own wavelength, whichever cameras measured them. Each curve covers a
+short range of phase. A scene at a phase outside a curve's measured range takes the body's
+phase profile, scaled to the curve's value at the nearer end of that range. Jupiter's
+continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve is a
+single bin, a constant, so the profiles of Uranus and Neptune are flat. The method is in
+:ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's instrument
+chapter gives its curves, with their wavelengths and measured ranges, and the curves that
+bracket some of its filters' wavelengths.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
@@ -6612,9 +6630,9 @@ also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: 
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys, star color, and the PSF do not depend on the
 filter. A filter changes a body's photometry only by choosing, for a body whose
-albedo-table row holds measured Minnaert curves at several wavelengths, the curve of the
-filter's kind (continuum or methane band) nearest the filter's wavelength (see :ref:`the
-Minnaert curves <sim-minnaert-curves>`).
+albedo-table row holds measured Minnaert curves at several wavelengths, the curves of the
+filter's kind (continuum or methane band) that bracket the filter's wavelength (see
+:ref:`the Minnaert curves <sim-minnaert-curves>`).
 
 ``optics_cover`` closes the camera's protective optics cover, false by default. A camera
 whose entry states ``filters.optics_cover_factor`` takes it, with the factor's source in

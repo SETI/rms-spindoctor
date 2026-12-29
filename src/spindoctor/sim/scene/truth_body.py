@@ -23,7 +23,7 @@ too, so each is written once.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
@@ -51,7 +51,7 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
-from spindoctor.sim.shared.albedo import MinnaertPhaseProfile
+from spindoctor.sim.shared.albedo import MinnaertPhaseProfile, WeightedMinnaertCurves
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
@@ -59,9 +59,6 @@ from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
 )
-
-if TYPE_CHECKING:
-    from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
     'DEFAULT_ANTI_ALIASING',
@@ -680,15 +677,16 @@ class Body(IdealizedBody):
     photometric_law: PhotometricLaw | None = optional(
         'truth',
         "An ellipsoid body's surface scattering law. A body named in a row of the albedo "
-        "table that carries a Minnaert curve (Saturn) takes that row's law when this key is "
-        "left out. The navigator's template is always shaded with the Lambert law.",
+        'table that carries Minnaert curves takes the Minnaert law when this key is left '
+        "out. The navigator's template is always shaded with the Lambert law.",
         default=DEFAULT_PHOTOMETRIC_LAW,
     )
     minnaert_k: MinnaertK | None = optional(
         'truth',
         'The Minnaert exponent, which only the ``minnaert`` law reads. A body whose row of '
-        "the albedo table carries a Minnaert curve takes the curve's exponent when this key "
-        'is left out.',
+        'the albedo table carries Minnaert curves takes the exponent interpolated in '
+        "wavelength between the curves that bracket the scene's wavelength when this key is "
+        'left out.',
         default=DEFAULT_MINNAERT_K,
         editor=EditorHint(minimum=0.001, maximum=MAX_MINNAERT_K, decimals=3, step=0.05),
         label='Minnaert k',
@@ -872,17 +870,17 @@ class BodyPhotometry:
         law: The photometric law, one of :data:`PHOTOMETRIC_LAWS`.
         minnaert_k: The Minnaert exponent, which only the Minnaert law reads.
         normal_albedo: The normal albedo the body states, or None when it states none.
-        curve: The measured Minnaert curve of the body's row that gives its normal albedo at
-            the scene's phase, or None when the body states a normal albedo or is not drawn
-            with the curve's law and exponent.
-        phase_profile: The phase profile followed by ``curve`` outside its measured range,
-            or None when ``curve`` is None.
+        curves: The measured Minnaert curves of the body's row that give its normal albedo
+            at the scene's phase, each with its weight, or None when the body states a
+            normal albedo or is not drawn with the curves' law and weighted exponent.
+        phase_profile: The phase profile followed by ``curves`` outside their measured
+            ranges, or None when ``curves`` is None.
     """
 
     law: str
     minnaert_k: float
     normal_albedo: float | None
-    curve: AlbedoMinnaertCurve | None
+    curves: WeightedMinnaertCurves | None
     phase_profile: MinnaertPhaseProfile | None
 
 
