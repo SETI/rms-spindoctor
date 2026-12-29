@@ -1,8 +1,8 @@
-"""The fixed pattern: the static response and offset structure of the detector.
+"""The fixed pattern: the response and offset structure of the detector.
 
 The response (photo-response non-uniformity, vignetting, and dust) multiplies the
-light before the shot noise.  The offsets (stitch combs, jail bars, and the bias
-pedestal and gradients) ride on the DN.
+light before the shot noise.  The offsets (stitch combs, jail bars, a per-image offset
+of the bias level, and the bias gradients) ride on the DN.
 """
 
 from __future__ import annotations

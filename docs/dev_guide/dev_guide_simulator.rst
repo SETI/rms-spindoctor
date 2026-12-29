@@ -186,11 +186,10 @@ relative to ``sim/render/``):
    * - ``detector/``
      - The detector stage as a package: the CCD electron chain, the vidicon DN
        chain, and the calibrated-I/F inversion (``chain.py``), the
-       resolved-parameter view (``params.py``), and one module per kind of effect:
-       ``shot_noise.py``, ``exposure.py``, ``banding.py``,
-       ``pixel_defects.py``, ``fixed_pattern.py``, ``transients.py``,
-       ``saturation.py``, ``vidicon.py``, and
-       ``quantization.py`` with its companding tables (``sqrt_lut.py``).
+       resolved-parameter view (``params.py``), and the effect modules:
+       ``shot_noise.py``, ``exposure.py``, ``banding.py``, ``pixel_defects.py``,
+       ``fixed_pattern.py``, ``transients.py``, ``saturation.py``, ``vidicon.py``,
+       and ``quantization.py`` with its companding tables (``sqrt_lut.py``).
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``

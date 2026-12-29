@@ -1,4 +1,4 @@
-"""The artifact-mode activation keys and parameter types, validated per range.
+"""The artifact-mode activation keys, validated per range, and each mode's parameter type.
 
 Every artifact mode carries exactly one activation key, and the key names the
 quantity it holds: ``expected_events`` (a Poisson expected event count per
@@ -11,9 +11,9 @@ density).
 activation key is 0, or its ``count`` where given is 0.
 
 The registry also builds one parameter type per mode, and each mode's map is checked
-against it.  A parameter whose key is a Python keyword reads that key from a map and
-writes it back.  A parameter's type tells the sim editor which values a choice offers
-and how many items a list holds.
+against it.  A parameter whose key is a Python keyword (``from``) is read and written
+under that key, and its Python field name is refused as a key.  A parameter's type
+tells the sim editor which values a choice offers and how many items a list holds.
 """
 
 from typing import Any
@@ -343,7 +343,7 @@ def test_an_integer_choice_lists_its_values() -> None:
 
 
 def test_a_number_parameter_offers_no_choices() -> None:
-    """A parameter that is not a choice offers no values."""
+    """A parameter that is not a choice does not offer any values."""
     assert ARTIFACT_MODES['truncated_frame'].param_map['fraction'].choices is None
 
 
@@ -353,5 +353,5 @@ def test_a_list_parameter_states_its_length() -> None:
 
 
 def test_a_scalar_parameter_has_no_length() -> None:
-    """A parameter that is not a list states no length."""
+    """A parameter that is not a list does not state a length."""
     assert ARTIFACT_MODES['cutout_window'].param_map['probability'].length is None

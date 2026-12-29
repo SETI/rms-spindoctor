@@ -1,10 +1,13 @@
-"""The exposure: the dark current, the readout dark, and the effects of the shutter.
+"""The exposure: the dark signal, the shutter's effects, and the frame-transfer smear.
 
 The dark current builds up over the exposure, the same on every line.  The
-``readout_dark`` mode's ``amplitude`` is the charge a native pixel of the last line
-collects, growing from 0 at the first line, whatever the exposure.  It is added before
-the shot noise, a binned pixel sums its native pixels' share, and a calibrated CCD
-product subtracts it again, as a real pipeline's dark model does.
+``readout_dark`` mode's ``amplitude`` is the charge collected by a native pixel of the
+last line.  The charge grows from 0 at the first line, whatever the exposure.  It is
+added before the shot noise, and a binned pixel sums its native pixels' share.  A
+calibrated CCD product subtracts it again, as a real pipeline's dark model does.
+
+The shutter tests cover the shading by line and the per-column shutter offset.  The
+frame-transfer tests cover the smear of a camera that has no shutter.
 """
 
 from pathlib import Path

@@ -1,14 +1,14 @@
-"""Scene keys the validator refuses or defaults: nulls, absent keys, and overrides.
+"""Scene keys checked by the validator: nulls, absent keys, wrong kinds, and overrides.
 
-A scene leaves a key out to take its default, so a null is refused anywhere in a
-scene.  Each null test plants one and checks that validation refuses it with a message
-that gives the key's path.  The absent-key tests leave one key out, or set one
-to a value of the wrong kind, and check the validator's answer: the bound that reads an
-absent key as its default, the entries of a fixed-length list, and the names the
-navigator's view and the renderer give the bodies.  The values inside a body's
-``nav_override`` pass the checks the body's own values do, because the navigator reads
-an override value in place of the body's and the override is typed by the body's
-idealized type.
+A scene leaves a key out to take its default, so a null has no meaning and is refused
+anywhere in a scene.  Each null test plants one and checks that validation refuses it
+with a message that gives the key's path.  The absent-key test leaves a key out and
+checks that a bound reads it as its default.  The wrong-kind tests set an entry of a
+fixed-length list to a string and check that it is refused.
+
+Each value inside a body's ``nav_override`` is checked as the body's own value is.  The
+navigator reads an override value in place of the body's, so the override has the
+body's idealized type.  An override name that matches another body's name is refused.
 """
 
 import re

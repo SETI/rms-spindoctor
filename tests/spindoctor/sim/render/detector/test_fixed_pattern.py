@@ -1,4 +1,4 @@
-"""The fixed pattern: the response, the combs, the jail bars, and the bias structure."""
+"""The fixed pattern: the response, the stitch combs, the jail bars, and the bias structure."""
 
 from typing import Any
 

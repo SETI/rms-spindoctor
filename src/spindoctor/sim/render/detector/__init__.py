@@ -10,7 +10,7 @@ split across these modules:
   orchestration that applies every effect at its physical point.
 - :mod:`~spindoctor.sim.render.detector.shot_noise`: the per-pixel Poisson sampler.
 - :mod:`~spindoctor.sim.render.detector.exposure`: the dark current, the readout dark,
-  the shutter shading, and the frame-transfer smear.
+  the shutter offset and shading, and the frame-transfer smear.
 - :mod:`~spindoctor.sim.render.detector.banding`: the banding.
 - :mod:`~spindoctor.sim.render.detector.pixel_defects`: the hot pixels and the
   anti-blooming pairs.

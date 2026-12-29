@@ -1,4 +1,4 @@
-"""The exposure: the dark signal and the effects of the shutter.
+"""The exposure: the dark signal, the shutter's effects, and the frame-transfer smear.
 
 The dark current builds up over the exposure and is the same on every line.  The
 readout dark builds up while each line waits its turn to be read, whatever the
@@ -37,10 +37,10 @@ def add_dark_current(
 ) -> None:
     """Add a uniform dark-current pedestal (electrons) in place, pre-Poisson.
 
-    The dark signal accumulates over the exposure.  Because the chain adds it
-    before the Poisson stage, it carries its own shot noise whenever that
-    stage is on (as it is under the ``noise`` group of camera defaults); with Poisson
-    explicitly disabled it is a noise-free pedestal.  A zero rate is a no-op.
+    The dark signal accumulates over the exposure.  The chain adds it before the
+    Poisson stage, so it carries its own shot noise whenever that stage is on, as it is
+    under the ``noise`` group of camera defaults.  When the Poisson stage is turned off,
+    the dark signal is a noise-free pedestal.  A zero rate is a no-op.
 
     Parameters:
         electrons: The electron image, modified in place.
@@ -55,14 +55,14 @@ def add_dark_current(
 def readout_dark_profile(
     size_v: int, *, amplitude: float, nonlinear: float, binning: int
 ) -> NDArrayFloatType:
-    """The dark charge each line collects while it waits its turn to be read.
+    """The dark charge collected by each line while it waits its turn to be read.
 
     The first line is read at once and the last one waits longest, so the charge grows
     with line number whatever the exposure.
 
     Parameters:
         size_v: The frame's line count.
-        amplitude: The charge a native pixel of the last line collects, in the
+        amplitude: The charge collected by a native pixel of the last line, in the
             image's units.
         nonlinear: The exponent of the growth with line number; 1 is linear.
         binning: The readout mode's binning factor ``b``; a frame pixel sums the

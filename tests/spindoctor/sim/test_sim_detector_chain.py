@@ -1,4 +1,4 @@
-"""The detector chain, from flat electron fields to whole rendered scenes.
+"""The detector chain, from flat signal fields to whole rendered scenes.
 
 A flat field lets the statistical properties of each term be asserted in DN.  Whole
 scenes check the calibrated I/F round trip, the Voyager vidicon DN path, and the
@@ -80,7 +80,7 @@ def test_signal_maps_to_dn_through_the_electron_chain() -> None:
 
 
 def test_floor_scene_adds_no_shot_noise() -> None:
-    """With no noise block the detector converts to DN without stochastic noise."""
+    """A scene that has no noise block is converted to DN without stochastic noise."""
     first = _run_detector(0.3, seed=1)
     second = _run_detector(0.3, seed=2)
     assert np.array_equal(first, second)
@@ -129,7 +129,7 @@ def test_resolved_gain_selects_the_state_2_value() -> None:
 
 
 def test_read_noise_absent_is_zero_on_the_floor() -> None:
-    """With no noise block the resolved read noise is zero."""
+    """A scene that has no noise block resolves to zero read noise."""
     dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.read_noise_e == 0.0
 
