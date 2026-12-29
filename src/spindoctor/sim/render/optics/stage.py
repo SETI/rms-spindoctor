@@ -44,7 +44,6 @@ so the field also covers that reach and continues the frame's own field there.
 
 import math
 from dataclasses import dataclass
-from typing import cast
 
 import numpy as np
 from scipy.interpolate import RectBivariateSpline
@@ -356,10 +355,10 @@ def _turned_ramp(
     center_u = (frame_shape[1] - 1) / 2.0
     turned = theta + np.radians(roll_deg)
     at_center = float(np.cos(theta) * center_v + np.sin(theta) * center_u) - low
-    return cast(
-        NDArrayFloatType,
-        np.cos(turned) * (vv - center_v) + np.sin(turned) * (uu - center_u) + at_center,
+    ramp: NDArrayFloatType = (
+        np.cos(turned) * (vv - center_v) + np.sin(turned) * (uu - center_u) + at_center
     )
+    return ramp
 
 
 def apply_optics(frame: SimFrame) -> None:

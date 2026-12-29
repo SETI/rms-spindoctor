@@ -529,7 +529,7 @@ def spheroid_sky_points(
     half_middle = sum(s * a for s, a in zip(start, along, strict=True))
     constant = sum(s * s for s in start) - 1.0
     discriminant = half_middle * half_middle - leading * constant
-    hit: NDArrayBoolType = np.greater_equal(discriminant, 0.0)
+    hit = np.asarray(np.greater_equal(discriminant, 0.0))
     depth = (-half_middle - np.sqrt(np.maximum(discriminant, 0.0))) / leading
     x, y, z = ((start[i] + depth * along[i]) * scale[i] for i in range(3))
     return x, y, z, hit

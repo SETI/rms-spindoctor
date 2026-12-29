@@ -970,4 +970,4 @@ def lambert_from_normals(
     # The night side is black, as it is on a real airless body.
     illum_strength = np.where(visible_hemisphere, np.clip(cos_incidence, 0.0, 1.0), 0.0)
 
-    return cast(NDArrayFloatType, illum_strength)
+    return illum_strength

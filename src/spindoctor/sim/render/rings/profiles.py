@@ -323,7 +323,7 @@ def _envelope_tau(
     envelope = layout.envelope
     if envelope is None:
         raise ValueError('a smooth envelope needs its shape')
-    x = cast(NDArrayFloatType, r - bounds.inner)
+    x = r - bounds.inner
     if envelope.sigma is None:
         # Zero outside the listed offsets, so an envelope that ends above zero is cut.
         shape = np.interp(x, envelope.offsets, envelope.levels, left=0.0, right=0.0)
@@ -368,7 +368,7 @@ def feature_tau(
     tau = _PROFILE_TAU[layout.profile](layout, r, bounds)
     if bounds.weight is None:
         return tau
-    return cast(NDArrayFloatType, tau * bounds.weight)
+    return tau * bounds.weight
 
 
 def feature_breakpoint_radii(

@@ -514,7 +514,8 @@ def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
         ),
         strict=True,
     )
-    low, high = np.min(radii, axis=0), np.max(radii, axis=0)
+    stacked = np.stack(radii)
+    low, high = np.min(stacked, axis=0), np.max(stacked, axis=0)
     crosses = np.all(crossings, axis=0) & (high - low < 2.0)
     hit = spheroid_sky_points(dv, du, projection=caster.planet_projection, planet=caster.planet)[3]
     inside = hit & crosses & (low > band['inner'] + 1.0) & (high < band['outer'] - 1.0)
