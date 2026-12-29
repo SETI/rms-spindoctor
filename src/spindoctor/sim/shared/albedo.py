@@ -543,7 +543,7 @@ def warn_unmatched_methane_band(
         wavelength_nm is None or abs(curve.wavelength_nm - wavelength_nm) <= METHANE_BAND_MATCH_NM
     ):
         return
-    where = 'in the methane band' if wavelength_nm is None else f'at {wavelength_nm:g} nm'
+    where = "of the frame's filter" if wavelength_nm is None else f'at {wavelength_nm:g} nm'
     warnings.warn(
         f'{name} has no measured disc photometry in the methane band {where}: '
         f'the disc takes the brightness of {curve.band}, measured at {curve.wavelength_nm:g} '

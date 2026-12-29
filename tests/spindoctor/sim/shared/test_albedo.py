@@ -89,21 +89,33 @@ def test_a_filter_takes_the_nearest_curve_of_its_kind_of_band(filter_name: str, 
 
 
 @pytest.mark.parametrize(
-    ('body', 'filter_name', 'nearest'),
+    ('body', 'filter_name', 'message'),
     [
-        ('SATURN', 'CL1+MT2', 'Cassini ISS CL1+CL2, wide-angle camera, measured at 633.817'),
-        ('JUPITER', 'CL1+MT3', 'Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac, measured at 619'),
+        (
+            'SATURN',
+            'CL1+MT2',
+            'SATURN has no measured disc photometry in the methane band at 727.415 nm: the disc '
+            'takes the brightness of Cassini ISS CL1+CL2, wide-angle camera, measured at '
+            '633.817 nm, outside that band.',
+        ),
+        (
+            'JUPITER',
+            'CL1+MT3',
+            'JUPITER has no measured disc photometry in the methane band at 889.196 nm: the '
+            'disc takes the brightness of Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac, '
+            'measured at 619 nm, outside that band.',
+        ),
     ],
     ids=['no-methane-curve', 'other-band'],
 )
 def test_a_methane_band_frame_without_a_curve_of_its_band_warns_once(
-    body: str, filter_name: str, nearest: str
+    body: str, filter_name: str, message: str
 ) -> None:
     """Saturn has no methane-band curve, and Jupiter's 619 nm curve is far from 889 nm."""
     with pytest.warns(MethaneBandWarning) as caught:
         _placed_photometry(body, 'coiss_nac', filter_name)
     assert len(caught) == 1
-    assert nearest in str(caught[0].message)
+    assert str(caught[0].message) == message
 
 
 def test_a_curve_outside_the_chain_does_not_add_samples_to_the_overlap_means() -> None:
@@ -128,4 +140,8 @@ def test_a_methane_band_frame_without_an_effective_wavelength_warns_for_a_contin
     with pytest.warns(MethaneBandWarning) as caught:
         _placed_photometry('JUPITER', 'coiss_nac', 'P0+MT3')
     assert len(caught) == 1
-    assert 'in the methane band:' in str(caught[0].message)
+    assert str(caught[0].message) == (
+        "JUPITER has no measured disc photometry in the methane band of the frame's filter: "
+        'the disc takes the brightness of Voyager ISS GREEN, vgiss_1_wac, vgiss_2_wac, '
+        'measured at 585 nm, outside that band.'
+    )
