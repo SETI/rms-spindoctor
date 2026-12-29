@@ -154,6 +154,9 @@ class FrameSettings:
         sun_distance_au: The frame's distance from the Sun in AU, used by a camera whose
             surface scale follows it to render the matched scene, or None to take
             the instrument's default distance.
+        bias_dn: The frame's bias in raw DN, which its matched scene states, or None to
+            take the instrument's bias.  A vidicon frame's bias is its raw dark level, and
+            the camera's noise follows it.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
             whose label gives a filter without a measured scale for the instrument is
             left out, since its twin could not render in that filter.
@@ -167,6 +170,7 @@ class FrameSettings:
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
     bias_subtracted_dn: float = 0.0
     sun_distance_au: float | None = None
+    bias_dn: float | None = None
     excluded_reason: str | None = None
 
 

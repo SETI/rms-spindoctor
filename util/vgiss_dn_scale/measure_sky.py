@@ -674,22 +674,38 @@ def _scale_table(path: Path) -> dict[tuple[str, str], float]:
     return table
 
 
+def measure_lit_frame(directory: Path, frame: str, *, dn_per_if: float) -> dict[str, Any]:
+    """Read a lit frame's RAW, CLEANED, and CALIB products and measure it.
+
+    Parameters:
+        directory: The local directory that holds the frame's products and labels.
+        frame: The frame's name, such as ``C1635651``.
+        dn_per_if: The frame's raw DN per unit I/F.
+
+    Returns:
+        The result of :func:`measure_frame`.
+    """
+    raw = _read(directory, frame, 'RAW').astype(float)
+    cleaned = _read(directory, frame, 'CLEANED').astype(float)
+    label = pdsparser.PdsLabel.from_file(directory / f'{frame}_CALIB.LBL')
+    counts = _read(directory, frame, 'CALIB').astype(float)
+    if_scale = float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR'])
+    return measure_frame(raw, cleaned, counts, if_scale=if_scale, dn_per_if=dn_per_if)
+
+
 def _process(row: dict[str, Any], scales: dict[tuple[str, str], float]) -> dict[str, Any]:
     """Read one frame's products and measure it, or say why it is not used."""
     directory, frame = row['path'], row['frame']
-    raw = _read(directory, frame, 'RAW').astype(float)
-    cleaned = _read(directory, frame, 'CLEANED').astype(float)
     if row['kind'] == 'dark':
+        raw = _read(directory, frame, 'RAW').astype(float)
+        cleaned = _read(directory, frame, 'CLEANED').astype(float)
         return measure_frame(raw, cleaned, None, if_scale=None, dn_per_if=None)
     scale = scales.get((row['camera'], row['filter']))
     if scale is None:
         return {'status': 'rejected: no DN scale for the filter'}
     row['sun_au'] = _sun_distance_au(row)
     dn_per_if = scale * row['exposure_sec'] * (REFERENCE_SUN_DISTANCE_AU / row['sun_au']) ** 2
-    label = pdsparser.PdsLabel.from_file(directory / f'{frame}_CALIB.LBL')
-    counts = _read(directory, frame, 'CALIB').astype(float)
-    if_scale = float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR'])
-    return measure_frame(raw, cleaned, counts, if_scale=if_scale, dn_per_if=dn_per_if)
+    return measure_lit_frame(directory, frame, dn_per_if=dn_per_if)
 
 
 def tercile_bins(level: list[float]) -> list[tuple[float, float, list[int]]]:
