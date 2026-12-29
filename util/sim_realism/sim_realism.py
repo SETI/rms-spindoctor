@@ -211,6 +211,10 @@ class FrameRecord:
             else None.
         sun_distance_au: The frame's distance from the Sun in AU when its mission's
             label reader gives one, for the matched scene to state; else None.
+        bias_dn: The frame's bias in raw DN when its mission's reader gives one, for the
+            matched scene to state; else None.
+        calibrated_sky_dn: The frame's far-sky level in raw DN when its mission's reader
+            gives one, for the matched scene to state as its sky level; else None.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
@@ -251,6 +255,8 @@ class FrameRecord:
     quantization: str | None = None
     lossy_compression: bool = False
     sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
     stars: list[dict[str, Any]] | None = None
     sky_counts: dict[str, Any] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
@@ -417,6 +423,7 @@ def _frame_samples_real(
     clipped = data >= saturation if np.isfinite(saturation) else None
     reader = frame_settings_reader(sidecar.mission)
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = {}
+    sky_if: float | None = None
     if reader is not None:
         # Matching content, not tuning: the sim renders the frame's own filter
         # throughput, gain state, and downlink table, so its DN-to-I/F scale
@@ -435,6 +442,9 @@ def _frame_samples_real(
         record.quantization = settings.quantization
         record.lossy_compression = settings.lossy_compression
         record.sun_distance_au = settings.sun_distance_au
+        record.bias_dn = settings.bias_dn
+        record.calibrated_sky_dn = settings.calibrated_sky_dn
+        sky_if = settings.calibrated_sky_if
         silhouette_radii_km = settings.silhouette_radii_km
         # A bias-subtracted product clips at the camera's full scale less that bias.
         saturation = saturation_level(instrument, bias_subtracted_dn=settings.bias_subtracted_dn)
@@ -461,6 +471,9 @@ def _frame_samples_real(
             gain_state=record.gain_state,
             quantization=record.quantization,
             sun_distance_au=record.sun_distance_au,
+            bias_dn=record.bias_dn,
+            calibrated_sky_dn=record.calibrated_sky_dn,
+            calibrated_sky_if=sky_if,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
@@ -485,6 +498,7 @@ def _frame_samples_real(
             calibrated=calibrated,
             clipped=clipped,
             hidden=bodies.hidden,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         if body is not None:
             record.diameter_px = body.diameter_px
@@ -538,6 +552,8 @@ def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
         gain_state=record.gain_state,
         quantization=record.quantization,
         sun_distance_au=record.sun_distance_au,
+        bias_dn=record.bias_dn,
+        calibrated_sky_dn=record.calibrated_sky_dn,
         stars=record.stars,
         sky_counts=record.sky_counts,
     )

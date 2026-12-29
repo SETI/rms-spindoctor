@@ -189,6 +189,13 @@ Voyager 1 star width was measured on frames where a looser agreement among at le
 two stars fixed the pointing: 23 stars on 8 narrow-angle frames and 135 stars on 23
 wide-angle frames, all of exposures under 100 seconds.
 
+**Simulated sky.** A simulated frame with the camera's noise turned on takes its own sky
+level, drawn from the spread of levels measured on the camera's real frames. Its sky also
+changes smoothly across the frame, typically by 1 to 2 DN from its darkest to its
+brightest part, and the change is drawn anew for each frame. A scene can set the frame's
+sky level in DN with ``detector.calibrated_sky_dn``
+(:doc:`/user_guide/user_guide_simulated_images`).
+
 **Missing pixels.** The marker is ``0``.
 
 **Classification thresholds.** An image whose data stays below 1.0e-4 in I/F is

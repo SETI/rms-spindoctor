@@ -171,6 +171,29 @@ vgiss_1_nac:
       # -0.63 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.23 to 0.55 DN.
       calibrated_sky_dn: 0.16
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about the median above (calibrated_sky_dn), with the frames' scatter above (0.92 DN) as its
+      # standard deviation.  A scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 0.92
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames used
+      # for the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 69 frames with at least 30 dark patches
+      # (12182 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit accounts for a median 0.79
+      # of a frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.08
+      # DN.  The pattern changes from frame to frame: averaged over the frames, the residual maps
+      # spread by 0.11 DN, and the maps of two random halves of the frames correlate at 0.49.  Each
+      # frame therefore draws each coefficient from a normal distribution of mean 0 and the term's
+      # spread.  The darkest quarter of a frame's patches lies a median 0.24 DN below their median,
+      # and 0.30 DN below on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.58
+        sample_dn: 0.24
+        line_squared_dn: 0.16
+        sample_squared_dn: 0.19
+        line_sample_dn: 0.18
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -409,9 +432,15 @@ vgiss_1_wac:
     # through the DN scale of its vidicon chain (below), then the DN-domain
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
-    # and read-out chain, so each entry states them.  Not yet measured for the Voyager 1 wide angle camera.
+    # and read-out chain, so each entry states them.  The exposure reference and the
+    # quantization are not measured for the Voyager 1 wide angle camera.
     exposure_ref_sec: 1.0
-    bias_dn: 20.0
+    # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
+    # calibration subtracts.  The pixel read noise below rises with it.  The value is the median
+    # level of the 75 lit frames used to fit the pixel noise below, where a frame's level is the
+    # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
+    # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 13 to 58 DN.
+    bias_dn: 26.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0
@@ -480,6 +509,29 @@ vgiss_1_wac:
       # -1.12 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.88 to 0.77 DN.
       calibrated_sky_dn: 0.0
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about the median above (calibrated_sky_dn), with the frames' scatter above (1.31 DN) as its
+      # standard deviation.  A scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 1.31
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames used
+      # for the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 84 frames with at least 30 dark patches
+      # (14966 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit accounts for a median 0.73
+      # of a frame's patch variance (a plane alone 0.52), and the patches scatter about it by 0.10
+      # DN.  The pattern changes from frame to frame: averaged over the frames, the residual maps
+      # spread by 0.10 DN, and the maps of two random halves of the frames correlate at 0.07.  Each
+      # frame therefore draws each coefficient from a normal distribution of mean 0 and the term's
+      # spread.  The darkest quarter of a frame's patches lies a median 0.33 DN below their median,
+      # and 0.29 DN below on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.60
+        sample_dn: 0.16
+        line_squared_dn: 0.22
+        sample_squared_dn: 0.28
+        line_sample_dn: 0.29
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -497,9 +549,11 @@ vgiss_1_wac:
       # setting taken in a row holds the noise of both frames but not their shared structure.  The
       # per-line mean of a pair's difference gives the line component, and the remainder gives the
       # pixel component.  Each is corrected for the 8-bit digitization of the two frames.  The
-      # values are the medians of 26 pairs over scan rates 1:1 to 5:1.  The medians of a single scan
-      # rate run from 0.52 to 0.61 DN for the pixel component.  For the line component they run from
-      # 0.01 to 0.07 DN on the 1:1, 2:1, and 3:1 pairs and are 0.34 DN on the two 5:1 pairs.
+      # line value is the median of 26 pairs over scan rates 1:1 to 5:1.  The pixel component's
+      # median over these 26 pairs, 0.54 DN, is the noise from frame to frame.  The pixel value is
+      # taken from the calibrated sky (below).  The medians of a single scan rate run from 0.52 to
+      # 0.61 DN for the pixel component.  For the line component they run from 0.01 to 0.07 DN on
+      # the 1:1, 2:1, and 3:1 pairs and are 0.34 DN on the two 5:1 pairs.
       # For comparison, Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem Calibration
       # Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS volumes), Table
       # 4-9 and p. 4-129, give the published values.  This camera is ISS S/N 06 (VG1WINST.CAT).  Its
@@ -507,21 +561,25 @@ vgiss_1_wac:
       # average (0.7421 with the periodic part), which includes the digitization and a part that
       # grows with signal.  At high gain the report gives 3.0 DN (random, bench 1).  The report does
       # not split the noise into line and pixel parts, and these frames are dark, so the measurement
-      # sets the values.
+      # sets the line value.
       # The noise within one frame's dark sky is higher, and the archive's calibration removes the
       # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 25 of
       # these pairs gives 0.78 DN on their dark patches, against 0.53 DN from frame to frame on the
-      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # same patches of those 25 pairs (util/vgiss_dn_scale/measure_noise_split.py;
       # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.56 DN, is a pixel pattern that
       # consecutive frames share and that grows with the raw dark level.  The same estimator on the
       # dark patches of the 75 lit frames whose DN scale is fitted gives 0.88 DN on the RAW product
-      # and 0.61 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
-      # stand.  The other 9 lit frames have no fitted scale, and the CALIB sigma needs that fit to
-      # remove the raw rounding.  On the CALIB product the noise runs from 0.51 DN in the lowest
-      # third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the chain
-      # does not draw a term that grows with the level.
+      # and 0.61 DN on the CALIB product, which the simulator emulates.  The other 9 lit frames have
+      # no fitted scale, and the CALIB sigma needs that fit to remove the raw rounding.  The CALIB
+      # noise rises with the frame's raw dark level: 0.51, 0.59, and 0.82 DN in the lowest, middle,
+      # and highest third of the levels.  Its variance fits a Theil-Sen line of 0.032 DN^2 plus
+      # 0.0131 DN^2 per DN of level (95% interval of the slope 0.0109 to 0.0149).  The line gives
+      # 0.48, 0.61, and 0.78 DN at the thirds' median levels of 15, 26, and 44 DN.  The pixel value
+      # is the line's sigma at the bias.  A frame at another bias has the line's variance at that
+      # bias.
       read_noise_line_dn: 0.04
-      read_noise_pixel_dn: 0.54
+      read_noise_pixel_dn: 0.61
+      read_noise_pixel_dn2_per_bias_dn: 0.0131
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
       # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
@@ -835,6 +893,29 @@ vgiss_2_nac:
       # -0.40 and 1.54 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from 0.15 to 0.65 DN.
       calibrated_sky_dn: 0.38
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about the median above (calibrated_sky_dn), with the frames' scatter above (0.73 DN) as its
+      # standard deviation.  A scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 0.73
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames used
+      # for the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 69 frames with at least 30 dark patches
+      # (8245 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit accounts for a median 0.81
+      # of a frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.09
+      # DN.  The pattern changes from frame to frame: averaged over the frames, the residual maps
+      # spread by 0.07 DN, and the maps of two random halves of the frames correlate at 0.63.  Each
+      # frame therefore draws each coefficient from a normal distribution of mean 0 and the term's
+      # spread.  The darkest quarter of a frame's patches lies a median 0.22 DN below their median,
+      # and 0.24 DN below on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.49
+        sample_dn: 0.23
+        line_squared_dn: 0.20
+        sample_squared_dn: 0.12
+        line_sample_dn: 0.16
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -1160,9 +1241,17 @@ vgiss_2_wac:
     # through the DN scale of its vidicon chain (below), then the DN-domain
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
-    # and read-out chain, so each entry states them.  Not yet measured for the Voyager 2 wide angle camera.
+    # and read-out chain, so each entry states them.  The exposure reference and the
+    # quantization are not measured for the Voyager 2 wide angle camera.
     exposure_ref_sec: 1.0
-    bias_dn: 20.0
+    # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
+    # calibration subtracts.  The pixel read noise below rises with it.  A frame's level is the
+    # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
+    # util/vgiss_dn_scale/results/noise_split.json).  The levels of the 53 lit frames used to fit
+    # the pixel noise below run from 10 to 42 DN, and their median is 25.5 DN.  The 8-bit chain
+    # rounds the bias with the signal, while the calibration subtracts the bias as given.  The
+    # value is therefore that median rounded to a whole DN.
+    bias_dn: 26.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0
@@ -1230,6 +1319,29 @@ vgiss_2_wac:
       # -1.07 and 1.77 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.46 to 1.04 DN.
       calibrated_sky_dn: 0.27
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about the median above (calibrated_sky_dn), with the frames' scatter above (1.58 DN) as its
+      # standard deviation.  A scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 1.58
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames used
+      # for the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 82 frames with at least 30 dark patches
+      # (13139 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit accounts for a median 0.83
+      # of a frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.10
+      # DN.  The pattern changes from frame to frame: averaged over the frames, the residual maps
+      # spread by 0.08 DN, and the maps of two random halves of the frames correlate at 0.31.  Each
+      # frame therefore draws each coefficient from a normal distribution of mean 0 and the term's
+      # spread.  The darkest quarter of a frame's patches lies a median 0.27 DN below their median,
+      # and 0.24 DN below on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.59
+        sample_dn: 0.16
+        line_squared_dn: 0.22
+        sample_squared_dn: 0.14
+        line_sample_dn: 0.17
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -1270,30 +1382,36 @@ vgiss_2_wac:
       # setting taken in a row holds the noise of both frames but not their shared structure.  The
       # per-line mean of a pair's difference gives the line component, and the remainder gives the
       # pixel component.  Each is corrected for the 8-bit digitization of the two frames.  The
-      # values are the medians of 25 pairs over scan rates 1:1 to 5:1.  The medians of a single scan
-      # rate run from 0.47 to 0.50 DN for the pixel component and 0.01 to 0.09 DN for the line
-      # component.  For comparison, Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
-      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
-      # volumes), Table 4-9 and p. 4-129, give the published values.  This camera is ISS S/N 04
+      # line value is the median of 25 pairs over scan rates 1:1 to 5:1.  The pixel component's
+      # median over these 25 pairs, 0.48 DN, is the noise from frame to frame.  The pixel value is
+      # taken from the calibrated sky (below).  The medians of a single scan rate run from 0.47 to
+      # 0.50 DN for the pixel component and 0.01 to 0.09 DN for the line component.  For
+      # comparison, Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem Calibration
+      # Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS volumes),
+      # Table 4-9 and p. 4-129, give the published values.  This camera is ISS S/N 04
       # (VG2WINST.CAT).  Its low-gain flat fields, at mean levels of 42 to 159 DN, show random noise
       # of 0.6972 DN rms on average (0.7216 with the periodic part), which includes the digitization
       # and a part that grows with signal.  At high gain the report gives 2.6 DN (random, bench 1).
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
-      # the measurement sets the values.
+      # the measurement sets the line value.
       # The noise within one frame's dark sky is higher, and the archive's calibration removes the
       # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 24 of
       # these pairs gives 0.60 DN on their dark patches, against 0.48 DN from frame to frame on the
-      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # same patches of those 24 pairs (util/vgiss_dn_scale/measure_noise_split.py;
       # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.35 DN, is a pixel pattern that
       # consecutive frames share and that grows with the raw dark level.  The same estimator on the
       # dark patches of the 53 lit frames whose DN scale is fitted gives 0.75 DN on the RAW product
-      # and 0.56 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
-      # stand.  The other 31 lit frames have no fitted scale, and the CALIB sigma needs that fit to
-      # remove the raw rounding.  On the CALIB product the noise runs from 0.47 DN in the lowest
-      # third of raw sky levels to 0.63 DN in the highest (raw levels 10 to 42 DN), and the chain
-      # does not draw a term that grows with the level.
+      # and 0.56 DN on the CALIB product, which the simulator emulates.  The other 31 lit frames
+      # have no fitted scale, and the CALIB sigma needs that fit to remove the raw rounding.  The
+      # CALIB noise rises with the frame's raw dark level: 0.47, 0.54, and 0.63 DN in the lowest,
+      # middle, and highest third of the levels.  Its variance fits a Theil-Sen line of 0.058 DN^2
+      # plus 0.0101 DN^2 per DN of level (95% interval of the slope 0.0072 to 0.0132).  The line
+      # gives 0.47, 0.53, and 0.63 DN at the thirds' median levels of 16, 22, and 34 DN.  The pixel
+      # value is the line's sigma at the bias.  A frame at another bias has the line's variance at
+      # that bias.
       read_noise_line_dn: 0.02
-      read_noise_pixel_dn: 0.48
+      read_noise_pixel_dn: 0.57
+      read_noise_pixel_dn2_per_bias_dn: 0.0101
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
       # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.

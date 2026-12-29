@@ -161,6 +161,12 @@ class StudyFrame:
         gain_state: Its gain state, or None.
         quantization: Its downlink quantization, or None.
         sun_distance_au: Its distance from the Sun in AU, or None.
+        bias_dn: Its bias in raw DN, which its twins state, or None to take the
+            instrument's bias.  A vidicon frame's bias is its raw dark level.
+        calibrated_sky_dn: Its far-sky level in raw DN, which its twins state, or None
+            for twins that take their camera's sky level.
+        calibrated_sky_if: The same level in I/F, which comes off a real disc's I/F
+            before the disc's albedo is measured, or None to take the I/F as it is.
     """
 
     image_id: str
@@ -172,6 +178,9 @@ class StudyFrame:
     gain_state: int | None = None
     quantization: str | None = None
     sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
+    calibrated_sky_if: float | None = None
 
 
 @dataclass
@@ -637,9 +646,16 @@ def _twins(
         match its brightness.
     """
     phase_rad = math.radians(disc.phase_deg)
+    sky_if = disc.frame.calibrated_sky_if
     albedos = {
         law: disc_normal_albedo(
-            disc.intensity, disc.mu0, disc.mu, law=law, phase_angle=phase_rad, minnaert_k=minnaert_k
+            disc.intensity,
+            disc.mu0,
+            disc.mu,
+            law=law,
+            phase_angle=phase_rad,
+            minnaert_k=minnaert_k,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         for law in laws
     }
@@ -734,6 +750,8 @@ def _render_twin(
         gain_state=frame.gain_state,
         quantization=frame.quantization,
         sun_distance_au=frame.sun_distance_au,
+        bias_dn=frame.bias_dn,
+        calibrated_sky_dn=frame.calibrated_sky_dn,
     )
     body = scene['bodies'][0]
     radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)

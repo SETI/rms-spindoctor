@@ -4,12 +4,14 @@ The typed scene checks every key on its own and the rules inside one block
 (:mod:`spindoctor.sim.scene.truth_detector` and
 :mod:`spindoctor.sim.scene.truth_artifacts`).  The rules here read the instrument
 catalog as well: the scene's camera must be cataloged, and so must the gain state,
-readout mode, filter, and downlink table its ``detector`` block selects.  A key that
-the frame's quantization never reads is refused, and so is a downlink table that
-decodes above the frame's ADC ceiling.  So is an exposure no longer than the camera's
-shutter offset, which would leave part of the frame without light.  Each artifact mode the
-scene sets must be offered by the camera and rendered by the frame's detector chain, and
-so must each mode the ``detector_artifacts`` group of ``instrument_defaults`` turns on.
+readout mode, filter, and downlink table its ``detector`` block selects.  A key that the
+frame's quantization never reads is refused, and so is a downlink table that decodes
+above the frame's ADC ceiling.  So is an exposure that does not exceed the camera's
+shutter offset, which would leave part of the frame without light.  So is a sky level in
+DN (``detector.calibrated_sky_dn``) on a camera whose sky level is not stated in DN.  Each
+artifact mode the scene sets must be offered by the camera and rendered by the frame's
+detector chain, and so must each mode the ``detector_artifacts`` group of
+``instrument_defaults`` turns on.
 
 :func:`spindoctor.sim.scene.validate.parse_scene` runs :func:`check_scene_camera`
 after the typed scene is built.
@@ -92,6 +94,7 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
     _check_surface_scale_keys(scene, detector, defaults, source=source)
     _check_optics_cover(scene, detector, defaults, source=source)
+    _check_calibrated_sky_dn(scene, detector, defaults, source=source)
     if scene.artifacts is not None:
         _check_artifacts(scene, detector, defaults, source=source)
 
@@ -190,6 +193,34 @@ def _check_optics_cover(
             'surface scale does not follow the filter table',
             at='detector.optics_cover',
             reads=reads,
+        )
+
+
+def _check_calibrated_sky_dn(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse ``detector.calibrated_sky_dn`` on a frame whose sky level is not in DN.
+
+    Parameters:
+        scene: The typed scene.
+        detector: The scene's ``detector`` block, or an empty one.
+        defaults: The camera's detector values in the selected readout mode.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the scene sets the key on a camera whose entry has no
+            vidicon chain, or renders through the CCD chain.
+    """
+    if detector.calibrated_sky_dn is None:
+        return
+    model = detector.detector_model or defaults.detector_model
+    if defaults.vidicon is None or model != 'vidicon':
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.calibrated_sky_dn is refused on instrument {scene.instrument!r} with '
+            f'the {model} detector model, whose sky level is not stated in DN',
+            at='detector.calibrated_sky_dn',
+            reads=['detector.calibrated_sky_dn', 'instrument', 'detector.detector_model'],
         )
 
 

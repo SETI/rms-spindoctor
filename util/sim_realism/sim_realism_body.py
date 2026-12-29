@@ -230,6 +230,7 @@ def real_normal_albedo(
     *,
     phase_angle_deg: float,
     hidden: NDArrayBoolType | None = None,
+    sky_if: float = 0.0,
 ) -> float | None:
     """The normal albedo of one body in a calibrated real frame.
 
@@ -240,6 +241,8 @@ def real_normal_albedo(
         phase_angle_deg: The body's phase angle in degrees.
         hidden: The pixels of the disc that something else hides, which are left out
             (:func:`~util.sim_realism.sim_realism_laws_discs.hidden_pixels`), or None.
+        sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
+            It is taken off the disc's I/F first.  0, the default, takes the I/F as it is.
 
     Returns:
         The median normal albedo of the disc's interior pixels (see
@@ -256,6 +259,7 @@ def real_normal_albedo(
         np.cos(np.asarray(emission, dtype=np.float64)[rows, cols]),
         law=MATCHED_BODY_LAW,
         phase_angle=math.radians(phase_angle_deg),
+        sky_if=sky_if,
     )
 
 
@@ -268,6 +272,7 @@ def real_body(
     calibrated: bool,
     clipped: NDArrayBoolType | None,
     hidden: Callable[[str], NDArrayBoolType | None] | None = None,
+    sky_if: float = 0.0,
 ) -> RealBody | None:
     """The facts a matched scene takes from a real frame's largest body.
 
@@ -281,6 +286,9 @@ def real_body(
             that is not known.
         hidden: Gives the pixels of a body's disc that something else hides, which the
             clipping test and the albedo leave out, or None to leave none out.
+        sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
+            It is taken off the disc's I/F before its albedo is measured.  0, the default,
+            takes the I/F as it is.
 
     Returns:
         The largest body's facts, or None when no body model states both a diameter and
@@ -296,7 +304,7 @@ def real_body(
     albedo = None
     if calibrated and not disc_clipped:
         albedo = real_normal_albedo(
-            obs.data, backplane, name, phase_angle_deg=phase, hidden=hidden_px
+            obs.data, backplane, name, phase_angle_deg=phase, hidden=hidden_px, sky_if=sky_if
         )
     model = f'body:{name}'
     limb_emitted = any(

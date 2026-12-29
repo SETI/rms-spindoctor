@@ -78,7 +78,11 @@ from spindoctor.sim.render.detector.transients import (
     add_cosmic_rays,
     deposit_morphological_events,
 )
-from spindoctor.sim.render.detector.vidicon import add_residual_image, apply_beam_bend
+from spindoctor.sim.render.detector.vidicon import (
+    add_residual_image,
+    add_sky_pattern,
+    apply_beam_bend,
+)
 from spindoctor.sim.render.feature_loci import dilated_pixels, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.seeds import derive_effect_seed
@@ -358,6 +362,12 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     banding mode's bands, then 8-bit quantization.  The registry's detector artifact
     modes render at their physical point in the chain (:data:`_VIDICON_POINTS`).
 
+    A frame drawn with its camera's noise also takes its large-scale sky pattern
+    (:func:`~spindoctor.sim.render.detector.vidicon.add_sky_pattern`), drawn from the
+    stream ``detector/sky_pattern``.  The real pattern lies in the raw signal, so it is
+    added before the bias, the quantization, and the ADC clip.  A saturated pixel
+    therefore reads the ceiling even where the pattern is negative.
+
     Cosmic rays (``noise.cosmic_ray_events_per_pixel_per_sec``, with the CCD
     chain's meaning: expected events per pixel per second of exposure) land on
     the photoconductive target, which stores the image as charge until the
@@ -407,6 +417,14 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # The brightness-dependent beam bend, last of the readout modes, warps the formed
     # image before digitizing.
     _apply_point(dn, _VIDICON_POINTS['readout'], ctx, records)
+    # The dark sky's large-scale pattern lies in the raw signal, so it is quantized and
+    # clipped with the signal.  A saturated pixel stays at the ADC ceiling.
+    add_sky_pattern(
+        dn,
+        dp.vidicon_sky_pattern_dn,
+        half_field_px=_half_field_px(frame, dp),
+        rng=_stream_rng(dp, 'sky_pattern'),
+    )
     dn = dn + dp.bias_dn
     dn = quantize_dn(
         dn,
@@ -769,6 +787,21 @@ def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> 
     if pixel_e > 0.0:
         rng = _stream_rng(dp, 'calibration_residual')
         dn -= rng.normal(0.0, pixel_e * b / dp.gain_e_per_dn, size=dn.shape)
+
+
+def _half_field_px(frame: SimFrame, dp: DetectorParams) -> float:
+    """Half the side of the camera's field, in the pixels of the frame's signal plane.
+
+    A frame on its camera's raw grid spans the raw grid.  On any other frame, each pixel
+    spans ``binning`` native pixels, so half the field is half the native frame size over
+    the binning.  A camera that does not state a native frame size takes the frame as its
+    field.
+    """
+    if frame.raw_grid is not None:
+        return frame.raw_grid.raw_size / 2.0
+    if dp.native_frame_size_px is None:
+        return float(max(frame.signal.shape)) / 2.0
+    return dp.native_frame_size_px / (2.0 * dp.binning)
 
 
 def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: float) -> None:

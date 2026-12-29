@@ -24,6 +24,7 @@ from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec, res
 from spindoctor.sim.instruments.sun_distance import table_distance_au
 from spindoctor.sim.render.detector import apply_detector, chain
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -194,6 +195,23 @@ def test_a_chain_reads_the_reference_exposure_when_declared(chain: str) -> None:
         detector={**model, 'exposure_ref_sec': 0.37},
     )
     assert (not np.array_equal(base, changed)) == (chain in EXPOSURE_REF_READERS)
+
+
+def test_a_vidicon_pixel_at_the_ceiling_stays_there_under_the_sky_pattern() -> None:
+    """The sky pattern rides on the raw signal, so a saturated frame calibrates flat."""
+    params: dict[str, Any] = {
+        'instrument': 'vgiss_1_wac',
+        'random_seed': 219,
+        'artifacts': {'instrument_defaults': ['noise']},
+        'exposure_sec': nominal_exposure_sec('vgiss_1_wac'),
+    }
+    settings = settings_for({**params, 'size_v': 800, 'size_u': 800})
+    assert any(spread > 0.0 for spread in settings.detector.vidicon_sky_pattern_dn)
+    calibration = calibration_map(settings.detector, size_u=800)
+    assert calibration is not None
+    dn = _run_detector(50.0, size=800, **params)
+    ceiling_if = float(calibration.to_if(np.array([settings.detector.saturation_dn]))[0])
+    assert np.array_equal(dn, np.full_like(dn, ceiling_if))
 
 
 def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:

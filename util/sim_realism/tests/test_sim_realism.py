@@ -568,6 +568,13 @@ def test_a_12_bit_frame_keeps_its_sky_level() -> None:
     assert 'sky_mean_minus_floor' in real.samples
 
 
+def test_a_pair_records_its_matched_scenes_bias_and_sky_level() -> None:
+    """A pair carries the bias and sky level stated by its matched scene."""
+    record = replace(_sky_record('vgiss_1_wac'), bias_dn=24.0, calibrated_sky_dn=-0.4)
+    pair = pair_sky(record, _sky_frame(1e-4), _sky_frame(4e-5), twins_with_sky=True)
+    assert (pair.bias_dn, pair.calibrated_sky_dn) == (24.0, -0.4)
+
+
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     """A 32-px sky patch at ``(v0, u0)`` with mean ``mean``."""
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
