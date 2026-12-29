@@ -7111,7 +7111,7 @@ inside the production model's edge, and the real frame's lies 0.87 px outside it
 library: ``N1467344214``, ``N1486991973``, ``N1747232897``, ``N1863267861``,
 ``N1867601758``, and ``N1492091163``. The table gives the factors measured on them, with
 the clean pixels for each. Each frame's twin is measured with the frame's verified offset
-from the image library planted in it, the way the generator plants the offset from a
+from the image library planted in it, as the generator plants the offset from a
 navigation record.
 
 .. list-table::
