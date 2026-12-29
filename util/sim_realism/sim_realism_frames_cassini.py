@@ -29,10 +29,11 @@ product beside it still does: 4095 for a 12-bit frame and 255 for a frame sent t
 the table. The raw product lies under ``volumes/`` where the calibrated one lies under
 ``calibrated/``, with ``_CALIB`` dropped from its name.
 
-It gives the radii the real limbs' silhouettes are measured against for the
-mid-sized moons. The Cassini kernels the frames load give older radii than the IAU's,
-and for Tethys and Rhea the older ones are 1 to 3 km larger, which put a real limb up to
-a pixel inside its silhouette.
+It gives the mid-sized moons' radii for the silhouettes against which the real limbs
+are measured. The Cassini kernels loaded by the frames give older radii than the
+IAU's. Every axis of Tethys and the long axis of Rhea are 1 to 3 km longer in the older
+radii. The IAU radii are used because they are the later fits, made to the images of
+Cassini's nominal mission.
 
 Reading a label is mission-specific, so it lives here and not in the shared realism
 code. When this module is imported, it registers its reader for the ``COISS`` cohort.
@@ -75,10 +76,9 @@ _RAW_FULL_SCALE_DN = {'12BIT': 4095, 'TABLE': 255}
 # pck00011.tpc, the IAU values from Thomas (2010, Icarus 208, 395-401).  The frames load
 # the Cassini PCK cpck15Dec2017_saturn_only.tpc after NAIF's, and it gives the Thomas et
 # al. (2007, Icarus 190, 573-584) radii: Tethys 540.4 x 531.1 x 527.5 and Rhea 767.2 x
-# 762.5 x 763.1.  Against those, four of the cohort's five real Tethys limbs lay 0.24%
-# to 0.35% of their radius inside their matched limbs; against these, all five lie within
-# 0.19 px of their matched limbs.  Only the realism match's silhouettes use
-# these radii; real navigation still fits the Cassini PCK's (#1216).
+# 762.5 x 763.1.  These radii are used because they are the later fits, made to the images
+# of Cassini's nominal mission.  Only the realism match's silhouettes use these radii.
+# Real navigation fits the Cassini PCK's (#1216).
 IAU_MOON_RADII_KM: dict[str, tuple[float, float, float]] = {
     'MIMAS': (207.8, 196.7, 190.6),
     'ENCELADUS': (256.6, 251.4, 248.3),

@@ -728,6 +728,8 @@ def _render_twin(
         diameter_px=disc.diameter_px,
         phase_angle_deg=disc.phase_deg,
         normal_albedo=normal_albedo,
+        illumination_deg=disc.illumination_deg,
+        body_center_vu=disc.center_vu,
         filter_name=frame.filter_name,
         gain_state=frame.gain_state,
         quantization=frame.quantization,
@@ -736,14 +738,11 @@ def _render_twin(
     body = scene['bodies'][0]
     radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
     body.update(
-        center_v=disc.center_vu[0],
-        center_u=disc.center_vu[1],
         semi_a_km=radius_km,
         semi_b_km=radius_km,
         semi_c_km=radius_km,
         photometric_law=law,
     )
-    scene['sun']['illumination_angle'] = disc.illumination_deg
     if law == 'minnaert':
         body['minnaert_k'] = minnaert_k
     scene['stars'] = []
