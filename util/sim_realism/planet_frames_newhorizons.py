@@ -88,7 +88,11 @@ def read_lorri_frames(metadata_root: str | Path | FCPath, body: str) -> list[Pla
         index = read_table(directory / f'{volume}_index.lbl', _INDEX_COLUMNS)
         supplement = read_table(directory / f'{volume}_supplemental_index.lbl', _SUPPLEMENT_COLUMNS)
         times = {
-            _stem(spec): str(index.column_values['START_TIME'][row]).strip()
+            _stem(spec): (
+                ''
+                if index.column_masks['START_TIME'][row]
+                else str(index.column_values['START_TIME'][row]).strip()
+            )
             for row, spec in enumerate(index.column_values['FILE_SPECIFICATION_NAME'])
         }
         products = {

@@ -1665,6 +1665,28 @@ def test_a_lorri_frame_carries_the_path_of_its_fits_product(
     assert frame.product == 'NHxxLO_xxxx/NHJULO_2001/data/20070108_003059/lor_1_sci.fit'
 
 
+def test_a_lorri_frame_without_a_start_time_has_an_empty_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A masked start time in the PDS3 index leaves the frame's time empty."""
+    spec = ['data/20070108_003059/lor_1_sci.lbl']
+    index = _table(FILE_SPECIFICATION_NAME=spec, START_TIME=['UNK'])
+    index.column_masks['START_TIME'][0] = True
+    _fake_reader(
+        monkeypatch,
+        lorri_module,
+        {
+            'summary': _table(FILE_SPECIFICATION_NAME=spec, TARGET_NAME=['JUPITER'],
+                              **_SUMMARY_VALUES),
+            'index': index,
+            'supplemental_index': _table(
+                FILE_SPECIFICATION_NAME=spec, BINNING_MODE=['1x1'], EXPOSURE_DURATION=[0.003]
+            ),
+        },
+    )  # fmt: skip
+    assert read_lorri_frames(Path('.'), 'JUPITER')[0].time == ''
+
+
 def _lorri_frame() -> PlanetFrame:
     """A LORRI frame of Jupiter with a product path."""
     return _frame(
