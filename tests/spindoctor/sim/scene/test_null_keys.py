@@ -1,18 +1,33 @@
-"""A scene key set to null is refused at any depth, with its full key path.
+"""Scene keys checked by the validator: nulls, absent keys, wrong kinds, and overrides.
 
-A scene leaves a key out to take its default, so a null means nothing anywhere in a
-scene.  Each test plants one null and checks that validation refuses it with a message
-that gives the key's path.
+A scene leaves a key out to take its default, so a null has no meaning and is refused
+anywhere in a scene.  Each null test plants one and checks that validation refuses it
+with a message that gives the key's path.  The absent-key test leaves a key out and
+checks that a bound reads it as its default.  The wrong-kind tests set an entry of a
+fixed-length list to a string and check that it is refused.
+
+Each value inside a body's ``nav_override`` is checked as the body's own value is.  The
+navigator reads an override value in place of the body's, so the override has the
+body's idealized type.  An override name that matches another body's name is refused.
 """
 
 import re
 from pathlib import Path
+from typing import get_type_hints
 
 import pytest
-from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
+from tests.spindoctor.sim.scenes import (
+    body_scene,
+    frame_scene,
+    ring_frame_scene,
+    ring_system_block,
+    star_entry,
+)
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _LEAVE_OUT = 'is null. Leave the key out to take its default.'
@@ -79,3 +94,73 @@ def test_a_null_scene_name_in_a_file_is_refused_as_a_null(tmp_path: Path) -> Non
     path.write_text('schema_version: 2\nscene_name: null\ninstrument: coiss_nac\n')
     with pytest.raises(SimSceneValidationError, match=re.escape(f'scene_name {_LEAVE_OUT}')):
         load_sim_scene(path)
+
+
+def test_a_non_number_pose_entry_is_refused() -> None:
+    """An entry of ``pose_euler_deg`` that isn't a number is refused."""
+    scene = body_scene(body={'shape_model': 'polyhedral_mesh', 'pose_euler_deg': [10.0, 'x', 5.0]})
+    message = "bodies[0].pose_euler_deg[1]: expected a number, got str 'x'"
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        validate_sim_params(scene, source='probe')
+
+
+def test_a_non_number_cloud_center_entry_is_refused() -> None:
+    """An entry of a cloud's ``center_vu`` that isn't a number is refused."""
+    blob = {'center_vu': ['x', 1.0], 'sigma_km': 2.0, 'amplitude': 0.2}
+    atmosphere = {'scale_height_km': 2.0, 'tau_ref': 0.5, 'cloud_blobs': [blob]}
+    scene = body_scene(body={'atmosphere': atmosphere})
+    message = "bodies[0].atmosphere.cloud_blobs[0].center_vu[0]: expected a number, got str 'x'"
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        validate_sim_params(scene, source='probe')
+
+
+def test_the_orbit_error_bound_reads_an_absent_ae_as_zero() -> None:
+    """With ``ae_km`` left out of the orbit, the bound counts it as 0 km."""
+    feature = {
+        'name': 'F1',
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'width_km': 10.0,
+        'orbit': {'a_km': 40.0},
+        'orbit_error': {'delta_ae_km': 61.0},
+    }
+    scene = ring_frame_scene(ring_system=ring_system_block(32.0, 32.0, [feature]))
+    with pytest.raises(SimSceneValidationError, match=r'effective eccentric amplitude to 61\.0 km'):
+        validate_sim_params(scene, source='probe')
+
+
+def test_a_nav_override_name_that_collides_is_refused() -> None:
+    """Two bodies whose navigator names match are refused, as for the bodies' own names."""
+    scene = body_scene(body={'name': 'RHEA', 'nav_override': {'name': 'DIONE'}})
+    scene['bodies'].append({**scene['bodies'][0], 'name': 'DIONE', 'center_v': 5.0})
+    scene['bodies'][1].pop('nav_override')
+    with pytest.raises(SimSceneValidationError, match=r'share the navigator-side effective name'):
+        validate_sim_params(scene, source='probe')
+
+
+def test_the_override_is_typed_by_the_idealized_body() -> None:
+    """A nav_override holds exactly the keys, and the ranges, of the idealized body."""
+    assert get_type_hints(Body)['nav_override'] == IdealizedBody | None
+
+
+def test_a_latitude_past_the_pole_is_refused() -> None:
+    """A sub-observer latitude beyond 90 degrees is refused inside the override."""
+    scene = body_scene(body={'nav_override': {'sub_observer_lat_deg': 120.0}})
+    message = (
+        'bodies[0].nav_override.sub_observer_lat_deg: expected a number in [-90, 90], got 120.0'
+    )
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        validate_sim_params(scene, source='probe')
+
+
+def test_a_mesh_key_is_refused_inside_the_override() -> None:
+    """The navigator has no mesh, so a mesh key is not a key of the override."""
+    scene = body_scene(body={'nav_override': {'mesh_lumpiness': 0.0}})
+    with pytest.raises(SimSceneValidationError, match=re.escape('bodies[0].nav_override')):
+        validate_sim_params(scene, source='probe')
+
+
+def test_an_override_needs_no_size() -> None:
+    """An override that leaves the semi-axes out keeps the body's, so it is accepted."""
+    scene = body_scene(body={'nav_override': {'sub_observer_lat_deg': 10.0}})
+    assert validate_sim_params(scene, source='probe') is scene
