@@ -183,7 +183,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Raises:
             ValueError: If the product's pixels cannot be put on a linear scale.  The
-                message says why.
+                message gives the reason.
         """
         data: NDArrayFloatType = np.asarray(self.data, dtype=np.float64)
         return data

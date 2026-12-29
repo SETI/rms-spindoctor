@@ -581,9 +581,9 @@ def _evaluate(
         )
         # A Gaussian envelope is evaluated at the pixel center whether or not a boundary
         # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.  A
-        # tabulated envelope jumps at its steps, and is read along the footprint like the
-        # other kinds.  A feature's brightness is always read at the pixel center, as an
-        # uncut pixel does.
+        # tabulated envelope's optical depth jumps at its steps, so it is read along the
+        # footprint like the other kinds.  Every feature's brightness factor, from its
+        # structure block, is read at the pixel center, as for an uncut pixel.
         envelope = item.layout.envelope
         r_feature = r_center if envelope is not None and envelope.sigma is not None else r_point
         accumulate_feature(

@@ -12,20 +12,21 @@ A twin of a frame that shows Saturn's rings draws them from three things:
 The packaged table holds an effective normal optical depth and an effective albedo at each
 radius.  The pair is chosen so that the renderer's photometry reproduces both the
 lit-face and the unlit-face Voyager brightness, each at its own profile's geometry.  The
-effective albedo is the renderer's ring albedo.  It takes up what the photometry leaves
-out, so it can exceed 1.
+effective albedo is the renderer's ring albedo.  It absorbs the brightness that the
+single-scattering photometry does not model, so it can exceed 1.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the Voyager volume.
 
 Each radius of the drawn rings is drawn by one feature at most
 (:func:`ring_features_for_view`):
 
-- Each catalog gap or ringlet that has two edges and lies inside no other one is a band.
+- Each catalog gap or ringlet that has two edges and does not lie inside another is a
+  band.
   Its window covers its radii, widened by the reach of its edges in the ring plane and a
   margin of 10 km, twice the profile's resolution.  The table holds the band at its
   radii, blurred by that resolution, so the window takes the band out of the table.
 - The sheet is the table with each band's window cut out.  Each region is drawn as its
   own span of the sheet (:func:`_sheet_features`).
-- A band draws three ringlets.  An inner side ringlet runs from the window's inner circle
+- A band draws three pieces.  An inner side ringlet runs from the window's inner circle
   out to the band's inner edge as the catalog draws it, at the table's level and albedo
   on that circle.  The interior runs from the inner edge to the outer edge.  An outer side
   ringlet runs from the outer edge out to the window's outer circle.  An eccentric edge is
@@ -159,9 +160,10 @@ class RingFeatures:
         features: The ``ring_system.features`` entries in km: each region's span of the
             sheet, and each band's ringlets.
         ring_epoch: The scene's ``ring_epoch``, in TDB seconds: the catalog's epoch plus the
-            light time from the rings to the camera.  The renderer advances each orbit
-            from this epoch to the scene's time.  Each orbit is then the catalog's at the
-            light's departure from the rings, as evaluated by the production ring model.
+            light time from the ring center to the camera.  The renderer advances each
+            orbit from this epoch to the scene's time.  Each orbit is then the catalog's
+            at the light's departure from the rings, as evaluated by the production ring
+            model.
         notes: What the features leave out of the catalog, one line each.
         windows: The window of each band, ``(inner, outer)`` in km, in increasing order.
     """
@@ -238,7 +240,7 @@ def _catalog_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
         features: The catalog's features.
 
     Returns:
-        The bands that lie inside no other, in increasing radius.
+        The bands that do not lie inside another, in increasing radius.
     """
     bands = []
     for feature in features:
@@ -310,11 +312,11 @@ def _level_and_albedo(
     The interior lies inside the band's edges by their reach and twice the profile's
     resolution, and it leaves out the window of each child.  When it holds at least 3
     samples, the band takes the table's median optical depth and weighted albedo there.
-    Otherwise the band keeps the table's equivalent width over its span: the band widened
-    by its edges' reach and 15 km on each side, which holds the band wherever the profile
-    crossed it.  The band's depth is the baseline plus the table's area above the
-    baseline over the span, spread over the band's width, and its albedo is the table's
-    over the span.
+    Otherwise the band keeps the table's equivalent width over its span.  The span is the
+    band widened by its edges' reach and 15 km on each side.  It holds the band wherever
+    the profile crossed it.  The band's depth is the baseline plus the table's area above
+    the baseline over the span, spread over the band's width, and its albedo is the
+    table's over the span.
 
     Parameters:
         profile: The packaged table.
@@ -590,13 +592,13 @@ def ring_features_for_view(
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings, each radius drawn by one feature.
 
-    Each region's span of the sheet is drawn by :func:`_sheet_features`, and each band by
-    :func:`_band_pieces`, the bands whose windows meet the covered radii.  Every albedo is
-    the table's times the factor of the region that holds the feature.  A piece outside
-    the main rings, such as a side ringlet past the A ring's outer edge, or in a region
-    without a factor, is left out.  The
-    table alone draws each catalog edge that has one side only, and a note lists each such
-    edge in the widened view.
+    Each region's span of the sheet is drawn as two envelopes (:func:`_sheet_features`).
+    Each band whose window meets the covered radii is drawn as its pieces
+    (:func:`_band_pieces`).  Every albedo is the table's times the factor of the region
+    that holds the feature.  A piece outside the main rings, such as a side ringlet past
+    the A ring's outer edge, or in a region without a factor, is left out.  The table
+    alone draws each catalog edge that has one side only, and a note lists each such edge
+    in the widened view.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
@@ -609,7 +611,7 @@ def ring_features_for_view(
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees (:attr:`~spindoctor.sim.twin_ring_plane.RingPlane.catalog_longitude_deg`).
             It converts the catalog's phases into the scene's.  The default is 0.
-        light_time_s: The light time from the rings to the camera, in seconds
+        light_time_s: The light time from the ring center to the camera, in seconds
             (:attr:`~spindoctor.sim.twin_ring_plane.RingPlane.light_time_s`).  It moves the
             returned epoch later.  The scene's time less that epoch then advances the
             catalog's orbits to the light's departure from the rings.  The default is 0.

@@ -23,7 +23,8 @@ pair of profiles therefore fixes both quantities.  At each radius, the builder f
 effective optical depth and the effective albedo for which the photometry gives both
 measured brightnesses.  Each brightness is computed at its own profile's geometry, as
 stated in the product labels.  The effective albedo is the renderer's ring albedo.  It
-takes up what the photometry leaves out, so it can exceed 1.
+absorbs the brightness that the single-scattering photometry does not model, so it can
+exceed 1.
 
 A closure check renders the table through the renderer's photometry at each profile's
 geometry and compares the result with the measured profile.  The table keeps the albedo at
@@ -410,8 +411,8 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         "# simulator's single-scattering photometry (Henyey-Greenstein asymmetry "
         f'{DEFAULT_RING_PHASE_G:g})',
         "# gives both measured I/F values, each at its own profile's geometry.  The albedo is",
-        "# an effective albedo: the simulator's ring albedo.  It takes up what the photometry",
-        '# leaves out, so it can exceed 1.',
+        "# an effective albedo: the simulator's ring albedo.  It absorbs the brightness that",
+        '# the single-scattering photometry does not model, so it can exceed 1.',
         '# The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is',
         '# measurable.  Above an optical depth of about 1.5, the dark side cannot tell values',
         '# apart, and the table holds the smallest consistent one.  The radii cover the range',

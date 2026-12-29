@@ -9,8 +9,8 @@
 # At each radius, the builder finds the optical depth and albedo for which the
 # simulator's single-scattering photometry (Henyey-Greenstein asymmetry -0.3)
 # gives both measured I/F values, each at its own profile's geometry.  The albedo is
-# an effective albedo: the simulator's ring albedo.  It takes up what the photometry
-# leaves out, so it can exceed 1.
+# an effective albedo: the simulator's ring albedo.  It absorbs the brightness that
+# the single-scattering photometry does not model, so it can exceed 1.
 # The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is
 # measurable.  Above an optical depth of about 1.5, the dark side cannot tell values
 # apart, and the table holds the smallest consistent one.  The radii cover the range

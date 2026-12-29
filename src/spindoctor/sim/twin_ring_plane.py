@@ -37,7 +37,7 @@ __all__ = [
 ]
 
 # The ring-plane samples that decide whether rings are in view are this many pixels
-# apart, which is fine enough to find a ring a few hundred pixels wide.
+# apart, which is fine enough to find any ring more than 16 pixels wide in the frame.
 _RING_SAMPLE_STEP_PX = 16
 # The fewest sampled ring points that fix the ring plane.
 _MIN_PLANE_POINTS = 12
@@ -255,7 +255,8 @@ def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
 
     Returns:
         The entry with the ring system's center, range, and latitude.  The rotation is
-        removed, and so is the sub-observer longitude, since the equator is circular.
+        removed, and so is the sub-observer longitude, since a circular equator looks the
+        same at every turn.
     """
     ring = ring_system_entry(plane)
     geometry = cast(dict[str, float], ring['geometry'])
@@ -428,9 +429,8 @@ def ring_radii_in_view(
     radius = backplane.ring_radius(ring_key)
     values = np.asarray(radius.vals, dtype=np.float64)
     valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    # The grid holds a few thousand samples, so the depth test's transient memory, about a
-    # kilobyte a sample, stays small without being split into strips, as the navigator
-    # does.
+    # The navigator splits this depth test into strips.  The grid holds a few thousand
+    # samples, about a kilobyte each, so the twin runs it whole.
     hidden = backplane.where_in_front(obs.oops_key(planet.lower()), ring_key)
     valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
     result: NDArrayFloatType = values[valid]

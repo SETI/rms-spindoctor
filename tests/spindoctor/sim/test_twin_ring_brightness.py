@@ -588,7 +588,7 @@ def test_an_unmeasured_region_stands_in_at_the_median_of_the_measured_factors() 
 
 
 def test_every_region_stands_in_at_a_factor_of_1_when_none_is_measured() -> None:
-    """No measured region leaves every region at its packaged albedo."""
+    """When no region is measured, every region keeps its packaged albedo."""
     assert stand_in_factors({}) == dict.fromkeys(SATURN_RING_REGIONS, 1.0)
 
 

@@ -1008,12 +1008,12 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
 def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame() -> None:
     """On a frame 51 km per pixel across, a flat sheet puts both edges within 0.1 px.
 
-    The sheet, which ends at the edges of the catalog windows, and the gap's two side
-    ringlets are one level, so the table's own structure beside the gap does not move the
-    measured edge.  The frame is ``N1747232897``, which shows all of the main rings.  At
-    the frame's exposure of 0.22 s, the sheet stands 5.6 DN above the gap, and rounding to
-    whole DN limits the measurement of an edge to about 0.1 px, the test's tolerance.  The
-    test therefore draws the frame at 100 times its exposure.
+    The test sets the sheet and the gap's two side ringlets to one level, so the table's
+    structure beside the gap does not move the measured edge.  The frame is
+    ``N1747232897``, which shows all of the main rings.  At the frame's exposure of
+    0.22 s, the sheet stands 5.6 DN above the gap, and rounding to whole DN limits the
+    measurement of an edge to about 0.1 px, the test's tolerance.  The test therefore
+    draws the frame at 100 times its exposure.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)

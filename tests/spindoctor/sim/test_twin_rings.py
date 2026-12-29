@@ -349,8 +349,8 @@ def _drawn_radii(orbit: dict[str, Any], *, epoch: float, time: float) -> np.ndar
 
 def test_the_catalogs_bands_nest_one_deep_with_windows_apart() -> None:
     """Over the catalog's epochs, each ringlet inside a band lies inside its edges at every
-    longitude, no band lies inside such a ringlet, and the windows of the bands inside no
-    other are apart."""
+    longitude, no band lies inside such a ringlet, and the windows of the top-level bands
+    do not overlap."""
     for time in (1.6e8, 3.0e8, 4.2e8, 5.4e8):
         catalog = catalog_ring_features(
             'SATURN', time=time, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, navigable=False,
@@ -535,8 +535,8 @@ def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
 
 
 def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
-    """The features of windows of the C ring, the Cassini Division, and the outer A ring
-    are valid scenes."""
+    """The features written for windows in the C ring, the Cassini Division, and the outer
+    A ring are valid in a scene."""
     for window in ((84000.0, 86500.0), (117500.0, 118300.0), (136300.0, 136800.0)):
         rings = ring_features_for_view(
             time=_TIME, radii_km=window, factors=_FACTORS, config=DEFAULT_CONFIG

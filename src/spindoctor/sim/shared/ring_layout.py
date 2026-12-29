@@ -161,10 +161,10 @@ class RingEnvelope:
         levels: A table's relative optical depths, scaled so the largest is 1; empty for a
             Gaussian.
         steps: The offsets where a table's optical depth jumps, in increasing order and
-            in the caller's radial unit: both samples of each stretch of at most
-            :data:`ENVELOPE_STEP_KM` across which the level changes, and each end of the
-            table whose level is above zero, where the profile drops to zero.  Empty for
-            a Gaussian, which is smooth.
+            in the caller's radial unit.  They are the two samples of each stretch of at
+            most :data:`ENVELOPE_STEP_KM` across which the level changes, and each end of
+            the table whose level is above zero, where the profile drops to zero.  Empty
+            for a Gaussian, which is smooth.
     """
 
     sigma: float | None

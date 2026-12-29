@@ -14,10 +14,10 @@ on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  An unmeasured r
 drawn at the median of the frame's measured factors, or at the packaged albedo when the
 frame has no measured region, and the twin's notes give the reason and the factor drawn.
 When no main ring is in view and the rings shadow the planet's lit surface, the twin draws
-them for that shadow alone, at the packaged albedo.  A twin does
-not draw every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the
-twin, and any planet whose rings cannot be drawn, so the run log shows that the twin of a
-ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
+them for that shadow alone, at the packaged albedo.  A twin does not draw every ring.
+:func:`undrawn_in_view` lists the parts of the rings left out of the twin, and any planet
+whose rings cannot be drawn, so the run log shows that the twin of a ring frame is
+incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
 of its radii, and the twin's notes record that.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
@@ -637,8 +637,8 @@ def build_twin_scene(
     if ring_host is not None and ring_host not in names:
         # The rings need their planet in the scene for the shadows and the ring plane,
         # even when the planet lies far off the detector.  The flat camera can project a
-        # center only in front of the camera.  A spacecraft inside the rings can look
-        # outward with the planet behind it, and then the rings are left out.
+        # center only in front of the camera.  A camera that looks away from the planet
+        # has the planet behind it, and then the rings are left out.
         if observed_bodies(obs, [ring_host])[0].center_km[2] <= 0.0:
             ring_reasons = dict.fromkeys(
                 SATURN_RING_REGIONS,

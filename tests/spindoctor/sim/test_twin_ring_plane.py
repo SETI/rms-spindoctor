@@ -226,7 +226,8 @@ def test_an_automatic_scene_refuses_a_rotation_other_than_the_node_turn() -> Non
 
 
 def test_a_centered_symmetric_ring_plane_keeps_its_origin() -> None:
-    """Points all around the center, at the radius oops gives, leave the origin where it is."""
+    """Points all around the center, at the radius given by oops, leave the origin where it
+    is."""
     points = np.array(
         [[100.0, 0.0, 0.0], [-100.0, 0.0, 0.0], [0.0, 100.0, 0.0], [0.0, -100.0, 0.0]]
     )

@@ -118,9 +118,9 @@ shadow alone.
 
 The twin leaves out Saturn's rings inside 74,000 km, where the table starts, and outside
 the A ring. These hold most of the D ring and all of the F, G, and E rings. The twin also
-leaves out the rings of Jupiter, Uranus, and Neptune. The run log has a line for the radii
-in view between the inner edge of the D ring and the outer limit of the F ring, and a line
-for the rings of another planet in view.
+leaves out the rings of Jupiter, Uranus, and Neptune. The run log has a line when the view
+includes radii outside the main rings, between the inner edge of the D ring and the outer
+limit of the F ring. It has another line for the rings of another planet in view.
 
 The sunlight on each body comes from one direction for the whole frame. The twin therefore
 leaves out a shadow cast by one body on another, the shadow of the planet on a moon, and

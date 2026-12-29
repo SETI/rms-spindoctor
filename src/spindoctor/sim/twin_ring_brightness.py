@@ -23,9 +23,9 @@ real frame's own units.
    frame's pixels cannot be put on that scale, no region is measured, and the reason is
    returned for every region.
 2. The renderer's brightness is proportional to the albedo.  The region's factor is
-   therefore the ratio of the real frame to the model over the region's clean pixels.  The
-   ratio is fitted through the origin with Tukey biweight weights, after the real frame's
-   background is removed.
+   therefore the scale that takes the model to the real frame over the region's clean
+   pixels.  The scale is fitted through the origin with Tukey biweight weights, after the
+   real frame's background is removed.
 3. The background is the median of the real frame over its empty sky.  Empty sky lies at
    least the pointing margin from every ring region in view and from every body.  A third
    drawing, of the camera's blank sky without bodies or rings, locates the bodies.  A

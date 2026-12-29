@@ -225,7 +225,7 @@ def test_a_key_the_body_does_not_use_is_grayed_out(
 
 
 def test_a_perspective_ring_planet_shows_its_drawn_rotation(model: Any) -> None:
-    """The ring planet of a perspective scene shows the rotation it is drawn with, and its
+    """The ring planet of a perspective scene shows the rotation used to draw it, and its
     own ``rotation_z`` row is grayed out."""
     scene = off_frame_planet_scene()
     model.apply_scene(scene)
