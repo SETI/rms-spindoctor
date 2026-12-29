@@ -944,7 +944,6 @@ def test_a_row_below_the_clip_level_is_measured() -> None:
     assert float(np.median(measured.residuals)) == pytest.approx(0.0, abs=1e-9)
 
 
-@pytest.fixture(scope='module')
 def _unit_factor_twin(real: Any, frame: RealFrame, **kwargs: Any) -> twin.TwinScene:
     """A real frame's twin with every ring region drawn at its packaged albedo, unmeasured."""
     unit = RingBrightness(
@@ -957,6 +956,7 @@ def _unit_factor_twin(real: Any, frame: RealFrame, **kwargs: Any) -> twin.TwinSc
         return build_twin_scene(real, frame, config=DEFAULT_CONFIG, **kwargs)
 
 
+@pytest.fixture(scope='module')
 def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, Any]:
     """The twin's drawing of the Encke gap, the model's radius, and the clip level.
 
@@ -1010,7 +1010,8 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
 def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame() -> None:
     """On a frame 51 km per pixel across, a flat sheet puts both edges within 0.1 px.
 
-    The sheet is one level, so the table's own structure beside the gap does not move the
+    The sheet, which ends at the edges of the catalog windows, and the gap's two side
+    ringlets are one level, so the table's own structure beside the gap does not move the
     measured edge.  The frame is ``N1747232897``, which shows all of the main rings.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
@@ -1020,11 +1021,15 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     scene['artifacts'] = {'instrument_defaults': False}
     system = scene['ring_system']
     system['features'] = [f for f in system['features'] if not f['name'].endswith('-LOW')]
+    sheet_albedo = next(f['albedo'] for f in system['features'] if f['name'] == 'SHEET-A')
     for feature in system['features']:
         if feature['name'].startswith('SHEET'):
             feature['tau'] = 2.0
             for point in feature['profile']:
-                point['level'] = 1.0
+                point['level'] = float(point['level'] > 0.0)
+        if feature['name'] in ('ENCKE_GAP-INNER', 'ENCKE_GAP-OUTER'):
+            feature['tau'] = 2.0
+            feature['albedo'] = sheet_albedo
     image, _meta = render_navigated_frame(scene, real)
     rows, cols = (int(n) for n in real.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
