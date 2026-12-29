@@ -332,7 +332,7 @@ def test_a_twin_is_fitted_only_over_the_real_discs_pixels() -> None:
 
 
 def test_a_twin_states_its_real_frames_bias(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A twin's scene states the bias of the real frame it renders through."""
+    """A twin's scene states the bias of its real frame."""
     scenes: list[dict[str, Any]] = []
 
     def recorded(*args: Any, **kwargs: Any) -> dict[str, Any]:

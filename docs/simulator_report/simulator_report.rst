@@ -368,12 +368,12 @@ instrument's value and where it comes from.
        hits the target took.  Raw or CALIB Voyager frames, read before the
        resampling, would give that count.  The vidicon read noise is measured on
        each camera's own frames.  The pixel component is 0.52, 0.61, 0.61, and
-       0.56 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
+       0.57 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
        Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
        Voyager 2 wide angle cameras.  On the two wide angle cameras the pixel
-       component is that of a frame at the camera's median raw dark level, and its
-       variance rises with a frame's level.  The realism match sets each frame's
-       level.
+       component is that of a frame at the camera's bias, its median raw dark level
+       rounded to a whole DN, and its variance rises with a frame's level.  The
+       realism match sets each frame's level.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``

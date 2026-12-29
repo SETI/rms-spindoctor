@@ -32,7 +32,7 @@ _MODULE = 'util.sim_realism.sim_realism_frames_voyager'
 def dark_levels(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Stand in for the products: each frame's raw dark level is ``_LEVEL_DN``.
 
-    Returns the DN per unit I/F each level was measured with.
+    Returns the DN per unit I/F passed to each measurement.
     """
     scales: list[float] = []
 

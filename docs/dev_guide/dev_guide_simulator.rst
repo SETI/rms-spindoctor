@@ -1604,13 +1604,13 @@ stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
 together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
 line-correlated read-noise term (a per-line offset plus a within-line white
 component) and the banding -- then 8-bit quantization. A vidicon frame's bias is its raw
-dark level, the raw DN of its dark sky. A scene that sets ``detector.bias_dn`` above the
-entry's bias adds ``read_noise_pixel_dn2_per_bias_dn`` to the variance of the white
-component for each DN of the difference, and a bias below the entry's takes it away. A
-scene that sets ``noise.vidicon.read_noise_pixel_dn`` sets the white component at every
-bias. The ``amplitude`` of the
-``banding`` and ``readout_dark`` modes is in the units of the chain that draws them:
-electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through
+dark level, the raw DN of its dark sky. The entry may give a slope
+(``read_noise_pixel_dn2_per_bias_dn``), in DN squared per DN. When a scene sets its bias
+(``detector.bias_dn``), the variance of the white component rises by the slope for each
+DN above the entry's bias, and falls by it for each DN below. A scene that sets the white
+component (``noise.vidicon.read_noise_pixel_dn``) draws it at every bias. The
+``amplitude`` of the ``banding`` and ``readout_dark`` modes is in the units of the chain
+that draws them: electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through
 the CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it
 draws the same 0.25 DN bands and 6 DN readout dark.
 
@@ -1968,10 +1968,11 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
-       may carry. The sub-map holds the read-noise terms: ``read_noise_line_dn``,
-       ``read_noise_pixel_dn``, and, optional, ``read_noise_pixel_dn2_per_bias_dn``, the
-       pixel noise variance in DN squared added per DN of a frame's bias above the
-       entry's (0 when left out). A camera whose surface scale
+       may carry. The sub-map holds the line and pixel sigmas (``read_noise_line_dn``,
+       ``read_noise_pixel_dn``) and an optional slope
+       (``read_noise_pixel_dn2_per_bias_dn``). The slope is the pixel noise variance, in
+       DN squared, added for each DN of a frame's bias above the entry's bias. It is 0
+       when left out. A camera whose surface scale
        follows its exposure and the Sun distance (the Voyager cameras) also states these
        three keys:
 
@@ -8593,12 +8594,13 @@ phase the circle is not defined.  Below 5 degrees phase the profile bins the pix
 **The twins.**  For each real disc the study renders a twin under every law.  The twin is
 a sphere at the moon's apparent size and position in the real frame, lit from the
 direction the real disc's incidence cosines give and at its phase, through the frame's
-filter, gain state, downlink, and exposure, at the frame's Sun distance, and, on a Voyager
-frame, at the frame's raw dark level as its bias.  Its normal albedo is measured from the
-real disc against the twin's own law.  Minnaert's law needs an exponent, and the twin
-takes it from a straight line fitted to all the real discs' exponents against phase, held
-to 0.2 to 1.5, so Minnaert's form enters at its best; the record holds the line.  When
-every disc lies at one phase, the line is flat at their mean exponent.
+filter, gain state, downlink, and exposure, and at its Sun distance.  A twin of a frame
+whose reader measures a raw dark level takes that level as its bias.  Its normal albedo
+is measured from the real disc against the twin's own law.  Minnaert's law needs an
+exponent, and the twin takes it from a straight line fitted to all the real discs'
+exponents against phase, held to 0.2 to 1.5, so Minnaert's form enters at its best; the
+record holds the line.  When every disc lies at one phase, the line is flat at their mean
+exponent.
 
 Every twin of a disc is fitted over the same pixels: the ones the real disc's fits
 counted, less any that the sphere's own geometry would not count by the same rules and any
@@ -8777,18 +8779,18 @@ Tethys's at 136 degrees by -0.02, and a Voyager 1 wide-angle Callisto's by -0.03
 
 Three discs' twins reach the camera's ceiling, all on Voyager frames.  On the Voyager 2
 narrow-angle Triton frame, of the 54,619 pixels counted by the real fit, the
-Lommel-Seeliger twin reads 1,579 at the ceiling and the Minnaert twin 442.  On the
-Voyager 1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the
-Lommel-Seeliger twin reads 1,774, the Minnaert twin 872, and the default's 59.  On the
-Voyager 1 wide-angle Callisto frame at 50 degrees, of 48,384 pixels, every twin reads
-7,227 to 8,540 at the ceiling, the Lambert twin the most.  Each twin renders at its real
-frame's raw dark level, 20 DN on the Triton frame, 15 DN on the Ganymede frame, and 19 DN
-on the Callisto frame.  Seven of these nine twins are clipped by the real disc's test and
-do not give a limb peak.  Triton's Minnaert twin and Ganymede's default twin pass the test
-and give limb peaks of +0.18 and +0.23 px.  Every twin of each disc leaves out the pixels
-read at the ceiling by any one of them.  Without those pixels the real exponents are
-0.947, 0.685, and 0.513, against 0.947, 0.689, and 0.539 over every pixel counted by the
-real fits.
+Lommel-Seeliger twin reads 1,579 at the ceiling and the Minnaert twin 442.  On the Voyager
+1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the Lommel-Seeliger twin
+reads 1,774, the Minnaert twin 872, and the default's 59.  On the Voyager 1 wide-angle
+Callisto frame at 50 degrees, of 48,384 pixels, every twin reads 7,227 to 8,540 at the
+ceiling, the Lambert twin the most.  Each twin takes its real frame's raw dark level as
+its bias (20, 15, and 19 DN on the Triton, Ganymede, and Callisto frames), and a lower
+bias leaves more signal below the ceiling.  Seven of these nine twins are clipped by the
+real disc's test and do not give a limb peak.  Triton's Minnaert twin and Ganymede's
+default twin pass the test and give limb peaks of +0.18 and +0.23 px.  Every twin of each
+disc leaves out the pixels read at the ceiling by any one of them.  Without those pixels
+the real exponents are 0.947, 0.685, and 0.513, against 0.947, 0.689, and 0.539 over every
+pixel counted by the real fits.
 
 The default law's disc-profile check: on the Cassini narrow-angle camera the twins'
 exponents differ from the real ones by a median of -0.011 below 60 degrees (11 discs,

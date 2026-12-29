@@ -156,7 +156,7 @@ class FrameSettings:
             the instrument's default distance.
         bias_dn: The frame's bias in raw DN, which its matched scene states, or None to
             take the instrument's bias.  A vidicon frame's bias is its raw dark level, and
-            the camera's noise follows it.
+            the pixel noise of an entry that sets a slope follows it.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
             whose label gives a filter without a measured scale for the instrument is
             left out, since its twin could not render in that filter.

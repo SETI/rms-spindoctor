@@ -54,10 +54,10 @@ frame's modeled DN per unit I/F over ``k``, and its variance is that step square
 lit frame without a fitted ``k`` cannot take the correction and is left out of both columns;
 the summary counts those frames.  The CALIB variance is fitted against the frame's raw
 level by a Theil-Sen line, the median of the slopes between every two frames, with the 95%
-interval of its slope.  A few frames far from the trend do not move it.  Two other
-quantities might set the rise: the exposure and the sky.  The summary gives the rank
-correlations of the CALIB sigma with the frame's exposure and with its calibrated sky
-level, and of the variance's residuals about the line with the exposure.
+interval of its slope.  A few frames far from the trend do not move it.  The variance
+rises with the raw level.  The exposure or the calibrated sky level might explain the rise
+instead.  The summary gives the rank correlation of the CALIB sigma with each, and of the
+variance's residuals about the line with the exposure.
 
 Output, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``noise_split.json``,
 per camera, the summaries and the per-pair and per-frame values.

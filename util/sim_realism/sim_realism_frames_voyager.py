@@ -9,8 +9,8 @@ the Sun's distance from the observation (``sun_distance_au``).
 
 The wide angle cameras' sky noise rises with a frame's raw dark level, which the
 simulator takes as the frame's bias.  This module measures the level on the frame's RAW,
-CLEANED, and CALIB products, which lie beside its GEOMED product.  It uses the estimator
-of the measurement the noise law is fitted to
+CLEANED, and CALIB products, which lie beside its GEOMED product.  It uses the same
+dark-patch estimator as the measurements behind the noise law
 (:func:`util.vgiss_dn_scale.measure_sky.measure_lit_frame`).
 
 When it is imported, it registers its reader for the ``VGISS`` cohort (see

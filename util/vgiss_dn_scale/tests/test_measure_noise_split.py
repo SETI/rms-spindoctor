@@ -99,7 +99,7 @@ def test_the_level_terciles_hold_each_frame_once() -> None:
 
 
 def test_the_variance_line_follows_the_trend_past_a_frame_far_off_it() -> None:
-    """Variances on a line of slope 0.01, with one frame 1 DN^2 above it, give 0.01."""
+    """Variances on a line of slope 0.01, with one frame 1 DN^2 above it, give a slope of 0.01."""
     level = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
     variance = [0.2 + 0.01 * x for x in level]
     variance[3] += 1.0
