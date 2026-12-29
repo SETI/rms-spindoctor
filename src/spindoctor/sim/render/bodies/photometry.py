@@ -71,15 +71,16 @@ A row of the table may instead carry measured Minnaert curves, each of one passb
 exponent and a coefficient for each phase bin.  :func:`resolve_body_photometry` works out
 each body's law, exponent, and the curve that gives its albedo once, when the scene is
 composed, and the lit body carries the result.  The body's own ``photometric_law``,
-``minnaert_k``, and ``normal_albedo`` are used as stated.  A key it leaves out is taken from
-the curve of the row, of the kind of the scene's filter (continuum or methane band), whose
-effective wavelength is nearest the scene's camera and filter: the law is ``minnaert`` and
-the exponent is the curve's, and a body that is drawn with that law and exponent takes the
-curve's coefficient at the scene's phase as its normal albedo.  Outside the curve's
-measured range the coefficient follows the phase shape of the body's curves of the same
-kind, and a phase outside that shape's range too takes the end value and warns when the
-albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it does not take
-a curve coefficient.
+``minnaert_k``, and ``normal_albedo`` are used as stated.  A key left out by the body is
+taken from one curve of the row.  That curve is of the scene's filter's kind (continuum or
+methane band), and its effective wavelength is nearest that of the scene's camera and
+filter.  The law is ``minnaert``, and the exponent is the curve's.  A body drawn with that
+law and exponent takes the curve's coefficient at the scene's phase as its normal
+albedo.  Outside the curve's measured range the coefficient follows the phase shape of the
+body's curves of the same kind.  When the phase is also outside the shape's range, the
+coefficient holds its value at the shape's nearer end, and a warning is issued when the
+albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it does not
+take a curve coefficient.
 """
 
 import math
@@ -301,10 +302,10 @@ def resolve_body_photometry(
     (:func:`~spindoctor.sim.shared.albedo.nearest_minnaert_curve`; the row's default curve
     when the scene has no wavelength).  That curve supplies the keys left out by the body:
     the law is ``minnaert`` and the exponent is the curve's.  The curve also gives the
-    body's normal albedo, at the scene's phase, when the body does not state one, is drawn
-    with the Minnaert law and the curve's exponent, and is not a mesh, which is shaded with
-    the Lambert law.  A methane-band scene whose curve gives the albedo and was measured
-    outside the filter's band issues one
+    body's normal albedo at the scene's phase when three things hold.  The body does not
+    state one, it is drawn with the Minnaert law and the curve's exponent, and it is not a
+    mesh (a mesh is shaded with the Lambert law).  A methane-band scene whose curve gives
+    the albedo and was measured outside the filter's band issues one
     :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`.  Any other body leaves the
     albedo to :func:`effective_normal_albedo`.
 

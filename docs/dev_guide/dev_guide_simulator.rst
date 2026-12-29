@@ -3731,15 +3731,16 @@ or filter that has no effective wavelength takes the row's default curve, which 
 is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
 
 A methane-band filter on a body without a methane-band curve takes the nearest continuum
-curve. A methane band's filters lie within a few nm of each other, and the cataloged bands
-lie 79 nm or more apart (540, 619, 727, and 889 nm). A methane-band curve more than 25 nm
-from the filter was therefore measured in another band. When the chosen curve gives the
-body's albedo and is a continuum curve or a methane-band curve of another band, the scene
-issues one ``MethaneBandWarning`` (a ``UserWarning``), including when the filter has no
-effective wavelength and takes a continuum default curve. The disc then has the brightness
-measured in another band. A continuum curve makes the disc too bright, because methane
-absorbs the light of the filter's band. A methane-band curve of another band gives the
-brightness of that band (see :ref:`the simulator report <sim-report-known-gaps>`).
+curve. The filters of a methane band lie within a few nm of each other, and the bands lie
+much farther apart. A methane-band curve more than 25 nm from the filter
+(``METHANE_BAND_MATCH_NM``) was therefore measured in another band. A continuum curve was
+always measured in another band. The scene issues one ``MethaneBandWarning`` (a
+``UserWarning``) when the chosen curve gives the body's albedo and was measured in another
+band. A filter that has no effective wavelength takes the row's default curve, a continuum
+curve, so it warns too. The disc then has the brightness measured in another band. A
+continuum curve makes the disc too bright, because methane absorbs the light of the
+filter's band. A methane-band curve of another band gives the brightness of that band (see
+:ref:`the simulator report <sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3820,18 +3821,18 @@ filter whose frames give a curve, with the filter's center wavelength as
 and six measured on the calibrated products of Cassini ISS frames, one for each camera and
 filter combination that gives a curve. Each Cassini curve takes the effective wavelength
 of its combination in the Cassini ISS calibration volume, and the LORRI curve takes the
-LORRI pivot wavelength. A scene takes the curve nearest its own wavelength, whichever
-camera measured the curve, and each camera's instrument chapter lists the curves taken by
-its filters. The ranges are short. Jupiter's Voyager curves cover about 12 to 54 degrees
-or 116 to 149 degrees, and its Cassini curves lie within 53.2 to 139.1 degrees. Each
-Uranus and Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1
-degrees, and Neptune's 13.8 to 15.3 degrees. Jupiter's LORRI curve is a constant, with a
-measured range of 9.40 to 9.84 degrees. A scene at a phase outside a curve's measured
-range takes the body's phase shape, scaled to the curve's end value. Jupiter's continuum
-shape covers 12.47 to 149.22 degrees, and the shapes of Uranus and Neptune are flat, since
-each of their curves is a constant. The wavelengths, the
-measured ranges, the runs left out, and the frames not measured are in :ref:`the
-configuration guide <config-body-jupiter-curves>`.
+LORRI pivot wavelength. A scene takes the curve of its filter's kind nearest its own
+wavelength, whichever camera measured the curve, and each camera's instrument chapter
+lists the curves taken by its filters. The ranges are short. Jupiter's Voyager curves
+cover about 12 to 54 degrees or 116 to 149 degrees, and its Cassini curves lie within 53.2
+to 139.1 degrees. Each Uranus and Neptune curve is a single bin, a constant. Uranus's
+curves cover 13.7 to 19.1 degrees, and Neptune's 13.8 to 15.3 degrees. Jupiter's LORRI
+curve is a constant, with a measured range of 9.40 to 9.84 degrees. A scene at a phase
+outside a curve's measured range takes the body's phase shape, scaled to the curve's value
+at the nearer end of that range. Jupiter's continuum shape covers 12.47 to 149.22 degrees,
+and the shapes of Uranus and Neptune are flat, since each of their curves is a constant.
+The wavelengths, the measured ranges, the runs left out, and the frames not measured are
+in :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

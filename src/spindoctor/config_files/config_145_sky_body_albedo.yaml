@@ -62,9 +62,9 @@
 # effective wavelength of its scene's camera and filter
 # (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  A scene that does not
 # set a filter takes its camera's clear combination.  A methane-band filter on a body
-# without a methane-band curve takes the nearest continuum curve.  When the chosen curve
-# gives the body's normal albedo and is a continuum curve, or a methane-band curve more
-# than 25 nm from the filter, it was measured in another band, and the scene warns once.
+# without a methane-band curve takes the nearest continuum curve.  A continuum curve, or a
+# methane-band curve more than 25 nm from the filter, was measured in another band.  When
+# such a curve gives the body's normal albedo, the scene warns once.
 # A scene whose camera or filter has no effective wavelength takes the default curve.
 #
 # Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
@@ -74,12 +74,13 @@
 # Inside the curve's measured range (measured_phase_min_deg to measured_phase_max_deg) the
 # coefficient is linear between the bins' centers and holds the end bins' values beyond the
 # outermost centers.  Outside that range it follows the body's phase shape, scaled to the
-# curve's value at the nearer end of the range, so the coefficient is continuous there.  A
-# phase outside the shape's range takes the shape's end value, and a phase outside both
-# ranges issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A
-# body drawn with another law or exponent takes the normal albedo derived from its row's
-# value.  A polyhedral_mesh body is drawn with Lambert shading, so it takes that derived
-# value.  The navigator reads only quantity and value.
+# curve's value at the nearer end of the range, so the coefficient is continuous there.
+# Beyond the shape's range the shape holds its end value, so the coefficient holds its value
+# at the shape's nearer end.  A phase outside both ranges issues one warning (see
+# spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with another law or
+# exponent takes the normal albedo derived from its row's value.  A polyhedral_mesh body is
+# drawn with Lambert shading, so it takes that derived value.  The navigator reads only
+# quantity and value.
 #
 # A body's phase shape is built when a scene first reads it, from the body's curves of one
 # kind: its continuum curves, or its methane-band curves, each kind on its own.  The chain
@@ -87,7 +88,8 @@
 # range overlaps the chain's most joins it next, scaled so that its mean over the overlap
 # equals the chain's.  The chain's value at a phase is the median of the scaled curves
 # measured there.  A curve whose measured range never overlaps the chain's stays out of the
-# chain and follows it.  Each curve keeps its own minnaert_k.
+# chain.  Outside its measured range it follows the shape.  Each curve keeps its own
+# minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published

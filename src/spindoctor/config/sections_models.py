@@ -209,7 +209,8 @@ class AlbedoMinnaertCurve:
             this curve.  One curve of a row sets it, and that curve is a continuum curve.
         methane_band: Whether the frames were taken through a filter that passes a methane
             absorption band.  A scene through a methane-band filter takes a methane-band
-            curve, and any other scene takes a continuum curve.
+            curve, and any other scene takes a continuum curve.  False by default, for a
+            continuum curve.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -284,9 +285,9 @@ class BodyAlbedoEntry:
             scene's phase from it.
         minnaert_curves: The body's measured Minnaert laws, one for each passband, or None
             for a body that has none.  A simulated body that leaves its law out takes the law
-            of the curve of its scene's kind of band (continuum or methane) whose effective
-            wavelength is nearest its scene's, and a body that leaves its normal albedo out
-            takes that curve's coefficient at the scene's phase.
+            of one curve: the curve of its filter's kind (continuum or methane band) whose
+            effective wavelength is nearest the scene's.  A body that leaves its normal
+            albedo out takes that curve's coefficient at the scene's phase.
             A row carries a phase curve or Minnaert curves, not both.
     """
 

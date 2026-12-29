@@ -886,7 +886,7 @@ def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_cu
 
 
 def test_a_saturn_at_an_unmeasured_phase_is_drawn_with_the_end_value_and_a_warning() -> None:
-    """The render of a Saturn disc at 175 degrees holds the shape's end value and warns once."""
+    """At 175 deg a Saturn disc holds its value at the shape's last phase and warns."""
     stated, _ = _drawn(
         _ellipsoid(
             photometric_law='minnaert',

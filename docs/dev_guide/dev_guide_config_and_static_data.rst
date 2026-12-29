@@ -879,7 +879,8 @@ the curves. The shape is a chain of the curves:
    scaled so that its mean over the overlap equals the chain's.
 3. The chain's value at a phase is the median of the scaled curves measured at that phase.
 4. Steps 2 and 3 repeat until no remaining curve overlaps the chain. A curve that never
-   overlaps it stays out of the chain, and follows it.
+   overlaps the chain stays out of it. Outside its measured range, such a curve follows the
+   shape.
 
 The shape covers the phases from the smallest to the largest measured phase of its chained
 curves. Beyond that range the shape holds its end value. Each curve keeps its own exponent.
@@ -1021,7 +1022,7 @@ degree, and the curve is a constant. A scene takes the curve of its filter's kin
 camera's instrument chapter. It takes the ``GREEN`` curve, the default of each row, only
 when its camera or filter has no effective wavelength. The choice reads only the kind and
 the wavelength, so a scene of any camera takes the nearest curve, whichever camera measured
-it. Jupiter's ``CH4_JS`` curve is its one methane-band curve. Each camera's instrument
+it. Jupiter's ``CH4_JS`` curve is its only methane-band curve. Each camera's instrument
 chapter lists the filters whose Jupiter scenes take the LORRI curve, a Cassini curve, or
 the ``CH4_JS`` curve.
 
@@ -1195,15 +1196,16 @@ fitted at the curve's exponent ``k``. The measured curves are:
      - 136.3 to 137.5 (1 bin)
 
 These notes apply to the curves. A scene at a phase outside its curve's measured range
-takes the value of the body's phase shape, scaled to the curve's end value. A scene at a
-phase outside the shape's range too takes the end value and issues the phase warning of the
+takes the value of the body's phase shape, scaled to the curve's value at the nearer end
+of that range. When the phase is also outside the shape's range, the coefficient holds its
+value at the shape's nearer end, and the scene issues the phase warning of the
 :ref:`simulator guide <sim-minnaert-curves>`. Jupiter's continuum shape covers 12.47 to
-149.22 degrees. The LORRI curve's measured range, 9.40 to 9.84 degrees, overlaps no other
-curve's, so that curve stays out of the chain. Each Uranus and Neptune curve is a single
-bin, so each of those planets has a flat shape, and its curves are constants at every
-phase. Saturn's continuum shape covers 3.6 to 160.4 degrees, the range of its CL1+GRN
-curve. Filters within 25 nm of each other can take curves whose values disagree by more
-than 20 percent where the measured curves disagree. The :ref:`simulator report
+149.22 degrees. The LORRI curve's measured range, 9.40 to 9.84 degrees, does not overlap
+any other curve's, so that curve stays out of the chain. Each Uranus and Neptune curve is
+a single bin, so each of those planets has a flat shape, and its curves are constants at
+every phase. Saturn's continuum shape covers 3.6 to 160.4 degrees, the range of its
+CL1+GRN curve. Filters within 25 nm of each other can take curves whose values disagree by
+more than 20 percent where the measured curves disagree. The :ref:`simulator report
 <sim-report-known-gaps>` lists these filters.
 
 - A frame's phase is the mean over the pixels kept by its fit. It can differ from the

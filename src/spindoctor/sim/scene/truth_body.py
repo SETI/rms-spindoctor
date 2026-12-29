@@ -875,8 +875,8 @@ class BodyPhotometry:
         curve: The measured Minnaert curve of the body's row that gives its normal albedo at
             the scene's phase, or None when the body states a normal albedo or is not drawn
             with the curve's law and exponent.
-        phase_shape: The phase shape ``curve`` follows outside its measured range, or None
-            when ``curve`` is None.
+        phase_shape: The phase shape followed by ``curve`` outside its measured range, or
+            None when ``curve`` is None.
     """
 
     law: str

@@ -843,7 +843,8 @@ class InstrumentEntry:
             default curve.  None when no filter has a published wavelength.
         methane_band_filters: The filter elements whose passband lies in a methane
             absorption band, in canonical spelling.  A frame through a combination with one
-            of them takes a body's methane-band photometry.
+            of them takes a body's methane-band photometry.  Empty by default, when no
+            filter of the camera passes a methane band.
         realism_cohort: The real cameras whose products it emulates.
     """
 
@@ -908,7 +909,12 @@ class InstrumentEntry:
         self._check_mode_chains()
 
     def _filter_names(self) -> set[str]:
-        """The camera's filters: its filter table's combinations, or its vidicon's filters."""
+        """The camera's filters.
+
+        Returns:
+            Its filter table's combinations, its vidicon's filters, or ``CLEAR`` for a
+            camera that has no filter table and no vidicon.
+        """
         if self.filters is not None:
             return set(self.filters.throughput_e_per_s_per_if)
         if self.detector.vidicon is not None:

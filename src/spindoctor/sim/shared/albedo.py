@@ -305,13 +305,17 @@ _PHASE_ROUNDING_DEG = 1e-9
 
 #: The largest distance, in nm, between a methane-band filter's wavelength and that of a
 #: methane-band curve measured in the same band.  The bands of the cataloged filters lie 79 nm
-#: or more apart (540, 619, 727, and 889 nm), and one band's filters lie within a few nm of
+#: or more apart (540, 619, 727, and 889 nm), and the filters of a band lie within a few nm of
 #: each other.
 METHANE_BAND_MATCH_NM = 25.0
 
 
 class MinnaertPhaseWarning(UserWarning):
-    """A scene's phase is outside the range covered by a body's measured Minnaert curves."""
+    """A scene's phase is outside both its curve's measured range and the shape's range.
+
+    The shape is the body's phase shape, built from its curves of the curve's kind
+    (:func:`body_phase_shape`).
+    """
 
 
 class MethaneBandWarning(UserWarning):
@@ -390,7 +394,7 @@ def _median_chain(
 
 
 def _chain_order(curves: 'Sequence[AlbedoMinnaertCurve]') -> 'list[AlbedoMinnaertCurve]':
-    """The curves that join the chain, in the order they join it.
+    """The curves that join the chain, in the order of joining.
 
     Parameters:
         curves: The curves.
@@ -479,7 +483,7 @@ def minnaert_phase_shape(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> MinnaertP
 def body_phase_shape(
     curves: 'Sequence[AlbedoMinnaertCurve]', curve: 'AlbedoMinnaertCurve'
 ) -> MinnaertPhaseShape:
-    """The phase shape a curve follows outside its measured range.
+    """The phase shape followed by a curve outside its measured range.
 
     Parameters:
         curves: The body's measured curves.
@@ -529,9 +533,9 @@ def warn_unmatched_methane_band(
     """Warn when a methane-band frame takes a curve measured outside its filter's band.
 
     A curve was measured in the filter's band when it is a methane-band curve within
-    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  A filter without an effective
-    wavelength takes the row's default curve, which was measured in the band only when it is
-    a methane-band curve.  Any other curve issues one :class:`MethaneBandWarning`.
+    :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  Any other curve issues one
+    :class:`MethaneBandWarning`.  A filter without an effective wavelength takes the row's
+    default curve, which is always a continuum curve, so it warns.
 
     Parameters:
         curve: The curve chosen for the frame (:func:`nearest_minnaert_curve`).
@@ -566,13 +570,14 @@ def minnaert_curve_albedo(
     between the centers of the curve's bins, and beyond the outermost centers it is the end
     bin's value.  Outside the measured range it follows the body's phase shape, scaled to
     the curve's value at the nearer end of the range, so the coefficient is continuous
-    there.  Beyond the shape's own range the shape holds its end value.  A phase outside
+    there.  Beyond the shape's own range the coefficient holds its value at the shape's
+    nearer end.  A phase outside
     both the measured range and the shape's range issues one :class:`MinnaertPhaseWarning`.
 
     Parameters:
         curve: The body's measured Minnaert curve.
         phase_angle: The scene's phase angle, in radians.
-        shape: The phase shape the curve follows outside its measured range
+        shape: The phase shape followed by the curve outside its measured range
             (:func:`body_phase_shape`).
         name: The body's name, for the message of the warning.
 
@@ -591,7 +596,7 @@ def minnaert_curve_albedo(
             f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
             f'measured frames of {curve.band} cover {low:g} to {high:g} degrees, and the '
             f"body's phase shape covers {shape_low:g} to {shape_high:g} degrees. The disc "
-            'takes the value of the nearest end.',
+            "takes the value at the nearer end of the phase shape's range.",
             MinnaertPhaseWarning,
             stacklevel=2,
         )

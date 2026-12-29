@@ -812,7 +812,7 @@ wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm), ``IR-7560`` (756 nm), a
 ``IR-9680`` (986 nm), it takes the curve at 647.24 nm, measured on Cassini wide-angle
 ``CL1+RED`` frames. The entry lists ``IR-7270`` and ``IR-8890`` as methane-band filters
 (``methane_band_filters``), the filters named METHANE7270 and METHANE8890 in the instrument
-catalog of GO_0001. Through either, the scene takes Jupiter's one methane-band curve, the
+catalog of GO_0001. Through either, the scene takes Jupiter's only methane-band curve, the
 Voyager ``CH4_JS`` curve at 619 nm, and warns that the curve was measured in another band.
 
 Image library and test coverage

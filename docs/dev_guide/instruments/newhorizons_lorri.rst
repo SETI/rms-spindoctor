@@ -589,11 +589,11 @@ coefficient ``K`` of 0.853. It holds 5 frames of the whole disc, at 9.41 to 9.83
 of phase. A frame's phase is the mean over the pixels kept by its fit. In every measured
 frame that meets the frame limits, the frame's phase differs from the summary table's
 phase at the planet's center by less than 0.6 degrees. The curve's published measured
-range is 9.40 to 9.84 degrees. That range overlaps no other curve of Jupiter's, so the
-curve stays out of Jupiter's phase shape. Outside the range the curve follows the shape,
-scaled to the curve's value (see :ref:`the simulator guide <sim-minnaert-curves>`). The
-shape covers 12.47 to 149.22 degrees, so between 9.84 and 12.47 degrees, and below 9.40
-degrees, the coefficient holds 0.853 and the scene issues the phase warning.
+range is 9.40 to 9.84 degrees. That range does not overlap any other curve of Jupiter's,
+so the curve stays out of Jupiter's phase shape. Outside the range, the curve follows the
+shape, scaled to the curve's value (see :ref:`the simulator guide <sim-minnaert-curves>`).
+The shape covers 12.47 to 149.22 degrees, so between 9.84 and 12.47 degrees, and below
+9.40 degrees, the coefficient holds 0.853 and the scene issues the phase warning.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
