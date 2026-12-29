@@ -46,6 +46,7 @@ from spindoctor.sim.twin import (
     sim_instrument_for_camera,
     sun_angles_deg,
 )
+from spindoctor.sim.twin_ring_brightness import RingBrightness
 from spindoctor.sim.twin_rings import load_saturn_tau
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
@@ -1464,6 +1465,71 @@ def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
         'no drawable ring of SATURN is in view, and the rings are drawn at their packaged '
         'albedo for their shadow on the planet alone'
     ) in written.notes
+
+
+def _measured_twin(monkeypatch: pytest.MonkeyPatch, brightness: RingBrightness) -> Any:
+    """The twin of a stub frame of Saturn's B ring and Cassini Division, from 117,000 to
+    118,000 km, whose fit returns ``brightness``."""
+    monkeypatch.setattr(twin, 'measure_ring_factors', lambda *_a, **_kw: brightness)
+    obs = _stub_saturn_twin(monkeypatch, view_km=(117000.0, 118000.0))
+    return build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+    )
+
+
+def _sheet_albedo(written: Any, region: str) -> float:
+    """The largest albedo of a region's sheets in a written twin."""
+    return max(
+        float(feature['albedo'])
+        for feature in written.scene['ring_system']['features']
+        if feature['name'].startswith(f'SHEET-{region}')
+    )
+
+
+def test_an_unmeasured_region_is_drawn_at_the_median_of_the_measured_factors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the B ring measured at 0.5 and the Cassini Division unmeasured, both are drawn
+    at 0.5, and a note gives the reason."""
+    measured = _measured_twin(
+        monkeypatch,
+        RingBrightness(
+            factors={'B': 0.5}, reasons={'CD': 'it has 3 clean pixels'}, pixels={'B': 900}
+        ),
+    )
+    packaged = _measured_twin(
+        monkeypatch,
+        RingBrightness(factors={'B': 1.0, 'CD': 1.0}, reasons={}, pixels={'B': 900, 'CD': 900}),
+    )
+    assert _sheet_albedo(measured, 'CD') == pytest.approx(0.5 * _sheet_albedo(packaged, 'CD'))
+    assert any(
+        note.startswith('ring region CD is not measured (it has 3 clean pixels)')
+        for note in measured.notes
+    )
+
+
+def test_a_frame_without_a_measured_region_draws_its_rings_at_the_packaged_albedo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fit that measures no region draws every region at a factor of 1.
+
+    A ring in front of the planet's disc has no clean pixel, so its region is drawn so.
+    """
+    unmeasured = _measured_twin(
+        monkeypatch,
+        RingBrightness(
+            factors={},
+            reasons={'B': 'it has 0 clean pixels', 'CD': 'it has 0 clean pixels'},
+            pixels={},
+        ),
+    )
+    packaged = _measured_twin(
+        monkeypatch,
+        RingBrightness(factors={'B': 1.0, 'CD': 1.0}, reasons={}, pixels={'B': 900, 'CD': 900}),
+    )
+    assert _sheet_albedo(unmeasured, 'B') == pytest.approx(_sheet_albedo(packaged, 'B'))
 
 
 def test_a_planet_under_the_rings_shadow_draws_its_rings_with_none_in_view(

@@ -16,6 +16,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
+    RingBrightness,
     _clip_levels,
     _dilate,
     _erode,
@@ -24,6 +25,8 @@ from spindoctor.sim.twin_ring_brightness import (
     _sky_scene,
     fit_region,
     measure_ring_factors,
+    stand_in_factors,
+    stand_in_notes,
     tukey_scale,
 )
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, RingFeatures
@@ -653,3 +656,38 @@ def test_the_b_ring_ends_at_its_drawn_outer_edge(monkeypatch: pytest.MonkeyPatch
         b_ring_edge={'a_km': 117600.0},
     )
     assert result.factors['CD'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_an_unmeasured_region_stands_in_at_the_median_of_the_measured_factors() -> None:
+    """With C, CD, and A measured at 0.2, 0.6, and 0.9, the B ring takes 0.6."""
+    factors = stand_in_factors({'C': 0.2, 'CD': 0.6, 'A': 0.9})
+    assert factors == {'C': 0.2, 'B': 0.6, 'CD': 0.6, 'A': 0.9}
+
+
+def test_every_region_stands_in_at_a_factor_of_1_when_none_is_measured() -> None:
+    """No measured region leaves every region at its packaged albedo."""
+    assert stand_in_factors({}) == dict.fromkeys(SATURN_RING_REGIONS, 1.0)
+
+
+def test_a_stood_in_region_is_noted_with_its_reason_and_its_factor() -> None:
+    """The note gives the fit's reason, the factor drawn, and the rule."""
+    brightness = RingBrightness(
+        factors={'B': 0.4}, reasons={'CD': 'it has 3 clean pixels'}, pixels={'B': 900}
+    )
+    notes = stand_in_notes(brightness, stand_in_factors(brightness.factors), ('B', 'CD', 'A'))
+    assert notes == [
+        'ring region CD is not measured (it has 3 clean pixels), and it is drawn at 0.4000 '
+        'times its packaged albedo, the median of the factors measured on the frame',
+        'ring region A is not measured (it lies outside the frame), and it is drawn at '
+        '0.4000 times its packaged albedo, the median of the factors measured on the frame',
+    ]
+
+
+def test_a_frame_without_a_measured_region_notes_the_packaged_albedo() -> None:
+    """A region drawn at a factor of 1 is noted as drawn at its packaged albedo."""
+    brightness = RingBrightness(factors={}, reasons={'A': 'it has 0 clean pixels'}, pixels={})
+    notes = stand_in_notes(brightness, stand_in_factors({}), ('A',))
+    assert notes == [
+        'ring region A is not measured (it has 0 clean pixels), and it is drawn at its '
+        'packaged albedo, since no region of the frame is measured'
+    ]

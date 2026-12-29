@@ -10,13 +10,14 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 (see :mod:`spindoctor.sim.twin_stars`), the stars fainter than the catalog's limit as a
 ``sky_counts`` block, each body on the detector, and the Sun.  For Saturn it also holds
 the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured
-on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  When no main ring is in
-view and the rings shadow the planet's lit surface, the twin draws them for that shadow
-alone, at the packaged albedo.  A twin does not draw every ring.  :func:`undrawn_in_view`
-lists the parts of the rings left out of the twin, and any planet whose rings cannot be
-drawn, so the run log shows that the twin of a ring frame is incomplete.  A body whose
-shape class is irregular is drawn as the ellipsoid of its radii, and the twin's notes
-record that.
+on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  An unmeasured region is
+drawn at the median of the frame's measured factors, or at the packaged albedo when the
+frame has no measured region, and the twin's notes give the reason and the factor drawn.  When no main ring is in view and the rings shadow the planet's lit
+surface, the twin draws them for that shadow alone, at the packaged albedo.  A twin does
+not draw every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the
+twin, and any planet whose rings cannot be drawn, so the run log shows that the twin of a
+ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
+of its radii, and the twin's notes record that.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
 SPICE pointing, through the flat camera's projection
@@ -71,7 +72,12 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
-from spindoctor.sim.twin_ring_brightness import measure_ring_factors
+from spindoctor.sim.twin_ring_brightness import (
+    RingBrightness,
+    measure_ring_factors,
+    stand_in_factors,
+    stand_in_notes,
+)
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     RingPlane,
@@ -818,7 +824,9 @@ def build_twin_scene(
             by region name.  A factor scales the region's albedo profile, and a region
             left out of the mapping is not drawn.  None, the default, measures each region
             on the real frame
-            (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_factors`).
+            (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_factors`) and draws
+            each region left unmeasured at the median of the measured factors
+            (:func:`~spindoctor.sim.twin_ring_brightness.stand_in_factors`).
 
     Returns:
         The scene and what it leaves out.
@@ -936,6 +944,7 @@ def build_twin_scene(
                     'albedo and photometric law'
                 )
         if plane is not None:
+            measured: RingBrightness | None = None
             scene['ring_system'] = ring_system_entry(plane)
             radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
             # The rings' shadow on the planet needs the rings where the sunlight crosses
@@ -973,12 +982,12 @@ def build_twin_scene(
                     light_time_s=plane.light_time_s,
                     height_shift=plane.height_shift(),
                 )
-                factors = brightness.factors
-                ring_reasons = brightness.reasons
+                measured = brightness
+                factors = stand_in_factors(brightness.factors)
                 notes.extend(
                     f'ring region {name} is drawn at {factor:.4f} times its packaged albedo, '
                     f'measured on {brightness.pixels[name]} clean pixels'
-                    for name, factor in factors.items()
+                    for name, factor in brightness.factors.items()
                 )
             else:
                 factors = dict(ring_factors)
@@ -992,6 +1001,8 @@ def build_twin_scene(
                 shadow_radii_km=shadow_km,
                 height_shift=plane.height_shift(),
             )
+            if measured is not None:
+                notes.extend(stand_in_notes(measured, factors, rings.regions))
             if rings.features:
                 scene['ring_system']['features'] = rings.features
                 scene['ring_epoch'] = rings.ring_epoch

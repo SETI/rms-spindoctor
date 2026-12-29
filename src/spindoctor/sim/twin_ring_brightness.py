@@ -47,8 +47,7 @@ real frame's own units.
    and the Cassini Division starts, at that edge's radius at each pixel's longitude.
 6. A region is measured when it has at least 500 clean pixels (:data:`MIN_CLEAN_PIXELS`).
    They must fill at least 2 radial bins 20 km wide, each holding at least 50 clean pixels
-   (:data:`MIN_RADIAL_BINS`, :data:`RADIAL_BIN_KM`, and :data:`MIN_BIN_PIXELS`).  A region
-   that is not measured is not drawn, and the reason is returned.
+   (:data:`MIN_RADIAL_BINS`, :data:`RADIAL_BIN_KM`, and :data:`MIN_BIN_PIXELS`).
 7. A region is not measured either when the real frame's clipped pixels contradict its
    factor.  These are the region's pixels that pass every test of rule 5 except the real
    frame's clip.  A clipped pixel's value is the clip level, below the pixel's unclipped
@@ -57,6 +56,9 @@ real frame's own units.
    the factor fitted to the unclipped pixels, the region is not measured, and the reason
    gives the share clipped and both numbers.  A region without clipped pixels is
    unaffected.
+8. A region that is not measured is drawn at the median of the frame's measured factors,
+   or at a factor of 1 when the frame has no measured region (:func:`stand_in_factors`).
+   The twin's notes give the reason and the factor drawn (:func:`stand_in_notes`).
 
 The measurement has two known biases.  The planet's stray light in the real frame is read
 as ring brightness, and the twin then adds its own stray light on top.  A region's
@@ -69,7 +71,7 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -106,6 +108,8 @@ __all__ = [
     'RingBrightness',
     'fit_region',
     'measure_ring_factors',
+    'stand_in_factors',
+    'stand_in_notes',
     'tukey_scale',
 ]
 
@@ -162,6 +166,54 @@ class RingBrightness:
     factors: dict[str, float]
     reasons: dict[str, str]
     pixels: dict[str, int]
+
+
+def stand_in_factors(measured: Mapping[str, float]) -> dict[str, float]:
+    """Every region's brightness factor for the twin, measured or stood in.
+
+    A region without a measured factor would leave a hole in the twin's rings.  It takes
+    the median of the factors measured on the same frame, or 1, the packaged albedo, when
+    no region is measured.  The median predicts a region's factor from the others better
+    than the factor of the nearest measured region does on the survey of real ring frames
+    described in the developer guide.
+
+    Parameters:
+        measured: The measured factor of each region, by region name.
+
+    Returns:
+        A factor for every region of :data:`SATURN_RING_REGIONS`.
+    """
+    stand_in = float(np.median(list(measured.values()))) if measured else 1.0
+    return {region: measured.get(region, stand_in) for region in SATURN_RING_REGIONS}
+
+
+def stand_in_notes(
+    brightness: RingBrightness, factors: Mapping[str, float], regions: Sequence[str]
+) -> list[str]:
+    """One note for each drawn region whose factor is stood in, with the reason.
+
+    Parameters:
+        brightness: The measurement on the real frame.
+        factors: The factors drawn (:func:`stand_in_factors`).
+        regions: The regions that shape the twin's features
+            (:attr:`~spindoctor.sim.twin_rings.RingFeatures.regions`).
+
+    Returns:
+        The notes, in the order of ``regions``.
+    """
+    notes = []
+    for region in regions:
+        if region in brightness.factors:
+            continue
+        reason = brightness.reasons.get(region, 'it lies outside the frame')
+        drawn = (
+            f'at {factors[region]:.4f} times its packaged albedo, the median of the factors '
+            'measured on the frame'
+            if brightness.factors
+            else 'at its packaged albedo, since no region of the frame is measured'
+        )
+        notes.append(f'ring region {region} is not measured ({reason}), and it is drawn {drawn}')
+    return notes
 
 
 def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
@@ -783,7 +835,8 @@ def measure_ring_factors(
     The model draws every region, the bodies without the rings, and the blank sky once,
     with the radius map and the real frame's clipped pixels.  A region whose rings clip the
     model is drawn again at a quarter of its factor, up to 3 times, and each region is then
-    fitted once.
+    fitted once.  A region that is not measured is drawn in the twin at a stand-in factor
+    (:func:`stand_in_factors`).
 
     The real frame is read on a scale linear in the light
     (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).  When its
