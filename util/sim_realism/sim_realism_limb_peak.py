@@ -63,9 +63,10 @@ from util.sim_realism.limb_peak import (
 from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
-from spindoctor.sim.shared.body_view import uses_perspective
-from spindoctor.sim.shared.ellipsoid import supersampling_scale
+from spindoctor.sim.shared.body_view import BodyView, uses_perspective, view_sight_directions
+from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry, supersampling_scale
 from spindoctor.sim.shared.lighting import body_light
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -502,14 +503,16 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     from the axis.  Drawn orthographically, the silhouette is the circle of the semi-axis
     ``semi_a_km`` around the center.
 
-    Only the lit half of the limb has an edge to measure.  The light is the one that
-    lights the sphere where it sits.  At the limb point in the direction ``r`` from the
-    center, the cosine of the solar incidence is ``sin(phase)`` times the component of
-    ``r`` along the light's direction in the image (an illumination angle of 0 is the top
-    of the image, 90 the right).  A vertex whose direction gives a cosine
-    of 0 or less gets NaN, whatever the normal it is traced along.  At zero phase the
-    light comes from behind the camera and lights the whole limb, so every vertex keeps
-    its silhouette.
+    Only the lit part of the limb has an edge to measure.  The light is the one that
+    lights the sphere where it sits, and a silhouette point is lit when the renderer's
+    cosine of the solar incidence is positive at the surface point the line of sight
+    touches (:func:`~spindoctor.sim.render.bodies.photometry.incidence_cosines`).  In
+    perspective that point is the line's closest approach to the center, whose normal
+    leans toward the camera, so a little more than half the outline is lit, and all of it
+    at a phase below the sphere's angular radius.  Drawn orthographically, the normal
+    lies in the image plane.  A vertex whose silhouette point gives a cosine of 0 or less
+    gets NaN.  At zero phase the light comes from behind the camera and lights the whole
+    limb, so every vertex keeps its silhouette.
 
     Parameters:
         scene: The matched scene the frame was rendered from.
@@ -552,10 +555,41 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     sight = np.array([axis_dv, axis_du, focal]) / float(np.linalg.norm([axis_dv, axis_du, focal]))
     # The squared tangent of the half angle of the cone of lines that touch the sphere.
     tan_sq = radius**2 / (focal**2 - radius**2)
+    view = BodyView(focal, axis_dv, axis_du)
+    sphere = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
     illumination_deg, phase_deg = _matched_body_light(scene, body)
-    light_angle = np.radians(illumination_deg)
-    toward_light_vu = np.array([-np.cos(light_angle), np.sin(light_angle)])
-    sin_phase = float(np.sin(np.radians(phase_deg)))
+
+    def incidence(silhouette_rel: NDArrayFloatType) -> NDArrayFloatType:
+        """The renderer's cosine of the incidence at the surface under silhouette points."""
+        if perspective:
+            # In the sphere's parameter space, where it is the unit sphere, the normal at
+            # the point a line touches is the line's closest approach to the center.
+            camera, sight_dir = view_sight_directions(
+                axis_dv + silhouette_rel[:, 0],
+                axis_du + silhouette_rel[:, 1],
+                view=view,
+                geometry=sphere,
+                cos_rz=1.0,
+                sin_rz=0.0,
+            )
+            lines = np.column_stack(sight_dir)
+            along = (lines @ np.array(camera)) / np.sum(lines * lines, axis=1)
+            closest = np.array(camera) - along[:, np.newaxis] * lines
+            closest /= np.linalg.norm(closest, axis=1, keepdims=True)
+            normal_v, normal_u, normal_z = sphere.to_view(
+                closest[:, 0], closest[:, 1], closest[:, 2]
+            )
+        else:
+            normal_v = silhouette_rel[:, 0] / radius
+            normal_u = silhouette_rel[:, 1] / radius
+            normal_z = np.zeros(silhouette_rel.shape[0])
+        return incidence_cosines(
+            normal_v,
+            normal_u,
+            normal_z,
+            illumination_angle=float(np.radians(illumination_deg)),
+            phase_angle=float(np.radians(phase_deg)),
+        )
 
     def offsets(
         _model_name: str, vertices_vu: NDArrayFloatType, normals_vu: NDArrayFloatType
@@ -585,12 +619,15 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
             quad_b = -2.0 * np.sum(rel * unit, axis=1)
             quad_c = radius**2 - np.sum(rel * rel, axis=1)
         discriminant = quad_b**2 - 4.0 * quad_a * quad_c
-        lit = (phase_deg == 0.0) | (sin_phase * np.sum(rel * toward_light_vu, axis=1) > 0.0)
         out = np.full(vertices_vu.shape[0], np.nan)
-        keep = (discriminant >= 0.0) & lit
+        found = discriminant >= 0.0
         # quad_a is negative, so the larger root, where the point leaves the outline, is
         # the one with the minus sign.
-        out[keep] = (-quad_b[keep] - np.sqrt(discriminant[keep])) / (2.0 * quad_a[keep])
+        out[found] = (-quad_b[found] - np.sqrt(discriminant[found])) / (2.0 * quad_a[found])
+        if phase_deg != 0.0:
+            silhouette_rel = rel[found] + out[found, np.newaxis] * unit[found]
+            dark = np.flatnonzero(found)[incidence(silhouette_rel) <= 0.0]
+            out[dark] = np.nan
         return out
 
     return offsets

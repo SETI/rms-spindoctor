@@ -134,6 +134,33 @@ def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
     assert distance[0] == pytest.approx(right_limb - 199.6, abs=1e-9)
 
 
+def test_a_perspective_limb_is_lit_past_the_half_facing_the_light() -> None:
+    """At 0.5 degrees phase the light reaches the limb point opposite it on a wide-angle sphere.
+
+    The sphere is the one of the off-axis test, lit from +u.  The lines of sight that touch
+    its left side meet points whose normals lean toward the camera by about 0.7 degrees, more
+    than the phase, so the renderer lights them, and the left limb keeps its silhouette:
+    ``300 - f tan(atan(300 / f) - asin(200 / f))`` from the center along -u.
+    """
+    scene = limb_scene(
+        'W1',
+        'coiss_calib_wac',
+        0.5,
+        (1024, 1024),
+        diameter_px=400.0,
+        phase_angle_deg=0.5,
+        illumination_deg=90.0,
+        center_vu=(512.0, 812.0),
+    )
+    focal = 1.0 / frame_rad_per_px(scene)
+    left_limb = 300.0 - focal * math.tan(math.atan(300.0 / focal) - math.asin(200.0 / focal))
+    vertex = np.array([[511.5 + _MARGIN_VU[0], 811.5 + _MARGIN_VU[1] - 199.6]])
+    distance = matched_silhouette_offsets(scene, _OBS)(
+        'body:REALISM_BODY', vertex, np.array([[0.0, -1.0]])
+    )
+    assert distance[0] == pytest.approx(left_limb - 199.6, abs=1e-9)
+
+
 def _measure(
     limb: LimbPolyline,
     image: np.ndarray,
