@@ -505,8 +505,8 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     Only the lit half of the limb has an edge to measure.  The light is the one that
     lights the sphere where it sits.  At the limb point in the direction ``r`` from the
     center, the cosine of the solar incidence is ``sin(phase)`` times the component of
-    ``r`` along the direction the light comes from in the image (an illumination angle
-    of 0 is the top of the image, 90 the right).  A vertex whose direction gives a cosine
+    ``r`` along the light's direction in the image (an illumination angle of 0 is the top
+    of the image, 90 the right).  A vertex whose direction gives a cosine
     of 0 or less gets NaN, whatever the normal it is traced along.  At zero phase the
     light comes from behind the camera and lights the whole limb, so every vertex keeps
     its silhouette.

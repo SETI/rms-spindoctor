@@ -29,8 +29,8 @@ product beside it still does: 4095 for a 12-bit frame and 255 for a frame sent t
 the table. The raw product lies under ``volumes/`` where the calibrated one lies under
 ``calibrated/``, with ``_CALIB`` dropped from its name.
 
-It gives the radii that the real limbs' silhouettes are measured against for the
-mid-sized moons. The Cassini kernels loaded by the frames give older radii than the
+It gives the mid-sized moons' radii for the silhouettes against which the real limbs
+are measured. The Cassini kernels loaded by the frames give older radii than the
 IAU's. Every axis of Tethys and the long axis of Rhea are 1 to 3 km longer in the older
 radii.
 
