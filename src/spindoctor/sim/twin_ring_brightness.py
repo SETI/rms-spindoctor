@@ -7,14 +7,17 @@ profile.  The factor is measured on the real frame, through the twin's own scene
 real frame's own units.
 
 1. The model scene is the twin's scene without its stars, noise, cosmic rays, or
-   artifacts.  It keeps the camera's PSF, and it draws every region at a factor of 1, the
-   packaged albedo profile as it is.  The model is drawn through the twin's camera map, so
-   the planted pointing error moves it as it moves the twin.  A second drawing leaves the
-   rings out.  Both drawings pass through the same detector chain as the twin, so they are
-   in the real frame's units, but with the ADC ceiling and the full well raised far above
-   any ring's brightness and with the quantization exact.  The model is then linear in the
-   albedo at every pixel, so a region bright enough to clip the twin's own detector is
-   measured as it is.  The real frame is read on a scale linear in the light
+   artifacts.  It keeps the camera's PSF.  The model is drawn through the twin's camera
+   map, so the planted pointing error moves it as it moves the twin.  A second drawing
+   leaves the rings out.  Both drawings pass through the same detector chain as the twin,
+   so they are in the real frame's units, but with the ADC ceiling and the full well
+   raised far above any ring's brightness and with the quantization exact.  The rings are
+   drawn at a factor of 10,000, and their light, the difference of the two drawings, is
+   divided by it.  The model is then the packaged albedo profile at a factor of 1, and the
+   rounding of the drawings to whole DN moves it by at most 0.0001 DN.  The model is
+   linear in the albedo at every pixel, so a region fainter than 1 DN is measured, and a
+   region bright enough to clip the twin's own detector is measured as it is.  The real
+   frame is read on a scale linear in the light
    (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`), so a frame
    whose camera sent its DN through a compressing table is decoded first.  When the
    frame's pixels cannot be put on that scale, no region is measured, and the reason is
@@ -131,6 +134,10 @@ _SATURATION_FRACTION = 0.999
 #: The model's ADC ceiling and full well, in DN, far above any ring's brightness, so that
 #: the model is linear in the albedo.
 _UNCLIPPED_DN = 1.0e12
+#: The factor at which the model draws every region.  The rings' light, the difference
+#: of two drawings each rounded to whole DN, is divided by it, so the rounding moves the
+#: model by at most 1 DN over this factor.
+_MODEL_FACTOR = 1.0e4
 
 
 @dataclass(frozen=True)
@@ -429,15 +436,16 @@ def _model_scene(
 ) -> dict[str, Any]:
     """The twin's scene made into a model for the fit, without stars, noise, or clipping.
 
-    The model keeps the camera's PSF and leaves out every other artifact.  Its ADC ceiling
-    and full well are raised to :data:`_UNCLIPPED_DN`, and its quantization is exact.  The
-    8-bit quantization of a camera clips at 255 on its own, whatever the ceiling.  The
-    signal scale of every twin camera, and the bias of every quantization but the
-    8LSB one, which a twin never reads, do not depend on these values.
+    The model keeps the camera's PSF and leaves out every other artifact.  Its ADC
+    ceiling and full well are raised to :data:`_UNCLIPPED_DN`, and its quantization is
+    exact, which rounds each pixel to whole DN.  The 8-bit quantization of a camera clips
+    at 255 on its own, whatever the ceiling.  Raising these values does not change the
+    signal scale of any twin camera.  It does not change the bias of any quantization
+    either, except the 8LSB one, which a twin never reads.
 
     Parameters:
         scene: The twin's scene.
-        features: The ring features at a factor of 1, or None to leave the rings out.
+        features: The ring features to draw, or None to leave the rings out.
         ring_epoch: The ring catalog's epoch, in TDB seconds, as used by the twin's scene.
 
     Returns:
@@ -539,7 +547,7 @@ def _fit(
     rings = ring_features_for_view(
         time=time,
         radii_km=radii_km,
-        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        factors=dict.fromkeys(SATURN_RING_REGIONS, _MODEL_FACTOR),
         config=config,
         catalog_longitude_deg=catalog_longitude_deg,
         light_time_s=light_time_s,
@@ -559,7 +567,7 @@ def _fit(
     read = np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker())
     outliers = _outliers(real)
     margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
-    ring_signal = every_rings - without_rings
+    ring_signal = (every_rings - without_rings) / _MODEL_FACTOR
     positive = ring_signal[ring_signal > 0.0]
     median_signal = float(np.median(positive)) if positive.size else 0.0
     # The blank-sky drawing holds the model's level away from the rings and bodies.  The

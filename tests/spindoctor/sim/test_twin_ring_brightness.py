@@ -234,11 +234,11 @@ def _measure(
     module = twin_ring_brightness
 
     def features(**kw: Any) -> RingFeatures:
-        """A feature for each region, and a record of the light time."""
+        """A feature for each region at its factor, and a record of the light time."""
         if light_times is not None:
             light_times.append(kw['light_time_s'])
         return RingFeatures(
-            features=[{'region': region} for region in kw['factors']],
+            features=[{'region': region, 'factor': f} for region, f in kw['factors'].items()],
             ring_epoch=1.0,
             notes=[],
             windows=windows or [],
@@ -251,8 +251,9 @@ def _measure(
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
         """The drawing requested by the scene: rings, the planet alone, or blank sky.
 
-        The drawing clips at the scene's ADC ceiling, or at the twin's when the scene does
-        not state one.
+        The rings' light is scaled by the factor of their features.  The drawing rounds to
+        whole DN, as the exact quantization does, and clips at the scene's ADC ceiling, or
+        at the twin's when the scene does not state one.
         """
         ring_system = model.get('ring_system')
         drawn = None if ring_system is None else ring_system.get('features')
@@ -261,10 +262,12 @@ def _measure(
             renders.append(f'{kind} {len(drawn or ())}')
         ceiling = model.get('detector', {}).get('saturation_dn', twin_clip_dn)
         if ring_system is None:
-            return np.minimum(blank, ceiling), {}
-        if drawn is None:
-            return np.minimum(planet_only, ceiling), {}
-        return np.minimum(with_rings, ceiling), {}
+            image = blank
+        elif drawn is None:
+            image = planet_only
+        else:
+            image = planet_only + drawn[0]['factor'] * (with_rings - planet_only)
+        return np.minimum(np.rint(image), ceiling), {}
 
     def radius_map(*_a: Any) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
         """The radius of each pixel and its gradient, and a record of the map's computation."""
@@ -382,6 +385,15 @@ def test_a_region_bright_enough_to_clip_the_twin_is_fitted_whole(
     below = _measure(monkeypatch, with_rings=true_model, real=0.2 * true_model)
     assert clipping.factors['C'] == pytest.approx(0.2, rel=1e-6)
     assert clipping.pixels['C'] == below.pixels['C']
+
+
+def test_a_region_fainter_than_1_dn_is_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ring 0.4 DN above a pedestal of 100 DN, which rounds away in a drawing at its
+    factor of 1, is fitted at the real frame's 0.5."""
+    model = 100.0 + _ring_frame(0.4)
+    real = 100.0 + 0.5 * _ring_frame(0.4)
+    result = _measure(monkeypatch, with_rings=model, real=real, sky_level=100.0)
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-3)
 
 
 def test_the_pixels_of_a_bands_window_are_left_out_of_the_fit(

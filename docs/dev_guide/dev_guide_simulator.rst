@@ -6831,7 +6831,7 @@ table's albedo as it is.
 **Model drawings.** The generator draws three models of the frame from the twin's scene,
 once each:
 
-- the rings model, with every region at a factor of 1;
+- the rings model, with every region at a factor of 10,000;
 - the same scene without the rings;
 - the blank sky, without bodies or a ring system.
 
@@ -6841,9 +6841,10 @@ artifacts. Each goes through the twin's camera map, so the planted pointing erro
 the model as it does in the twin. Each also goes through the camera's detector chain, so
 the models are in the real frame's units, whether calibrated I/F or raw DN. In these
 drawings, the ADC ceiling and the full well are raised to 1e12 DN, and the quantization is
-exact. The model is then linear in the albedo at every pixel, so a region bright enough to
-clip the twin's own detector is fitted on all of its pixels. The rings' model is the first
-drawing less the second.
+exact, which rounds each pixel to whole DN. The rings' model is the first drawing less
+the second, divided by 10,000. The rounding then moves the model by at most 0.0001 DN, so
+the model is linear in the albedo at every pixel. A region fainter than 1 DN is fitted,
+and a region bright enough to clip the twin's own detector is fitted on all of its pixels.
 
 The real frame is read on a scale linear in the light (``ObsSnapshotInst.linear_data``).
 A raw frame whose camera sent its DN through a table that compresses them is decoded
