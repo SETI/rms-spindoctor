@@ -535,7 +535,7 @@ mission and the camera, so the match can tell the four cameras apart. The entry 
 so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-12-27 record in ``util/sim_realism/realism_results/``): 5 frames for
+(the 2026-12-28 record in ``util/sim_realism/realism_results/``): 5 frames for
 ``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
 The record leaves out the one Titan frame. Its matched scene would draw Titan as a
 hard-limbed body, and the production body model leaves Titan out. Each matched scene
@@ -555,8 +555,8 @@ counts are simulated over real. The sky and signal statistics are supported on
 a pair (see Dark-sky ceiling below). The four cameras compare 5 of 5, 8 of 9, 8 of 8,
 and 8 of 8 pairs, and ``vgiss_1_wac`` drops the Io frame C1638927, whose real sky is
 brightened by Io's light. The ratio of the simulated to the real median sky sigma of a
-pair has a median of 1.11, 0.74, 1.49, and 0.72 (quartiles 1.08 to 1.14, 0.73 to 0.78,
-1.28 to 1.50, and 0.69 to 0.80). The near-floor fraction and the p95 - p50 spread are
+pair has a median of 1.11, 0.89, 1.49, and 0.84 (quartiles 1.08 to 1.14, 0.84 to 0.97,
+1.28 to 1.50, and 0.74 to 0.98). The near-floor fraction and the p95 - p50 spread are
 taken from the frames of the longest exposure stratum only (5 s and longer). That
 stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
 ``vgiss_2_nac``, and 0 for ``vgiss_1_nac``. These two statistics have no W1/IQR.
@@ -609,22 +609,22 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_1_wac``
      - Sky noise (I/F)
-     - 7.3e-5
+     - 7.9e-5
      - 9.6e-5
-     - 0.12
+     - 0.074
      - 1616 / 1587
    * - ``vgiss_1_wac``
      - Sky level above the floor (I/F)
-     - 2.3e-4
+     - 2.4e-4
      - 3.3e-4
-     - 0.18
+     - 0.12
      - 1616 / 1587
    * - ``vgiss_1_wac``
      - Noise at signal (I/F)
      - 8.3e-5
      - 9.6e-5
-     - 0.49
-     - 5365 / 5204
+     - 0.18
+     - 5363 / 5204
    * - ``vgiss_1_wac``
      - Constant-row fraction
      - 0.016
@@ -633,13 +633,13 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_1_wac``
      - Near-floor fraction
-     - 0.060
+     - 0.070
      - 0.025
      - --
      - --
    * - ``vgiss_1_wac``
      - p95 - p50 spread (I/F)
-     - 3.4e-3
+     - 4.2e-3
      - 7.0e-3
      - --
      - --
@@ -683,20 +683,20 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - Sky noise (I/F)
      - 9.1e-4
      - 1.3e-3
-     - 0.28
-     - 1463 / 1288
+     - 0.20
+     - 1461 / 1288
    * - ``vgiss_2_wac``
      - Sky level above the floor (I/F)
+     - 3.4e-3
      - 3.5e-3
-     - 3.5e-3
-     - 0.16
-     - 1463 / 1288
+     - 0.14
+     - 1461 / 1288
    * - ``vgiss_2_wac``
      - Noise at signal (I/F)
      - 9.3e-4
      - 1.1e-3
-     - 0.29
-     - 4592 / 3853
+     - 0.20
+     - 4612 / 3853
    * - ``vgiss_2_wac``
      - Constant-row fraction
      - 0.016
@@ -705,7 +705,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_2_wac``
      - Near-floor fraction
-     - 0.033
+     - 0.058
      - 0.027
      - --
      - --
@@ -723,7 +723,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
 * The realism match finds its own stars. They are not the stars used by the PSF fit (see
   PSF kernel below). The median EE50 is 1.20 px simulated and 1.17 px real on
   ``vgiss_1_nac`` (5 and 12 stars), 1.07 and 1.47 on ``vgiss_1_wac`` (28 and 26), 1.12
-  and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.51 and 1.44 on ``vgiss_2_wac`` (18 and
+  and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.49 and 1.44 on ``vgiss_2_wac`` (18 and
   18).
 * Each camera has one diagnostic frame: the first star-dominated frame of its cohort,
   which the full navigator navigates on both the real and the matched side. The table
@@ -748,7 +748,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - 0.94, 8 of 8 stars
    * - ``vgiss_2_wac``
      - does not lock, 0 of 5 stars
-     - 0.60, 3 of 4 stars
+     - does not lock, 0 of 4 stars
 
 The real frames' median sky noise differs by camera by a factor of about 30 (see the
 table).
@@ -768,9 +768,9 @@ thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level above the floor
 is higher than the real one on ``vgiss_1_nac`` and ``vgiss_2_nac``, about equal on
-``vgiss_2_wac`` (3.49e-3 against 3.45e-3 I/F), and lower on ``vgiss_1_wac`` (see the
+``vgiss_2_wac`` (3.43e-3 against 3.45e-3 I/F), and lower on ``vgiss_1_wac`` (see the
 table). Each camera's simulated sky-spectrum curve lies 0.12 (``vgiss_1_nac``, 5
-frames), 0.26 (``vgiss_1_wac``, 8), 0.096 (``vgiss_2_nac``, 8), and 0.29 (``vgiss_2_wac``,
+frames), 0.26 (``vgiss_1_wac``, 8), 0.096 (``vgiss_2_nac``, 8), and 0.30 (``vgiss_2_wac``,
 7 real and 8 simulated) real IQRs from its real curve. On every camera the real curve
 holds more power than the simulated one in the lowest frequency bin. The simulated and
 the real spectra both lack a line near 0.125 cycles per pixel. The entries do not draw
@@ -825,7 +825,7 @@ it.
      - -0.45
      - 0.16
    * - ``vgiss_1_wac``
-     - -8.1e-6
+     - -8.2e-6
      - -4.8e-6
      - 0.00
      - -0.03
@@ -2780,10 +2780,10 @@ cameras.
 at least that large, and each gives one disc: three from each wide angle camera and two
 from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
 default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
-1 wide angle camera the twins' exponents differ from the real ones by a median of +0.065
-over three discs below 60 degrees, within the band of 0.249. On the Voyager 2 wide angle
-camera they differ by +0.061 over three discs at 60 to 120 degrees, outside the band of
-0.051. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.064
+over three discs below 60 degrees, within the band of 0.248. On the Voyager 2 wide angle
+camera they differ by +0.062 over three discs at 60 to 120 degrees, outside the band of
+0.047. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
