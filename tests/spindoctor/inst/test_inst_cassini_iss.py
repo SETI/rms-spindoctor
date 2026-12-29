@@ -1137,7 +1137,7 @@ def opened_raw(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """
     paths: list[str] = []
 
-    def vicar_image(path: Any) -> Any:
+    def vicar_image(path: Any, *, strict: bool) -> Any:
         paths.append(str(path))
         return SimpleNamespace(data_2d=np.array([[254, 255], [1500, 4095]]))
 
@@ -1217,12 +1217,26 @@ def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_wa
 ) -> None:
     """Without the raw tree in the holdings, the mask is None and one warning is logged."""
 
-    def vicar_image(path: Any) -> Any:
+    def vicar_image(path: Any, *, strict: bool) -> Any:
         raise FileNotFoundError(f'File does not exist: {path}')
 
     monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
     assert _calibrated_obs().clipped_pixels() is None
     assert 'raw product' in capsys.readouterr().out
+
+
+def test_a_raw_header_keyword_longer_than_32_characters_is_read(tmp_path: Path) -> None:
+    """A raw product whose header holds UNEVEN_BIT_WEIGHT_CORRECTION_FLAG gives its mask."""
+    raw_path = tmp_path / 'volumes' / 'COISS_2009' / 'N1486991973_1.IMG'
+    raw_path.parent.mkdir(parents=True)
+    raw = vicar.VicarImage(array=np.array([[254, 4095]], dtype=np.int16), strict=False)
+    raw['UNEVEN_BIT_WEIGHT_CORRECTION_FLAG'] = 'ON'
+    raw.write_file(raw_path)
+    obs = _calibrated_obs()
+    obs.image_url = tmp_path / 'calibrated' / 'COISS_2009' / 'N1486991973_1_CALIB.IMG'
+    mask = obs.clipped_pixels()
+    assert mask is not None
+    np.testing.assert_array_equal(mask, np.array([[False, True]]))
 
 
 def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
@@ -1231,7 +1245,7 @@ def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
     """The raw product is there and the calibration volume's table is not, so the
     FileNotFoundError reaches the caller."""
 
-    def vicar_image(path: Any) -> Any:
+    def vicar_image(path: Any, *, strict: bool) -> Any:
         return SimpleNamespace(data_2d=np.array([[254, 255]]))
 
     def read_lut(path: Any) -> np.ndarray[Any, Any]:

@@ -690,7 +690,9 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         if raw_path is None:
             return None
         try:
-            raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
+            # A raw header can hold a keyword longer than VICAR's 32-character limit, such
+            # as UNEVEN_BIT_WEIGHT_CORRECTION_FLAG, which a strict read refuses.
+            raw = np.asarray(vicar.VicarImage(raw_path, strict=False).data_2d)
         except FileNotFoundError as error:
             IMAGE_LOGGER.warning(
                 f'The raw product of {self.image_url} is missing ({error}); '
