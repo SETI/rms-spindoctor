@@ -13,6 +13,7 @@ from spindoctor.sim.shared.albedo import (
     MethaneBandWarning,
     body_phase_shape,
     minnaert_curve_albedo,
+    minnaert_phase_shape,
 )
 
 
@@ -103,3 +104,28 @@ def test_a_methane_band_frame_without_a_curve_of_its_band_warns_once(
         _placed_photometry(body, 'coiss_nac', filter_name)
     assert len(caught) == 1
     assert nearest in str(caught[0].message)
+
+
+def test_a_curve_outside_the_chain_does_not_add_samples_to_the_overlap_means() -> None:
+    """The scale of the middle curve is the ratio of means over the chained curves' samples.
+
+    The far curve was measured at 110 to 112 deg, beyond the chain, but its one bin spans 60
+    to 114 deg and is centered at 87 deg, within the middle curve's range.
+    """
+    wide = _curve([(0.0, 50.0, 1.0), (50.0, 100.0, 2.0)], 0.0, 100.0)
+    middle = _curve([(50.0, 75.0, 3.0), (75.0, 100.0, 3.5)], 50.0, 100.0)
+    far = _curve([(60.0, 114.0, 9.0)], 110.0, 112.0)
+    samples = [50.0, 62.5, 75.0, 87.5, 100.0]
+    wide_mean = np.mean([np.interp(g, [25.0, 75.0], [1.0, 2.0]) for g in samples])
+    middle_mean = np.mean([np.interp(g, [62.5, 87.5], [3.0, 3.5]) for g in samples])
+    shape = minnaert_phase_shape((wide, middle, far))
+    expected = 0.5 * (1.75 + wide_mean / middle_mean * 3.0)
+    assert shape.at(62.5) == pytest.approx(expected, rel=1e-12)
+
+
+def test_a_methane_band_frame_without_an_effective_wavelength_warns_for_a_continuum_curve() -> None:
+    """A blocked Cassini pair has no wavelength and takes Jupiter's default continuum curve."""
+    with pytest.warns(MethaneBandWarning) as caught:
+        _placed_photometry('JUPITER', 'coiss_nac', 'P0+MT3')
+    assert len(caught) == 1
+    assert 'in the methane band:' in str(caught[0].message)
