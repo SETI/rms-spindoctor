@@ -167,10 +167,15 @@ def test_cassini_calibrated_floor_sky_is_the_measured_residual(instrument: str) 
     assert set(np.unique(_sky(instrument, 'floor')).tolist()) == {4.0e-5}
 
 
-def test_vgiss_floor_sky_is_the_camera_level() -> None:
-    """A noise-free vgiss sky reads the camera's sky level on the frame's own DN scale."""
-    vidicon = instrument_entry('vgiss_1_nac').detector.vidicon
+@pytest.mark.parametrize('instrument', ['vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac'])
+def test_vgiss_floor_sky_is_the_camera_level(instrument: str) -> None:
+    """A noise-free vgiss sky reads the camera's sky level on the frame's own DN scale.
+
+    The calibration subtracts the camera's bias from the raw frame, whose 8-bit
+    digitization holds the bias pedestal in whole DN.
+    """
+    vidicon = instrument_entry(instrument).detector.vidicon
     assert vidicon is not None
-    detector = settings_for(_disc('vgiss_1_nac')).detector
-    sky = np.unique(_sky('vgiss_1_nac', 'floor'))
+    detector = settings_for(_disc(instrument)).detector
+    sky = np.unique(_sky(instrument, 'floor'))
     assert sky.tolist() == [pytest.approx(vidicon.calibrated_sky_dn / detector.vidicon_dn_per_if)]

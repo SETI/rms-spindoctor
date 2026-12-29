@@ -410,12 +410,12 @@ vgiss_1_wac:
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  The exposure reference and the
-    # quantization are not yet measured for the Voyager 1 wide angle camera.
+    # quantization are not measured for the Voyager 1 wide angle camera.
     exposure_ref_sec: 1.0
     # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
     # calibration subtracts.  The pixel read noise below rises with it.  The value is the median
-    # level of the 75 lit frames of that noise's fit, where a frame's level is the median raw DN
-    # of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
+    # level of the 75 lit frames used to fit the pixel noise below, where a frame's level is the
+    # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
     # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 13 to 58 DN.
     bias_dn: 26.0
     saturation_dn: 255.0  # 8-bit ADC
@@ -504,8 +504,8 @@ vgiss_1_wac:
       # per-line mean of a pair's difference gives the line component, and the remainder gives the
       # pixel component.  Each is corrected for the 8-bit digitization of the two frames.  The
       # line value is the median of 26 pairs over scan rates 1:1 to 5:1.  The pixel component's
-      # median, 0.54 DN, is the noise from frame to frame, and the calibrated sky sets the pixel
-      # value (below).  The medians of a single scan rate run from 0.52 to 0.61 DN for the pixel
+      # median over these 26 pairs, 0.54 DN, is the noise from frame to frame.  The pixel value is
+      # taken from the calibrated sky (below).  The medians of a single scan rate run from 0.52 to 0.61 DN for the pixel
       # component.  For the line component they run from 0.01 to 0.07 DN on the 1:1, 2:1, and 3:1
       # pairs and are 0.34 DN on the two 5:1 pairs.
       # For comparison, Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem Calibration
@@ -519,7 +519,7 @@ vgiss_1_wac:
       # The noise within one frame's dark sky is higher, and the archive's calibration removes the
       # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 25 of
       # these pairs gives 0.78 DN on their dark patches, against 0.53 DN from frame to frame on the
-      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # same patches of those 25 pairs (util/vgiss_dn_scale/measure_noise_split.py;
       # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.56 DN, is a pixel pattern that
       # consecutive frames share and that grows with the raw dark level.  The same estimator on the
       # dark patches of the 75 lit frames whose DN scale is fitted gives 0.88 DN on the RAW product
@@ -529,7 +529,8 @@ vgiss_1_wac:
       # and highest third of the levels.  Its variance fits a Theil-Sen line of 0.032 DN^2 plus
       # 0.0131 DN^2 per DN of level (95% interval of the slope 0.0109 to 0.0149).  The line gives
       # 0.48, 0.61, and 0.78 DN at the thirds' median levels of 15, 26, and 44 DN.  The pixel value
-      # is the line's sigma at the bias, and a scene's bias moves the variance along the line.
+      # is the line's sigma at the bias.  A frame at another bias has the line's variance at that
+      # bias.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.61
       read_noise_pixel_dn2_per_bias_dn: 0.0131
@@ -1172,14 +1173,15 @@ vgiss_2_wac:
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  The exposure reference and the
-    # quantization are not yet measured for the Voyager 2 wide angle camera.
+    # quantization are not measured for the Voyager 2 wide angle camera.
     exposure_ref_sec: 1.0
     # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
-    # calibration subtracts.  The pixel read noise below rises with it.  The value is the median
-    # level of the 53 lit frames of that noise's fit, where a frame's level is the median raw DN
-    # of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
-    # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 10 to 42 DN.
-    bias_dn: 25.5
+    # calibration subtracts.  The pixel read noise below rises with it.  A frame's level is the
+    # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
+    # util/vgiss_dn_scale/results/noise_split.json).  The levels of the 53 lit frames used to fit
+    # the pixel noise below run from 10 to 42 DN, and their median is 25.5 DN.  The value is that
+    # median rounded to a whole DN, since an 8-bit raw frame stores its pedestal in whole DN.
+    bias_dn: 26.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0
@@ -1288,8 +1290,8 @@ vgiss_2_wac:
       # per-line mean of a pair's difference gives the line component, and the remainder gives the
       # pixel component.  Each is corrected for the 8-bit digitization of the two frames.  The
       # line value is the median of 25 pairs over scan rates 1:1 to 5:1.  The pixel component's
-      # median, 0.48 DN, is the noise from frame to frame, and the calibrated sky sets the pixel
-      # value (below).  The medians of a single scan rate run from 0.47 to 0.50 DN for the pixel
+      # median over these 25 pairs, 0.48 DN, is the noise from frame to frame.  The pixel value is
+      # taken from the calibrated sky (below).  The medians of a single scan rate run from 0.47 to 0.50 DN for the pixel
       # component and 0.01 to 0.09 DN for the line component.  For comparison, Benesh and Jepsen
       # 1978 (Voyager Imaging Science Subsystem Calibration Report, JPL 618-802;
       # DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS volumes), Table 4-9 and p. 4-129,
@@ -1302,7 +1304,7 @@ vgiss_2_wac:
       # The noise within one frame's dark sky is higher, and the archive's calibration removes the
       # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 24 of
       # these pairs gives 0.60 DN on their dark patches, against 0.48 DN from frame to frame on the
-      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # same patches of those 24 pairs (util/vgiss_dn_scale/measure_noise_split.py;
       # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.35 DN, is a pixel pattern that
       # consecutive frames share and that grows with the raw dark level.  The same estimator on the
       # dark patches of the 53 lit frames whose DN scale is fitted gives 0.75 DN on the RAW product
@@ -1312,9 +1314,10 @@ vgiss_2_wac:
       # middle, and highest third of the levels.  Its variance fits a Theil-Sen line of 0.058 DN^2
       # plus 0.0101 DN^2 per DN of level (95% interval of the slope 0.0072 to 0.0132).  The line
       # gives 0.47, 0.53, and 0.63 DN at the thirds' median levels of 16, 22, and 34 DN.  The pixel
-      # value is the line's sigma at the bias, and a scene's bias moves the variance along the line.
+      # value is the line's sigma at the bias.  A frame at another bias has the line's variance at
+      # that bias.
       read_noise_line_dn: 0.02
-      read_noise_pixel_dn: 0.56
+      read_noise_pixel_dn: 0.57
       read_noise_pixel_dn2_per_bias_dn: 0.0101
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
