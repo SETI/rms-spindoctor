@@ -115,10 +115,10 @@ def test_the_model_scene_leaves_out_stars_and_noise_and_keeps_the_psf() -> None:
         'artifacts': {'instrument_defaults': True},
         'ring_system': {'planet': 'SATURN', 'features': [{'name': 'old'}]},
     }
-    model = _model_scene(scene, [{'name': 'new'}], 2.5e8)
+    model = _model_scene(scene, [{'name': 'drawn'}], 2.5e8)
     assert model['stars'] == []
     assert model['artifacts'] == {'instrument_defaults': ['optics']}
-    assert model['ring_system']['features'] == [{'name': 'new'}]
+    assert model['ring_system']['features'] == [{'name': 'drawn'}]
     assert scene['stars'] == [{'name': 'x'}]
 
 
@@ -251,7 +251,8 @@ def _measure(
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
         """The drawing requested by the scene: rings, the planet alone, or blank sky.
 
-        The drawing clips at the scene's ADC ceiling, or the twin's when it states none.
+        The drawing clips at the scene's ADC ceiling, or at the twin's when the scene does
+        not state one.
         """
         ring_system = model.get('ring_system')
         drawn = None if ring_system is None else ring_system.get('features')

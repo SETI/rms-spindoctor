@@ -877,9 +877,7 @@ def _edge_residuals_px(
     moves toward the dark side of the edge, and the row does not measure where the edge
     was drawn.  A row is therefore dropped, and counted in ``clipped``, when a pixel near
     the edge reaches ``clip_level``.  That array has the image's dimensions and holds the
-    value read by a clipped pixel.  On the A ring's outer edge in ``N1492091163``, drawn
-    at a factor of 1, every row clips, and the clip moves the median crossing outward by
-    0.41 px.
+    value read by a clipped pixel.
     """
     gradient = np.gradient(radius_km, axis=axis)
     residuals: list[float] = []
@@ -1013,9 +1011,9 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     The sheet, which ends at the edges of the catalog windows, and the gap's two side
     ringlets are one level, so the table's own structure beside the gap does not move the
     measured edge.  The frame is ``N1747232897``, which shows all of the main rings.  At
-    the frame's own exposure the sheet stands about 5 DN above the gap, so whole-DN
-    rounding can move a measured edge by a tenth of a pixel.  The test therefore draws
-    the frame at 100 times its exposure.
+    the frame's exposure of 0.22 s, the sheet stands 5.6 DN above the gap, and rounding to
+    whole DN limits the measurement of an edge to about 0.1 px, the test's tolerance.  The
+    test therefore draws the frame at 100 times its exposure.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)

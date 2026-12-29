@@ -454,7 +454,7 @@ def test_the_b_ring_up_to_its_edge_at_the_huygens_gap_is_drawn_at_the_b_factor()
 
 def test_a_view_at_a_hundredth_of_a_degree_from_a_million_km_keeps_every_sheet() -> None:
     """At a 0.01 degree opening from 1e6 km, the Strange ringlet's height shows up to
-    47,655 km from its radius, and each region's sheet is still drawn at its middle."""
+    47,655 km from its radius, and each region's sheet is drawn at its middle."""
     rings = _full_view(factors=_EVERY_REGION)
     shift = RingProjection(0.01, 0.0, distance=1.0e6).height_shift()
     profile = load_saturn_tau()

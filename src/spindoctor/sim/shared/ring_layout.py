@@ -191,8 +191,8 @@ class RingFeatureLayout:
         breakpoints: The radii where the optical depth steps or bends, at which the
             image side cuts a pixel's footprint.  A wave's profile is smooth outward of
             its launch, and the image side cuts the pixels near its launch into fine
-            cells instead, so a wave lists none.  An envelope lists none here, and a
-            table's jumps are its envelope's ``steps``.
+            cells instead, so a wave's list is empty.  An envelope's list is empty too,
+            and a table's jumps are its envelope's ``steps``.
         edges: The boundaries that the navigator fits.
         inward_reach: How far inward of the orbit's smallest radius the optical depth
             can be nonzero; infinite for an edge that fills inward.

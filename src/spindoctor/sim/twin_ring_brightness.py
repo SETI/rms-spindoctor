@@ -153,9 +153,7 @@ def stand_in_factors(measured: Mapping[str, float]) -> dict[str, float]:
 
     A region without a measured factor would leave a hole in the twin's rings.  It takes
     the median of the factors measured on the same frame, or 1, the packaged albedo, when
-    no region is measured.  The median predicts a region's factor from the others better
-    than the factor of the nearest measured region does on the survey of real ring frames
-    described in the developer guide.
+    no region is measured.
 
     Parameters:
         measured: The measured factor of each region, by region name.

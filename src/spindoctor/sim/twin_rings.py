@@ -195,8 +195,8 @@ class _Band:
 
     @property
     def window(self) -> tuple[float, float]:
-        """The radii the band takes out of the table: its radii, widened by its edges'
-        reach and the margin."""
+        """The radii taken out of the table by the band: its radii, widened by its
+        edges' reach and the margin."""
         return (
             self.inner - self.reach_inner - _WINDOW_MARGIN_KM,
             self.outer + self.reach_outer + _WINDOW_MARGIN_KM,

@@ -713,8 +713,8 @@ def build_twin_scene(
             else:
                 # No drawable ring is in view, so the rings are drawn for their shadow alone
                 # (ring_planet), and the view is the shadow's span.  A region out of view
-                # needs no measured factor: its light does not reach the frame, and its
-                # shadow depends only on its optical depth.  A factor of 1 draws the
+                # does not need a measured factor.  Its light does not reach the frame, and
+                # its shadow depends only on its optical depth.  A factor of 1 draws the
                 # packaged albedo.
                 assert shadow_km is not None
                 view_km = shadow_km
