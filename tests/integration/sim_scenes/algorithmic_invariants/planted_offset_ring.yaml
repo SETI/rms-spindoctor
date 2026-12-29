@@ -4,16 +4,21 @@ instrument: coiss_nac
 size_v: 512
 size_u: 512
 random_seed: 7
-exposure_sec: 0.26
-# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+exposure_sec: 0.45
+# The scene is shot through CL1 + CL2 for 0.45 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
 # scene's pixel scale of about 19.7 km per pixel, ring opening of 12 degrees, Sun
 # elevation of 12 degrees (the Sun and the observer on the same side of the ring plane),
 # and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
-# degrees in phase, and 12 degrees in each ring angle. The frames cover ring radii of
-# 74,000 to 137,000 km. Among 259 real frames in those windows (Cassini ISS PDS3 index
-# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s
-# is its median exposure.
+# degrees in phase, and 12 degrees in the ring opening. Every ring radius in a counted
+# frame lies between 74,000 and 137,000 km. The counted frames are shot through two
+# broadband filters at gain state 2 (Cassini ISS PDS3 index tables). No frame falls
+# within 5 degrees of the scene's Sun elevation. That is fewer than 20, so the window in
+# the Sun's elevation is kept at 12 degrees. Among the 323 frames in it, 273 are shot
+# through CL1 + CL2, the most common combination, with the Sun 21.1 to 23.6 degrees
+# above the rings. Each of their exposures is scaled to the scene's Sun by the ratio of
+# the sines of the two elevations. The median of the scaled exposures, 0.45 s, is the
+# scene's exposure.
 detector:
   filter: CL1+CL2
 # The outer A ring at 20 km/px (range 3,333,304 km over the NAC's plate scale of 6.00005 urad
@@ -75,8 +80,8 @@ expected:
   confidence_tier: high
   techniques:
     RingEdgeNav:
-      tolerance: {error_px: 0.207, worst_px: 0.262, spread_px: 0.170, margin_px: 0.06}
-    # The fit lands 0.09 to 0.26 px from the planted offset. The reported sigma does not
-    # cover that error: it is 2.4 to 6.6 sigma over the draws.
+      tolerance: {error_px: 0.245, worst_px: 0.245, spread_px: 0.205, margin_px: 0.05}
+    # The fit lands 0.04 to 0.25 px from the planted offset. The reported sigma does not
+    # cover that error: it is 1.1 to 6.2 sigma over the draws.
     fused:
-      sigma_band: {smallest: 2.383, largest: 6.617, margin: 0.8468, low: 1.536, high: 7.464}
+      sigma_band: {smallest: 1.080, largest: 6.236, margin: 1.0312, low: 0.048, high: 7.268}

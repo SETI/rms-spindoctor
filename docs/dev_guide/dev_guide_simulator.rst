@@ -2802,7 +2802,7 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part: over the 24 draws its roll lies 0.016 to 0.051 degrees from the planted one. The edge regime of the production
+  part: over the 24 draws its roll lies 0.014 to 0.050 degrees from the planted one. The edge regime of the production
   ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
