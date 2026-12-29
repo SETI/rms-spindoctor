@@ -16,9 +16,11 @@ real frame's own units.
    frame whose camera sent its DN through a compressing table is decoded first.  When the
    frame's pixels cannot be put on that scale, no region is measured, and the reason is
    returned for every region.
-2. A region whose rings clip the model, where the model without rings is below the clip,
-   is drawn again at a quarter of its factor, up to 3 times.  A clipped plateau does not
-   scale with the albedo, so this keeps a bright region's pixels in the fit.
+2. When the rings drive a region's pixels to the clip level in the model, and the model
+   without rings is below the clip there, the region is drawn again at a quarter of its
+   factor, up to 3 times.  A clipped plateau does not scale with the albedo, so this
+   keeps a bright region's pixels in the fit.  A region's pixels are those of the fit
+   (rule 5).
 3. The renderer's brightness is proportional to the albedo.  The region's factor is
    therefore the ratio of the real frame to the model over the region's clean pixels,
    times the factor at which the region is drawn.  The ratio is fitted through the origin
@@ -60,11 +62,11 @@ real frame's own units.
    or at a factor of 1 when the frame has no measured region (:func:`stand_in_factors`).
    The twin's notes give the reason and the factor drawn (:func:`stand_in_notes`).
 
-The measurement has two known biases.  The planet's stray light in the real frame is read
-as ring brightness, and the twin then adds its own stray light on top.  A region's
-brightness is one number, so any dependence on geometry beyond the single-scattering
-photometry goes into the region's level.  It does not change the structure within the
-region.
+Two of the measurement's known biases follow, and the simulator chapter of the developer
+guide lists the others.  The planet's stray light in the real frame is read as ring
+brightness, and the twin then adds its own stray light on top.  A region's brightness is
+one number, so any dependence on geometry beyond the single-scattering photometry goes
+into the region's level.  It does not change the structure within the region.
 """
 
 from __future__ import annotations
@@ -146,8 +148,8 @@ _TUKEY_C = 4.685
 _TUKEY_ITERATIONS = 50
 #: A pixel at or above this fraction of the detector's ceiling is saturated.
 _SATURATION_FRACTION = 0.999
-#: The model draws a region whose rings clip the model at this many times its factor in
-#: the drawing before.
+#: Each time a region's rings clip the model, the region is drawn again at this fraction
+#: of its previous factor.
 _DIMMING = 0.25
 #: The most times a region is drawn dimmer.  Three times draws it at 1/64 of its albedo.
 _MAX_DIMMINGS = 3
@@ -195,7 +197,7 @@ def stand_in_notes(
     Parameters:
         brightness: The measurement on the real frame.
         factors: The factors drawn (:func:`stand_in_factors`).
-        regions: The regions that shape the twin's features
+        regions: The regions that contribute to the twin's features
             (:attr:`~spindoctor.sim.twin_rings.RingFeatures.regions`).
 
     Returns:
@@ -525,7 +527,7 @@ def _sky_scene(scene: Mapping[str, Any], ring_epoch: float) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class _FitBasis:
-    """The frame and the model drawings that one brightness fit reads.
+    """The frame and the model drawings read by one brightness fit.
 
     Parameters:
         every: The ring features of every region, at the reference factors.
@@ -589,12 +591,13 @@ def _draw_basis(
     light_time_s: float,
     height_shift: tuple[float, float],
 ) -> _FitBasis:
-    """Draw the models and read the frame that one brightness fit reads.
+    """Draw the models and read the frame used by one brightness fit.
 
     The model draws every region at a reference factor of 1 at first.  The fit cannot
     read a pixel where the model clips.  When the rings clip the model over any pixel of
     a region, that region is drawn again at a quarter of its reference factor, up to
-    three times.  The other drawings do not depend on the reference factors.
+    three times.  A region's pixels are those of the fit (:func:`_region_bounds`).  The
+    other drawings do not depend on the reference factors.
 
     Parameters:
         obs: The real observation.
@@ -641,17 +644,18 @@ def _draw_basis(
     shape_vu = (int(real.shape[0]), int(real.shape[1]))
     # A pixel at the detector's clip level in either frame does not scale with the albedo.
     model_level, real_level = _clip_levels(obs, detector, shape_vu)
+    # The regions' bounds are those of the fit, so a region is drawn dimmer where its own
+    # pixels clip.
+    bounds = _region_bounds(
+        every, longitude, time=time, catalog_longitude_deg=catalog_longitude_deg
+    )
     for _dimming in range(_MAX_DIMMINGS):
-        clipping = [
-            region
-            for region, (low, high) in SATURN_RING_REGIONS.items()
-            if _rings_clip_model(
-                every_rings,
-                without_rings,
-                model_level,
-                np.isfinite(radius) & (radius >= low) & (radius < high),
-            )
-        ]
+        clipping = []
+        for region, (low, high) in bounds.items():
+            with np.errstate(invalid='ignore'):
+                in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
+            if _rings_clip_model(every_rings, without_rings, model_level, in_region):
+                clipping.append(region)
         if not clipping:
             break
         for region in clipping:
@@ -679,7 +683,11 @@ def _draw_basis(
 
 
 def _region_bounds(
-    basis: _FitBasis, *, time: float, catalog_longitude_deg: float
+    features: RingFeatures,
+    longitude: NDArrayFloatType,
+    *,
+    time: float,
+    catalog_longitude_deg: float,
 ) -> dict[str, tuple[float | NDArrayFloatType, float | NDArrayFloatType]]:
     """The inner and outer radius of each region at each pixel, in km.
 
@@ -689,7 +697,8 @@ def _region_bounds(
     and the Cassini Division starts, at that edge's radius at each pixel's longitude.
 
     Parameters:
-        basis: The drawings and the frame of the fit.
+        features: The model's ring features.
+        longitude: The ring longitude of each pixel, in radians, NaN off the rings.
         time: The scene's time, in TDB seconds.
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees.
@@ -701,15 +710,15 @@ def _region_bounds(
     bounds: dict[str, tuple[float | NDArrayFloatType, float | NDArrayFloatType]] = dict(
         SATURN_RING_REGIONS
     )
-    orbit = basis.every.b_ring_edge
+    orbit = features.b_ring_edge
     if orbit is None:
         return bounds
-    seen = np.isfinite(basis.longitude)
-    edge = np.full(basis.longitude.shape, np.nan)
+    seen = np.isfinite(longitude)
+    edge = np.full(longitude.shape, np.nan)
     edge[seen] = edge_radius_km(
         orbit,
-        basis.longitude[seen] - math.radians(catalog_longitude_deg),
-        epoch=basis.every.ring_epoch,
+        longitude[seen] - math.radians(catalog_longitude_deg),
+        epoch=features.ring_epoch,
         time=time,
     )
     bounds['B'] = (SATURN_RING_REGIONS['B'][0], edge)
@@ -771,7 +780,9 @@ def _fit(
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
     safe_gradient = np.where(basis.gradient > 0.0, basis.gradient, np.inf)
-    bounds = _region_bounds(basis, time=time, catalog_longitude_deg=catalog_longitude_deg)
+    bounds = _region_bounds(
+        basis.every, basis.longitude, time=time, catalog_longitude_deg=catalog_longitude_deg
+    )
     for region, (low, high) in bounds.items():
         with np.errstate(invalid='ignore'):
             in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
@@ -832,16 +843,16 @@ def measure_ring_factors(
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
-    The model draws every region, the bodies without the rings, and the blank sky once,
-    with the radius map and the real frame's clipped pixels.  A region whose rings clip the
-    model is drawn again at a quarter of its factor, up to 3 times, and each region is then
-    fitted once.  A region that is not measured is drawn in the twin at a stand-in factor
-    (:func:`stand_in_factors`).
+    The rings model, the drawing without rings, and the blank sky are each drawn once.
+    The radius map and the real frame's clipped pixels are read once.  A region whose
+    rings clip the model is drawn again at a quarter of its factor, up to 3 times, and
+    each region is then fitted once.  A region that is not measured is drawn in the twin
+    at a stand-in factor (:func:`stand_in_factors`).
 
     The real frame is read on a scale linear in the light
     (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).  When its
-    pixels cannot be put on that scale, no model is drawn, and every region takes the
-    reason.
+    pixels cannot be put on that scale, no model is drawn, and every region is returned
+    with that reason.
 
     Parameters:
         obs: The real observation.

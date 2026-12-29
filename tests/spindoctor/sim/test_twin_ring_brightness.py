@@ -261,7 +261,8 @@ def _measure(
         """The drawing requested by the scene: rings, the planet alone, or blank sky.
 
         The rings' light scales with the factor of the region at each column, and the
-        drawing clips at the model's ceiling.
+        drawing clips at the model's ceiling.  The B ring ends at its drawn edge when one
+        is given.
         """
         ring_system = model.get('ring_system')
         drawn = None if ring_system is None else ring_system.get('features')
@@ -274,7 +275,11 @@ def _measure(
             return planet_only, {}
         factor = {feature['region']: feature['factor'] for feature in drawn}
         scale = np.ones_like(radius)
-        for region, (low, high) in SATURN_RING_REGIONS.items():
+        spans = dict(SATURN_RING_REGIONS)
+        if b_ring_edge is not None:
+            spans['B'] = (spans['B'][0], b_ring_edge['a_km'])
+            spans['CD'] = (b_ring_edge['a_km'], spans['CD'][1])
+        for region, (low, high) in spans.items():
             scale[(radius >= low) & (radius < high)] = factor[region]
         return np.minimum(planet_only + scale * (with_rings - planet_only), ceiling), {}
 
@@ -656,6 +661,31 @@ def test_the_b_ring_ends_at_its_drawn_outer_edge(monkeypatch: pytest.MonkeyPatch
         b_ring_edge={'a_km': 117600.0},
     )
     assert result.factors['CD'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_a_clipped_b_ring_outside_its_fixed_radius_is_drawn_dimmer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A close-up from 117,510 to 117,570 km, inside the B ring's drawn edge at 117,600
+    km, clips the model, and the B ring is drawn dimmer.
+
+    Every pixel lies outside the B ring's fixed outer radius of 117,507 km.
+    """
+    start = 117510.0
+    model = np.full((100, 60), 200.0)
+    calls: list[dict[str, float]] = []
+    result = _measure(
+        monkeypatch,
+        with_rings=model,
+        real=0.2 * model,
+        model_clip_dn=100.0,
+        radius_start_km=start,
+        b_ring_edge={'a_km': 117600.0},
+        calls=calls,
+    )
+    assert [call['B'] for call in calls] == [1.0, 0.25]
+    assert [call['CD'] for call in calls] == [1.0, 1.0]
+    assert result.factors['B'] == pytest.approx(0.2, rel=1e-6)
 
 
 def test_an_unmeasured_region_stands_in_at_the_median_of_the_measured_factors() -> None:
