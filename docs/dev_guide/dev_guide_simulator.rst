@@ -8624,9 +8624,12 @@ phase the circle is not defined.  Below 5 degrees phase the profile bins the pix
 a sphere at the moon's apparent size and position in the real frame, lit from the
 direction the real disc's incidence cosines give and at its phase, through the frame's
 filter, gain state, downlink, and exposure, and at its Sun distance.  A twin of a frame
-whose reader measures a raw dark level takes that level as its bias, and the record's
-entry for the disc gives that bias (``bias_dn``).  Its normal albedo is measured from the
-real disc against the twin's own law.  Minnaert's law needs an exponent, and the twin
+whose reader measures a raw dark level takes that level as its bias, and a twin of a frame
+whose reader measures a far-sky level takes that level as its calibrated sky level, as
+the realism match's twin of the frame does.  The record's entry for the disc gives both
+(``bias_dn`` and ``calibrated_sky_dn``), and each is null for a twin that takes its
+camera's value.  The twin's normal albedo is measured from the real disc against the
+twin's own law.  Minnaert's law needs an exponent, and the twin
 takes it from a straight line fitted to all the real discs' exponents against phase, held
 to 0.2 to 1.5, so Minnaert's form enters at its best; the record holds the line.  When
 every disc lies at one phase, the line is flat at their mean exponent.

@@ -346,6 +346,26 @@ def test_a_twin_states_its_real_frames_bias(monkeypatch: pytest.MonkeyPatch) -> 
     assert [scene['detector']['bias_dn'] for scene in scenes] == [31.0]
 
 
+def test_a_twin_states_its_real_frames_far_sky_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A twin passes its real frame's far-sky level to its scene, and the record holds it.
+
+    Only a vidicon camera's scene may state the level, and the matched scene's tests cover
+    where the level goes, so this frame's camera renders without it.
+    """
+    levels: list[float | None] = []
+
+    def recorded(*args: Any, calibrated_sky_dn: float | None, **kwargs: Any) -> dict[str, Any]:
+        levels.append(calibrated_sky_dn)
+        return matched_scene(*args, **kwargs)
+
+    monkeypatch.setattr(f'{sim_realism_laws.__name__}.matched_scene', recorded)
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, calibrated_sky_dn=1.5)
+    study = run_law_study(LawStudyInputs(discs=[disc]), laws=('lambert',))
+    assert levels == [1.5]
+    assert [entry['calibrated_sky_dn'] for entry in law_study_summary(study)['discs']] == [1.5]
+
+
 def test_a_disc_without_a_normal_albedo_is_left_out_of_the_study() -> None:
     """A disc whose pixels all lie at an incidence cosine of 0.1 is listed as left out."""
     disc = _sphere_disc('lambert')

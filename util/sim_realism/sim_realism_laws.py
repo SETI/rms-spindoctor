@@ -163,6 +163,8 @@ class StudyFrame:
         sun_distance_au: Its distance from the Sun in AU, or None.
         bias_dn: Its bias in raw DN, which its twins state, or None to take the
             instrument's bias.  A vidicon frame's bias is its raw dark level.
+        calibrated_sky_dn: Its far-sky level in raw DN, which its twins state, or None
+            for twins that take their camera's sky level.
     """
 
     image_id: str
@@ -175,6 +177,7 @@ class StudyFrame:
     quantization: str | None = None
     sun_distance_au: float | None = None
     bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
 
 
 @dataclass
@@ -736,6 +739,7 @@ def _render_twin(
         quantization=frame.quantization,
         sun_distance_au=frame.sun_distance_au,
         bias_dn=frame.bias_dn,
+        calibrated_sky_dn=frame.calibrated_sky_dn,
     )
     body = scene['bodies'][0]
     radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)

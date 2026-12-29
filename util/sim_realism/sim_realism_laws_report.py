@@ -115,7 +115,7 @@ def _comparison_entry(entry: LawComparisonBin) -> dict[str, Any]:
 
 
 def _disc_entry(row: DiscRow) -> dict[str, Any]:
-    """One disc's fits and twins, and the bias its twins state, as the record holds them."""
+    """One disc's fits and twins, and the bias and sky level its twins state, as recorded."""
     disc = row.disc
     blend = disc.lunar_lambert
     return {
@@ -124,6 +124,7 @@ def _disc_entry(row: DiscRow) -> dict[str, Any]:
         'body': disc.body,
         'part': disc.part,
         'bias_dn': _round(disc.frame.bias_dn),
+        'calibrated_sky_dn': _round(disc.frame.calibrated_sky_dn),
         'phase_deg': _round(disc.phase_deg),
         'diameter_px': _round(disc.diameter_px),
         'n_pixels': disc.minnaert.n_pixels,

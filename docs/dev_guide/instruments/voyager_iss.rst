@@ -2047,8 +2047,8 @@ of DN, and its I/F follows the scale. For ``vgiss_1_nac`` through CLEAR at 1 s a
 The frame's level comes from one of three places.
 
 * A scene that sets ``detector.calibrated_sky_dn`` takes that level, which may be
-  negative. The realism match's twin of a real frame sets the real frame's far-sky level
-  (see Realism match above).
+  negative. The realism match's twin of a real frame and the photometric-law study's twin
+  of a disc on it set the real frame's far-sky level (see Realism match above).
 * A scene that turns on the camera's ``noise`` group draws its level from a normal
   distribution about the camera's median, ``calibrated_sky_dn`` in the ``vidicon`` block.
   The standard deviation is the camera's frame-to-frame scatter,
