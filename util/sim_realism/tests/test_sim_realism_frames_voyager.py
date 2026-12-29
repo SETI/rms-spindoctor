@@ -159,6 +159,17 @@ def test_the_dark_level_is_read_beside_the_geomed_product(
     assert calls == [(tmp_path, 'C1205021', 100.0)]
 
 
+def test_a_half_dn_dark_level_rounds_to_a_whole_dn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A level of 24.5 DN, the median of an even count of patches, gives a bias of 25 DN."""
+    monkeypatch.setattr(
+        f'{_MODULE}.measure_lit_frame',
+        lambda directory, frame, *, dn_per_if: {'status': 'ok', 'sky_raw_dn': 24.5},
+    )
+    assert voyager_raw_dark_level_dn(_products(tmp_path), dn_per_if=100.0) == 25.0
+
+
 def test_a_frame_without_enough_dark_sky_keeps_the_camera_bias(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

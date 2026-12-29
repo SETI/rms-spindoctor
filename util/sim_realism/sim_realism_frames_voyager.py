@@ -26,6 +26,7 @@ When it is imported, it registers its reader for the ``VGISS`` cohort (see
 from __future__ import annotations
 
 import json
+import math
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
@@ -60,8 +61,9 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
             on the CALIB product.
 
     Returns:
-        The median of the raw medians of the frame's dark-sky patches, in DN, or None when
-        the frame has too few dark-sky patches to measure.
+        The median of the raw medians of the frame's dark-sky patches, rounded to a whole
+        DN with a half DN rounded up, or None when the frame has too few dark-sky patches
+        to measure.
     """
     path = FCPath(image_path)
     frame = path.name.split('_')[0]
@@ -71,7 +73,8 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
         for ext in ('LBL', 'IMG')
     ]
     level = measure_lit_frame(local[0].parent, frame, dn_per_if=dn_per_if).get('sky_raw_dn')
-    return None if level is None else float(level)
+    # The 8-bit chain rounds a half-DN bias, while the calibration subtracts it as given.
+    return None if level is None else float(math.floor(level + 0.5))
 
 
 @cache
