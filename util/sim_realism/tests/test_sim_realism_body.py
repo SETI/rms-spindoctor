@@ -17,9 +17,11 @@ import pytest
 import scipy.ndimage
 from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
+    catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     planet_covers_point,
+    ring_clearance_px,
 )
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
@@ -297,6 +299,42 @@ def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
         node_deg=0.0,
         margin_px=0.5 * math.hypot(256.0, 256.0),
     )
+
+
+def test_the_rings_of_an_off_center_matched_body_clear_its_limb() -> None:
+    """The rings beside a 60 px body 300 px right of center lie at least 10 px off its limb.
+
+    The gap is measured from the body's center in the perspective view that draws the scene.
+    """
+    scene = matched_scene(
+        'N1',
+        'ring_plus_body',
+        'coiss_calib_nac',
+        0.5,
+        size_vu=(1024, 1024),
+        diameter_px=60.0,
+        body_center_vu=(512.0, 812.0),
+    )
+    ring = scene['ring_system']
+    feature_keys = {feature['name'] for feature in ring['features']}
+    edges_km = [
+        km
+        for ringlet in catalog_ringlets()
+        if ringlet.key.upper() in feature_keys
+        for km in (ringlet.inner_km, ringlet.outer_km)
+    ]
+    rad_per_px = frame_rad_per_px(scene)
+    distance = ring_clearance_px(
+        (512.0, 812.0),
+        (ring['geometry']['center_v'], ring['geometry']['center_u']),
+        frame_center_vu=(512.0, 512.0),
+        radii_km=edges_km,
+        km_per_px=ring['range_km'] * rad_per_px,
+        rad_per_px=rad_per_px,
+        opening_deg_obs=ring['geometry']['opening_deg_obs'],
+        node_deg=0.0,
+    )
+    assert distance - 30.0 >= 10.0
 
 
 def test_a_curved_ring_frame_keeps_its_class_opening() -> None:

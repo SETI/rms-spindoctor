@@ -245,14 +245,15 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     assert scene['sun']['illumination_angle'] == pytest.approx(123.0, abs=1e-9)
 
 
-def test_a_matched_limb_body_sits_where_its_real_body_does(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize('scene_class', ['body_partial_overflow', 'ring_plus_body'])
+def test_a_matched_body_sits_where_its_real_body_does(
+    scene_class: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The matched limb body is centered at the real body's center in the image."""
+    """The matched limb or ring-plus-body body is centered at the real body's center."""
     monkeypatch.setattr(ObsSim, 'from_file', staticmethod(lambda _path, sim_params: sim_params))
     record = FrameRecord(
         image_id='N1',
-        scene_class='body_partial_overflow',
+        scene_class=scene_class,
         instrument='coiss_calib_nac',
         exposure_sec=0.5,
         stratum='0.5s_to_5s',
@@ -265,12 +266,13 @@ def test_a_matched_limb_body_sits_where_its_real_body_does(
     assert (body['center_v'], body['center_u']) == (90.5, 210.25)
 
 
-def test_an_off_axis_matched_body_is_lit_at_its_real_bodys_angles() -> None:
+@pytest.mark.parametrize('scene_class', ['body_full_fov', 'ring_plus_body'])
+def test_an_off_axis_matched_body_is_lit_at_its_real_bodys_angles(scene_class: str) -> None:
     """The renderer lights a body 300 px right of center at the real body's angles."""
     scene = parse_scene(
         matched_scene(
             'W1',
-            'body_full_fov',
+            scene_class,
             'coiss_calib_wac',
             0.5,
             size_vu=(1024, 1024),
