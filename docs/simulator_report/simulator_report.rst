@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``bdfea58fe`` on 2026-12-29. A separate tool
+The current record was made at commit ``1feff2bc2`` on 2026-12-29. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -731,30 +731,31 @@ Each law's median distance of its twins' exponent from the real discs':
      - 60 to 120 deg (16 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.333
-     - 0.117
+     - 0.324
+     - 0.133
      - 0.153
    * - Lommel-Seeliger
      - 0.122
-     - 0.217
+     - 0.196
      - 0.086
    * - lunar-Lambert (the default)
      - 0.045
-     - 0.054
+     - 0.078
      - 0.153
    * - Minnaert, exponent from the real discs' trend
-     - 0.039
-     - 0.072
+     - 0.040
+     - 0.071
      - 0.118
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.025 and 0.054).  Minnaert's law, whose exponent is fitted to the same real
-discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
+it (bands 0.025 and 0.062).  Minnaert's law, whose exponent is fitted to the same real
+discs, does not separate from it in either bin, and Lambert's does not separate from it
+at 60 to 120 degrees.  On the Cassini narrow-angle camera's discs the
 default's disc-profile check lies within its band in both bins with a verdict: -0.011
 against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
-degrees lie within their band (+0.059 against 0.235), and so do the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees (+0.019 against 0.269).  The
+degrees lie within their band (+0.067 against 0.267), and so do the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees (+0.146 against 0.254).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
@@ -764,11 +765,11 @@ default by 0.20).  The two discs above 120 degrees, where the default is Lambert
 more gently than Lambert's law: over the pixels also counted by their twins, their
 exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
 the Voyager discs of Triton and Callisto, which the default misses by more than it misses
-the Saturnian moons' discs.  The default's median distance is 0.22 on Triton's two discs,
+the Saturnian moons' discs.  The default's median distance is 0.20 on Triton's two discs,
 whose default twins fall more gently than the real discs.  Lambert's twins miss them by
-0.05 and 0.06.  On Callisto's two discs it is 0.19, and both default twins fall more
+0.04 and 0.001.  On Callisto's two discs it is 0.26, and both default twins fall more
 steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
-0.08, 0.08, and 0.02.
+0.08, 0.10, and 0.15.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%

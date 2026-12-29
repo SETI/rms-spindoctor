@@ -2965,10 +2965,10 @@ cameras.
 at least that large, and each gives one disc: three from each wide angle camera and two
 from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
 default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
-1 wide angle camera the twins' exponents differ from the real ones by a median of +0.059
-over three discs below 60 degrees, within the band of 0.235. On the Voyager 2 wide angle
-camera they differ by +0.019 over three discs at 60 to 120 degrees, within the band of
-0.269. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.067
+over three discs below 60 degrees, within the band of 0.267. On the Voyager 2 wide angle
+camera they differ by +0.146 over three discs at 60 to 120 degrees, within the band of
+0.254. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
