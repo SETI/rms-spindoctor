@@ -446,8 +446,8 @@ Call path traced through
    about any pivot moves it exactly as a shift does, so its ratio is infinite and the
    angle is always left out. On an elongated body the
    ratio is finite: in the simulator's planted-roll scene for Janus, whose outline has
-   axes in the ratio 0.75, 304 px from the boresight, the fit's angle lands 0.57 degrees
-   short of the planted 1.43 degrees and reports a sigma of 2.7 degrees.
+   axes in the ratio 0.75, 304 px from the boresight, the fit's angle lands 0.52 degrees
+   short of the planted 1.43 degrees and reports a sigma of 2.5 degrees.
 
 7. Apply the at-edge tests against both the translation axis bounds and the rotation cap, and
    the spurious tests against the final RMS, the inlier count, and the inlier fraction.

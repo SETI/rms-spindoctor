@@ -313,6 +313,23 @@ class BodyDiscCorrelateNav(NavTechnique):
                 size_frac=self.tuning.model_error_size_frac,
                 floor_px=self.tuning.model_error_floor_px,
             )
+            # A body's departure from its ellipsoid moves the correlation peak.  Each
+            # disc feature's position covariance gives how far it can move the peak.
+            # Only a disc read at the measured offset moved the peak.  Of those, the
+            # largest term by trace is added, as the size term above uses the largest
+            # body's extent.
+            read_discs = _discs_read_at_offset(
+                eligible, ~np.asarray(context.unread_mask_ext, bool), (dv, du)
+            )
+            shape_covariances = [
+                feature.position_cov_px
+                for feature in read_discs
+                if feature.position_cov_px is not None
+            ]
+            if shape_covariances:
+                covariance_2x2 = covariance_2x2 + max(
+                    shape_covariances, key=lambda covariance: float(np.trace(covariance))
+                )
             # Light the template leaves out pulls the refinement; how far the answer
             # moves when that light is replaced is a sensitivity measurement, not a
             # bound on the pull, and is added as one sigma in each axis (#1050).
@@ -373,11 +390,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 covariance = embed_rotation_unobservable(covariance_2x2)
                 rotation_rad = 0.0
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
-                abstained_pivot_vu = _composite_pivot_vu(
-                    _discs_read_at_offset(
-                        eligible, ~np.asarray(context.unread_mask_ext, bool), (dv, du)
-                    )
-                )
+                abstained_pivot_vu = _composite_pivot_vu(read_discs)
             at_edge = bool(ncc_result['at_edge'])
             assert self.confidence_spec is not None  # set as class attribute
             confidence, breakdown = evaluate_sigmoid_combination(
