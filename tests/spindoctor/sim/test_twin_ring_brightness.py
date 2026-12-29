@@ -448,33 +448,6 @@ def test_a_plateau_clipped_in_the_raw_product_is_left_out(monkeypatch: pytest.Mo
     assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
 
 
-def test_a_region_whose_clipped_pixels_contradict_its_fit_is_not_measured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """When half the region is clipped at 2.5 times its model, above the 0.5 fitted to the
-    rest, the region is not measured."""
-    model = _ring_frame(60.0)
-    real = 0.5 * model
-    real[:, :40] = 150.0
-    result = _measure(monkeypatch, with_rings=model, real=real, clipped=real >= 150.0)
-    assert result.reasons['C'] == (
-        'the real frame clipped 3478 of the 6956 pixels that pass every other test (50%), '
-        'and their values put its factor at no less than 2.5, above the 0.5 fitted to the rest'
-    )
-
-
-def test_a_region_whose_few_clipped_pixels_agree_with_its_fit_is_measured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A region whose clipped strip lies below the fitted factor times the model is
-    measured."""
-    true_model = _ring_frame(60.0)
-    true_model[:, 20:30] = 200.0
-    real = np.minimum(0.5 * true_model, 80.0)
-    result = _measure(monkeypatch, with_rings=true_model, real=real, clipped=real >= 80.0)
-    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
-
-
 def test_a_frame_with_no_empty_sky_takes_the_blank_sky_drawing_as_its_background(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -6959,16 +6959,6 @@ margin covers the difference.
 **Minimums.** A region is measured when it has at least 500 clean pixels and its fitted
 factor is positive.
 
-**Clipped regions.** A region is not measured either when the real frame's clipped pixels
-contradict its factor. These are the region's pixels that pass every clean-pixel test
-except the real frame's clip. A clipped pixel holds the clip level, below its unclipped
-value. Its value over the model, after the background is removed, is therefore a lower
-bound on the factor at that pixel. When the median of these bounds exceeds the factor
-fitted to the unclipped pixels, the region is not measured. The reason gives the share of
-pixels clipped, the median bound, and the fitted factor. On ``N1549740663``, the real
-frame clips 26 of the A ring's 329,299 pixels that pass every other test. The fit to the
-rest gives 0.367, but the clipped pixels put the factor at 0.645 or more.
-
 **Stand-in factors.** A region that is not measured is drawn at the median of the factors
 measured on the frame (``stand_in_factors``). When the frame has no measured region, every
 region is drawn at a factor of 1. The twin's notes give each such region, the reason given
@@ -6984,8 +6974,8 @@ view, so the A ring is drawn at a factor of 1.
 - A region has one factor. The single-scattering photometry misses part of the
   brightness's dependence on the frame's geometry. That part goes into the region's single
   factor, so it does not vary within the region.
-- A region whose clipped pixels in the real frame agree with its factor keeps only its
-  pixels below the clip. Those are its dimmest pixels, and its factor rests on them.
+- A region clipped in the real frame keeps only its pixels below the clip. Those are its
+  dimmest pixels, and its factor rests on them.
 - A side ringlet is flat at the table's level on its window's circle. The real ring can
   vary across the ringlet, which spans the window's margin of 10 km plus the edge's reach.
 
