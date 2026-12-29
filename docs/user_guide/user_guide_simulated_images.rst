@@ -420,8 +420,12 @@ With the camera's noise turned on, read noise moves the dark sky about. On a
 calibrated Cassini frame it scatters around 0, and more than a quarter of the
 pixels of a disc scene sit slightly below 0, as on the real frames. On a Voyager
 frame it also scatters around its level near 0, and part of the sky sits below 0, as
-on the real frames. The editor's status bar shows the units and value range of each
-render.
+on the real frames. A Voyager frame with the camera's noise turned on also takes its own
+sky level, drawn from the spread of levels measured on the camera's real frames, and a
+faint, smooth change of level across the frame, typically under 1 DN from one side to
+the other, drawn anew for each frame. A scene can set the frame's sky level in DN with
+``detector.calibrated_sky_dn``. The editor's status bar shows the units and value range
+of each render.
 
 The status bar also warns when the navigator would refuse a render: when more than 30%
 of its pixels are lost on the lines that were read out, or when the frame would read as

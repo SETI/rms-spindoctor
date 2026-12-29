@@ -1055,9 +1055,16 @@ The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block.
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
 value. A camera whose ``vidicon`` block has ``calibrated_sky_dn`` (the Voyager cameras)
-gives a calibrated sky level in raw DN instead. The inverse divides it by the frame's own
-DN per unit I/F, so the level is the same number of DN at every filter, exposure, and Sun
-distance. Each camera's value, and the real sky measurements behind it, are on its
+gives a calibrated sky level in raw DN instead. The inverse divides the frame's level by
+the frame's own DN per unit I/F, so a level is the same number of DN at every filter,
+exposure, and Sun distance. The frame's level is the scene's
+``detector.calibrated_sky_dn`` when the scene sets it. Otherwise a frame drawn with the
+camera's ``noise`` group draws its level from a normal distribution about
+``calibrated_sky_dn`` whose standard deviation is ``calibrated_sky_scatter_dn``, and any
+other frame takes ``calibrated_sky_dn``. A frame
+drawn with the ``noise`` group also adds the camera's large-scale sky pattern
+(``sky_pattern``) in DN before the divide: a smooth surface across the frame, drawn anew
+on each frame. Each camera's value, and the real sky measurements behind it, are on its
 instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
 CALIB cameras.
 
@@ -1974,8 +1981,18 @@ The keys of an entry, all directly under the instrument's top-level key:
          filters.
        * ``reference_sun_distance_au``, the distance at which ``dn_per_s_per_if`` is
          stated.
-       * ``calibrated_sky_dn``, the calibrated sky level in raw DN, 0 or above, stated by
-         a ``vidicon`` entry in place of ``calibrated_sky_if``.
+       * ``calibrated_sky_dn``, the median calibrated sky level of the camera's frames in
+         raw DN, 0 or above, stated by a ``vidicon`` entry in place of
+         ``calibrated_sky_if``.
+       * ``calibrated_sky_scatter_dn``, the standard deviation, in raw DN, of the normal
+         distribution from which a frame drawn with the ``noise`` group takes its level.
+       * ``sky_pattern``, the large-scale pattern of the calibrated dark sky. It holds
+         ``line_dn``, ``sample_dn``, ``line_squared_dn``, ``sample_squared_dn``, and
+         ``line_sample_dn``: the standard deviations, in raw DN, of the coefficients of
+         ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``, where ``v``
+         and ``u`` run from -1 to 1 across the camera's field along the lines and the
+         samples. A frame drawn with the ``noise`` group draws each coefficient from a
+         normal distribution of mean 0.
        * ``star_broadening``, optional: the broadening of a bright star's core, drawn
          with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
          magnitude-0 star would have per second through the clear filter if it kept the
@@ -6557,6 +6574,15 @@ chain, is a validation error.
 default: how many magnitudes brighter each star renders per magnitude of its B-V above
 0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
 reads it, and it is truth, as :ref:`sim-star-params` describes.
+
+``calibrated_sky_dn`` sets the frame's calibrated sky level, in raw DN, on a camera whose
+``vidicon`` block states its sky level in DN. The level is signed, because a real
+calibrated sky can lie below 0. A scene that leaves it out and turns on the camera's
+``noise`` group draws a level from the camera's frame-to-frame distribution, and any
+other scene takes the camera's median level. A scene that sets it on another camera, or
+renders through the CCD chain, is a validation error. The realism match's twin of a real
+frame sets it to the level measured on that frame, where the camera's frames have such a
+measurement.
 
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
 pixel sums a ``b`` by ``b`` block of native pixels. Each instrument entry's
