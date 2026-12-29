@@ -536,8 +536,8 @@ def warn_unmatched_methane_band(
 
     A curve was measured in the filter's band when it is a methane-band curve within
     :data:`METHANE_BAND_MATCH_NM` of the filter's wavelength.  Any other curve issues one
-    :class:`MethaneBandWarning`.  A filter without an effective wavelength takes the row's
-    default curve, which is always a continuum curve, so it warns.
+    :class:`MethaneBandWarning`.  A methane-band filter without an effective wavelength takes
+    the row's default curve, which is always a continuum curve, so it warns.
 
     Parameters:
         curve: The curve chosen for the frame (:func:`nearest_minnaert_curve`).
@@ -598,7 +598,8 @@ def minnaert_curve_albedo(
             f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
             f'measured frames of {curve.band} cover {low:g} to {high:g} degrees, and the '
             f"body's phase profile covers {profile_low:g} to {profile_high:g} degrees. The "
-            "disc takes the value at the nearer end of the phase profile's range.",
+            "disc takes the curve's coefficient at the nearer end of the phase profile's "
+            'range.',
             MinnaertPhaseWarning,
             stacklevel=2,
         )

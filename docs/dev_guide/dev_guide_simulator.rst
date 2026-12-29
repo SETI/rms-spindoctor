@@ -3763,14 +3763,14 @@ A methane-band filter on a body without a methane-band curve takes the nearest c
 curve. The filters of a methane band lie within a few nm of each other, and the bands lie
 much farther apart. A methane-band curve more than 25 nm from the filter
 (:data:`~spindoctor.sim.shared.albedo.METHANE_BAND_MATCH_NM`) was therefore measured in
-another band. A continuum curve was always measured in another band. The scene issues one
-:class:`~spindoctor.sim.shared.albedo.MethaneBandWarning` (a ``UserWarning``) when the
-chosen curve gives the body's albedo and was measured in another band. A filter that has
-no effective wavelength takes the row's default curve, a continuum curve, so it warns too.
-The disc then has the brightness measured in another band. A continuum curve makes the
-disc too bright, because methane absorbs the light of the filter's band. A methane-band
-curve of another band gives the brightness of that band (see :ref:`the simulator report
-<sim-report-known-gaps>`).
+another band. A continuum curve was always measured in another band. A scene through a
+methane-band filter issues one :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`
+(a ``UserWarning``) when the chosen curve gives the body's albedo and was measured in
+another band. A methane-band filter that has no effective wavelength takes the row's
+default curve, a continuum curve, so it warns too. The disc then has the brightness
+measured in another band. A continuum curve makes the disc too bright, because methane
+absorbs the light of the filter's band. A methane-band curve of another band gives the
+brightness of that band (see :ref:`the simulator report <sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3845,16 +3845,17 @@ scene's wavelength is that of its own passband, and it picks the nearest curve: 
 and takes the CL1+GRN curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
-cameras, one curve for each camera and filter whose frames give a curve. Each curve's
-``wavelength_nm`` is the wavelength of the passband of its frames. A scene takes the curve
-of its filter's kind nearest its own wavelength, whichever camera measured the curve. Each
-curve covers a short range of phase. A scene at a phase outside a curve's measured range
-takes the body's phase profile, scaled to the curve's value at the nearer end of that
-range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune
-curve is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The
-method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's
-instrument chapter gives its curves, with their wavelengths and measured ranges, and the
-curves taken by its filters.
+cameras. Each curve comes from the frames of one camera and filter, or from those of one
+filter on every camera of a mission that carries it. Each curve's ``wavelength_nm`` is the
+wavelength of the passband of its frames. A scene takes the curve of its filter's kind
+nearest its own wavelength, whichever camera measured the curve. Each curve covers a short
+range of phase. A scene at a phase outside a curve's measured range takes the body's phase
+profile, scaled to the curve's value at the nearer end of that range. Jupiter's continuum
+profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve is a single bin, a
+constant, so the profiles of Uranus and Neptune are flat. The method is in :ref:`the
+configuration guide <config-body-jupiter-curves>`. Each camera's instrument chapter gives
+its curves, with their wavelengths and measured ranges, and the curves taken by its
+filters.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

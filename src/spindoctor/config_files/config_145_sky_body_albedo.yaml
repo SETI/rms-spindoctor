@@ -33,8 +33,9 @@
 #         wavelength_nm: float      # the effective wavelength of the passband of the frames
 #         cameras: [str]            # the sim cameras the frames come from (provenance only)
 #         source: str               # the measurement, its frame set, and its masking
-#         default: bool             # optional, false: exactly one curve of a row sets it true
-#         methane_band: bool        # optional, false: the frames' filter passes a methane band
+#         default: bool             # optional, default false; true for exactly one curve of a row
+#         methane_band: bool        # optional, default false; true when the frames' filter
+#                                   # passes a methane band
 #
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
 # key, and one whose smallest phase is not below its largest, with the file and the path.  It
@@ -63,8 +64,9 @@
 # (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  A scene that does not
 # set a filter takes its camera's clear combination.  A methane-band filter on a body
 # without a methane-band curve takes the nearest continuum curve.  A continuum curve, or a
-# methane-band curve more than 25 nm from the filter, was measured in another band.  When
-# such a curve gives the body's normal albedo, the scene warns once.
+# methane-band curve more than 25 nm from the filter, was measured in another band.  When a
+# methane-band scene takes such a curve and it gives the body's normal albedo, the scene
+# warns once.
 # A scene whose camera or filter has no effective wavelength takes the default curve.
 #
 # Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
@@ -82,17 +84,17 @@
 # drawn with Lambert shading, so it takes that derived value.  The navigator reads only
 # quantity and value.
 #
-# A body's phase profile is built when a scene first reads it, from the body's curves of
-# one kind: its continuum curves, or its methane-band curves, each kind on its own.  The
-# profile is a chain of the curves, sampled at the ends of each chained curve's measured
-# range and at the centers of its bins.  The chain starts as the curve with the widest
-# measured range.  The remaining curve whose measured range overlaps the chain's most joins
-# it next.  It is scaled so that the mean of its values at the sample phases in the overlap
-# equals the mean of the chain's values there.  The chain's value at each sample phase is
-# the median of the scaled curves measured there.  Between sample phases the profile is
-# linear, and beyond them it holds its end values.  A curve whose measured range never
-# overlaps the chain's stays out of the chain.  Outside its measured range it follows the
-# profile.  Each curve keeps its own minnaert_k.
+# A body's phase profile is built from the body's curves of one kind: its continuum
+# curves, or its methane-band curves, each kind on its own.  The profile is a chain of the
+# curves, sampled at the ends of each chained curve's measured range and at the centers of
+# its bins.  The chain starts as the curve with the widest measured range.  The remaining
+# curve whose measured range overlaps the chain's most joins it next.  It is scaled so
+# that the mean of its values at the sample phases in the overlap equals the mean of the
+# chain's values there.  The chain's value at each sample phase is the median of the
+# scaled curves measured there.  Between sample phases the profile is linear, and beyond
+# them it holds its end values.  A curve whose measured range never overlaps the chain's
+# stays out of the chain.  Outside its measured range it follows the profile.  Each curve
+# keeps its own minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published

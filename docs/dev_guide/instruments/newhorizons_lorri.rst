@@ -599,16 +599,16 @@ the phase warning.
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
 Control Document in the volume (05310-SOCINST-01, March 2017, page 45):
-``I/F = pi r**2 DN / (t RJUPITER F)``. Here ``t`` is the exposure, ``r`` is Jupiter's
-distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot wavelength (176
-erg/cm²/s/Å, from the same page), and ``RJUPITER`` is the FITS header's conversion from
-DN/s per pixel to the radiance of a target with a spectrum like Jupiter's. The Interface
-Control Document says that the header's photometry keywords ``RSOLAR``, ``RCHARON``,
-``RJUPITER``, and ``RPHOLUS`` convert count rates into radiance at the pivot wavelength
-for a target with a solar-like, Charon-like, Jupiter-like, or Pholus-like spectrum. The
-image host attaches the conversion by ``RSOLAR`` to each observation as its I/F
-calibration, so the measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both read
-from the frame's header. For the frames of the curve ``RSOLAR`` is 266,400 and
+``I/F = pi r**2 DN / (t RJUPITER F)``. Here ``t`` is the exposure in seconds, ``r`` is
+Jupiter's distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot
+wavelength (176 erg/cm²/s/Å, from the same page), and ``RJUPITER`` is the FITS header's
+conversion from DN/s per pixel to the radiance of a target with a spectrum like Jupiter's.
+The Interface Control Document says that the header's photometry keywords ``RSOLAR``,
+``RCHARON``, ``RJUPITER``, and ``RPHOLUS`` convert count rates into radiance at the pivot
+wavelength for a target with a solar-like, Charon-like, Jupiter-like, or Pholus-like
+spectrum. The image host attaches the conversion by ``RSOLAR`` to each observation as its
+I/F calibration, so the measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both
+read from the frame's header. For the frames of the curve ``RSOLAR`` is 266,400 and
 ``RJUPITER`` 234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
 
 .. The image host's I/F calibration by RSOLAR is SETI/rms-host-new-horizons issue 29.

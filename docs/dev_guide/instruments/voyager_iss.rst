@@ -3059,7 +3059,7 @@ The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANG
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
 measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter below 120
 degrees gives a free exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that
-meet the frame limits. Three groups of frames failed the limits as follows.
+meet the frame limits. In three groups, most of the frames were left out, as follows.
 
 - Jupiter ``CLEAR``: of the 22 frames attempted below 120 degrees, 3 raised an error, 18
   failed the limb fit, and 1 kept fewer than 1,500 sampled pixels.

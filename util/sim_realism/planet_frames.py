@@ -10,13 +10,14 @@ measurement of a picked frame is in ``disc_profile`` and the mission reader.
 **Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above 135
 degrees the first bin runs to 142.5 degrees, and the bins after it are 5 degrees wide up
 to 162.5.  A curve takes at most 5 frames in each bin.  A bin needs at least 3 usable
-frames, and a curve does not span a bin that has fewer.  A curve therefore ends at the
-last frame of its run of bins.  The picks of a bin are at least 10 minutes apart in time
-(:data:`PICK_SPACING_S`) where the bin's frames allow it, since a run of frames minutes
-apart views one longitude under one lighting.  The picks are taken in turn, and a frame
-within that time of an earlier pick is passed over.  A bin left short is filled with the
-frames passed over.  An earlier pick is not reconsidered, so the result can hold a closer
-pair than an exhaustive search would.
+frames, and a curve does not span a bin that has fewer.  A curve's measured range runs
+from the smallest to the largest phase of the frames in its run of bins, so it can end
+inside the run's first and last bins.  The picks of a bin are at least 10 minutes apart in
+time (:data:`PICK_SPACING_S`) where the bin's frames allow it, since a run of frames
+minutes apart views one longitude under one lighting.  The picks are taken in turn, and a
+frame within that time of an earlier pick is passed over.  A bin left short is filled with
+the frames passed over.  An earlier pick is not reconsidered, so the result can hold a
+closer pair than an exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the
