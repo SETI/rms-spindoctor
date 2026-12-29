@@ -6,6 +6,7 @@ holdings or the committed record, and CI runs the file.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -327,6 +328,22 @@ def test_a_twin_is_fitted_only_over_the_real_discs_pixels() -> None:
     _keep_selected(disc, first)
     twin = _twins_of(disc, ('lambert',), minnaert_k=0.6, limb_peak=False)['lambert']
     assert twin.k is None
+
+
+def test_a_twin_states_its_real_frames_bias(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A twin's scene states the bias of the real frame it renders through."""
+    scenes: list[dict[str, Any]] = []
+    build = sim_realism_laws.matched_scene
+
+    def recorded(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        scenes.append(build(*args, **kwargs))
+        return scenes[-1]
+
+    monkeypatch.setattr(sim_realism_laws, 'matched_scene', recorded)
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, bias_dn=31.0)
+    _twins_of(disc, ('lambert',), minnaert_k=0.6, limb_peak=False)
+    assert [scene['detector']['bias_dn'] for scene in scenes] == [31.0]
 
 
 def test_a_disc_without_a_normal_albedo_is_left_out_of_the_study() -> None:

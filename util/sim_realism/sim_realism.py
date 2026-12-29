@@ -460,6 +460,7 @@ def _frame_samples_real(
             gain_state=record.gain_state,
             quantization=record.quantization,
             sun_distance_au=record.sun_distance_au,
+            bias_dn=record.bias_dn,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:

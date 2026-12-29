@@ -161,6 +161,8 @@ class StudyFrame:
         gain_state: Its gain state, or None.
         quantization: Its downlink quantization, or None.
         sun_distance_au: Its distance from the Sun in AU, or None.
+        bias_dn: Its bias in raw DN, which its twins state, or None to take the
+            instrument's bias.  A vidicon frame's bias is its raw dark level.
     """
 
     image_id: str
@@ -172,6 +174,7 @@ class StudyFrame:
     gain_state: int | None = None
     quantization: str | None = None
     sun_distance_au: float | None = None
+    bias_dn: float | None = None
 
 
 @dataclass
@@ -732,6 +735,7 @@ def _render_twin(
         gain_state=frame.gain_state,
         quantization=frame.quantization,
         sun_distance_au=frame.sun_distance_au,
+        bias_dn=frame.bias_dn,
     )
     body = scene['bodies'][0]
     radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
