@@ -1287,24 +1287,6 @@ def test_a_calibrated_table_frame_is_read_as_it_is(opened_raw: list[str]) -> Non
     assert opened_raw == []
 
 
-def test_a_twin_of_a_raw_table_frame_is_read_as_it_is(opened_raw: list[str]) -> None:
-    """A twin keeps the table frame's label, but its pixels are rendered DN, read as they are."""
-    obs = _raw_obs('TABLE', np.array([[1500.0, 4095.0]]))
-    obs.is_sim_twin = True
-    np.testing.assert_array_equal(obs.linear_data(), np.array([[1500.0, 4095.0]]))
-    assert opened_raw == []
-
-
-def test_a_twin_of_a_calibrated_frame_has_no_clipped_pixels_from_the_raw_product(
-    opened_raw: list[str],
-) -> None:
-    """A twin's pixels are the renderer's, so the raw product's clipping is not read."""
-    obs = _calibrated_obs()
-    obs.is_sim_twin = True
-    assert obs.clipped_pixels() is None
-    assert opened_raw == []
-
-
 def test_an_eight_bit_truncated_frame_cannot_be_read_on_a_linear_scale() -> None:
     """An 8LSB frame kept only the low 8 bits of each pixel, so its pixels are refused."""
     obs = _raw_obs('8LSB', np.array([[3, 200]], dtype=np.uint8))

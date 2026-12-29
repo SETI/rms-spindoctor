@@ -298,19 +298,17 @@ the raw product is missing from the holdings, a warning in the image log gives t
 and the frame's clipped pixels are not known either. When the raw product of a frame sent
 through the table is in the holdings but its inverse table cannot be retrieved, reading
 its clipped pixels raises an error. A twin's ring brightness fit reads these pixels (see
-:doc:`../dev_guide_simulator`). They are not read for a simulated twin of a Cassini frame,
-whose pixels come from the renderer.
+:doc:`../dev_guide_simulator`).
 
 A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
 reads a raw frame through
 :meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.linear_data`. A raw frame sent
 through the 12-to-8-bit table holds 8-bit codes, and the host does not decode them. That
 method decodes them through the same inverse table, read under the holdings root that
-holds the frame's ``volumes/`` tree. A calibrated frame, a 12-bit raw frame, and a
-simulated twin are read as they are. An ``8LSB`` frame, raw or calibrated, is refused,
-because a pixel above 255 DN wrapped around and cannot be told from a dim one. The twin's
-ring brightness fit does not measure any region of such a frame, and gives that reason for
-each.
+holds the frame's ``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read
+as they are. An ``8LSB`` frame, raw or calibrated, is refused, because a pixel above 255
+DN wrapped around and cannot be told from a dim one. The twin's ring brightness fit does
+not measure any region of such a frame, and gives that reason for each.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times

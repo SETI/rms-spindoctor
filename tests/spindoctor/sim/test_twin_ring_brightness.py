@@ -19,7 +19,6 @@ from spindoctor.sim.twin_ring_brightness import (
     RingBrightness,
     _model_scene,
     _outliers,
-    _real_clip_level,
     _sky_scene,
     fit_region,
     measure_ring_factors,
@@ -312,7 +311,6 @@ def _measure(
         data_shape_vu=real.shape,
         saturation_level=lambda: real_clip_dn,
         clipped_pixels=clipped_pixels,
-        is_sim_twin=False,
         inst_config=SimpleNamespace(noise=SimpleNamespace(marker=lambda: marker)),
     )
     return measure_ring_factors(
@@ -355,21 +353,6 @@ def test_a_frame_whose_pixels_cannot_be_made_linear_has_no_region_measured(
         'bits of each pixel'
     )
     assert renders == []
-
-
-def test_a_twin_clips_where_its_detector_does() -> None:
-    """A twin of a raw frame clips at the renderer's full well of 100 DN.
-
-    The camera's own level is 4095 DN.  The level is scaled by 0.999.
-    """
-    detector = SimpleNamespace(
-        detector_model='ccd', data_units='raw_dn', saturation_dn=4095.0, full_well_e=100.0,
-        binning=1, gain_e_per_dn=1.0, bias_dn=0.0,
-    )  # fmt: skip
-    twin = SimpleNamespace(is_sim_twin=True, saturation_level=lambda: 4095.0)
-    real = _real_clip_level(twin, detector, (1, 2))  # type: ignore[arg-type]
-    assert real is not None
-    np.testing.assert_allclose(real, np.full((1, 2), 99.9))
 
 
 def test_a_region_bright_enough_to_clip_the_twin_is_fitted_whole(

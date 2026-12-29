@@ -327,8 +327,6 @@ def _real_clip_level(
     for a CCD at its full well plus the bias when that is lower, mapped through the
     frame's calibration (see :mod:`spindoctor.sim.render.detector.chain`).  Its raw
     product's record of the clipped pixels takes precedence (:func:`_real_unclipped`).
-    The pixels of a simulated twin come from the renderer, so a twin clips where the
-    twin's detector does.
 
     Parameters:
         obs: The real observation.
@@ -350,8 +348,6 @@ def _real_clip_level(
     if calibration is not None:
         mapped: NDArrayFloatType = calibration.to_if(dn)
         return mapped
-    if obs.is_sim_twin:
-        return dn
     own = obs.saturation_level()
     return None if own is None else np.full(shape_vu, _SATURATION_FRACTION * own)
 

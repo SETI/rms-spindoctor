@@ -6944,9 +6944,6 @@ of the level:
 - Any other calibrated real frame does not state a level of its own. It clips where the
   twin's detector does: at the ADC ceiling, or for a CCD at the full well plus the bias
   where that is lower, mapped through the frame's calibration.
-- A simulated twin read in place of a real frame holds the renderer's pixels, so it clips
-  where the twin's detector does, raw or calibrated. Its pixels are read as they are,
-  since the renderer's DN and I/F are linear in the light.
 
 The margin is 3 pixels when the frame's navigation record gives the pointing error, and 25
 pixels when it does not. The margin is a Euclidean distance. A mask grown or shrunk by it
