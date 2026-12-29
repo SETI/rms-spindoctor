@@ -3549,8 +3549,10 @@ The navigator's predicted body is shaded on a grid four times finer than the
 detector's. A smooth body that states ``photometric_law: lambert`` and whose working
 grid has that same factor (oversample 4, the default for a scene with a point-spread
 function, or full anti-aliasing at oversample 1) is shaded exactly as the predicted
-body is, unless it is small enough to be drawn on a fine grid of its own. A scene that sets
-another oversample factor samples the body differently from the navigator. On
+body is, unless it is small enough to be drawn on a fine grid of its own. At oversample 4
+the two differ on the limb, where the render covers each detector pixel by 16 x 16 points
+and the predicted body by 4 x 4. A scene that sets another oversample factor samples the
+body differently from the navigator. On
 the calibrated disc sweep, shading the smooth disc at detector resolution gave
 the disc correlation a steady error of about 0.015 px.
 

@@ -6,8 +6,8 @@ oversample 1, and an explicit ``oversample`` key sets the factor either way.  Th
 tests cover the oversample resolution, the determinism of the no-optics path, that
 the oversampled render preserves body flux and position after the downsample, that
 a smooth body on an oversampled or anti-aliased grid renders as the navigator
-predicts it (on the render grid, and on the detector grid after the scene scaling
-and the downsample), that a surface setting that changes nothing leaves a body
+predicts it (on the render grid, and on the detector grid away from its limb after the
+scene scaling and the downsample), that a surface setting that changes nothing leaves a body
 smooth, and that the classifying truth arrays come back describing the pixels the
 image put the body on.
 """
@@ -264,7 +264,7 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
 
 
 def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_grid() -> None:
-    """A smooth Lambert sphere at oversample 4, downsampled, matches the navigator model.
+    """Away from its limb, a smooth Lambert sphere at oversample 4 matches the navigator model.
 
     The scene goes through the pipeline's own stages up to and including the downsample,
     so the scaling of its center and semi-axes onto the 4x grid and the box downsample back
@@ -273,6 +273,8 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
     thousandth of a pixel in either stage changes the image by about 2e-4.  The body's
     center sits a whole number of detector pixels from the frame center, so the
     renderer's translation from its reference center moves no light between pixels.
+    The pixels within 1.5 px of the limb are left out: the render covers each of them by
+    16 x 16 points and the navigator's model by 4 x 4.
 
     The renderer turns the Sun's angles by the body's offset from the frame center times the
     frame's angle per pixel. The navigator's model here takes the stated angles, so the
@@ -312,7 +314,9 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
         phase_angle=np.radians(51.6),
         anti_aliasing=1.0,
     )
-    np.testing.assert_allclose(frame.signal, predicted, rtol=0.0, atol=1e-12)
+    rows, cols = np.mgrid[0:size, 0:size]
+    off_limb = np.abs(np.hypot(rows + 0.5 - center[0], cols + 0.5 - center[1]) - 12.0) > 1.5
+    np.testing.assert_allclose(frame.signal[off_limb], predicted[off_limb], rtol=0.0, atol=1e-12)
 
 
 # Surface settings that change nothing: a crater fill too small to place a crater on the

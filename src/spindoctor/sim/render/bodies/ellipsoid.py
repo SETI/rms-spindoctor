@@ -19,7 +19,8 @@ interpolating would move the light a few thousandths of a pixel away from the su
 The body is placed on the working grid by
 :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, the projection the
 navigator's predicted body uses, so a smooth body shaded with the Lambert law renders
-exactly as the predicted body when the working grid has the same factor.
+exactly as the predicted body when the working grid has the same factor.  On an
+oversampled grid the two differ on the limb, whose pixels the render samples more finely.
 
 The relief and the craters are laid out on the *detector grid*, one point per
 detector pixel, and interpolated onto the working grid: the tilt the relief gives

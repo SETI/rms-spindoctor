@@ -753,7 +753,7 @@ class OutlineCoverage:
 def silhouette_coverage(
     grid: EllipsoidProjection, field: ReliefField | None, *, subsamples: int
 ) -> tuple[NDArrayBoolType, OutlineCoverage | None]:
-    """The pixels the body covers, and the coverage of the pixels crossed by its outline.
+    """The pixels covered by the body, and the coverage of the pixels crossed by its outline.
 
     Parameters:
         grid: The body's projection onto the working grid, or onto a box of it.
@@ -773,7 +773,7 @@ def silhouette_coverage(
 
 
 def coverage_mask(inside: NDArrayBoolType, edge: OutlineCoverage | None) -> NDArrayFloatType:
-    """The fraction of each pixel the body covers.
+    """The fraction of each pixel covered by the body.
 
     Parameters:
         inside: The pixels whose centers lie inside the body.
