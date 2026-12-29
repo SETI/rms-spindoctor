@@ -1006,7 +1006,7 @@ class TestReprojectAbsoluteGeometry:
         bins = np.where(res.longitude_antimask)[0]
         np.testing.assert_array_equal(bins, np.arange(9, 14))
         # Analytic expectation: cell (r, bin b) samples data[4 + 2 r, (b - 6) * 2].
-        expected = np.empty(res.img.shape, dtype=np.float64)
+        expected: NDArrayFloatType = np.empty(res.img.shape, dtype=np.float64)
         for r in range(expected.shape[0]):
             for c, b in enumerate(bins):
                 expected[r, c] = (4 + 2 * r) * 100 + (b - 6) * 2
@@ -1068,7 +1068,7 @@ class TestReprojectWithOrbitModel:
         corot_bins = np.where(res.longitude_antimask)[0]
         np.testing.assert_array_equal(corot_bins, np.array([0, 1, 2, 28, 29, 30, 31]))
         # Columns are sorted by co-rotating bin; recover each column's inertial bin.
-        expected = np.empty(res.img.shape, dtype=np.float64)
+        expected: NDArrayFloatType = np.empty(res.img.shape, dtype=np.float64)
         for c, b in enumerate(corot_bins):
             inertial_bin = (b - 20) % _N_FULL_LON
             for r in range(expected.shape[0]):

@@ -617,7 +617,7 @@ def _translation_agreement(
         offsets_arr = np.concatenate(pair_offsets)
         for k, near in enumerate(cKDTree(offsets_arr).query_ball_point(offsets_arr, tolerance_px)):
             n_agree = len({pair_cat[m] for m in near})
-            agreement[pair_det[k]] = max(agreement[pair_det[k]], n_agree)
+            agreement[pair_det[k]] = max(int(agreement[pair_det[k]]), n_agree)
     return agreement, len(pair_det)
 
 

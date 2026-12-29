@@ -218,7 +218,7 @@ class LommelSeeligerModel:
         cos_i = np.maximum(np.cos(incidence), self.min_cos_incidence)
         cos_e = np.cos(emission)
         denom = self._signed_sum_denom(cos_i, cos_e)
-        return cast(NDArrayFloatType, data * denom / (2.0 * cos_i))
+        return data * denom / (2.0 * cos_i)
 
     def uncorrect(
         self,
@@ -243,7 +243,7 @@ class LommelSeeligerModel:
         cos_i = np.maximum(np.cos(incidence), self.min_cos_incidence)
         cos_e = np.cos(emission)
         denom = self._signed_sum_denom(cos_i, cos_e)
-        return cast(NDArrayFloatType, data * (2.0 * cos_i) / denom)
+        return data * (2.0 * cos_i) / denom
 
 
 @dataclass

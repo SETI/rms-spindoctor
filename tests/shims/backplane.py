@@ -132,7 +132,8 @@ class BodyBackplaneData:
         if self.lambert is not None:
             return self.lambert
         cos_i = np.clip(np.cos(self.incidence_rad), 0.0, None)
-        return np.where(self.body_mask, cos_i, 0.0)
+        lambert: np.ndarray = np.where(self.body_mask, cos_i, 0.0)
+        return lambert
 
     def resolution_array(self) -> np.ndarray:
         """Return the resolution array, computing the default if absent."""
