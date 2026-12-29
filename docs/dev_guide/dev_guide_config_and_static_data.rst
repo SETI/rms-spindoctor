@@ -863,27 +863,39 @@ the number of curves that set ``default`` is not one, and a default curve that s
 
 A scene through a methane-band filter takes a methane-band curve, and a scene through any
 other filter takes a continuum curve. Of those, the scene takes the curve whose
-``wavelength_nm`` is nearest the effective wavelength of its camera and filter. A scene
-whose camera or filter has no effective wavelength takes the default curve (see the
-:ref:`simulator guide <sim-minnaert-curves>`). The ``cameras`` key records provenance and
-does not choose the curve.
+``wavelength_nm`` is nearest the effective wavelength of its camera and filter. A
+methane-band scene of a body without a methane-band curve takes the nearest continuum
+curve. The rows of Saturn, Uranus, and Neptune have no methane-band curve. A methane-band
+scene issues one warning when its curve was measured outside the filter's band. Such a
+curve is a continuum curve, or a methane-band curve more than 25 nm from the filter's
+wavelength. A scene whose camera or filter has no effective wavelength takes the default
+curve. The :ref:`simulator guide <sim-minnaert-curves>` describes the choice and the
+warning. The ``cameras`` key records provenance and does not choose the curve.
 
 A curve gives its own bins' values inside its measured range. Outside that range it
-follows the body's phase shape, scaled to the curve's value at the nearer end of the range,
-so the coefficient is continuous there. The phase shape is built from the body's curves of
-one kind, continuum or methane band, when a scene first reads it. The table stores only
-the curves. The shape is a chain of the curves:
+follows the body's phase profile, scaled to the curve's value at the nearer end of the
+range, so the coefficient is continuous there. The phase profile is built from the body's
+curves of one kind, continuum or methane band, when a scene first reads it. The table
+stores only the curves.
+
+The profile is a chain of the curves, sampled at a set of phases. The sample phases are
+the ends of each chained curve's measured range and the centers of its bins. A curve's
+value at a sample phase is interpolated linearly between the centers of its bins, and held
+at the end bin's value beyond them. The chain is built in steps:
 
 1. The chain starts as the curve with the widest measured range.
 2. The remaining curve whose measured range overlaps the chain's most joins it next. It is
-   scaled so that its mean over the overlap equals the chain's.
-3. The chain's value at a phase is the median of the scaled curves measured at that phase.
+   scaled so that the mean of its values at the sample phases in the overlap equals the
+   mean of the chain's values at those phases.
+3. The chain's value at each sample phase is the median of the scaled curves measured at
+   that phase.
 4. Steps 2 and 3 repeat until no remaining curve overlaps the chain. A curve that never
    overlaps the chain stays out of it. Outside its measured range, such a curve follows the
-   shape.
+   profile.
 
-The shape covers the phases from the smallest to the largest measured phase of its chained
-curves. Beyond that range the shape holds its end value. Each curve keeps its own exponent.
+The profile covers the phases from the smallest to the largest measured phase of its
+chained curves. Between two sample phases the profile is interpolated linearly. Beyond its
+range the profile holds its end value. Each curve keeps its own exponent.
 
 Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
 of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
@@ -975,13 +987,12 @@ because their crescent is too thin, saturates, or lost its limb fit.
 .. Issue 1680 measured these curves, as issues 1672 and 1679 measured Saturn's.
 
 **Jupiter, Uranus, and Neptune curves.** The three rows carry Minnaert curves measured on
-Voyager ISS frames. The frames of each filter are measured, and a filter gives a curve
-when its frames meet the limits below. Jupiter's row carries one more curve, measured by
-the same method on New Horizons LORRI frames. It also carries six curves measured on
-Cassini ISS frames of the 2000 flyby, one for each camera and filter combination that
-gives a curve. Each instrument chapter gives the calibration, the frames, and the
-wavelength of its curves: :ref:`Voyager ISS <vgiss-giant-planet-photometry>`, :ref:`New
-Horizons LORRI <nhlorri-jupiter-curve>`, and :ref:`Cassini ISS <coiss-jupiter-frames>`.
+Voyager ISS frames, and Jupiter's row also carries curves measured by the same method on
+New Horizons LORRI and Cassini ISS frames. The frames of each camera and filter are
+measured, and a filter gives a curve when its frames meet the limits below. Each
+instrument chapter gives the calibration, the frames, the wavelengths, and the measured
+curves: :ref:`Voyager ISS <vgiss-giant-planet-photometry>`, :ref:`New Horizons LORRI
+<nhlorri-jupiter-curve>`, and :ref:`Cassini ISS <coiss-jupiter-frames>`.
 
 The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
 The phase bins are the same, and a phase bin takes at most 5 frames. A pooled bin (below)
@@ -1013,18 +1024,18 @@ brightest point between the limb and that depth.
 A curve holds the longest run of consecutive bins that each have 3 or more usable frames.
 Its measured range is from the smallest to the largest phase of the frames in that run.
 The albedo table gives each measured range to 0.01 degree, with the smallest phase rounded
-down and the largest rounded up, so every frame of the curve lies inside it. The table
-below rounds the frames' phases to 0.1 degree. A run whose frames span less than 15
-degrees of phase (the width of a bin below 135 degrees) is pooled into a single bin. The
-edges of that bin are the smallest and largest phase of its frames, rounded outward to 0.1
-degree, and the curve is a constant. A scene takes the curve of its filter's kind
-(continuum or methane band) nearest the effective wavelength of its filter, given in each
-camera's instrument chapter. It takes the ``GREEN`` curve, the default of each row, only
-when its camera or filter has no effective wavelength. The choice reads only the kind and
-the wavelength, so a scene of any camera takes the nearest curve, whichever camera measured
-it. Jupiter's ``CH4_JS`` curve is its only methane-band curve. Each camera's instrument
-chapter lists the filters whose Jupiter scenes take the LORRI curve, a Cassini curve, or
-the ``CH4_JS`` curve.
+down and the largest rounded up, so every frame of the curve lies inside it. The tables
+of curves in the instrument chapters round the frames' phases to 0.1 degree. A run whose
+frames span less than 15 degrees of phase (the width of a bin below 135 degrees) is pooled
+into a single bin. The edges of that bin are the smallest and largest phase of its
+frames, rounded outward to 0.1 degree, and the curve is a constant. A scene takes the
+curve of its filter's kind (continuum or methane band) nearest the effective wavelength of
+its filter, given in each camera's instrument chapter. It takes the ``GREEN`` curve, the
+default of each row, only when its camera or filter has no effective wavelength. The
+choice reads only the kind and the wavelength, so a scene of any camera takes the nearest
+curve, whichever camera measured it. Jupiter's ``CH4_JS`` curve is its only methane-band
+curve. Each camera's instrument chapter lists the filters whose Jupiter scenes take the
+LORRI curve, a Cassini curve, or the ``CH4_JS`` curve.
 
 A frame's free exponent is the ``k`` of its Minnaert fit with ``k`` left free. Every frame
 is first fitted at a starting exponent of 0.85. Each curve's exponent ``k`` is the median
@@ -1034,220 +1045,28 @@ fit at 0.85, its free exponent is positive, and its free fit keeps at least 1,50
 pixels. The pixels kept by the free fit must also span at least 1 in ``ln(mu0 mu)``
 between the 5th and 95th percentiles. The row's source text gives the count of these
 frames and the 16 to 84 percent range of their exponents. Each bin's coefficient is then
-fitted at the curve's exponent ``k``. The measured curves are:
+fitted at the curve's exponent ``k``. Each camera's instrument chapter lists its curves,
+with the exponent, the bins, the frames, the measured range, and the runs measured and
+left out of each.
 
-.. list-table::
-   :widths: 10 14 8 20 8 14 26
-   :header-rows: 1
+A scene at a phase outside its curve's measured range takes the value of the body's phase
+profile, scaled to the curve's value at the nearer end of that range. When the phase is
+also outside the profile's range, the coefficient holds its value at the profile's nearer
+end, and the scene issues the phase warning of the :ref:`simulator guide
+<sim-minnaert-curves>`. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each
+Uranus and Neptune curve is a single bin, so each of those planets has a flat profile, and
+its curves are constants at every phase. Saturn's continuum profile covers 3.6 to 160.4
+degrees, the range of its CL1+GRN curve. Filters within 25 nm of each other can take
+curves whose values disagree by more than 20 percent where the measured curves disagree.
+The :ref:`simulator report <sim-report-known-gaps>` describes this gap, and each camera's
+instrument chapter lists its filters that show it.
 
-   * - Planet
-     - Filter
-     - ``k``
-     - Bins
-     - Frames
-     - Measured range (degrees)
-     - Other runs measured and left out (degrees)
-   * - Jupiter
-     - ``BLUE`` (480 nm)
-     - 1.00
-     - 4, 120 to 152.5 degrees
-     - 18
-     - 123.1 to 149.2
-     - 1.0 to 12.4 (1 bin), 48.1 to 54.1 (1 bin)
-   * - Jupiter
-     - ``VIOLET`` (400 nm)
-     - 0.89
-     - 5, 105 to 152.5 degrees
-     - 22
-     - 116.0 to 148.5
-     - 12.4 to 54.2 (4 bins)
-   * - Jupiter
-     - ``GREEN`` (585 nm)
-     - 0.99
-     - 4, 0 to 60 degrees
-     - 20
-     - 12.5 to 54.3
-     - 120.3 to 146.6 (3 bins)
-   * - Jupiter
-     - ``ORANGE`` (615 nm)
-     - 1.01
-     - 4, 0 to 60 degrees
-     - 19
-     - 12.5 to 54.0
-     - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
-   * - Jupiter
-     - ``CH4_JS`` (619 nm)
-     - 1.00
-     - 4, 0 to 60 degrees
-     - 18
-     - 12.5 to 52.0
-     - 123.1 to 146.5 (3 bins)
-   * - Jupiter
-     - LORRI, no filter (607.62 nm)
-     - 0.95
-     - 1
-     - 5
-     - 9.4 to 9.8
-     - none
-   * - Jupiter
-     - Cassini narrow-angle ``BL1+CL2`` (455.47 nm)
-     - 0.99
-     - 7, 45 to 142.5 degrees
-     - 34
-     - 53.4 to 139.1
-     - 8.9 to 20.3 (2 bins)
-   * - Jupiter
-     - Cassini narrow-angle ``CL1+GRN`` (569.24 nm)
-     - 1.09
-     - 3, 105 to 142.5 degrees
-     - 13
-     - 119.7 to 139.0
-     - 17.5 to 20.3 (1 bin), 53.4 to 53.8 (1 bin)
-   * - Jupiter
-     - Cassini wide-angle ``CL1+VIO`` (419.82 nm)
-     - 0.99
-     - 2, 60 to 90 degrees
-     - 10
-     - 60.8 to 77.2
-     - none
-   * - Jupiter
-     - Cassini wide-angle ``CL1+BL1`` (462.86 nm)
-     - 1.01
-     - 4, 45 to 105 degrees
-     - 19
-     - 53.2 to 90.6
-     - none
-   * - Jupiter
-     - Cassini wide-angle ``CL1+GRN`` (568.21 nm)
-     - 1.06
-     - 4, 45 to 105 degrees
-     - 19
-     - 53.2 to 91.1
-     - none
-   * - Jupiter
-     - Cassini wide-angle ``CL1+RED`` (647.24 nm)
-     - 1.12
-     - 2, 60 to 90 degrees
-     - 6
-     - 60.8 to 77.2
-     - none
-   * - Uranus
-     - ``BLUE`` (480 nm)
-     - 0.77
-     - 1
-     - 9
-     - 13.7 to 19.0
-     - 145.2 (1 bin)
-   * - Uranus
-     - ``VIOLET`` (400 nm)
-     - 0.75
-     - 1
-     - 5
-     - 15.7 to 19.1
-     - 145.2 (1 bin)
-   * - Uranus
-     - ``GREEN`` (585 nm)
-     - 0.78
-     - 1
-     - 5
-     - 15.4 to 19.0
-     - 145.2 (1 bin), 152.8 to 157.4 (1 bin)
-   * - Uranus
-     - ``ORANGE`` (615 nm)
-     - 0.78
-     - 1
-     - 9
-     - 13.7 to 19.0
-     - 145.2 (1 bin)
-   * - Neptune
-     - ``CLEAR`` (460 nm)
-     - 0.75
-     - 1
-     - 7
-     - 13.9 to 15.1
-     - none
-   * - Neptune
-     - ``BLUE`` (480 nm)
-     - 0.77
-     - 1
-     - 10
-     - 14.0 to 15.1
-     - 136.3 to 137.6 (1 bin)
-   * - Neptune
-     - ``VIOLET`` (400 nm)
-     - 0.77
-     - 1
-     - 10
-     - 14.1 to 15.1
-     - 136.3 to 137.5 (1 bin)
-   * - Neptune
-     - ``GREEN`` (585 nm)
-     - 0.71
-     - 1
-     - 10
-     - 13.8 to 15.0
-     - 136.3 to 137.5 (1 bin)
-   * - Neptune
-     - ``ORANGE`` (615 nm)
-     - 0.66
-     - 1
-     - 10
-     - 13.9 to 15.3
-     - 136.3 to 137.5 (1 bin)
-
-These notes apply to the curves. A scene at a phase outside its curve's measured range
-takes the value of the body's phase shape, scaled to the curve's value at the nearer end
-of that range. When the phase is also outside the shape's range, the coefficient holds its
-value at the shape's nearer end, and the scene issues the phase warning of the
-:ref:`simulator guide <sim-minnaert-curves>`. Jupiter's continuum shape covers 12.47 to
-149.22 degrees. The LORRI curve's measured range, 9.40 to 9.84 degrees, does not overlap
-any other curve's, so that curve stays out of the chain. Each Uranus and Neptune curve is
-a single bin, so each of those planets has a flat shape, and its curves are constants at
-every phase. Saturn's continuum shape covers 3.6 to 160.4 degrees, the range of its
-CL1+GRN curve. Filters within 25 nm of each other can take curves whose values disagree by
-more than 20 percent where the measured curves disagree. The :ref:`simulator report
-<sim-report-known-gaps>` lists these filters.
+These notes apply to the curves:
 
 - A frame's phase is the mean over the pixels kept by its fit. It can differ from the
   summary table's phase at the planet's center, and each camera's instrument chapter gives
   the difference in its frames. Frames are chosen by the table's phase but binned by their
   measured phase, so a run of bins is often shorter than the table's phases suggest.
-- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
-  runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
-  runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
-  bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
-  the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
-  degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
-  12.4 and 48.1 to 54.1 degrees).
-- Jupiter has no Voyager ``CLEAR`` curve, because no ``CLEAR`` frame below 120 degrees
-  gives a free exponent. The :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>`
-  gives the limits failed by these frames and by Jupiter's ``BLUE`` frames below 120
-  degrees.
-- Jupiter's LORRI curve is a single bin of 5 frames at 9.4 to 9.8 degrees, and so is a
-  constant. The LORRI crescent frames measured near 151 and 158 degrees do not fill a bin
-  with 3 frames that meet the limits. The :ref:`LORRI chapter <nhlorri-jupiter-curve>`
-  gives the limits failed by these frames.
-- Uranus has no Voyager ``CLEAR`` curve, because no phase bin holds 3 ``CLEAR`` frames
-  that meet the frame limits. The :ref:`Voyager ISS chapter
-  <vgiss-giant-planet-photometry>` gives the limits failed by these frames.
-- Uranus's curves of the other filters lie within 13.7 to 19.1 degrees, the phases of the
-  approach. That span is under 15 degrees, so each of those curves is a single bin of the
-  filter's 5 to 9 frames, and so is a constant. The frames near 145 degrees (the
-  departure) form runs of one bin, and so do the ``GREEN`` frames at 152.8 to 157.4
-  degrees. The curves leave these runs out.
-- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
-  curve of each of Neptune's five filters (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and
-  ``ORANGE``) is a single bin between 13.8 and 15.3 degrees, with the filter's 7 to 10
-  frames in it, and so is a constant. For four of the filters, the frames near 137 degrees
-  form a second run of one bin, and the curves leave it out.
-- Jupiter's Cassini curves cover 53.2 to 139.1 degrees of phase. The narrow-angle
-  ``BL1+CL2`` curve is the longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle
-  ``CL1+GRN`` curve holds only its high-phase run, 119.7 to 139.0 degrees. The wide-angle
-  curves end at 91.1 degrees or below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover
-  only 60.8 to 77.2 degrees. Three Cassini groups have no curve, because no frame of
-  theirs below 120 degrees gives a free exponent: the narrow-angle ``RED+CL2``, the
-  narrow-angle ``CL1+CL2``, and the wide-angle ``CL1+CL2``. The :ref:`Cassini ISS chapter
-  <coiss-jupiter-frames>` gives the limit failed by each of their frames.
 - The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
 
 No curve is measured on Galileo SSI frames of Jupiter. The :ref:`Galileo SSI chapter
@@ -1256,8 +1075,8 @@ No curve is measured on Galileo SSI frames of Jupiter. The :ref:`Galileo SSI cha
 The record ``util/sim_realism/realism_results/planet_curves.json`` holds one entry for
 each planet and filter measured. An entry lists the frames attempted and the frames
 measured. For a curve, it gives the exponent, the bins, and the frames of each bin, from
-which the table's rows can be rebuilt. For a group without a curve, it gives the reason,
-the median free exponent of its frames, and the limit failed by each frame at that
+which the albedo table's rows can be rebuilt. For a group without a curve, it gives the
+reason, the median free exponent of its frames, and the limit failed by each frame at that
 exponent. An entry is keyed by planet and filter: the Voyager ISS filter, ``PANCHROMATIC``
 for LORRI, or the Cassini ISS camera and combination, such as ``ISSNA CL1+GRN``. When no
 frame of a group gives a free exponent, its entry gives the limit failed by each frame at

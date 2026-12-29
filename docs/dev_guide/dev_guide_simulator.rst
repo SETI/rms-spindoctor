@@ -3762,14 +3762,15 @@ is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
 A methane-band filter on a body without a methane-band curve takes the nearest continuum
 curve. The filters of a methane band lie within a few nm of each other, and the bands lie
 much farther apart. A methane-band curve more than 25 nm from the filter
-(``METHANE_BAND_MATCH_NM``) was therefore measured in another band. A continuum curve was
-always measured in another band. The scene issues one ``MethaneBandWarning`` (a
-``UserWarning``) when the chosen curve gives the body's albedo and was measured in another
-band. A filter that has no effective wavelength takes the row's default curve, a continuum
-curve, so it warns too. The disc then has the brightness measured in another band. A
-continuum curve makes the disc too bright, because methane absorbs the light of the
-filter's band. A methane-band curve of another band gives the brightness of that band (see
-:ref:`the simulator report <sim-report-known-gaps>`).
+(:data:`~spindoctor.sim.shared.albedo.METHANE_BAND_MATCH_NM`) was therefore measured in
+another band. A continuum curve was always measured in another band. The scene issues one
+:class:`~spindoctor.sim.shared.albedo.MethaneBandWarning` (a ``UserWarning``) when the
+chosen curve gives the body's albedo and was measured in another band. A filter that has
+no effective wavelength takes the row's default curve, a continuum curve, so it warns too.
+The disc then has the brightness measured in another band. A continuum curve makes the
+disc too bright, because methane absorbs the light of the filter's band. A methane-band
+curve of another band gives the brightness of that band (see :ref:`the simulator report
+<sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3786,19 +3787,18 @@ renderer and the scene editor both read it. The rule is:
   albedo that the row's ``value`` gives under that law, as a row without curves does. A
   mesh body is shaded with Lambert, so it takes that value too.
 
-*Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value. A
-phase outside the measured range takes the value of the body's phase shape, scaled to the
-curve's value at the nearer end of the range, so ``K`` is continuous there. The phase shape
-joins the body's curves of one kind, continuum or methane band, where their measured ranges
-overlap. Its construction is in :ref:`the configuration guide
-<config-body-albedo-table>`. Beyond the shape's own range the shape holds its end value. A
-phase outside both the curve's measured range and the shape's range issues one
+*Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value.
+A phase outside the measured range takes the value of the body's phase profile, scaled to
+the curve's value at the nearer end of the range, so ``K`` is continuous there. The phase
+profile joins the body's curves of one kind, continuum or methane band, where their
+measured ranges overlap. Its construction is in :ref:`the configuration guide
+<config-body-albedo-table>`. Beyond the profile's own range the profile holds its end
+value. A phase outside both the curve's measured range and the profile's range issues one
 ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun distance table issues a
-``SunDistanceTableWarning``. The warning is issued where the albedo
-is read, so it names a body that the renderer or the editor reads. A scene never refuses a
-disc for its phase or its filter. The suite turns warnings into errors, except that
-committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
-warning through.
+``SunDistanceTableWarning``. The warning is issued where the albedo is read, so it names a
+body that the renderer or the editor reads. A scene never refuses a disc for its phase or
+its filter. The suite turns warnings into errors, except that committed ring scenes put an
+undrawn Saturn at zero phase, and ``pyproject.toml`` lets that warning through.
 
 Saturn has curves for three passbands, the Cassini ISS CL1+GRN, CL1+CL2 (the default),
 and CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of
@@ -3844,24 +3844,17 @@ scene's wavelength is that of its own passband, and it picks the nearest curve: 
 ``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
 and takes the CL1+GRN curve.
 
-Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
-filter whose frames give a curve, with the filter's center wavelength as
-``wavelength_nm``. Jupiter also carries one curve measured on New Horizons LORRI frames
-and six measured on the calibrated products of Cassini ISS frames, one for each camera and
-filter combination that gives a curve. Each Cassini curve takes the effective wavelength
-of its combination in the Cassini ISS calibration volume, and the LORRI curve takes the
-LORRI pivot wavelength. A scene takes the curve of its filter's kind nearest its own
-wavelength, whichever camera measured the curve, and each camera's instrument chapter
-lists the curves taken by its filters. The ranges are short. Jupiter's Voyager curves
-cover about 12 to 54 degrees or 116 to 149 degrees, and its Cassini curves lie within 53.2
-to 139.1 degrees. Each Uranus and Neptune curve is a single bin, a constant. Uranus's
-curves cover 13.7 to 19.1 degrees, and Neptune's 13.8 to 15.3 degrees. Jupiter's LORRI
-curve is a constant, with a measured range of 9.40 to 9.84 degrees. A scene at a phase
-outside a curve's measured range takes the body's phase shape, scaled to the curve's value
-at the nearer end of that range. Jupiter's continuum shape covers 12.47 to 149.22 degrees,
-and the shapes of Uranus and Neptune are flat, since each of their curves is a constant.
-The wavelengths, the measured ranges, the runs left out, and the frames not measured are
-in :ref:`the configuration guide <config-body-jupiter-curves>`.
+Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
+cameras, one curve for each camera and filter whose frames give a curve. Each curve's
+``wavelength_nm`` is the wavelength of the passband of its frames. A scene takes the curve
+of its filter's kind nearest its own wavelength, whichever camera measured the curve. Each
+curve covers a short range of phase. A scene at a phase outside a curve's measured range
+takes the body's phase profile, scaled to the curve's value at the nearer end of that
+range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune
+curve is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The
+method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's
+instrument chapter gives its curves, with their wavelengths and measured ranges, and the
+curves taken by its filters.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

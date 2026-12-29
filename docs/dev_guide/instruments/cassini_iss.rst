@@ -1574,8 +1574,9 @@ calibrated frame through a combination without a polarizer divides by its own.
 .. _coiss-effective-wavelengths:
 
 **Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
-wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's
-passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
+wavelength of its passband
+(:attr:`~spindoctor.sim.instruments.passbands.Passband.effective_wavelength_nm`), from the
+entry's passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
 ``wa_effwl.tab`` (``coiss_wac``) of the Cassini ISS calibration volume, in
 ``COISS_0011/calib/efficiency``, to within 0.02 nm on the combinations used by the
 measured curves:
@@ -1673,6 +1674,63 @@ phases in the list are those of the summary tables.
 - wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which failed the limb
   fit.
 
+The six curves are listed below. The bins column gives the number of phase bins and the
+phases they span. The configuration guide gives the rule that chooses a curve's run of
+bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 20 8 20 8 16 28
+   :header-rows: 1
+
+   * - Combination
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - narrow-angle ``BL1+CL2``
+     - 0.99
+     - 7, 45 to 142.5 degrees
+     - 34
+     - 53.4 to 139.1
+     - 8.9 to 20.3 (2 bins)
+   * - narrow-angle ``CL1+GRN``
+     - 1.09
+     - 3, 105 to 142.5 degrees
+     - 13
+     - 119.7 to 139.0
+     - 17.5 to 20.3 (1 bin), 53.4 to 53.8 (1 bin)
+   * - wide-angle ``CL1+VIO``
+     - 0.99
+     - 2, 60 to 90 degrees
+     - 10
+     - 60.8 to 77.2
+     - none
+   * - wide-angle ``CL1+BL1``
+     - 1.01
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 90.6
+     - none
+   * - wide-angle ``CL1+GRN``
+     - 1.06
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 91.1
+     - none
+   * - wide-angle ``CL1+RED``
+     - 1.12
+     - 2, 60 to 90 degrees
+     - 6
+     - 60.8 to 77.2
+     - none
+
+The curves cover 53.2 to 139.1 degrees of phase. The narrow-angle ``BL1+CL2`` curve is the
+longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle ``CL1+GRN`` curve holds only
+its high-phase run, 119.7 to 139.0 degrees. The wide-angle curves end at 91.1 degrees or
+below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
+
 Each curve's wavelength is the effective wavelength of its camera's combination in
 ``na_effwl.tab`` or ``wa_effwl.tab``. A scene of Jupiter takes the row's curve nearest its
 combination's effective wavelength. A scene through one of the six combinations of the
@@ -1681,6 +1739,41 @@ curves takes that combination's curve. Through the clear combination of either c
 647.24 nm. Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so
 the scene takes Jupiter's curve at 607.62 nm, the nearest. Through ``CL1+CB1``, at 619.3
 nm, the scene takes the Voyager ``ORANGE`` curve at 615 nm.
+
+Where two measured curves disagree, two filters near each other in wavelength take
+different values (see :ref:`the simulator report <sim-report-known-gaps>`). On Jupiter,
+three Cassini combinations take a value that differs by more than 20% from that of a
+filter within 25 nm, at one of the phases 5, 30, 60, 90, 120, and 140 degrees:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Combination (curve taken)
+     - Filter within 25 nm (curve taken)
+     - Largest difference
+     - Values (the two filters)
+   * - wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
+     - narrow-angle ``CL1+BL2``, 441.0 nm (the narrow-angle ``BL1+CL2`` curve)
+     - 37% at 120 degrees
+     - 0.659 and 0.905
+   * - narrow-angle ``BL1+CL2``, 455.5 nm (its own curve)
+     - Voyager ISS ``BLUE``, 480 nm (its own curve)
+     - 35% at 140 degrees
+     - 1.286 and 1.731
+   * - wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
+     - Voyager ISS ``VIOLET``, 400 nm (its own curve)
+     - 23% at 5 degrees
+     - 0.534 and 0.435
+
+The ``CL1+VIO`` curve is measured from 60.8 to 77.2 degrees, inside the measured range of
+the ``BL1+CL2`` curve. Their bins centered at 67.5 degrees give 0.465 and 0.564, 21%
+apart. The ``CL1+BL2`` combination lies 21.2 nm from the ``CL1+VIO`` curve and 14.5 nm
+from the ``BL1+CL2`` curve, so it takes the second. At 120 degrees the ``BL1+CL2`` curve
+is measured, and the ``CL1+VIO`` curve follows Jupiter's phase profile. The profile rises
+less between 77 and 120 degrees than the ``BL1+CL2`` curve does. The ``BL1+CL2`` curve and
+the Voyager ``BLUE`` curve are both measured near 139 degrees, where their bins centered
+at 138.75 degrees give 1.23 and 1.62. At 127.5 degrees they give 1.124 and 0.896, so their
+measured slopes differ.
 
 The narrow-angle entry lists ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a
 methane absorption band (``methane_band_filters``). The wide-angle entry lists ``MT2`` and

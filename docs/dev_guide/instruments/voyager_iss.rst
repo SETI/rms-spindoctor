@@ -3005,7 +3005,8 @@ below the ceiling.
 
 **Giant-planet photometry.** The Minnaert curves of Jupiter, Uranus, and Neptune in the
 albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are
-measured on GEOMED products, read through ``ObsVoyagerISS``. The class converts a product
+measured on GEOMED products, read through
+:class:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS`. The class converts a product
 to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label. It raises ``ValueError`` when
 no label gives the factor, and the measurement leaves such a frame out. The factor is
 1.0e-4 for some frames and 1.0e-5 for others, because the archive chose it from each
@@ -3075,6 +3076,166 @@ of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 46
 619 nm. Only the two wide-angle cameras carry ``CH4_JS``. Each camera that carries a
 filter has the same center wavelength for it, on both spacecraft, so each curve pools the
 frames of every camera that carries its filter.
+
+The curves measured on these frames are listed below. The bins column gives the number of
+phase bins and the phases they span. The configuration guide gives the rule that chooses a
+curve's run of bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 10 12 8 20 8 14 28
+   :header-rows: 1
+
+   * - Planet
+     - Filter
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - Jupiter
+     - ``BLUE``
+     - 1.00
+     - 4, 120 to 152.5 degrees
+     - 18
+     - 123.1 to 149.2
+     - 1.0 to 12.4 (1 bin), 48.1 to 54.1 (1 bin)
+   * - Jupiter
+     - ``VIOLET``
+     - 0.89
+     - 5, 105 to 152.5 degrees
+     - 22
+     - 116.0 to 148.5
+     - 12.4 to 54.2 (4 bins)
+   * - Jupiter
+     - ``GREEN``
+     - 0.99
+     - 4, 0 to 60 degrees
+     - 20
+     - 12.5 to 54.3
+     - 120.3 to 146.6 (3 bins)
+   * - Jupiter
+     - ``ORANGE``
+     - 1.01
+     - 4, 0 to 60 degrees
+     - 19
+     - 12.5 to 54.0
+     - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
+   * - Jupiter
+     - ``CH4_JS``
+     - 1.00
+     - 4, 0 to 60 degrees
+     - 18
+     - 12.5 to 52.0
+     - 123.1 to 146.5 (3 bins)
+   * - Uranus
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``VIOLET``
+     - 0.75
+     - 1
+     - 5
+     - 15.7 to 19.1
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``GREEN``
+     - 0.78
+     - 1
+     - 5
+     - 15.4 to 19.0
+     - 145.2 (1 bin), 152.8 to 157.4 (1 bin)
+   * - Uranus
+     - ``ORANGE``
+     - 0.78
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Neptune
+     - ``CLEAR``
+     - 0.75
+     - 1
+     - 7
+     - 13.9 to 15.1
+     - none
+   * - Neptune
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 10
+     - 14.0 to 15.1
+     - 136.3 to 137.6 (1 bin)
+   * - Neptune
+     - ``VIOLET``
+     - 0.77
+     - 1
+     - 10
+     - 14.1 to 15.1
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``GREEN``
+     - 0.71
+     - 1
+     - 10
+     - 13.8 to 15.0
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``ORANGE``
+     - 0.66
+     - 1
+     - 10
+     - 13.9 to 15.3
+     - 136.3 to 137.5 (1 bin)
+
+- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
+  runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
+  runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
+  bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
+  the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
+  degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
+  12.4 and 48.1 to 54.1 degrees).
+- Uranus's curves lie within 13.7 to 19.1 degrees, the phases of the approach. That span
+  is under 15 degrees, so each curve is a single bin of the filter's 5 to 9 frames, and so
+  is a constant. The frames near 145 degrees (the departure) form runs of one bin, and so
+  do the ``GREEN`` frames at 152.8 to 157.4 degrees. The curves leave these runs out.
+- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
+  curve of each of Neptune's five filters is a single bin between 13.8 and 15.3 degrees,
+  with the filter's 7 to 10 frames in it, and so is a constant. For four of the filters,
+  the frames near 137 degrees form a second run of one bin, and the curves leave it out.
+
+Where two measured curves disagree, two filters near each other in wavelength take
+different values (see :ref:`the simulator report <sim-report-known-gaps>`). On Jupiter,
+three Voyager filters take a value that differs by more than 20% from that of a filter
+within 25 nm, at one of the phases 5, 30, 60, 90, 120, and 140 degrees:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter (curve taken)
+     - Filter within 25 nm (curve taken)
+     - Largest difference
+     - Values (the two filters)
+   * - ``BLUE``, 480 nm (its own curve)
+     - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm (its own curve)
+     - 35% at 140 degrees
+     - 1.731 and 1.286
+   * - ``VIOLET``, 400 nm (its own curve)
+     - Cassini ISS wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
+     - 23% at 5 degrees
+     - 0.435 and 0.534
+   * - ``CLEAR``, 460 nm (the Cassini ISS wide-angle ``CL1+BL1`` curve)
+     - ``BLUE``, 480 nm (its own curve)
+     - 21% at 140 degrees
+     - 1.426 and 1.731
+
+The ``BLUE`` curve and the Cassini narrow-angle ``BL1+CL2`` curve are both measured near
+139 degrees, where their bins centered at 138.75 degrees give 1.62 and 1.23. At 127.5
+degrees they give 0.896 and 1.124, so their measured slopes differ.
 
 Image library and test coverage
 ===============================
