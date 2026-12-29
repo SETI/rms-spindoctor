@@ -2686,11 +2686,11 @@ other twelve:
   allows. No technique fits the roll. The fused answer is the blob's, stated with the
   roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
   0.31 times its reported sigma, as a success in the low confidence tier.
-- In ``roll_disc``, the limb fit reports a roll 0.57 degrees short of the planted one,
+- In ``roll_disc``, the limb fit reports a roll 0.63 degrees short of the planted one,
   with a sigma of 2.7 degrees. The disc correlation and the blob fit do not report an
   angle, so their shifts are stated with that short roll. Each also carries the roll's
-  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.78
-  to 2.89 px off, 0.62 to 0.63 times its reported sigma. It is a success with a
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 3.20
+  to 3.26 px off, 0.64 to 0.65 times its reported sigma. It is a success with a
   confidence of 0.99, in the low tier because its sigma is above the medium tier's
   limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb

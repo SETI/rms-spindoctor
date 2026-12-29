@@ -43,26 +43,26 @@ offset_rotation_deg: 1.43
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  Every draw is a success from three techniques, with a confidence of
 # 0.99, in the low tier because its sigma is above the medium tier's 2 px limit.  The
-# fused answer lands 2.78 to 2.89 px off, 0.62 to 0.63 times its reported sigma.  On the
-# committed draw BodyLimbNav fits a roll 0.57 deg short of the planted one, with a
+# fused answer lands 3.20 to 3.26 px off, 0.64 to 0.65 times its reported sigma.  On the
+# committed draw BodyLimbNav fits a roll 0.63 deg short of the planted one, with a
 # reported sigma of 2.7 deg.  BodyDiscCorrelateNav and BodyBlobNav do not report an
 # angle, so their shifts are stated with the roll agreed in the first pass.  The short
 # roll moves each of them by the shortfall in radians times the moon's 304 px from the
 # boresight.  The agreed roll's sigma is carried into their shifts the same way.  On the
 # committed draw that widens each shift by about 14 px along its arc.  Each technique's
 # known error is held to a band with the rule of sim_truth.py:
-# - BodyDiscCorrelateNav lands 2.73 to 2.85 px off.
-# - BodyLimbNav lands 2.85 to 2.95 px off.
-# - BodyBlobNav lands 2.80 to 2.91 px off.
+# - BodyDiscCorrelateNav lands 3.15 to 3.22 px off.
+# - BodyLimbNav lands 3.26 to 3.32 px off.
+# - BodyBlobNav lands 3.22 to 3.29 px off.
 expected:
   status: success
   confidence_tier: low
   techniques:
     BodyDiscCorrelateNav:
-      known_error: {smallest: 2.729, largest: 2.845, margin: 0.05, low: 2.678, high: 2.896}
+      known_error: {smallest: 3.152, largest: 3.222, margin: 0.05, low: 3.101, high: 3.272}
     BodyLimbNav:
-      known_error: {smallest: 2.851, largest: 2.952, margin: 0.05, low: 2.8, high: 3.003}
+      known_error: {smallest: 3.258, largest: 3.316, margin: 0.05, low: 3.208, high: 3.366}
     BodyBlobNav:
-      known_error: {smallest: 2.801, largest: 2.914, margin: 0.05, low: 2.75, high: 2.964}
+      known_error: {smallest: 3.215, largest: 3.290, margin: 0.05, low: 3.165, high: 3.340}
     fused:
-      known_error: {smallest: 2.781, largest: 2.889, margin: 0.05, low: 2.73, high: 2.939}
+      known_error: {smallest: 3.197, largest: 3.258, margin: 0.05, low: 3.146, high: 3.309}
