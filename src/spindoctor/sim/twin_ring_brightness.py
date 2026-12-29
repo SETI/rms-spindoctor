@@ -74,6 +74,8 @@ from oops.backplane import Backplane
 from scipy.ndimage import distance_transform_edt, median_filter
 
 from spindoctor.config import Config
+from spindoctor.nav_technique.dt_fitting.constants import DEFAULT_TUKEY_C
+from spindoctor.nav_technique.dt_fitting.weights import tukey_biweight_weights
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import render_navigated_frame
 from spindoctor.schema import parse
@@ -82,6 +84,7 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
 from spindoctor.support.image_class import missing_data_mask
+from spindoctor.support.misc import mad_std
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -120,8 +123,10 @@ _BACKGROUND_FRACTION = 1.0e-3
 _OUTLIER_SIGMA = 5.0
 #: A point-like pixel also exceeds its local median by this fraction of it.
 _OUTLIER_FRACTION = 0.5
-_TUKEY_C = 4.685
+#: The most reweighting passes of the Tukey fit.
 _TUKEY_ITERATIONS = 50
+#: The Tukey fit ends when a pass moves the factor by less than this fraction of it.
+_TUKEY_TOLERANCE = 1.0e-12
 #: A pixel at or above this fraction of the detector's ceiling is saturated.
 _SATURATION_FRACTION = 0.999
 #: The model's ADC ceiling and full well, in DN, far above any ring's brightness, so that
@@ -205,19 +210,18 @@ def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
     scale = float(np.median(observed / model))
     for _ in range(_TUKEY_ITERATIONS):
         residual = observed - scale * model
-        sigma = 1.4826 * float(np.median(np.abs(residual - np.median(residual))))
+        sigma = mad_std(residual)
         if sigma == 0.0:
             break
-        ratio = residual / (_TUKEY_C * sigma)
-        weight = np.where(np.abs(ratio) < 1.0, (1.0 - ratio * ratio) ** 2, 0.0)
+        weight = tukey_biweight_weights(residual / sigma, c=DEFAULT_TUKEY_C)
         denominator = float(np.sum(weight * model * model))
         if denominator == 0.0:
             break
         updated = float(np.sum(weight * observed * model) / denominator)
-        if abs(updated - scale) <= 1e-12 * abs(scale):
-            scale = updated
-            break
+        converged = abs(updated - scale) <= _TUKEY_TOLERANCE * abs(scale)
         scale = updated
+        if converged:
+            break
     return scale
 
 

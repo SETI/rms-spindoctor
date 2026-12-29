@@ -61,6 +61,7 @@ from oops.body import SATURN_D_RING, SATURN_F_RING_LIMIT
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.sim.shared.ring_layout import ENVELOPE_STEP_KM
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -93,10 +94,10 @@ _INTERIOR_MARGIN_KM = 2.0 * _RESOLUTION_KM
 # width, read over the band widened by its edges' reach and this many km on each side.
 _MIN_INTERIOR_SAMPLES = 3
 _EXCESS_MARGIN_KM = 15.0
-# The width of the step at each end of a window in the sheet, in km.  It is wider than the
-# 1e-4 km to which the scene stores a profile's offsets, so the two sides of a step stay
-# distinct points.
-_STEP_KM = 1.0e-3
+# The width of the step at each end of a window in the sheet, in km.  It is a tenth of the
+# longest stretch drawn by the renderer as a jump.  It is wider than the 1e-4 km to which
+# the scene stores a profile's offsets, so the two sides of a step stay distinct points.
+_STEP_KM = 0.1 * ENVELOPE_STEP_KM
 
 #: The radial regions of Saturn's main rings, each drawn at its own brightness factor in a
 #: twin.  Each entry maps a region's name to its ``(inner, outer)`` radius, in km from the
