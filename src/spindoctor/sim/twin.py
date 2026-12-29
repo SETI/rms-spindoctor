@@ -74,11 +74,11 @@ from spindoctor.sim.twin_ring_brightness import (
     stand_in_notes,
 )
 from spindoctor.sim.twin_ring_plane import (
+    RingPlane,
+    RingView,
     camera_vector,
     observed_ring_plane,
     ring_planet_entry,
-    ring_radii_in_view,
-    ring_shadow_radii,
     ring_system_entry,
 )
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view, undrawn_rings
@@ -165,9 +165,7 @@ def _camera_los(
     return np.asarray(los.vals, dtype=np.float64)
 
 
-def ring_planet(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> str | None:
+def ring_planet(view: RingView) -> str | None:
     """The planet whose rings are drawn in the twin, when its drawable rings or their shadow
     are in view.
 
@@ -175,22 +173,20 @@ def ring_planet(
     stored optical-depth profile.
 
     Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
+        view: The frame's ring view.
 
     Returns:
         The planet's name in upper case, or None.  The name is returned when a ring
         optical-depth profile is stored for the planet, which is true of Saturn alone, and
-        a sampled pixel sees a drawable part of the rings (:func:`ring_radii_in_view`).
-        It is also returned when, for a sampled pixel that sees the planet's lit surface,
-        the sunlight reaching that point crosses a drawable part (:func:`ring_shadow_radii`).
+        a sampled pixel sees a drawable part of the rings (:attr:`RingView.radii`).  It is
+        also returned when, for a sampled pixel that sees the planet's lit surface, the
+        sunlight reaching that point crosses a drawable part
+        (:attr:`RingView.shadow_radii`).
     """
-    planet = obs.closest_planet
+    planet = view.planet
     if planet is None or planet.upper() not in _RING_PROFILE_PLANETS:
         return None
-    if _drawable(ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)):
-        return planet.upper()
-    if _drawable(ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)):
+    if _drawable(view.radii) or _drawable(view.shadow_radii):
         return planet.upper()
     return None
 
@@ -330,22 +326,14 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     return entry
 
 
-def undrawn_in_view(
-    obs: ObsSnapshotInst,
-    config: Config,
-    *,
-    undrawn: Mapping[str, str],
-    planted_offset_vu: tuple[float, float] = (0.0, 0.0),
-) -> list[str]:
+def undrawn_in_view(view: RingView, config: Config, *, undrawn: Mapping[str, str]) -> list[str]:
     """What is in the real frame that a twin does not draw.
 
     Parameters:
-        obs: The real observation.
+        view: The frame's ring view.
         config: The configuration, which holds the ring catalogs.
         undrawn: The reason each region of Saturn's main rings left out of the twin is
             left out, by region name.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint on the ring plane moves with it.
 
     Returns:
         One line for each part of the rings in view and left out of the twin.  For another
@@ -354,13 +342,13 @@ def undrawn_in_view(
         optical-depth profile for Saturn alone.  For Saturn, the lines are those of
         :func:`~spindoctor.sim.twin_rings.undrawn_rings`.
     """
-    planet = obs.closest_planet
+    planet = view.planet
     if planet is None:
         return []
-    radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
+    radii = view.radii
     if planet.upper() in _RING_PROFILE_PLANETS:
         return undrawn_rings(radii, undrawn=undrawn)
-    catalog = obs.ring_catalog(planet, config.sky.rings.ring_features)
+    catalog = view.obs.ring_catalog(planet, config.sky.rings.ring_features)
     extent = None if catalog is None else _ring_extent_km(catalog)
     if extent is None or not ((radii >= extent[0]) & (radii <= extent[1])).any():
         return []
@@ -548,6 +536,255 @@ def _star_entries(
     return entries
 
 
+def _camera_scene(
+    obs: ObsSnapshotInst,
+    real_frame: RealFrame,
+    instrument: str,
+    *,
+    binning: int,
+    planted_offset_vu: tuple[float, float],
+) -> dict[str, Any]:
+    """The twin's scene before its stars and bodies: its camera, time, and pointing error.
+
+    Parameters:
+        obs: The real observation.
+        real_frame: The dataset and image name that identify the observation.
+        instrument: The simulated instrument that emulates the frame's camera.
+        binning: The frame's binning.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
+
+    Returns:
+        The scene.
+
+    Raises:
+        ValueError: If the frame's exposure is not positive, or the frame's filter is not
+            cataloged by the instrument.
+    """
+    exposure = float(obs.texp)
+    if not exposure > 0.0:
+        raise ValueError(f'the frame does not state a positive exposure ({exposure})')
+    return {
+        'instrument': instrument,
+        'size_v': int(obs.data_shape_vu[0]),
+        'size_u': int(obs.data_shape_vu[1]),
+        # The scene needs a seed; the image's name gives the same one on every run.
+        'random_seed': zlib.crc32(real_frame.image.encode('utf-8')) & 0x7FFFFFFF,
+        'exposure_sec': exposure,
+        'time': float(obs.midtime),
+        # The camera's cataloged optics, noise, cosmic rays, and artifact modes, which
+        # every real frame from the camera carries.
+        'artifacts': {'instrument_defaults': True},
+        'detector': _detector_entry(obs, instrument, binning=binning),
+        'offset_v': float(planted_offset_vu[0]),
+        'offset_u': float(planted_offset_vu[1]),
+        'real_frame': {'dataset': real_frame.dataset, 'image': real_frame.image},
+    }
+
+
+def _detector_entry(obs: ObsSnapshotInst, instrument: str, *, binning: int) -> dict[str, Any]:
+    """The twin's ``detector`` block: its plate scale, binning, filter, and gain state.
+
+    Parameters:
+        obs: The real observation.
+        instrument: The simulated instrument that emulates the frame's camera.
+        binning: The frame's binning.
+
+    Returns:
+        The block.  The binning is left out when it is 1, and the filter and the gain
+        state are left out when the frame does not state them.
+
+    Raises:
+        ValueError: If the frame's filter is not cataloged by the instrument.
+    """
+    detector: dict[str, Any] = {
+        'sky_pixel_scale_arcsec': round(on_axis_plate_scale_arcsec(obs, binning=binning), 6)
+    }
+    if binning > 1:
+        detector['binning'] = binning
+    settings = obs.twin_frame_settings()
+    if settings.filter_name is not None:
+        if canonical_filter(instrument, settings.filter_name) in cataloged_filters(instrument):
+            detector['filter'] = canonical_filter(instrument, settings.filter_name)
+        else:
+            # A scene refuses an uncataloged filter, and a twin that dropped it would
+            # stand in at the camera's CLEAR or nominal scale.
+            raise ValueError(
+                f'the frame filter {settings.filter_name} is not cataloged for sim '
+                f'instrument {instrument!r}, so no twin can render in it; cataloged filters: '
+                f'{list(cataloged_filters(instrument))}'
+            )
+    if settings.gain_state is not None:
+        detector['gain_state'] = settings.gain_state
+    return detector
+
+
+def _add_bodies(
+    scene: dict[str, Any],
+    obs: ObsSnapshotInst,
+    names: Sequence[str],
+    *,
+    config: Config,
+    flat: FlatCamera,
+    sun_scaled: bool,
+) -> list[str]:
+    """Add the bodies, drawn in perspective, and the Sun to a twin's scene.
+
+    Parameters:
+        scene: The twin's scene, which is changed in place.
+        obs: The real observation.
+        names: The bodies to draw, at least one.
+        config: The configuration, whose body tables give the shapes and the albedos.
+        flat: The flat camera of the scene.
+        sun_scaled: Whether the frame's surface scale follows the Sun distance.
+
+    Returns:
+        A note for each body drawn as the ellipsoid of its radii, and for each body
+        without a row in the albedo table.
+    """
+    scene['bodies'] = [body_entry(body, flat=flat) for body in observed_bodies(obs, names)]
+    # The real camera is a pinhole, so every body is drawn in perspective.
+    scene['camera_projection'] = 'perspective'
+    planet = obs.closest_planet
+    source = planet if planet is not None and planet in names else names[0]
+    scene['sun'] = sun_entry(_sun_direction(obs, source), sun_scaled=sun_scaled)
+    notes = []
+    shapes = config.sky.bodies.shape
+    for name in names:
+        shape = shapes.get(name.upper())
+        if shape is not None and shape.shape_class_hint in ('irregular', 'highly_irregular'):
+            notes.append(f'{name} is irregular and is drawn as the ellipsoid of its radii')
+        if name.upper() not in config.sky.bodies.albedo:
+            notes.append(
+                f'{name} has no row in the albedo table and is drawn with the default '
+                'albedo and photometric law'
+            )
+    return notes
+
+
+def _ring_host(view: RingView, names: Sequence[str]) -> tuple[str | None, dict[str, str]]:
+    """The planet whose rings the twin draws, or why each region of the rings is left out.
+
+    The rings need their planet in the scene for the shadows and the ring plane, even when
+    the planet lies far off the detector.  The flat camera can project a center only in
+    front of the camera.  A camera that looks away from the planet has the planet behind
+    it, and then the rings are left out.
+
+    Parameters:
+        view: The frame's ring view.
+        names: The bodies on the detector.
+
+    Returns:
+        The planet's name in upper case (:func:`ring_planet`), or None when its rings are
+        not drawn.  Then the reason each region of the main rings is left out, by region
+        name, which is empty unless the planet lies behind the camera.
+    """
+    ring_host = ring_planet(view)
+    if ring_host is None or ring_host in names:
+        return ring_host, {}
+    if observed_bodies(view.obs, [ring_host])[0].center_km[2] > 0.0:
+        return ring_host, {}
+    reason = (
+        f'{ring_host} lies behind the camera, and the twin can project only a center in '
+        'front of the camera'
+    )
+    return None, dict.fromkeys(SATURN_RING_REGIONS, reason)
+
+
+def _region_factors(
+    scene: dict[str, Any], view: RingView, plane: RingPlane, *, config: Config, offset_known: bool
+) -> tuple[dict[str, float], list[str]]:
+    """Each region's factor, measured on the real frame or stood in, with the notes.
+
+    Parameters:
+        scene: The twin's scene, with its ring system and without ring features.
+        view: The frame's ring view, with a drawable ring in view.
+        plane: The ring plane.
+        config: The configuration, which holds the ring catalogs.
+        offset_known: Whether the planted offset is the frame's navigated one.
+
+    Returns:
+        The factor of every region
+        (:func:`~spindoctor.sim.twin_ring_brightness.stand_in_factors`), and a note for
+        each region in view that gives its factor and where it comes from.
+    """
+    brightness = measure_ring_factors(view, scene, plane, offset_known=offset_known, config=config)
+    factors = stand_in_factors(brightness.factors)
+    notes = [
+        f'ring region {name} is drawn at {factor:.4f} times its packaged albedo, '
+        f'measured on {brightness.pixels[name]} clean pixels'
+        for name, factor in brightness.factors.items()
+    ]
+    return factors, notes + stand_in_notes(brightness, factors)
+
+
+def _add_rings(
+    scene: dict[str, Any],
+    view: RingView,
+    *,
+    config: Config,
+    flat: FlatCamera,
+    offset_known: bool,
+) -> list[str]:
+    """Add the ring planet's pose, the ring system, and its features to a twin's scene.
+
+    Each region in view is drawn at the factor measured on the real frame, or at a
+    stand-in factor (:func:`~spindoctor.sim.twin_ring_brightness.stand_in_factors`).  When
+    no drawable ring is in view, the rings are drawn for their shadow on the planet alone,
+    at the packaged albedo.
+
+    Parameters:
+        scene: The twin's scene, with its bodies and its Sun, which is changed in place.
+        view: The frame's ring view.
+        config: The configuration, which holds the ring catalogs.
+        flat: The flat camera of the scene.
+        offset_known: Whether the planted offset is the frame's navigated one.
+
+    Returns:
+        The notes: each region's factor and where it comes from, and what the drawn
+        features leave out of the catalog.
+    """
+    obs = view.obs
+    plane = observed_ring_plane(view, flat=flat)
+    scene['bodies'] = [
+        ring_planet_entry(entry, plane) if entry['name'] == plane.planet else entry
+        for entry in scene['bodies']
+    ]
+    scene['ring_system'] = ring_system_entry(plane)
+    # The rings' shadow on the planet needs the rings where the sunlight crosses them on
+    # its way to the planet's visible surface.
+    crossings = view.shadow_radii
+    shadow_km = (float(crossings.min()), float(crossings.max())) if crossings.size else None
+    if _drawable(view.radii):
+        view_km = (float(view.radii.min()), float(view.radii.max()))
+        factors, notes = _region_factors(
+            scene, view, plane, config=config, offset_known=offset_known
+        )
+    else:
+        # No drawable ring is in view, so the rings are drawn for their shadow alone
+        # (ring_planet), and the view is the shadow's span.  A region out of view does not
+        # need a measured factor.  Its light does not reach the frame, and its shadow
+        # depends only on its optical depth.  A factor of 1 draws the packaged albedo.
+        assert shadow_km is not None
+        view_km = shadow_km
+        factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)
+        notes = [
+            f'no drawable ring of {plane.planet} is in view, and the rings are drawn '
+            'at their packaged albedo for their shadow on the planet alone'
+        ]
+    rings = ring_features_for_view(
+        time=float(obs.midtime),
+        radii_km=view_km,
+        factors=factors,
+        config=config,
+        catalog_longitude_deg=plane.catalog_longitude_deg,
+        light_time_s=plane.light_time_s,
+        shadow_radii_km=shadow_km,
+    )
+    scene['ring_system']['features'] = rings.features
+    scene['ring_epoch'] = rings.ring_epoch
+    return notes + rings.notes
+
+
 def build_twin_scene(
     obs: ObsSnapshotInst,
     real_frame: RealFrame,
@@ -577,174 +814,47 @@ def build_twin_scene(
             instrument.
     """
     instrument = sim_instrument_for_camera(observation_camera(obs, config))
-    entry = load_instrument_catalog().entry(instrument)
-    shape_vu = (int(obs.data_shape_vu[0]), int(obs.data_shape_vu[1]))
-    native = entry.native_frame_size_px
-    binning = native // shape_vu[0] if native is not None and native % shape_vu[0] == 0 else 1
-    exposure = float(obs.texp)
-    if not exposure > 0.0:
-        raise ValueError(f'the frame does not state a positive exposure ({exposure})')
-    notes: list[str] = []
-    detector: dict[str, Any] = {
-        'sky_pixel_scale_arcsec': round(on_axis_plate_scale_arcsec(obs, binning=binning), 6)
-    }
-    if binning > 1:
-        detector['binning'] = binning
-    settings = obs.twin_frame_settings()
-    if settings.filter_name is not None:
-        if canonical_filter(instrument, settings.filter_name) in cataloged_filters(instrument):
-            detector['filter'] = canonical_filter(instrument, settings.filter_name)
-        else:
-            # A scene refuses an uncataloged filter, and a twin that dropped it would
-            # stand in at the camera's CLEAR or nominal scale.
-            raise ValueError(
-                f'the frame filter {settings.filter_name} is not cataloged for sim '
-                f'instrument {instrument!r}, so no twin can render in it; cataloged filters: '
-                f'{list(cataloged_filters(instrument))}'
-            )
-    if settings.gain_state is not None:
-        detector['gain_state'] = settings.gain_state
-    scene: dict[str, Any] = {
-        'instrument': instrument,
-        'size_v': shape_vu[0],
-        'size_u': shape_vu[1],
-        # The scene needs a seed; the image's name gives the same one on every run.
-        'random_seed': zlib.crc32(real_frame.image.encode('utf-8')) & 0x7FFFFFFF,
-        'exposure_sec': exposure,
-        'time': float(obs.midtime),
-        # The camera's cataloged optics, noise, cosmic rays, and artifact modes, which
-        # every real frame from the camera carries.
-        'artifacts': {'instrument_defaults': True},
-        'detector': detector,
-        'offset_v': float(planted_offset_vu[0]),
-        'offset_u': float(planted_offset_vu[1]),
-        'real_frame': {'dataset': real_frame.dataset, 'image': real_frame.image},
-    }
-    selection = select_twin_stars(obs, instrument=instrument, exposure_sec=exposure, config=config)
+    native = load_instrument_catalog().entry(instrument).native_frame_size_px
+    size_v = int(obs.data_shape_vu[0])
+    binning = native // size_v if native is not None and native % size_v == 0 else 1
+    scene = _camera_scene(
+        obs, real_frame, instrument, binning=binning, planted_offset_vu=planted_offset_vu
+    )
+    selection = select_twin_stars(
+        obs, instrument=instrument, exposure_sec=scene['exposure_sec'], config=config
+    )
+    flat = FlatCamera.of_scene(scene)
     scene['stars'] = _star_entries(
         obs,
         selection.stars,
-        flat=FlatCamera.of_scene(scene),
+        flat=flat,
         planted_offset_vu=planted_offset_vu,
         proper_motion=config.sky.stars.proper_motion,
     )
     if selection.sky_counts is not None:
         scene['sky_counts'] = selection.sky_counts
-    flat = FlatCamera.of_scene(scene)
+    view = RingView(obs, planted_offset_vu=planted_offset_vu)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
-    ring_host = ring_planet(obs, planted_offset_vu=planted_offset_vu)
-    ring_reasons: Mapping[str, str] = {}
+    ring_host, ring_reasons = _ring_host(view, names)
     if ring_host is not None and ring_host not in names:
-        # The rings need their planet in the scene for the shadows and the ring plane,
-        # even when the planet lies far off the detector.  The flat camera can project a
-        # center only in front of the camera.  A camera that looks away from the planet
-        # has the planet behind it, and then the rings are left out.
-        if observed_bodies(obs, [ring_host])[0].center_km[2] <= 0.0:
-            ring_reasons = dict.fromkeys(
-                SATURN_RING_REGIONS,
-                f'{ring_host} lies behind the camera, and the twin can project only a '
-                'center in front of the camera',
-            )
-            ring_host = None
-        else:
-            names = [ring_host, *names]
-    if names:
-        bodies = observed_bodies(obs, names)
-        scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]
-        plane = None
-        if ring_host is not None:
-            plane = observed_ring_plane(
-                obs, ring_host, flat=flat, planted_offset_vu=planted_offset_vu
-            )
-            body_entries = scene['bodies']
-            scene['bodies'] = [
-                ring_planet_entry(entry, plane) if entry['name'] == ring_host else entry
-                for entry in body_entries
-            ]
-        # The real camera is a pinhole, so every body is drawn in perspective.
-        scene['camera_projection'] = 'perspective'
-        planet = obs.closest_planet
-        source = planet if planet is not None and planet in names else names[0]
-        scene['sun'] = sun_entry(
-            _sun_direction(obs, source),
-            sun_scaled=has_surface_scale(
-                instrument,
-                detector_model=resolve_detector_defaults(instrument, binning).detector_model,
-            ),
-        )
-        shapes = config.sky.bodies.shape
-        for name in names:
-            shape = shapes.get(name.upper())
-            if shape is not None and shape.shape_class_hint in ('irregular', 'highly_irregular'):
-                notes.append(f'{name} is irregular and is drawn as the ellipsoid of its radii')
-            if name.upper() not in config.sky.bodies.albedo:
-                notes.append(
-                    f'{name} has no row in the albedo table and is drawn with the default '
-                    'albedo and photometric law'
-                )
-        if plane is not None:
-            scene['ring_system'] = ring_system_entry(plane)
-            radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
-            # The rings' shadow on the planet needs the rings where the sunlight crosses
-            # them on its way to the planet's visible surface.
-            crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
-            shadow_km = (float(crossings.min()), float(crossings.max())) if crossings.size else None
-            if _drawable(radii):
-                view_km = (float(radii.min()), float(radii.max()))
-                brightness = measure_ring_factors(
-                    obs,
-                    scene,
-                    planet=plane.planet,
-                    time=float(obs.midtime),
-                    radii_km=view_km,
-                    planted_offset_vu=planted_offset_vu,
-                    offset_known=planted_offset_known,
-                    config=config,
-                    catalog_longitude_deg=plane.catalog_longitude_deg,
-                    light_time_s=plane.light_time_s,
-                )
-                factors = stand_in_factors(brightness.factors)
-                notes.extend(
-                    f'ring region {name} is drawn at {factor:.4f} times its packaged albedo, '
-                    f'measured on {brightness.pixels[name]} clean pixels'
-                    for name, factor in brightness.factors.items()
-                )
-                notes.extend(stand_in_notes(brightness, factors))
-            else:
-                # No drawable ring is in view, so the rings are drawn for their shadow alone
-                # (ring_planet), and the view is the shadow's span.  A region out of view
-                # does not need a measured factor.  Its light does not reach the frame, and
-                # its shadow depends only on its optical depth.  A factor of 1 draws the
-                # packaged albedo.
-                assert shadow_km is not None
-                view_km = shadow_km
-                factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)
-                notes.append(
-                    f'no drawable ring of {plane.planet} is in view, and the rings are drawn '
-                    'at their packaged albedo for their shadow on the planet alone'
-                )
-            rings = ring_features_for_view(
-                time=float(obs.midtime),
-                radii_km=view_km,
-                factors=factors,
-                config=config,
-                catalog_longitude_deg=plane.catalog_longitude_deg,
-                light_time_s=plane.light_time_s,
-                shadow_radii_km=shadow_km,
-            )
-            scene['ring_system']['features'] = rings.features
-            scene['ring_epoch'] = rings.ring_epoch
-            notes.extend(rings.notes)
-    elif has_surface_scale(
+        names = [ring_host, *names]
+    sun_scaled = has_surface_scale(
         instrument, detector_model=resolve_detector_defaults(instrument, binning).detector_model
-    ):
+    )
+    notes: list[str] = []
+    if names:
+        notes += _add_bodies(scene, obs, names, config=config, flat=flat, sun_scaled=sun_scaled)
+        if ring_host is not None:
+            notes += _add_rings(
+                scene,
+                view,
+                config=config,
+                flat=flat,
+                offset_known=planted_offset_known,
+            )
+    elif sun_scaled:
         # No body gives the Sun's geometry, so the scene states the spacecraft's own
         # distance; the DN scale would otherwise take the camera's default distance.
         scene['sun'] = {'distance_au': round(obs.sun_distance_au(), 6)}
-    return TwinScene(
-        scene=scene,
-        undrawn=undrawn_in_view(
-            obs, config, undrawn=ring_reasons, planted_offset_vu=planted_offset_vu
-        ),
-        notes=notes,
-    )
+    undrawn = undrawn_in_view(view, config, undrawn=ring_reasons)
+    return TwinScene(scene=scene, undrawn=undrawn, notes=notes)

@@ -5,12 +5,13 @@ sees it, in the scene's terms: the line of sight to the ring center, the opening
 and the node angle.  The plane is fitted to the ring points that oops finds for a coarse
 grid of the frame's pixels (:func:`observed_ring_plane`), so it carries the stellar
 aberration and the light time of the navigator's ring model.  The same coarse grid gives
-the ring-plane radii in view (:func:`ring_radii_in_view`) and the radii that shadow the
-planet's visible surface (:func:`ring_shadow_radii`).
+the ring-plane radii in view and the radii that shadow the planet's visible surface.  One
+:class:`RingView` reads the grid for all three.
 """
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 from typing import Any, cast
@@ -26,13 +27,12 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'RingPlane',
+    'RingView',
     'camera_vector',
     'fit_ring_plane',
     'observed_ring_plane',
     'ring_plane_geometry',
     'ring_planet_entry',
-    'ring_radii_in_view',
-    'ring_shadow_radii',
     'ring_system_entry',
 ]
 
@@ -289,31 +289,23 @@ def camera_vector(obs: ObsSnapshotInst, vector_j2000: Vector3) -> NDArrayFloatTy
     return np.asarray(rotated.vals, dtype=np.float64)
 
 
-def observed_ring_plane(
-    obs: ObsSnapshotInst,
-    planet: str,
-    *,
-    flat: FlatCamera,
-    planted_offset_vu: tuple[float, float] = (0.0, 0.0),
-) -> RingPlane:
-    """A planet's ring plane as the real observation sees it, with oops's conventions.
+def observed_ring_plane(view: RingView, *, flat: FlatCamera) -> RingPlane:
+    """The ring plane of the frame's closest planet as the real observation sees it.
 
     The plane is fitted to the ring points found by oops for a coarse grid of the frame's
-    pixels (:func:`fit_ring_plane`).  Each point is the pixel's apparent line of sight
-    times the photon's path length to the ring.  The fitted plane therefore carries the
-    stellar aberration and the light-time applied by oops to the navigator's ring model.
-    The fit starts from the planet's apparent center and from the z axis of oops's ring
-    frame when the light left the planet.  For Saturn, that axis is the planet's own
-    pole.  The plane's light time is the time from that departure to the observation.
-    When fewer than 12 sampled points meet the ring plane (``_MIN_PLANE_POINTS``), the
-    plane is the one through the apparent center with that pole.
+    pixels (:attr:`RingView.points`, :func:`fit_ring_plane`).  Each point is the pixel's
+    apparent line of sight times the photon's path length to the ring.  The fitted plane
+    therefore carries the stellar aberration and the light-time applied by oops to the
+    navigator's ring model.  The fit starts from the planet's apparent center and from the
+    z axis of oops's ring frame when the light left the planet.  For Saturn, that axis is
+    the planet's own pole.  The plane's light time is the time from that departure to the
+    observation.  When fewer than 12 sampled points meet the ring plane
+    (``_MIN_PLANE_POINTS``), the plane is the one through the apparent center with that
+    pole.
 
     Parameters:
-        obs: The real observation.
-        planet: The planet's name.
+        view: The frame's ring view, whose planet has a ring plane in oops.
         flat: The flat camera of the scene.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint on the ring plane moves with it.
 
     Returns:
         The ring plane, in the scene's terms.
@@ -321,6 +313,9 @@ def observed_ring_plane(
     Raises:
         ValueError: If oops lacks a ring plane for the planet.
     """
+    obs = view.obs
+    assert view.planet is not None
+    planet = view.planet.upper()
     body = Body.as_body(planet)
     ring_body = body.ring_body
     if ring_body is None:
@@ -333,13 +328,11 @@ def observed_ring_plane(
     pole = camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
     ring_x = camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.XAXIS)))
     center_vec = np.asarray(center.vals, dtype=np.float64)
-    ring_key = obs.oops_ring_key(planet)
-    if ring_key is not None:
-        points, radius = _frame_ring_points(obs, ring_key, planted_offset_vu)
-        if radius.size >= _MIN_PLANE_POINTS:
-            origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
-            center_vec = np.asarray(origin, dtype=np.float64)
-            pole = np.asarray(normal, dtype=np.float64)
+    points, radius = view.points
+    if radius.size >= _MIN_PLANE_POINTS:
+        origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
+        center_vec = np.asarray(origin, dtype=np.float64)
+        pole = np.asarray(normal, dtype=np.float64)
     return ring_plane_geometry(
         center_vec,
         pole,
@@ -372,102 +365,110 @@ def _ring_sample_meshgrid(obs: ObsSnapshotInst, planted_offset_vu: tuple[float, 
     return Meshgrid(obs.fov, shifted)
 
 
-def _frame_ring_points(
-    obs: ObsSnapshotInst, ring_key: Any, planted_offset_vu: tuple[float, float]
-) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The ring points seen by a coarse grid of the frame's pixels, in the camera frame.
+class RingView:
+    """The ring plane of a frame's closest planet, read on a coarse grid of its pixels.
 
-    Parameters:
-        obs: The real observation.
-        ring_key: The observation's ring event key for the planet.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
-
-    Returns:
-        The points in km in the camera frame (each the pixel's apparent line of sight
-        times the photon's path length to the ring point) and oops's ring-plane radius of
-        each.
-    """
-    meshgrid = _ring_sample_meshgrid(obs, planted_offset_vu)
-    backplane = Backplane(obs, meshgrid)
-    radius = backplane.ring_radius(ring_key)
-    distance = backplane.distance(ring_key, direction='dep')
-    radii = np.asarray(radius.vals, dtype=np.float64)
-    paths = np.asarray(distance.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), radii.shape)
-    valid &= ~np.broadcast_to(np.asarray(distance.mask, dtype=bool), radii.shape)
-    valid &= np.isfinite(radii) & np.isfinite(paths)
-    uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
-    sight = np.asarray(obs.fov.los_from_uv(Pair(uv.reshape(-1, 2))).vals, dtype=np.float64)
-    sight = sight.reshape((*uv.shape[:-1], 3))
-    sight /= np.linalg.norm(sight, axis=-1)[..., None]
-    points: NDArrayFloatType = (paths[..., None] * sight)[valid]
-    return points, radii[valid]
-
-
-def ring_radii_in_view(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> NDArrayFloatType:
-    """The ring-plane radii of a coarse grid of the frame's pixels, in km.
-
-    A pixel whose ring point lies behind the planet's disc is left out, as the navigator's
-    ring model leaves it out.
+    The grid samples the frame every 16 pixels (``_RING_SAMPLE_STEP_PX``), at the pixels
+    less the planted offset (:func:`_ring_sample_meshgrid`).  One oops backplane over the
+    grid gives the ring points of the plane's fit (:attr:`points`), the radii in view
+    (:attr:`radii`), and the radii that shadow the planet (:attr:`shadow_radii`).  Each is
+    computed when it is first read.  Each is empty when the frame has no closest planet,
+    or oops lacks a ring plane for it.
 
     Parameters:
         obs: The real observation.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint on the ring plane moves with it.
-
-    Returns:
-        The radius of each sampled pixel that sees the planet's ring plane.  The array is
-        empty when the frame has no closest planet, or oops lacks a ring plane for it.
+            footprint on the ring plane moves with it.  The default is (0, 0).
     """
-    planet = obs.closest_planet
-    ring_key = None if planet is None else obs.oops_ring_key(planet)
-    if planet is None or ring_key is None or not obs.has_oops_rings:
-        return np.empty(0)
-    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
-    radius = backplane.ring_radius(ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    # The navigator splits this depth test into strips.  The grid holds a few thousand
-    # samples, about a kilobyte each, so the twin runs it whole.
-    hidden = backplane.where_in_front(obs.oops_key(planet.lower()), ring_key)
-    valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
-    result: NDArrayFloatType = values[valid]
-    return result
 
+    def __init__(
+        self, obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
+    ) -> None:
+        self.obs = obs
+        #: The frame's closest planet, or None.
+        self.planet = obs.closest_planet
+        #: The planted ``(dv, du)`` pointing error, in pixels.
+        self.planted_offset_vu = planted_offset_vu
 
-def ring_shadow_radii(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> NDArrayFloatType:
-    """Where the sunlight reaching the planet's visible, lit surface crosses its ring plane.
+    @functools.cached_property
+    def _ring(self) -> tuple[str, str] | None:
+        """The planet and its ring event key, or None when oops lacks its ring plane."""
+        if self.planet is None or not self.obs.has_oops_rings:
+            return None
+        ring_key = self.obs.oops_ring_key(self.planet)
+        return None if ring_key is None else (self.planet, ring_key)
 
-    The rings' shadow on the planet is cast by the rings at these radii, which can lie
-    outside the radii in view.
+    @functools.cached_property
+    def _backplane(self) -> Backplane:
+        """The backplane of the coarse grid."""
+        return Backplane(self.obs, _ring_sample_meshgrid(self.obs, self.planted_offset_vu))
 
-    Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint moves with it.
+    @functools.cached_property
+    def points(self) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The ring points seen by the grid, in the camera frame, and their radii.
 
-    Returns:
-        The ring-plane radius, in km, at which the ray toward the Sun crosses the ring
-        plane, for each pixel of the coarse grid of :func:`ring_radii_in_view` whose line
-        of sight meets a sunlit point of the planet that lies on the far side of the ring
-        plane from the Sun.  The array is empty when no such pixel exists, the frame has
-        no closest planet, or oops lacks a ring plane for it.
-    """
-    planet = obs.closest_planet
-    ring_key = None if planet is None else obs.oops_ring_key(planet)
-    if planet is None or ring_key is None or not obs.has_oops_rings:
-        return np.empty(0)
-    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
-    surface = obs.oops_surface_key(planet.upper())
-    radius = backplane.ring_shadow_radius(surface, ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    valid &= np.broadcast_to(
-        np.asarray(backplane.where_sunward(surface).vals, dtype=bool), values.shape
-    )
-    result: NDArrayFloatType = values[valid]
-    return result
+        Each point is in km: the pixel's apparent line of sight times the photon's path
+        length to the ring point.  Its radius is oops's ring-plane radius, in km.  A point
+        behind the planet's disc is kept, since it lies on the plane all the same.
+        """
+        if self._ring is None:
+            return np.empty((0, 3)), np.empty(0)
+        _planet, ring_key = self._ring
+        backplane = self._backplane
+        radius = backplane.ring_radius(ring_key)
+        distance = backplane.distance(ring_key, direction='dep')
+        radii = np.asarray(radius.vals, dtype=np.float64)
+        paths = np.asarray(distance.vals, dtype=np.float64)
+        valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), radii.shape)
+        valid &= ~np.broadcast_to(np.asarray(distance.mask, dtype=bool), radii.shape)
+        valid &= np.isfinite(radii) & np.isfinite(paths)
+        uv = np.asarray(backplane.meshgrid.uv.vals, dtype=np.float64)
+        sight = np.asarray(self.obs.fov.los_from_uv(Pair(uv.reshape(-1, 2))).vals, dtype=np.float64)
+        sight = sight.reshape((*uv.shape[:-1], 3))
+        sight /= np.linalg.norm(sight, axis=-1)[..., None]
+        points: NDArrayFloatType = (paths[..., None] * sight)[valid]
+        return points, radii[valid]
+
+    @functools.cached_property
+    def radii(self) -> NDArrayFloatType:
+        """The ring-plane radius of each sampled pixel that sees the ring plane, in km.
+
+        A pixel whose ring point lies behind the planet's disc is left out, as the
+        navigator's ring model leaves it out.
+        """
+        if self._ring is None:
+            return np.empty(0)
+        planet, ring_key = self._ring
+        backplane = self._backplane
+        radius = backplane.ring_radius(ring_key)
+        values = np.asarray(radius.vals, dtype=np.float64)
+        valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+        # The navigator splits this depth test into strips.  The grid holds a few thousand
+        # samples, about a kilobyte each, so the twin runs it whole.
+        hidden = backplane.where_in_front(self.obs.oops_key(planet.lower()), ring_key)
+        valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
+        result: NDArrayFloatType = values[valid]
+        return result
+
+    @functools.cached_property
+    def shadow_radii(self) -> NDArrayFloatType:
+        """Where the sunlight reaching the planet's visible, lit surface crosses the rings.
+
+        The rings' shadow on the planet is cast by the rings at these radii, which can lie
+        outside the radii in view.  There is one radius, in km, for each sampled pixel
+        whose line of sight meets a sunlit point of the planet that lies on the far side of
+        the ring plane from the Sun.
+        """
+        if self._ring is None:
+            return np.empty(0)
+        planet, ring_key = self._ring
+        backplane = self._backplane
+        surface = self.obs.oops_surface_key(planet.upper())
+        radius = backplane.ring_shadow_radius(surface, ring_key)
+        values = np.asarray(radius.vals, dtype=np.float64)
+        valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+        valid &= np.broadcast_to(
+            np.asarray(backplane.where_sunward(surface).vals, dtype=bool), values.shape
+        )
+        result: NDArrayFloatType = values[valid]
+        return result

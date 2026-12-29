@@ -312,17 +312,20 @@ def _measure(
         saturation_level=lambda: real_clip_dn,
         clipped_pixels=clipped_pixels,
         inst_config=SimpleNamespace(noise=SimpleNamespace(marker=lambda: marker)),
+        midtime=0.0,
     )
-    return measure_ring_factors(
-        obs,  # type: ignore[arg-type]
-        {'ring_system': {'planet': 'SATURN'}},
-        planet='SATURN',
-        time=0.0,
-        radii_km=(radius_start_km, radius_start_km + cols),
+    view = SimpleNamespace(
+        obs=obs,
+        radii=np.array([radius_start_km, radius_start_km + cols]),
         planted_offset_vu=(0.0, 0.0),
+    )
+    plane = SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0, light_time_s=light_time_s)
+    return measure_ring_factors(
+        view,  # type: ignore[arg-type]
+        {'ring_system': {'planet': 'SATURN'}},
+        plane,  # type: ignore[arg-type]
         offset_known=not unknown_offset,
         config=DEFAULT_CONFIG,
-        light_time_s=light_time_s,
     )
 
 

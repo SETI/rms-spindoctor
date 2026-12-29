@@ -48,7 +48,7 @@ from spindoctor.sim.twin import (
     sun_angles_deg,
 )
 from spindoctor.sim.twin_ring_brightness import MIN_CLEAN_PIXELS, RingBrightness
-from spindoctor.sim.twin_ring_plane import observed_ring_plane
+from spindoctor.sim.twin_ring_plane import RingView, observed_ring_plane
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, load_saturn_tau
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
@@ -265,42 +265,34 @@ def test_the_planted_offset_widens_the_inventory() -> None:
     assert obs.expand == pytest.approx(5.0 * _SCALE)
 
 
-def _jupiter(inner_km: float, outer_km: float) -> SimpleNamespace:
-    """A frame of Jupiter whose ring catalog spans two radii, in km."""
+def _jupiter_view(radius_km: float) -> SimpleNamespace:
+    """A ring view of Jupiter at one radius, with a catalog from 122,000 to 129,000 km."""
     feature = SimpleNamespace(
-        inner_data=[SimpleNamespace(a=inner_km)], outer_data=[SimpleNamespace(a=outer_km)]
+        inner_data=[SimpleNamespace(a=122000.0)], outer_data=[SimpleNamespace(a=129000.0)]
     )
     catalog = SimpleNamespace(features={'MAIN': feature})
-    return SimpleNamespace(closest_planet='JUPITER', ring_catalog=lambda *_a: catalog)
+    obs = SimpleNamespace(ring_catalog=lambda *_a: catalog)
+    return SimpleNamespace(obs=obs, planet='JUPITER', radii=np.array([radius_km]))
 
 
-def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn() -> None:
     """Jupiter's ring plane in view inside its catalog's radii is listed."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([125000.0]))
-    obs = _jupiter(122000.0, 129000.0)
-    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG, undrawn={}) == [  # type: ignore[arg-type]
+    view = _jupiter_view(125000.0)
+    assert twin.undrawn_in_view(view, DEFAULT_CONFIG, undrawn={}) == [  # type: ignore[arg-type]
         'JUPITER rings (no optical-depth profile is stored for the planet)'
     ]
 
 
-def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn() -> None:
     """A frame of Jupiter that sees its ring plane only past its catalog gets an empty list."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
-    obs = _jupiter(122000.0, 129000.0)
-    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG, undrawn={}) == []  # type: ignore[arg-type]
+    view = _jupiter_view(300000.0)
+    assert twin.undrawn_in_view(view, DEFAULT_CONFIG, undrawn={}) == []  # type: ignore[arg-type]
 
 
-def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog() -> None:
     """A view of 74,500 to 74,600 km, in the table and below the catalog's edge, is drawn."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([74500.0, 74600.0]))
-    obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs) == 'SATURN'  # type: ignore[arg-type]
+    view = SimpleNamespace(planet='Saturn', radii=np.array([74500.0, 74600.0]))
+    assert twin.ring_planet(view) == 'SATURN'  # type: ignore[arg-type]
 
 
 _FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)
@@ -809,7 +801,7 @@ def test_the_ring_planes_light_time_is_its_range_over_the_speed_of_light(
     """
     real, written = ring_twin
     flat = FlatCamera.of_scene(written.scene)
-    plane = observed_ring_plane(real, 'SATURN', flat=flat)
+    plane = observed_ring_plane(RingView(real), flat=flat)
     speed_of_light_km_s = 299792.458
     assert plane.light_time_s == pytest.approx(plane.range_km / speed_of_light_km_s, rel=1e-4)
 
@@ -1222,8 +1214,13 @@ def _stub_saturn_twin(
         twin, 'ring_planet_entry', lambda entry, plane, **_kw: {**entry, 'center_v': 99.0}
     )
     monkeypatch.setattr(twin, 'ring_system_entry', lambda plane: {'planet': 'SATURN'})
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array(view_km))
-    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array(shadow_km))
+    monkeypatch.setattr(
+        twin,
+        'RingView',
+        lambda obs, **_kw: SimpleNamespace(
+            obs=obs, planet='Saturn', radii=np.array(view_km), shadow_radii=np.array(shadow_km)
+        ),
+    )
     unit = RingBrightness(
         factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
         reasons={},
@@ -1384,14 +1381,12 @@ def test_a_frame_without_a_measured_region_draws_its_rings_at_the_packaged_albed
     assert _sheet_albedo(unmeasured, 'B') == pytest.approx(_sheet_albedo(packaged, 'B'))
 
 
-def test_a_planet_outside_the_rings_shadow_with_none_in_view_draws_no_rings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_planet_outside_the_rings_shadow_with_none_in_view_draws_no_rings() -> None:
     """Without a ring in view or a crossing of the main rings, no rings are drawn."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
-    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array([150000.0]))
-    obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs) is None  # type: ignore[arg-type]
+    view = SimpleNamespace(
+        planet='Saturn', radii=np.array([300000.0]), shadow_radii=np.array([150000.0])
+    )
+    assert twin.ring_planet(view) is None  # type: ignore[arg-type]
 
 
 _SHADOW_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1485648039'}

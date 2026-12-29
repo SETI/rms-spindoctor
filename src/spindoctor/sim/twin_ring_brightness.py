@@ -82,6 +82,7 @@ from spindoctor.schema import parse
 from spindoctor.sim.render.detector.params import DetectorParams, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.twin_ring_plane import RingPlane, RingView
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
 from spindoctor.support.image_class import missing_data_mask
 from spindoctor.support.misc import mad_std
@@ -467,67 +468,103 @@ def _outside_windows(
     return outside
 
 
-def _fit(
-    obs: ObsSnapshotInst,
-    scene: Mapping[str, Any],
-    *,
-    real: NDArrayFloatType,
-    planet: str,
-    time: float,
-    radii_km: tuple[float, float],
-    planted_offset_vu: tuple[float, float],
-    offset_known: bool,
-    config: Config,
-    catalog_longitude_deg: float,
-    light_time_s: float,
-) -> RingBrightness:
-    """Draw the models and fit each region's brightness factor on the real frame.
+@dataclass(frozen=True)
+class _Models:
+    """The fit's drawings of the twin's scene, in the real frame's units.
 
     Parameters:
-        obs: The real observation.
+        rings: The rings' light at each pixel, at a factor of 1.
+        bodies: The bodies' light at each pixel: the drawing without rings less the blank
+            sky.
+        sky: The drawing of the camera's blank sky.
+        windows: The bands' windows, ``(inner, outer)`` in km, in increasing order.
+        detector: The twin scene's resolved detector parameters.
+    """
+
+    rings: NDArrayFloatType
+    bodies: NDArrayFloatType
+    sky: NDArrayFloatType
+    windows: list[tuple[float, float]]
+    detector: DetectorParams
+
+
+def _draw_models(
+    view: RingView, scene: Mapping[str, Any], plane: RingPlane, *, config: Config
+) -> _Models:
+    """Draw the rings model, the scene without rings, and the blank sky, once each.
+
+    The model's features cover the radii in view, at the observation's midtime, with the
+    plane's catalog longitude and light time.  Every region is drawn at a factor of 10,000
+    (:data:`_MODEL_FACTOR`), and the rings' light is divided by it.
+
+    Parameters:
+        view: The frame's ring view.
         scene: The twin's scene with its ring plane and planet, and without ring features.
-        real: The real frame's pixels on a scale linear in the light.
-        planet: The ring planet's name.
-        time: The scene's time, in TDB seconds.
-        radii_km: The innermost and outermost ring-plane radius of the view, in km.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
-        offset_known: Whether the offset is the frame's navigated one.
+        plane: The ring plane.
         config: The configuration.
-        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
-            in degrees.
-        light_time_s: The light time from the rings to the camera, in seconds.
 
     Returns:
-        The factors, the reasons, and the clean pixel counts.
+        The drawings.
     """
+    obs = view.obs
     rings = ring_features_for_view(
-        time=time,
-        radii_km=radii_km,
+        time=float(obs.midtime),
+        radii_km=(float(view.radii.min()), float(view.radii.max())),
         factors=dict.fromkeys(SATURN_RING_REGIONS, _MODEL_FACTOR),
         config=config,
-        catalog_longitude_deg=catalog_longitude_deg,
-        light_time_s=light_time_s,
+        catalog_longitude_deg=plane.catalog_longitude_deg,
+        light_time_s=plane.light_time_s,
     )
     epoch = rings.ring_epoch
     every_rings, _meta = render_navigated_frame(_model_scene(scene, rings.features, epoch), obs)
     without_rings, _meta = render_navigated_frame(_model_scene(scene, None, epoch), obs)
     blank_sky, _meta = render_navigated_frame(_sky_scene(scene, epoch), obs)
     twin = parse(Scene, {**scene, 'ring_epoch': epoch}, source='twin_ring_brightness')
-    detector = resolve_render_settings(twin, preview=False).detector
+    return _Models(
+        rings=(every_rings - without_rings) / _MODEL_FACTOR,
+        # The blank-sky drawing holds the model's level away from the rings and bodies.  A
+        # median of the drawing would mistake a planet covering most of the frame for sky.
+        bodies=without_rings - blank_sky,
+        sky=blank_sky,
+        windows=rings.windows,
+        detector=resolve_render_settings(twin, preview=False).detector,
+    )
+
+
+def _fit(
+    view: RingView,
+    scene: Mapping[str, Any],
+    plane: RingPlane,
+    *,
+    real: NDArrayFloatType,
+    offset_known: bool,
+    config: Config,
+) -> RingBrightness:
+    """Draw the models and fit each region's brightness factor on the real frame.
+
+    Parameters:
+        view: The frame's ring view.
+        scene: The twin's scene with its ring plane and planet, and without ring features.
+        plane: The ring plane.
+        real: The real frame's pixels on a scale linear in the light.
+        offset_known: Whether the offset is the frame's navigated one.
+        config: The configuration.
+
+    Returns:
+        The factors, the reasons, and the clean pixel counts.
+    """
+    obs = view.obs
+    models = _draw_models(view, scene, plane, config=config)
+    ring_signal, body_light, blank_sky = models.rings, models.bodies, models.sky
     shape_vu = (int(real.shape[0]), int(real.shape[1]))
-    real_unclipped = _real_unclipped(obs, real, _real_clip_level(obs, detector, shape_vu))
-    radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
+    real_unclipped = _real_unclipped(obs, real, _real_clip_level(obs, models.detector, shape_vu))
+    radius, gradient = _ring_radius_map(obs, plane.planet, view.planted_offset_vu)
     # A pixel holding the camera's missing-data marker was not read.
     read = np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker())
     outliers = _outliers(real)
     margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
-    ring_signal = (every_rings - without_rings) / _MODEL_FACTOR
     positive = ring_signal[ring_signal > 0.0]
     median_signal = float(np.median(positive)) if positive.size else 0.0
-    # The blank-sky drawing holds the model's level away from the rings and bodies.  The
-    # bodies' light is the drawing without rings less the blank sky.  A median of the
-    # drawing would mistake a planet covering most of the frame for sky.
-    body_light = without_rings - blank_sky
     bodies = _dilate(body_light > _BODY_FRACTION * median_signal, margin)
     # The real frame's pointing may differ from the model's by the margin, so a pixel near
     # the modeled rings or bodies may hold their light.
@@ -543,7 +580,7 @@ def _fit(
     # The distance in pixels to a radius is the distance in km divided by the km per pixel
     # there.
     reach = margin * gradient
-    usable = read & ~outliers & ~bodies & _outside_windows(radius, reach, rings.windows)
+    usable = read & ~outliers & ~bodies & _outside_windows(radius, reach, models.windows)
     factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
@@ -577,23 +614,20 @@ def _fit(
 
 
 def measure_ring_factors(
-    obs: ObsSnapshotInst,
+    view: RingView,
     scene: Mapping[str, Any],
+    plane: RingPlane,
     *,
-    planet: str,
-    time: float,
-    radii_km: tuple[float, float],
-    planted_offset_vu: tuple[float, float],
     offset_known: bool,
     config: Config,
-    catalog_longitude_deg: float = 0.0,
-    light_time_s: float = 0.0,
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
     The rings model, the drawing without rings, and the blank sky are each drawn once, and
-    each region is fitted once.  A region that is not measured is drawn in the twin at a
-    stand-in factor (:func:`stand_in_factors`).
+    each region is fitted once.  The model's features cover the radii in view, at the
+    observation's midtime, with the plane's catalog longitude and light time.  A region
+    that is not measured is drawn in the twin at a stand-in factor
+    (:func:`stand_in_factors`).
 
     The real frame is read on a scale linear in the light
     (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).  When its
@@ -601,41 +635,25 @@ def measure_ring_factors(
     with that reason.
 
     Parameters:
-        obs: The real observation.
+        view: The frame's ring view: the real observation, the planted pointing error, and
+            the ring-plane radii in view, at least one.
         scene: The twin's scene with its ring plane and planet, and without ring features.
-        planet: The ring planet's name.
-        time: The scene's time, in TDB seconds.
-        radii_km: The innermost and outermost ring-plane radius of the view, in km.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
+        plane: The ring plane, which gives the ring planet, the longitude of the scene's
+            origin in the catalog's frame, and the light time from the rings to the
+            camera.  The light time advances the model's orbits to the light's departure
+            from the rings.
         offset_known: Whether the offset is the frame's navigated one.  When it is not, the
             model may sit far from the real frame, and the margins grow.
         config: The configuration.
-        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
-            in degrees.  The default is 0.
-        light_time_s: The light time from the rings to the camera, in seconds.  It
-            advances the model's orbits to the light's departure from the rings.  The
-            default is 0.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.
     """
     try:
-        real = obs.linear_data()
+        real = view.obs.linear_data()
     except ValueError as error:
         reason = f'the real frame cannot be compared with the model: {error}'
         return RingBrightness(
             factors={}, reasons=dict.fromkeys(SATURN_RING_REGIONS, reason), pixels={}
         )
-    return _fit(
-        obs,
-        scene,
-        real=real,
-        planet=planet,
-        time=time,
-        radii_km=radii_km,
-        planted_offset_vu=planted_offset_vu,
-        offset_known=offset_known,
-        config=config,
-        catalog_longitude_deg=catalog_longitude_deg,
-        light_time_s=light_time_s,
-    )
+    return _fit(view, scene, plane, real=real, offset_known=offset_known, config=config)

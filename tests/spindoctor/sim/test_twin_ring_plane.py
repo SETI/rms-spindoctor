@@ -280,6 +280,6 @@ def test_a_ring_point_hidden_behind_the_planet_is_not_in_view(
         oops_ring_key=lambda _planet: 'saturn:ring',
         oops_key=lambda name: name,
     )
-    radii = twin_ring_plane.ring_radii_in_view(obs)  # type: ignore[arg-type]
+    radii = twin_ring_plane.RingView(obs).radii  # type: ignore[arg-type]
     np.testing.assert_array_equal(radii, [120000.0, 80000.0])
     assert calls == [('saturn', 'saturn:ring')]

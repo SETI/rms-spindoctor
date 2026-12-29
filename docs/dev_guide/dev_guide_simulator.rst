@@ -6812,9 +6812,10 @@ footprint covered by each.
 A region's sheets cover the part of the region inside the view's radii, widened by a
 quarter of the view's radial span plus 200 km. When the planet's sunlit surface is in
 view, the sunlight reaching it crosses the ring plane at radii that can lie outside the
-view (``ring_shadow_radii``). The rings at those radii cast their shadow on the planet, so
-the sheets also cover those radii, widened the same way. A band is drawn when its window
-meets the covered radii. A sheet is left out when the table is zero across it.
+view (:attr:`~spindoctor.sim.twin_ring_plane.RingView.shadow_radii`). The rings at those
+radii cast their shadow on the planet, so the sheets also cover those radii, widened the
+same way. A band is drawn when its window meets the covered radii. A sheet is left out
+when the table is zero across it.
 
 When no sample sees the main rings, the crossings alone set the radii covered, and the
 generator does not measure any region. Every region then takes a factor of 1, the table's
