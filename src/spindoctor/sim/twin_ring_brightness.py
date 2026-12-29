@@ -123,6 +123,9 @@ _BACKGROUND_FRACTION = 1.0e-3
 _OUTLIER_SIGMA = 5.0
 #: A point-like pixel also exceeds its local median by this fraction of it.
 _OUTLIER_FRACTION = 0.5
+#: The smallest robust scatter used for point-like pixels, so that a frame without
+#: scatter flags only the pixels above their local median.
+_MIN_OUTLIER_SPREAD = 1.0e-30
 #: The most reweighting passes of the Tukey fit.
 _TUKEY_ITERATIONS = 50
 #: The Tukey fit ends when a pass moves the factor by less than this fraction of it.
@@ -281,7 +284,7 @@ def _outliers(image: NDArrayFloatType) -> NDArrayBoolType:
     spread = 1.4826 * float(np.median(np.abs(excess[finite])))
     flagged = (
         finite
-        & (excess > _OUTLIER_SIGMA * max(spread, 1e-30))
+        & (excess > _OUTLIER_SIGMA * max(spread, _MIN_OUTLIER_SPREAD))
         & (excess > _OUTLIER_FRACTION * np.abs(local))
     )
     return _dilate(flagged, 2)

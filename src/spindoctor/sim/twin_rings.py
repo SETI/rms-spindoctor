@@ -98,6 +98,16 @@ _EXCESS_MARGIN_KM = 15.0
 # longest stretch drawn by the renderer as a jump.  It is wider than the 1e-4 km to which
 # the scene stores a profile's offsets, so the two sides of a step stay distinct points.
 _STEP_KM = 0.1 * ENVELOPE_STEP_KM
+# The smallest spread of a span's albedos that splits the sheet's depth between its two
+# envelopes.  A span of one albedo gives all of its depth to the lower envelope.
+_MIN_ALBEDO_SPREAD = 1.0e-30
+# The features cover the view widened on each side by this fraction of its width plus
+# _VIEW_MARGIN_KM, so that the rings reach past the frame's corners.
+_VIEW_MARGIN_FRACTION = 0.25
+_VIEW_MARGIN_KM = 200.0
+# The catalog is read this far past the covered radii, in km.  A feature is read only when
+# every edge lies in the radii read, so the margin keeps a band that crosses either end.
+_CATALOG_MARGIN_KM = 500.0
 
 #: The radial regions of Saturn's main rings, each drawn at its own brightness factor in a
 #: twin.  Each entry maps a region's name to its ``(inner, outer)`` radius, in km from the
@@ -506,7 +516,7 @@ def _sheet_features(
     if not span_albedo.size:
         return []
     top, bottom = float(span_albedo.max()), float(span_albedo.min())
-    share = np.clip((albedo - bottom) / max(top - bottom, 1e-30), 0.0, 1.0)
+    share = np.clip((albedo - bottom) / max(top - bottom, _MIN_ALBEDO_SPREAD), 0.0, 1.0)
     pieces = []
     for name, part, value in (
         (f'SHEET-{region}', tau * share, top),
@@ -628,7 +638,7 @@ def ring_features_for_view(
     table = (float(profile.radius_km[0]), float(profile.radius_km[-1]))
 
     def widened(span: tuple[float, float]) -> tuple[float, float]:
-        margin = 0.25 * (span[1] - span[0]) + 200.0
+        margin = _VIEW_MARGIN_FRACTION * (span[1] - span[0]) + _VIEW_MARGIN_KM
         return max(table[0], span[0] - margin), min(table[1], span[1] + margin)
 
     wanted = widened(radii_km)
@@ -643,7 +653,7 @@ def ring_features_for_view(
         gap_tau=1.0,
         edge_tau=1.0,
         navigable=False,
-        radii_km=(covered[0] - 500.0, covered[1] + 500.0),
+        radii_km=(covered[0] - _CATALOG_MARGIN_KM, covered[1] + _CATALOG_MARGIN_KM),
         config=config,
     )
     features = []
