@@ -77,8 +77,8 @@ def voyager_frame_settings(
     Returns:
         The frame's settings, with the Sun distance in AU and the raw dark level as the
         bias (:func:`voyager_raw_dark_level_dn`).  The filter is None when the label
-        gives none, and the matched scene renders at the CLEAR scale.  A label with a
-        filter that has no cataloged DN scale gives the reason for leaving the frame out
+        does not give one, and the matched scene renders at the CLEAR scale.  A label with
+        a filter that has no cataloged DN scale gives the reason for leaving the frame out
         of the match, with the image ID, the filter, and the measured ones, since a twin
         cannot stand in a different filter.
     """

@@ -162,7 +162,7 @@ def test_the_dark_level_is_read_beside_the_geomed_product(
 def test_a_frame_without_enough_dark_sky_keeps_the_camera_bias(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A frame whose sky has too few dark patches gives no level."""
+    """A frame whose sky has too few dark patches does not give a level."""
     monkeypatch.setattr(
         f'{_MODULE}.measure_lit_frame',
         lambda directory, frame, *, dn_per_if: {'status': 'rejected: 0 dark patches'},

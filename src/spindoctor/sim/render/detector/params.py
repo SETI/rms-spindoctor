@@ -26,8 +26,9 @@ physical-chain noise, and no group turns them on.
 
 A vidicon frame's bias is its raw dark level.  A scene ``detector.bias_dn`` above the
 entry's raises the camera's per-pixel read-noise variance by the entry's
-``read_noise_pixel_dn2_per_bias_dn`` per DN, and one below it lowers the variance.  A
-scene ``noise.vidicon.read_noise_pixel_dn`` sets the frame's per-pixel noise outright.
+``read_noise_pixel_dn2_per_bias_dn`` per DN.  A scene bias below the entry's lowers the
+variance by the same amount per DN.  A scene ``noise.vidicon.read_noise_pixel_dn`` sets
+the frame's per-pixel noise outright.
 
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
