@@ -1,5 +1,5 @@
 {
-  "code_commit": "fa6b895430b6794bb52259dbd7d2deb1cf977088",
+  "code_commit": "b8241f396c5fb533ca9007172dc237bbcd0570bc",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -3720,12 +3720,12 @@
       },
       "disc_profiles": {
         "p0": {
-          "band_k": 0.2480522896187809,
-          "delta_scatter_k": 0.21482,
-          "median_delta_k": 0.06413452848479273,
+          "band_k": 0.2500233952133017,
+          "delta_scatter_k": 0.216527,
+          "median_delta_k": 0.06528590277212354,
           "n": 3,
           "real_median_k": 0.641924,
-          "sim_median_k": 0.72831,
+          "sim_median_k": 0.728257,
           "within_band": true
         }
       },
@@ -4935,12 +4935,12 @@
       },
       "disc_profiles": {
         "p1": {
-          "band_k": 0.04693030878485688,
-          "delta_scatter_k": 0.0406428,
-          "median_delta_k": 0.062253540113536676,
+          "band_k": 0.051507549964027566,
+          "delta_scatter_k": 0.0446068,
+          "median_delta_k": 0.06059363779120219,
           "n": 3,
           "real_median_k": 0.933349,
-          "sim_median_k": 0.871873,
+          "sim_median_k": 0.870528,
           "within_band": false
         }
       },
@@ -5521,9 +5521,9 @@
     "bodies": {
       "lambert": {
         "Callisto": {
-          "median_abs_delta_k": 0.302527,
-          "median_delta_k": 0.302527,
-          "median_profile_residual": 0.33965,
+          "median_abs_delta_k": 0.297406,
+          "median_delta_k": 0.297406,
+          "median_profile_residual": 0.332315,
           "n": 2
         },
         "Dione": {
@@ -5539,9 +5539,9 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0896668,
-          "median_delta_k": 0.0896668,
-          "median_profile_residual": 0.162308,
+          "median_abs_delta_k": 0.0906805,
+          "median_delta_k": 0.0906805,
+          "median_profile_residual": 0.154181,
           "n": 1
         },
         "Ganymede": {
@@ -5587,17 +5587,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.0266219,
-          "median_delta_k": 0.0131391,
-          "median_profile_residual": 0.0768257,
+          "median_abs_delta_k": 0.026764,
+          "median_delta_k": 0.012997,
+          "median_profile_residual": 0.0764008,
           "n": 2
         }
       },
       "lommel_seeliger": {
         "Callisto": {
-          "median_abs_delta_k": 0.114701,
-          "median_delta_k": -0.0329493,
-          "median_profile_residual": 0.132308,
+          "median_abs_delta_k": 0.113126,
+          "median_delta_k": -0.0352311,
+          "median_profile_residual": 0.130086,
           "n": 2
         },
         "Dione": {
@@ -5613,15 +5613,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.196071,
-          "median_delta_k": -0.196071,
-          "median_profile_residual": 0.111168,
+          "median_abs_delta_k": 0.195489,
+          "median_delta_k": -0.195489,
+          "median_profile_residual": 0.112435,
           "n": 1
         },
         "Ganymede": {
           "median_abs_delta_k": 0.0764441,
           "median_delta_k": 0.0403741,
-          "median_profile_residual": 0.166683,
+          "median_profile_residual": 0.162176,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5661,17 +5661,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.347224,
-          "median_delta_k": -0.347224,
-          "median_profile_residual": 0.209691,
+          "median_abs_delta_k": 0.347273,
+          "median_delta_k": -0.347273,
+          "median_profile_residual": 0.209487,
           "n": 2
         }
       },
       "lunar_lambert": {
         "Callisto": {
-          "median_abs_delta_k": 0.140235,
-          "median_delta_k": 0.140235,
-          "median_profile_residual": 0.220046,
+          "median_abs_delta_k": 0.138164,
+          "median_delta_k": 0.138164,
+          "median_profile_residual": 0.204339,
           "n": 2
         },
         "Dione": {
@@ -5687,15 +5687,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0896668,
-          "median_delta_k": 0.0896668,
-          "median_profile_residual": 0.162308,
+          "median_abs_delta_k": 0.0906805,
+          "median_delta_k": 0.0906805,
+          "median_profile_residual": 0.154181,
           "n": 1
         },
         "Ganymede": {
           "median_abs_delta_k": 0.0813398,
           "median_delta_k": 0.0813398,
-          "median_profile_residual": 0.15269,
+          "median_profile_residual": 0.157262,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5735,17 +5735,17 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.204906,
-          "median_delta_k": -0.204906,
-          "median_profile_residual": 0.146869,
+          "median_abs_delta_k": 0.204966,
+          "median_delta_k": -0.204966,
+          "median_profile_residual": 0.146761,
           "n": 2
         }
       },
       "minnaert": {
         "Callisto": {
-          "median_abs_delta_k": 0.103301,
-          "median_delta_k": 0.103301,
-          "median_profile_residual": 0.150397,
+          "median_abs_delta_k": 0.10056,
+          "median_delta_k": 0.10056,
+          "median_profile_residual": 0.14346,
           "n": 2
         },
         "Dione": {
@@ -5761,15 +5761,15 @@
           "n": 3
         },
         "Europa": {
-          "median_abs_delta_k": 0.0105076,
-          "median_delta_k": -0.0105076,
-          "median_profile_residual": 0.11611,
+          "median_abs_delta_k": 0.0108368,
+          "median_delta_k": -0.0108368,
+          "median_profile_residual": 0.111487,
           "n": 1
         },
         "Ganymede": {
           "median_abs_delta_k": 0.1458,
           "median_delta_k": 0.1458,
-          "median_profile_residual": 0.163291,
+          "median_profile_residual": 0.16448,
           "n": 3
         },
         "Iapetus (bright terrain)": {
@@ -5809,9 +5809,9 @@
           "n": 6
         },
         "Triton": {
-          "median_abs_delta_k": 0.238896,
-          "median_delta_k": -0.238896,
-          "median_profile_residual": 0.188267,
+          "median_abs_delta_k": 0.238743,
+          "median_delta_k": -0.238743,
+          "median_profile_residual": 0.188214,
           "n": 2
         }
       }
@@ -5822,7 +5822,7 @@
           "lambert": 0.33274494444383995,
           "lommel_seeliger": 0.12184224316834247,
           "lunar_lambert": 0.044692899859127944,
-          "minnaert": 0.038761121673997034
+          "minnaert": 0.03968071769637116
         },
         "band_k": 0.025272769826741186,
         "default_best": true,
@@ -5836,8 +5836,8 @@
       "p1": {
         "agreement": {
           "lambert": 0.11686321980344444,
-          "lommel_seeliger": 0.20228596056867837,
-          "lunar_lambert": 0.060227065670140245,
+          "lommel_seeliger": 0.20199497905069647,
+          "lunar_lambert": 0.059397114508973003,
           "minnaert": 0.06277246141066178
         },
         "band_k": 0.04691468509578938,
@@ -5930,46 +5930,46 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": -0.0134828,
-            "k": 0.954298,
+            "delta_k": -0.013767,
+            "k": 0.954014,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.852533,
-            "profile_residual": 0.0726938,
+            "profile_residual": 0.0718439,
             "real_k": 0.967781
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.341043,
-            "k": 0.626738,
+            "delta_k": -0.34114,
+            "k": 0.626641,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.596701,
-            "profile_residual": 0.194595,
+            "profile_residual": 0.194186,
             "real_k": 0.967781
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": -0.186188,
-            "k": 0.781594,
+            "delta_k": -0.186308,
+            "k": 0.781473,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.737047,
-            "profile_residual": 0.127973,
+            "profile_residual": 0.127757,
             "real_k": 0.967781
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.224023,
-            "k": 0.743758,
+            "delta_k": -0.223718,
+            "k": 0.744063,
             "limb_peak_px": null,
             "limb_peak_refusal": null,
             "minnaert_k": 0.777697,
             "normal_albedo": 0.724484,
-            "profile_residual": 0.179247,
+            "profile_residual": 0.17914,
             "real_k": 0.967781
           }
         }
@@ -6015,7 +6015,7 @@
             "clipped_px": 0,
             "delta_k": 0.163683,
             "k": 0.625124,
-            "limb_peak_px": 0.234772,
+            "limb_peak_px": 0.234717,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.382005,
@@ -6113,47 +6113,47 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.288513,
-            "k": 0.975122,
-            "limb_peak_px": -0.0911431,
+            "delta_k": 0.290278,
+            "k": 0.975343,
+            "limb_peak_px": -0.095618,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.283927,
-            "profile_residual": 0.161591,
-            "real_k": 0.686609
+            "profile_residual": 0.169837,
+            "real_k": 0.685065
           },
           "lommel_seeliger": {
-            "clipped_px": 2799,
-            "delta_k": -0.0839065,
-            "k": 0.602703,
+            "clipped_px": 1774,
+            "delta_k": -0.0831997,
+            "k": 0.601865,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.214134,
-            "profile_residual": 0.166683,
-            "real_k": 0.686609
+            "profile_residual": 0.162176,
+            "real_k": 0.685065
           },
           "lunar_lambert": {
-            "clipped_px": 741,
-            "delta_k": 0.0641345,
-            "k": 0.750744,
-            "limb_peak_px": null,
-            "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
+            "clipped_px": 59,
+            "delta_k": 0.0652859,
+            "k": 0.750351,
+            "limb_peak_px": 0.232158,
+            "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.247289,
-            "profile_residual": 0.15269,
-            "real_k": 0.686609
+            "profile_residual": 0.157262,
+            "real_k": 0.685065
           },
           "minnaert": {
-            "clipped_px": 1676,
-            "delta_k": 0.0387611,
-            "k": 0.72537,
+            "clipped_px": 872,
+            "delta_k": 0.0403784,
+            "k": 0.725443,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": 0.743594,
             "normal_albedo": 0.242387,
-            "profile_residual": 0.163291,
-            "real_k": 0.686609
+            "profile_residual": 0.16448,
+            "real_k": 0.685065
           }
         }
       },
@@ -6173,48 +6173,48 @@
         "phase_deg": 50.0727,
         "twins": {
           "lambert": {
-            "clipped_px": 10448,
-            "delta_k": 0.451926,
-            "k": 0.962021,
+            "clipped_px": 8540,
+            "delta_k": 0.450045,
+            "k": 0.962568,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0823441,
-            "profile_residual": 0.447998,
-            "real_k": 0.510094
+            "profile_residual": 0.447717,
+            "real_k": 0.512523
           },
           "lommel_seeliger": {
-            "clipped_px": 8850,
-            "delta_k": 0.0817519,
-            "k": 0.591846,
+            "clipped_px": 7372,
+            "delta_k": 0.0778951,
+            "k": 0.590418,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0611493,
-            "profile_residual": 0.091343,
-            "real_k": 0.510094
+            "profile_residual": 0.0902222,
+            "real_k": 0.512523
           },
           "lunar_lambert": {
-            "clipped_px": 9367,
-            "delta_k": 0.218216,
-            "k": 0.72831,
+            "clipped_px": 7448,
+            "delta_k": 0.215734,
+            "k": 0.728257,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": null,
             "normal_albedo": 0.0710072,
-            "profile_residual": 0.213135,
-            "real_k": 0.510094
+            "profile_residual": 0.212227,
+            "real_k": 0.512523
           },
           "minnaert": {
-            "clipped_px": 8890,
-            "delta_k": 0.193885,
-            "k": 0.703979,
+            "clipped_px": 7227,
+            "delta_k": 0.191869,
+            "k": 0.704391,
             "limb_peak_px": null,
             "limb_peak_refusal": "its disc is clipped at the camera's ceiling",
             "minnaert_k": 0.731073,
             "normal_albedo": 0.0696002,
-            "profile_residual": 0.111262,
-            "real_k": 0.510094
+            "profile_residual": 0.108414,
+            "real_k": 0.512523
           }
         }
       },
@@ -6296,47 +6296,47 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.153127,
-            "k": 0.962746,
-            "limb_peak_px": 0.344417,
+            "delta_k": 0.144767,
+            "k": 0.954701,
+            "limb_peak_px": 0.421758,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0739429,
-            "profile_residual": 0.231301,
-            "real_k": 0.809619
+            "profile_residual": 0.216913,
+            "real_k": 0.809934
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.147651,
-            "k": 0.661969,
-            "limb_peak_px": 0.554789,
+            "delta_k": -0.148357,
+            "k": 0.661577,
+            "limb_peak_px": 0.538088,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0461119,
-            "profile_residual": 0.173274,
-            "real_k": 0.809619
+            "profile_residual": 0.16995,
+            "real_k": 0.809934
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0622535,
-            "k": 0.871873,
-            "limb_peak_px": 0.353298,
+            "delta_k": 0.0605936,
+            "k": 0.870528,
+            "limb_peak_px": 0.464525,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.067197,
-            "profile_residual": 0.226956,
-            "real_k": 0.809619
+            "profile_residual": 0.19645,
+            "real_k": 0.809934
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": 0.0127177,
-            "k": 0.822337,
-            "limb_peak_px": 0.399394,
+            "delta_k": 0.00925186,
+            "k": 0.819186,
+            "limb_peak_px": 0.41713,
             "limb_peak_refusal": null,
             "minnaert_k": 0.849312,
             "normal_albedo": 0.0636095,
-            "profile_residual": 0.189532,
-            "real_k": 0.809619
+            "profile_residual": 0.178505,
+            "real_k": 0.809934
           }
         }
       },
@@ -6357,46 +6357,46 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0896668,
-            "k": 1.02302,
-            "limb_peak_px": 0.0413713,
+            "delta_k": 0.0906805,
+            "k": 1.02403,
+            "limb_peak_px": 0.0441449,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.419526,
-            "profile_residual": 0.162308,
+            "profile_residual": 0.154181,
             "real_k": 0.933349
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.196071,
-            "k": 0.737278,
-            "limb_peak_px": 0.188818,
+            "delta_k": -0.195489,
+            "k": 0.73786,
+            "limb_peak_px": 0.1843,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.217945,
-            "profile_residual": 0.111168,
+            "profile_residual": 0.112435,
             "real_k": 0.933349
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0896668,
-            "k": 1.02302,
-            "limb_peak_px": 0.0413713,
+            "delta_k": 0.0906805,
+            "k": 1.02403,
+            "limb_peak_px": 0.0441449,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.419526,
-            "profile_residual": 0.162308,
+            "profile_residual": 0.154181,
             "real_k": 0.933349
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": -0.0105076,
-            "k": 0.922841,
-            "limb_peak_px": 0.100916,
+            "delta_k": -0.0108368,
+            "k": 0.922512,
+            "limb_peak_px": 0.0700028,
             "limb_peak_refusal": null,
             "minnaert_k": 0.899504,
             "normal_albedo": 0.36481,
-            "profile_residual": 0.11611,
+            "profile_residual": 0.111487,
             "real_k": 0.933349
           }
         }
@@ -8688,7 +8688,7 @@
           "n_real": 5,
           "n_sim": 5,
           "real_median_px": 0.101563,
-          "sim_median_px": 0.188818,
+          "sim_median_px": 0.1843,
           "within_band": true
         },
         "p1_r2": {
@@ -8726,11 +8726,11 @@
           "within_band": null
         },
         "p0_r1": {
-          "band_px": 0.254149,
-          "n_real": 5,
-          "n_sim": 5,
-          "real_median_px": 0.839036,
-          "sim_median_px": 0.0764173,
+          "band_px": 0.122343,
+          "n_real": 6,
+          "n_sim": 6,
+          "real_median_px": 0.792996,
+          "sim_median_px": 0.154288,
           "within_band": false
         },
         "p0_r2": {
@@ -8882,8 +8882,8 @@
           "n": 19
         },
         "p1": {
-          "median_abs_delta_k": 0.202286,
-          "median_delta_k": -0.202286,
+          "median_abs_delta_k": 0.201995,
+          "median_delta_k": -0.201995,
           "median_profile_residual": 0.110544,
           "n": 16
         },
@@ -8902,7 +8902,7 @@
           "n": 19
         },
         "p1": {
-          "median_abs_delta_k": 0.0602271,
+          "median_abs_delta_k": 0.0593971,
           "median_delta_k": 0.0378043,
           "median_profile_residual": 0.114916,
           "n": 16
@@ -8916,7 +8916,7 @@
       },
       "minnaert": {
         "p0": {
-          "median_abs_delta_k": 0.0387611,
+          "median_abs_delta_k": 0.0396807,
           "median_delta_k": -0.000948993,
           "median_profile_residual": 0.0768009,
           "n": 19
@@ -8936,5 +8936,5 @@
       }
     }
   },
-  "runtime_sec": 4803.9
+  "runtime_sec": 4838.1
 }

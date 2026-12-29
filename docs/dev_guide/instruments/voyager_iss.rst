@@ -535,7 +535,7 @@ mission and the camera, so the match can tell the four cameras apart. The entry 
 so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-12-28 record in ``util/sim_realism/realism_results/``): 5 frames for
+(the 2026-12-29 record in ``util/sim_realism/realism_results/``): 5 frames for
 ``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
 The record leaves out the one Titan frame. Its matched scene would draw Titan as a
 hard-limbed body, and the production body model leaves Titan out. Each matched scene
@@ -2780,10 +2780,10 @@ cameras.
 at least that large, and each gives one disc: three from each wide angle camera and two
 from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
 default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
-1 wide angle camera the twins' exponents differ from the real ones by a median of +0.064
-over three discs below 60 degrees, within the band of 0.248. On the Voyager 2 wide angle
-camera they differ by +0.062 over three discs at 60 to 120 degrees, outside the band of
-0.047. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.065
+over three discs below 60 degrees, within the band of 0.250. On the Voyager 2 wide angle
+camera they differ by +0.061 over three discs at 60 to 120 degrees, outside the band of
+0.052. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage

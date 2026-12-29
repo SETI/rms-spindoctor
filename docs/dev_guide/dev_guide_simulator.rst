@@ -3612,9 +3612,8 @@ On the two limbs under 100 px across below 60 degrees phase, too few for a verdi
 real limbs put the steepest brightness fall 0.04 px outside the silhouette, the default
 law 0.01 px outside, and the Lambert law 0.48 px inside. On the discs over 400 px across
 below 60 degrees, every law lies within the band of 0.85 px. On the six limbs of 100 to
-400 px below 60 degrees phase no law reaches the real median of +0.79 px. On the five of
-them where the default gives a peak, the real median is +0.84 px and the default's +0.08
-px. Above about 104 degrees the blend reaches 0 and the default is
+400 px below 60 degrees phase no law reaches the real median of +0.79 px, and the
+default's is +0.15 px. Above about 104 degrees the blend reaches 0 and the default is
 Lambert's.
 
 The study reads calibrated frames only, because its albedo and its fits need each pixel
@@ -8591,14 +8590,15 @@ sine of the phase, so an error in either cosine grows as the phase falls, and at
 phase the circle is not defined.  Below 5 degrees phase the profile bins the pixels by
 ``mu`` instead.
 
-**The twins.**  For each real disc the study renders a twin under every law.  The twin
-is a sphere at the moon's apparent size and position in the real frame, lit from the
+**The twins.**  For each real disc the study renders a twin under every law.  The twin is
+a sphere at the moon's apparent size and position in the real frame, lit from the
 direction the real disc's incidence cosines give and at its phase, through the frame's
-filter, gain state, downlink, and exposure.  Its normal albedo is measured from the real
-disc against the twin's own law.  Minnaert's law needs an exponent, and the twin takes it
-from a straight line fitted to all the real discs' exponents against phase, held to 0.2
-to 1.5, so Minnaert's form enters at its best; the record holds the line.  When every
-disc lies at one phase, the line is flat at their mean exponent.
+filter, gain state, downlink, and exposure, at the frame's Sun distance, and, on a Voyager
+frame, at the frame's raw dark level as its bias.  Its normal albedo is measured from the
+real disc against the twin's own law.  Minnaert's law needs an exponent, and the twin
+takes it from a straight line fitted to all the real discs' exponents against phase, held
+to 0.2 to 1.5, so Minnaert's form enters at its best; the record holds the line.  When
+every disc lies at one phase, the line is flat at their mean exponent.
 
 Every twin of a disc is fitted over the same pixels: the ones the real disc's fits
 counted, less any that the sphere's own geometry would not count by the same rules and any
@@ -8746,12 +8746,12 @@ profile residual, by phase bin (19, 16, and 2 discs):
    * - lunar-Lambert (the default)
      - 0.045
      - 0.075
-     - 0.060
+     - 0.059
      - 0.115
      - 0.153
      - 0.085
    * - Minnaert, exponent from the line
-     - 0.039
+     - 0.040
      - 0.077
      - 0.063
      - 0.111
@@ -8779,23 +8779,25 @@ Three discs' twins reach the camera's ceiling, all on Voyager frames.  On the Vo
 narrow-angle Triton frame, of the 54,619 pixels counted by the real fit, the
 Lommel-Seeliger twin reads 1,579 at the ceiling and the Minnaert twin 442.  On the
 Voyager 1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the
-Lommel-Seeliger twin reads 2,799, the Minnaert twin 1,676, and the default's 741.  On the
+Lommel-Seeliger twin reads 1,774, the Minnaert twin 872, and the default's 59.  On the
 Voyager 1 wide-angle Callisto frame at 50 degrees, of 48,384 pixels, every twin reads
-8,850 to 10,448 at the ceiling, the Lambert twin the most.  Eight of these nine twins are
-clipped by the real disc's test and do not give a limb peak.  Triton's Minnaert twin
-passes the test and gives a limb peak of +0.18 px.  Every
-twin of each disc leaves out the pixels read at the ceiling by any one of them.  Without
-those pixels the real exponents are 0.947, 0.687, and 0.510, against 0.947, 0.689, and
-0.539 over every pixel counted by the real fits.
+7,227 to 8,540 at the ceiling, the Lambert twin the most.  Each twin renders at its real
+frame's raw dark level, 20 DN on the Triton frame, 15 DN on the Ganymede frame, and 19 DN
+on the Callisto frame.  Seven of these nine twins are clipped by the real disc's test and
+do not give a limb peak.  Triton's Minnaert twin and Ganymede's default twin pass the test
+and give limb peaks of +0.18 and +0.23 px.  Every twin of each disc leaves out the pixels
+read at the ceiling by any one of them.  Without those pixels the real exponents are
+0.947, 0.685, and 0.513, against 0.947, 0.689, and 0.539 over every pixel counted by the
+real fits.
 
 The default law's disc-profile check: on the Cassini narrow-angle camera the twins'
 exponents differ from the real ones by a median of -0.011 below 60 degrees (11 discs,
 band 0.020) and +0.037 at 60 to 120 degrees (13 discs, band 0.056), both within their
 bands.  The two discs above 120 degrees differ by +0.15, without a verdict, and the
 Cassini wide-angle camera's one disc by +0.02.  On the Voyager cameras the Voyager 1
-wide-angle camera's three discs below 60 degrees differ by +0.064 (band 0.248), within
-the band, and the Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.062
-(band 0.047), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
+wide-angle camera's three discs below 60 degrees differ by +0.065 (band 0.250), within
+the band, and the Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.061
+(band 0.052), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
 Voyager 1 and -0.071 on Voyager 2, are too few for a verdict.
 
 By body, the default's median distance is 0.04 for Mimas and Enceladus, 0.05 for Dione,
@@ -8824,8 +8826,8 @@ against a real median of +0.35 px for those limbs.  At 60 to 120 degrees at 100 
 the real median is +0.10 px (5 limbs, band 0.18 px).  The default's and Lambert's twins
 give +0.08 px, Minnaert's +0.12 px, and Lommel-Seeliger's +0.18 px, so every law lies
 within the band, and the bin cannot rank the laws.  Below 60 degrees at 100 to 400 px, the
-real median is +0.79 px (6 limbs, band 0.12 px), and no law reaches it: Lambert's twins
-give -0.32 px, and the default's +0.08 px, Minnaert's +0.02 px, and Lommel-Seeliger's
+real median is +0.79 px (6 limbs, band 0.12 px), and no law reaches it: the default's
+twins give +0.15 px and Lambert's -0.32 px, and Minnaert's +0.02 px and Lommel-Seeliger's
 +0.09 px over the 5 limbs on which they give a peak, against a real median of +0.84 px for
 those limbs, outside the band of 0.25 px.  On the two limbs under 100 px across below 60
 degrees, without a verdict, the real median is +0.04 px, the default's +0.01 px, Lambert's
@@ -8953,8 +8955,8 @@ navigation pairs.  Outputs:
   committed record backing the report's tables (divergences, support
   labels, FOM 7 rows, runtime).
 
-The full-cohort run of the committed record of 2026-12-28, with the photometric-law
-study, took 108 minutes (6,510 seconds) on a workstation with local holdings.
+The full-cohort run of the committed record of 2026-12-29, with the photometric-law
+study, took 81 minutes (4,838 seconds) on a workstation with local holdings.
 ``--skip-law-study`` leaves the study out.  The run includes building the 39 star
 frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
