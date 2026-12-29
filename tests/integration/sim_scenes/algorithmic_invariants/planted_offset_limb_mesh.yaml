@@ -28,7 +28,7 @@ detector:
 # terminator arc dropped by the reliability gate.  An ellipsoid Janus of the same size
 # draws the same gate.  BodyLimbNav and BodyDiscCorrelateNav do not return a result on any
 # of the 24 draws sim_truth describes, so the scene does not exercise the mesh limb fit.
-# The blob carries the frame, a low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22
+# The blob carries the frame, a low-tier success 0.30 to 0.36 px off, at 0.09 to 0.11
 # times its reported sigma.
 #
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
@@ -64,11 +64,11 @@ offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
 # Measured outcome over 24 draws: success at low tier.  The blob is the only technique
-# that returns a result, and the fused answer is its.  It lands 0.679 to 0.749 px from
-# the planted offset, at 0.20 to 0.22 times the reported sigma.
+# that returns a result, and the fused answer is its.  It lands 0.299 to 0.365 px from
+# the planted offset, at 0.09 to 0.11 times the reported sigma.
 expected:
   status: success
   techniques:
     # The blob of the mesh, against the ellipsoid the navigator predicts.
     fused:
-      known_error: {smallest: 0.679, largest: 0.749, margin: 0.05, low: 0.629, high: 0.799}
+      known_error: {smallest: 0.299, largest: 0.365, margin: 0.05, low: 0.249, high: 0.415}

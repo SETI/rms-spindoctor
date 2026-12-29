@@ -139,19 +139,16 @@ def _orient_faces_outward(vertices: NDArrayFloatType, faces: NDArrayIntType) -> 
 
 
 # The irregular shape's relief: a random sum of real spherical harmonics of
-# degrees 2 to 5 (index = degree).  Degrees 0 and 1 are zero by construction:
-# degree 0 would only resize the body and degree 1 would only move it, and
-# neither is irregularity.  The per-degree RMS shares match those of the
+# degrees 3 to 5 (index = degree).  Degrees 0 to 2 are zero by construction:
+# degree 0 would only resize the body, degree 1 would only move it, and degree 2
+# would stretch and turn its best-fit ellipsoid away from the scene's semi-axes,
+# which set that ellipsoid (#1777).  The per-degree RMS shares match those of the
 # (latitude, longitude) Fourier relief this replaced, measured over 100 seeds
-# (#626), so the body keeps its balance of elongation (degree 2) and lopsided
-# lumps (degrees 3 to 5).
-_BASE_DEGREE_RMS = np.array([0.0, 0.0, 0.082, 0.092, 0.072, 0.040])
-# Lowest degree that counts as non-ellipsoidal: degree 2 is an ellipsoid-like
-# distortion, degrees 3 and up are what a best-fit ellipsoid leaves behind.
-_NON_ELLIPSOIDAL_DEGREE = 3
-# The relief's non-ellipsoidal (degree >= 3) RMS per unit lumpiness, as a
-# fraction of the unit radius: 1/8, the median of the Fourier relief it
-# replaced, so a scene's lumpiness keeps its irregularity (#626).
+# (#626).
+_BASE_DEGREE_RMS = np.array([0.0, 0.0, 0.0, 0.092, 0.072, 0.040])
+# The base relief's RMS per unit lumpiness, as a fraction of the unit radius:
+# 1/8, the median degree >= 3 RMS of the Fourier relief it replaced, so a scene's
+# lumpiness keeps its irregularity (#626).
 LUMPINESS_RMS_PER_UNIT = 0.125
 # Radius floor, so an extreme lumpiness cannot fold the mesh through its center.
 _MIN_RADIUS = 0.2
@@ -173,11 +170,11 @@ def _relief_coefficients(seed: int, detail_octaves: int) -> NDArrayComplexType:
     """Draw the relief's harmonic coefficients for one mesh seed.
 
     The base degrees are drawn with :data:`_BASE_DEGREE_RMS` as their expected
-    per-degree RMS, then the whole draw is scaled so its degree >= 3 RMS is
-    exactly :data:`LUMPINESS_RMS_PER_UNIT`.  Each detail octave is drawn with
-    equal expected power in every degree of its band and scaled to an RMS of
-    ``0.5**k`` times the base's degree >= 3 RMS.  Octaves draw from the
-    generator after the base, so adding octaves never changes the base shape.
+    per-degree RMS, then the whole draw is scaled so its RMS is exactly
+    :data:`LUMPINESS_RMS_PER_UNIT`.  Each detail octave is drawn with equal expected
+    power in every degree of its band and scaled to an RMS of ``0.5**k`` times the
+    base's RMS.  Octaves draw from the generator after the base, so adding octaves
+    never changes the base shape.
 
     Parameters:
         seed: The mesh seed.
@@ -192,8 +189,8 @@ def _relief_coefficients(seed: int, detail_octaves: int) -> NDArrayComplexType:
         4.0 * np.pi / (2.0 * np.arange(_BASE_DEGREE_RMS.size) + 1.0)
     )
     base = draw_sh_coefficients(rng, base_sigma)
-    base_ge3 = math.sqrt(float(degree_mean_square(base)[_NON_ELLIPSOIDAL_DEGREE:].sum()))
-    banks = [base * (LUMPINESS_RMS_PER_UNIT / base_ge3)]
+    base_rms = math.sqrt(float(degree_mean_square(base).sum()))
+    banks = [base * (LUMPINESS_RMS_PER_UNIT / base_rms)]
     for octave in range(1, max(int(detail_octaves), 0) + 1):
         low, high = _octave_degrees(octave)
         degrees = np.arange(high + 1)
@@ -220,20 +217,20 @@ def make_irregular_mesh(
 
     The vertex radius is ``1 + lumpiness * h(u)``, floored at 0.2, where ``u`` is
     the vertex's unit direction and ``h`` is a random sum of real spherical
-    harmonics of degrees 2 to 5.  Because ``h`` is a function on the sphere, the
+    harmonics of degrees 3 to 5.  Because ``h`` is a function on the sphere, the
     relief is smooth everywhere, poles included, and independent of the mesh's
     own (latitude, longitude) parametrization: refining ``n_lat`` / ``n_lon``
-    samples the same surface more finely.  ``h`` has no degree 0 or 1 content,
-    so the relief neither resizes the body (its mean radius stays 1) nor moves
-    it (its first-order center shift is zero).  Each seed's draw is scaled so
-    the non-ellipsoidal part (degrees 3 and up) has an RMS of exactly
-    ``lumpiness / 8`` of the radius; the degree 2 part, an ellipsoid-like
-    elongation, varies with the seed around two thirds of that.  The same seed
-    always yields the same mesh, and ``lumpiness`` 0 gives the unit sphere.
+    samples the same surface more finely.  ``h`` has no degree 0, 1, or 2
+    content, so the relief does not resize the body (its mean radius stays 1),
+    does not move it (its first-order center shift is zero), and does not stretch
+    or turn it (the unit sphere is the best-fit ellipsoid of the unfloored
+    surface).  Each seed's draw is scaled so ``h`` has an RMS of exactly 1/8, so
+    the relief's RMS is ``lumpiness / 8`` of the radius.  The same seed always
+    yields the same mesh, and ``lumpiness`` 0 gives the unit sphere.
 
     ``detail_octaves`` adds bands of higher degrees with geometric amplitude
     falloff: octave ``k`` covers degrees ``5 * 2**(k-1) + 1`` to ``5 * 2**k``
-    at an RMS of ``0.5**k`` times the base's non-ellipsoidal RMS.  Octave draws
+    at an RMS of ``0.5**k`` times the base's RMS.  Octave draws
     consume the generator after the base draws, so ``detail_octaves = 0``
     reproduces the base mesh and raising the count never changes the base
     shape.  The mesh resolution must support the frequency content: ``n_lon``
@@ -244,8 +241,8 @@ def make_irregular_mesh(
     Parameters:
         n_lat: Number of latitude bands (>= 2).
         n_lon: Number of longitude divisions (>= 3).
-        lumpiness: Relief amplitude; the non-ellipsoidal RMS is ``lumpiness / 8``
-            of the unit radius.
+        lumpiness: Relief amplitude; the base relief's RMS is ``lumpiness / 8`` of
+            the unit radius.
         seed: Seed selecting the relief.
         detail_octaves: Number of higher-degree detail bands (0 = base only).
 

@@ -10,13 +10,13 @@ out: the radius is continuous at the poles, and the steepest face slope
 converges as the mesh is refined.
 
 The relief must also stay irregular, and irregular in the right way.  Its
-non-ellipsoidal part (spherical-harmonic degrees 3 and up) has an RMS of
-``lumpiness / 8`` of the radius at every lumpiness; its degree 2 part, an
-ellipsoid-like elongation, is about two thirds of that; it neither resizes the
-body (degree 0) nor moves it to first order (degree 1); its base shape stops at
-degree 5; each detail octave ``k`` adds an RMS of ``0.5**k`` times the base's
-degree >= 3 RMS in its own band of degrees; and it varies around every circle of
-latitude, so the body is not a body of revolution about the mesh's axis.  Over
+base part (spherical-harmonic degrees 3 to 5) has an RMS of ``lumpiness / 8`` of
+the radius at every lumpiness; it does not resize the body (degree 0), move it to
+first order (degree 1), or stretch it (degree 2), so the scene's semi-axes are the
+drawn body's best-fit ellipsoid; its base shape stops at degree 5; each detail
+octave ``k`` adds an RMS of ``0.5**k`` times the base's RMS in its own band of
+degrees; and it varies around every circle of latitude, so the body is not a body
+of revolution about the mesh's axis.  Over
 a population of seeds the relief is isotropic: its lumps split their power
 evenly between the sine and cosine terms around the mesh's axis and put only
 their isotropic share in the terms symmetric about it; each lump degree's median
@@ -51,13 +51,6 @@ _SEEDS = (0, 3, 5, 7, 11, 19)
 _NON_ELLIPSOIDAL_RMS_PER_UNIT = 1.0 / 8.0
 _NON_ELLIPSOIDAL_DEGREE = 3
 _TOP_BASE_DEGREE = 5
-# Degree 2 RMS per unit lumpiness.  Over seeds 0 to 499 it ranges from 0.021 to
-# 0.20 with a median of 0.080 (two thirds of the degree >= 3 RMS); every seed
-# must stay inside the wider band, and the median of seeds 0 to 39 (0.084)
-# inside the narrower one, about three standard errors of a 40-seed median.
-_DEGREE_2_PER_UNIT_RANGE = (0.015, 0.25)
-_DEGREE_2_MEDIAN_RANGE = (0.065, 0.10)
-_DEGREE_2_POPULATION_SEEDS = range(40)
 # Isotropy and per-degree shape over a population of seeds.  A 40-seed
 # statistic's spread was measured over 50 disjoint batches of seeds 0 to 1999,
 # and each band is set from that spread with margin.
@@ -84,8 +77,8 @@ _ORDER_0_SHARE_RANGE = (0.08, 0.16)
 _DOCUMENTED_LUMP_RMS = {3: 0.092, 4: 0.072, 5: 0.040}
 _LUMP_MEDIAN_REL = 0.2
 # Two seeds' reliefs differ by at least half the non-ellipsoidal RMS.  The
-# smallest difference among seeds 0 to 39 is 0.130 per unit lumpiness, and among
-# seeds 0 to 199 it is 0.116, about the full RMS of 0.125.
+# smallest difference among seeds 0 to 39 is 0.100 per unit lumpiness, and among
+# seeds 0 to 199 it is 0.072, against the full RMS of 0.125.
 _MIN_SEED_DIFFERENCE_PER_UNIT = 0.5 / 8.0
 # Detail octaves: each band's RMS is 0.5**k of the base's degree >= 3 RMS.  The
 # fine mesh projects degrees up to 64 exactly, past octave 3's top degree 40.
@@ -261,24 +254,6 @@ def test_non_ellipsoidal_relief_rms_is_an_eighth_of_lumpiness(lumpiness: float, 
 
 
 @pytest.mark.parametrize('seed', _SEEDS)
-def test_degree_2_relief_stays_within_the_seed_range(seed: int) -> None:
-    """Each seed's ellipsoid-like elongation is present and below the lumps' size."""
-    mean_square, _ = _relief_spectrum(_LUMPINESS, seed)
-    low, high = _DEGREE_2_PER_UNIT_RANGE
-    assert low <= math.sqrt(float(mean_square[2])) / _LUMPINESS <= high
-
-
-def test_median_degree_2_relief_is_two_thirds_of_the_lumps() -> None:
-    """Over many seeds the degree 2 RMS centers on two thirds of ``lumpiness / 8``."""
-    per_unit = [
-        math.sqrt(float(_relief_spectrum(_LUMPINESS, seed)[0][2])) / _LUMPINESS
-        for seed in _DEGREE_2_POPULATION_SEEDS
-    ]
-    low, high = _DEGREE_2_MEDIAN_RANGE
-    assert low <= float(np.median(per_unit)) <= high
-
-
-@pytest.mark.parametrize('seed', _SEEDS)
 def test_base_relief_stops_at_degree_5(seed: int) -> None:
     """Without detail octaves the relief carries no power above degree 5."""
     mean_square, total = _relief_spectrum(_LUMPINESS, seed)
@@ -342,6 +317,17 @@ def test_relief_does_not_move_the_body(seed: int) -> None:
     mean_square, _ = _relief_spectrum(_LUMPINESS, seed)
     shift = math.sqrt(3.0 * float(mean_square[1]))
     assert shift <= _EXACT * _LUMPINESS
+
+
+@pytest.mark.parametrize('seed', _SEEDS)
+def test_relief_leaves_the_ellipsoid_to_the_semi_axes(seed: int) -> None:
+    """The relief has no degree-2 part, so it does not stretch or turn the body.
+
+    A degree-2 relief is, to first order, a change of the body's best-fit ellipsoid.
+    Without one, the semi-axes a scene states are the drawn body's best-fit ellipsoid.
+    """
+    mean_square, _ = _relief_spectrum(_LUMPINESS, seed)
+    assert math.sqrt(float(mean_square[2])) <= _EXACT * _LUMPINESS
 
 
 @pytest.mark.parametrize('seed', _SEEDS)

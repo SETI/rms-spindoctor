@@ -28,8 +28,8 @@ detector:
 # Known failure of the blob (#1382): the body template carries the production
 # template's 0.05 pedestal on the silhouette, the navigator's lit-weighted blob
 # centroid weights it, and the predicted centroid is pulled toward the disc center
-# while the image's night side is black.  BodyBlobNav alone lands 20.93 px off
-# on every one of the 24 draws sim_truth describes, 6.97 times its reported
+# while the image's night side is black.  BodyBlobNav alone lands 19.51 px off
+# on every one of the 24 draws sim_truth describes, 6.50 times its reported
 # sigma.  The disc correlation and the limb fit do not return a result.
 #
 # The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real
@@ -61,9 +61,9 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # The mesh crescent's blob, its only feature, lands 20.93 px off (#1382).
+    # The mesh crescent's blob, its only feature, lands 19.51 px off (#1382).
     BodyBlobNav:
-      known_error: {smallest: 20.926, largest: 20.934, margin: 0.05, low: 20.876, high: 20.984}
+      known_error: {smallest: 19.506, largest: 19.515, margin: 0.05, low: 19.456, high: 19.565}
     fused:
-      known_error: {smallest: 20.926, largest: 20.934, margin: 0.05, low: 20.876, high: 20.984}
-      sigma_band: {smallest: 6.971, largest: 6.974, margin: 0.1, low: 6.871, high: 7.074}
+      known_error: {smallest: 19.506, largest: 19.515, margin: 0.05, low: 19.456, high: 19.565}
+      sigma_band: {smallest: 6.498, largest: 6.502, margin: 0.1, low: 6.398, high: 6.602}

@@ -433,7 +433,9 @@ table also states semi_a_km and semi_b_km.  The geometry keys are what the navig
                        apparent sizes sweeps range_km and keeps the radii.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
-                       the radius (0 to 1, default 0.3)
+                       the radius (0 to 1, default 0.3).  The relief does not
+                       stretch or turn the body, so the semi-axes are the
+                       drawn body's best-fit ellipsoid
   mesh_seed            (polyhedral_mesh) which irregular shape, an integer
                        (default 0)
   mesh_n_lat,          (polyhedral_mesh) the tessellation, in latitude and
