@@ -1939,7 +1939,7 @@ def test_a_cassini_frame_is_read_from_its_calibrated_product(
     """The calibrated product lies in the tree beside the volumes, with ``_CALIB`` added."""
     result, seen = _measure_cassini(monkeypatch)
     product = 'COISS_1xxx/COISS_1004/data/1_2/N100_1_CALIB.IMG'
-    assert seen['paths'][0] == f'/holdings/calibrated/{product}'
+    assert Path(seen['paths'][0]) == Path('/holdings/calibrated') / product
     assert seen['iof'] == pytest.approx(np.full((5, 5), 0.5))
     assert result.pixels == 'pixels'
 
