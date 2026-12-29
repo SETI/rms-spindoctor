@@ -2396,15 +2396,16 @@ kernel set has no pointing of the spacecraft at their time. Of the 1,119 frames 
 frame's light arrives, for a moon in front of the disc, and when that light left the
 planet, one planet-to-spacecraft light time earlier, for a moon's shadow. In all 1,119
 measured frames the kernels give every satellite's position at both times. A frame's phase
-is the mean over the pixels kept by its fit. Among the frames that meet the limits, it
-differs from the summary table's phase at the planet's center by -0.3 to 4.4 degrees for
-Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for Neptune.
+is the mean over the pixels kept by its fit. Among the frames that meet the limits, a
+frame's phase differs from the summary table's phase at the planet's center by -0.3 to 4.4
+degrees for Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for
+Neptune.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
-measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter gives an
-exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that meet the frame limits.
-Three groups of frames failed the limits as follows.
+measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter below 120
+degrees gives a free exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that
+meet the frame limits. Three groups of frames failed the limits as follows.
 
 - Jupiter ``CLEAR``: of the 22 frames attempted below 120 degrees, 3 raised an error, 18
   failed the limb fit, and 1 kept fewer than 1,500 sampled pixels.

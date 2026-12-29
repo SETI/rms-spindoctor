@@ -1656,15 +1656,14 @@ polarizing, and infrared combinations are not measured.
 
 All 838 frames measured were read, and 323 of them failed the limb fit. In the four
 wide-angle groups that give a curve, 358 frames kept fewer than 1,500 sampled pixels at
-the curve's exponent. In the 131
-frames that meet the frame limits, a frame's phase differs from the summary table's phase
-at the planet's center by -0.02 to 0.26 degrees (median 0.13). In the 101 frames of the
-curves, the limb margin is 3.0 pixels. Six groups give a curve: the narrow-angle
-``BL1+CL2`` and ``CL1+GRN``, and the wide-angle ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and
-``CL1+VIO``. The other three have no curve, because no frame of theirs below 120 degrees
-gives a free exponent. Every frame is first fitted at a starting exponent of 0.85, and
-this list gives the result of that fit. The phases in the list are those of the summary
-tables.
+the curve's exponent. In the 131 frames that meet the frame limits, a frame's phase
+differs from the summary table's phase at the planet's center by -0.02 to 0.26 degrees
+(median 0.13). In the 101 frames of the curves, the limb margin is 3.0 pixels. Six groups
+give a curve: the narrow-angle ``BL1+CL2`` and ``CL1+GRN``, and the wide-angle
+``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and ``CL1+VIO``. The other three have no curve,
+because no frame of theirs below 120 degrees gives a free exponent. Every frame is first
+fitted at a starting exponent of 0.85, and this list gives the result of that fit. The
+phases in the list are those of the summary tables.
 
 - narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
   these, 41 failed the limb fit, 3 kept fewer than 1,500 sampled pixels, and 5 met the

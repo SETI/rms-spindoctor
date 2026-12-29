@@ -587,10 +587,10 @@ Jupiter's curve nearest the camera's configured wavelength, 607.6 nm, so a LORRI
 Jupiter takes it. The curve is a constant, with an exponent ``k`` of 0.95 and a
 coefficient ``K`` of 0.853. It holds 5 frames of the whole disc, at 9.41 to 9.83 degrees
 of phase. A frame's phase is the mean over the pixels kept by its fit. In every measured
-frame that meets the frame limits, it differs from the summary table's phase at the
-planet's center by less than 0.6 degrees. The curve's published measured range is 9.40 to
-9.84 degrees, and a scene outside that range takes this value and issues the phase
-warning.
+frame that meets the frame limits, the frame's phase differs from the summary table's
+phase at the planet's center by less than 0.6 degrees. The curve's published measured
+range is 9.40 to 9.84 degrees, and a scene outside that range takes this value and issues
+the phase warning.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface

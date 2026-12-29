@@ -967,7 +967,7 @@ least 10 minutes apart in exposure start. Frames are picked in turn, and a frame
 minutes of an earlier pick is passed over. A bin left short is filled with the frames
 passed over. The limits and masks are also Saturn's:
 
-- a limb margin, the width left out of the fit inside the limb, of at most 15 px;
+- a limb margin of at most 15 px (the width inside the limb left out of the fit);
 - at least 1,500 sampled pixels (every third pixel in each direction) kept after the fit's
   clipping;
 - a Minnaert fit residual of at most 0.25 in ln I/F;
@@ -1170,8 +1170,8 @@ fitted at the curve's exponent ``k``. The measured curves are:
      - 13.9 to 15.3
      - 136.3 to 137.5 (1 bin)
 
-The curves have these limits. A scene at a phase outside its curve's measured range takes
-the end value and issues the phase warning of the :ref:`simulator guide
+These notes apply to the curves. A scene at a phase outside its curve's measured range
+takes the end value and issues the phase warning of the :ref:`simulator guide
 <sim-minnaert-curves>`.
 
 - A frame's phase is the mean over the pixels kept by its fit. It can differ from the
@@ -1185,9 +1185,10 @@ the end value and issues the phase warning of the :ref:`simulator guide
   the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
   degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
   12.4 and 48.1 to 54.1 degrees).
-- Jupiter has no Voyager ``CLEAR`` curve, because no ``CLEAR`` frame gives an exponent.
-  The :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>` gives the limits failed
-  by these frames and by Jupiter's ``BLUE`` frames below 120 degrees.
+- Jupiter has no Voyager ``CLEAR`` curve, because no ``CLEAR`` frame below 120 degrees
+  gives a free exponent. The :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>`
+  gives the limits failed by these frames and by Jupiter's ``BLUE`` frames below 120
+  degrees.
 - Jupiter's LORRI curve is a single bin of 5 frames at 9.4 to 9.8 degrees, and so is a
   constant. The LORRI crescent frames measured near 151 and 158 degrees do not fill a bin
   with 3 frames that meet the limits. The :ref:`LORRI chapter <nhlorri-jupiter-curve>`
