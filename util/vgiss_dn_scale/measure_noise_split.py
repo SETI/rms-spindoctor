@@ -52,7 +52,12 @@ I/F, where ``k`` is the frame's own raw DN per unit I/F (``k_dn_per_if`` of
 ``results/frames.csv``, fitted on its lit pixels), so the rounding step in calibrated DN is the
 frame's modeled DN per unit I/F over ``k``, and its variance is that step squared over 12.  A
 lit frame without a fitted ``k`` cannot take the correction and is left out of both columns;
-the summary counts those frames.
+the summary counts those frames.  The CALIB variance is fitted against the frame's raw
+level by a Theil-Sen line, the median of the slopes between every two frames, with the 95%
+interval of its slope.  A few frames far from the trend do not move it.  The variance
+rises with the raw level.  The exposure or the calibrated sky level might explain the rise
+instead.  The summary gives the rank correlation of the CALIB sigma with each, and of the
+variance's residuals about the line with the exposure.
 
 Output, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``noise_split.json``,
 per camera, the summaries and the per-pair and per-frame values.
@@ -288,6 +293,8 @@ def _lit_job(job: tuple[dict[str, Any], float, float]) -> dict[str, Any]:
         'camera': row['camera'],
         'frame': frame,
         'filter': row['filter'],
+        'exposure_sec': float(row['exposure_sec']),
+        'sky_cal_dn': float(row['sky_cal_dn']),
         'dn_per_if': dn_per_if,
         'fitted_dn_per_if': fitted_dn_per_if,
         **result,
@@ -314,6 +321,16 @@ def _line(x: list[float], y: list[float]) -> dict[str, float]:
     """The straight line fitted to y against x."""
     slope, intercept = np.polyfit(x, y, 1)
     return {'per_dn': float(slope), 'at_0_dn': float(intercept)}
+
+
+def _robust_line(x: list[float], y: list[float]) -> dict[str, Any]:
+    """The Theil-Sen line of y against x, with the 95% interval of its slope."""
+    fit = stats.theilslopes(y, x)
+    return {
+        'per_dn': float(fit.slope),
+        'at_0_dn': float(fit.intercept),
+        'per_dn_95': [float(fit.low_slope), float(fit.high_slope)],
+    }
 
 
 def _terciles(level: list[float], values: dict[str, list[float]]) -> list[dict[str, Any]]:
@@ -383,11 +400,17 @@ def _lit_summary(frames: list[dict[str, Any]], unfitted: int) -> dict[str, Any]:
     level = [f['level_dn'] for f in frames]
     raw = [f['raw_dn'] for f in frames]
     calibrated = [f['calibrated_dn'] for f in frames]
+    exposure = [f['exposure_sec'] for f in frames]
+    line = _robust_line(level, [c**2 for c in calibrated])
+    residual = [
+        c**2 - line['at_0_dn'] - line['per_dn'] * x for c, x in zip(calibrated, level, strict=True)
+    ]
     return {
         'frames': len(frames),
         'frames_without_fitted_scale': unfitted,
         'calibrated_at_0': sum(c == 0.0 for c in calibrated),
         'patches': int(sum(f['patches'] for f in frames)),
+        'level_dn': _median(level),
         'raw_dn': _median(raw),
         'calibrated_dn': _median(calibrated),
         'calibrated_over_raw': _median([c / r for c, r in zip(calibrated, raw, strict=True)]),
@@ -395,7 +418,17 @@ def _lit_summary(frames: list[dict[str, Any]], unfitted: int) -> dict[str, Any]:
             'raw_dn': _rank(level, raw),
             'calibrated_dn': _rank(level, calibrated),
         },
-        'by_level_tercile': _terciles(level, {'raw_dn': raw, 'calibrated_dn': calibrated}),
+        'rank_correlation_with_exposure': {'calibrated_dn': _rank(exposure, calibrated)},
+        'rank_correlation_with_sky_level': {
+            'calibrated_dn': _rank([f['sky_cal_dn'] for f in frames], calibrated)
+        },
+        'calibrated_variance_against_level_dn2': {
+            **line,
+            'residual_rank_correlation_with_exposure': _rank(exposure, residual),
+        },
+        'by_level_tercile': _terciles(
+            level, {'level_dn': level, 'raw_dn': raw, 'calibrated_dn': calibrated}
+        ),
     }
 
 

@@ -2020,23 +2020,23 @@ The wide angle PSF is fitted to the stars of 39 sky frames (see **PSF kernels** 
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
 limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
-Tethys, Dione, and Rhea the frame reader sets that silhouette from the IAU radii in
-NAIF's pck00010 and pck00011 (Thomas 2010), in
-``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the
-Cassini PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys
-540.4 by 531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis
-767.2 km against 765.0 km. Against the older radii, four of the five real Tethys limbs
-in the cohort lay 0.24% to 0.35% of their radius inside their matched limbs, 0.98 px
-on a disc 765 px across. Against the IAU radii all five lie from 0.09 to 0.25 px
-inside their matched limbs, and the narrow angle bin at 60 to 120 degrees phase and
+Tethys, Dione, and Rhea the frame reader sets that silhouette from the IAU radii in NAIF's
+pck00010 and pck00011 (Thomas 2010), in
+``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the Cassini
+PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys 540.4 by
+531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis 767.2 km
+against 765.0 km. The IAU radii are used because they are the later fits, made to the
+images of Cassini's nominal mission. The realism match measures five real Tethys limbs on
+the narrow angle camera, at 1.5 to 136 degrees phase. Against the IAU radii they lie 0.08
+to 0.26 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
 100 to 400 px lies within its band. Only the silhouettes use the IAU radii. The body
 models, the albedo measurement, and real navigation keep the Cassini PCK's.
 
 In that bin a Dione frame taken through the P120 polarizer and the MT2 methane-band
 filter at 107 degrees phase, N1489256001, peaks 0.10 px outside its silhouette, and its
-matched limb 0.12 px. Of the other two real limbs the bin keeps, one, Dione at 75
+matched limb 0.11 px. Of the other two real limbs kept by the bin, one, Dione at 75
 degrees, lies 0.09 px outside its silhouette and the other, Tethys at 111 degrees,
-0.06 px inside it. The bin's fourth limb, of Dione in N1487595731 at 92 degrees, passes in
+0.05 px inside it. The bin's fourth limb, of Dione in N1487595731 at 92 degrees, passes in
 front of Rhea; with the vertices whose tracks cross Rhea's disc left out, the arc that
 remains gives too imprecise an offset, so the realism match leaves it out.
 
