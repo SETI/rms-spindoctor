@@ -3489,16 +3489,20 @@ render pixel crossed by the outline is sampled on the same 4 x 4 points, and eve
 render pixel by its center alone
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`). A render pixel
 counts as crossed when one of the eight pixels around it lies on the other side of the
-outline. A pixel one step beyond the frame's edge counts too, so a body that runs off the
-frame covers the frame's edge pixels as it would on a larger frame. At oversample 4 a
-detector pixel on the limb then takes its coverage from 16 x 16 points. Where the limb
-runs along a grid axis, the drawn limb lies within 1/32 of a pixel of the limb of the true
-coverage. Sampled by the render pixels' centers alone, it would step by up to about 0.15
-pixels there. A crossed render pixel whose center lies outside the body takes the mean law
-shading of its neighbors whose centers lie inside
+outline. The eight neighbors include pixels one step beyond the frame's edge, so a body
+that runs off the frame covers the frame's edge pixels as it would on a larger frame. At
+oversample 4 a detector pixel on the limb then takes its coverage from 16 x 16 points.
+Where the limb runs along a grid axis, each detector pixel's coverage lies within 1/32 of
+its true value. Sampled by the render pixels' centers alone, it would be off by up to 1/8.
+On the twin of a narrow-angle frame of Dione (see :ref:`sim-real-frame`), the limb is
+found where the image, interpolated between pixel centers, falls through half the disc's
+level. Where that limb runs along a grid axis, it lies within 0.035 pixels of the limb of
+oops's true pixel coverage, and within 0.135 pixels with the render pixels sampled by
+their centers alone. A crossed render pixel whose center lies outside the body takes the
+mean law shading of its neighbors whose centers lie inside
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), because the
-law can give 0 on the limb itself. A pixel on the frame's edge whose only neighbors inside
-the body lie beyond the edge keeps the shading at its own center. The textures and
+law can give 0 on the limb itself. If a pixel on the frame's edge has neighbors inside the
+body only beyond the edge, it keeps the shading at its own center. The textures and
 transits are then applied at the pixel's own center, as at every other pixel, so a crossed
 pixel whose center lies in a moon's shadow renders dark. The sampling adds 1.1% to the
 single-core render time of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's
@@ -3579,16 +3583,15 @@ within a pixel. At 90 degrees of phase, the worst over 103 sub-pixel centers was
 0.068 px in the light and 4.7% in brightness at 4 px across, 0.043 px and 1.6% at
 8 px, and 0.024 px and 0.56% at 16 px.
 
-The navigator's predicted body is shaded on a grid four times finer than the
-detector's. A smooth body that states ``photometric_law: lambert`` and whose working
-grid has that same factor (oversample 4, the default for a scene with a point-spread
-function, or full anti-aliasing at oversample 1) is shaded exactly as the predicted
-body is, unless it is small enough to be drawn on a fine grid of its own. At oversample 4
-the two differ on the limb, where the render covers each detector pixel by 16 x 16 points
-and the predicted body by 4 x 4. A scene that sets another oversample factor samples the
-body differently from the navigator. On
-the calibrated disc sweep, shading the smooth disc at detector resolution gave
-the disc correlation a steady error of about 0.015 px.
+The navigator's predicted body is shaded on a grid four times finer than the detector's. A
+smooth body that states ``photometric_law: lambert`` and whose working grid has that same
+factor (oversample 4, the default for a scene with a point-spread function, or full
+anti-aliasing at oversample 1) is shaded exactly as the predicted body is, unless it is
+small enough to be drawn on a fine grid of its own. At oversample 4 the two differ on the
+limb, where the render takes each detector pixel's coverage from 16 x 16 points and the
+predicted body from 4 x 4. A scene that sets another oversample factor samples the body
+differently from the navigator. On the calibrated disc sweep, shading the smooth disc at
+detector resolution gave the disc correlation a steady error of about 0.015 px.
 
 .. The working-grid shading of featured bodies and the zero-value and small-body
    measurements are #931 and #901 (2026-11-19).
@@ -6447,7 +6450,7 @@ frame of Dione (``N1488823805``), without a planted error and with the body draw
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
 within 0.049 pixels of the limb in oops's coverage of the pixels sampled on the same
 16 x 16 points per pixel, measured the same way. Against oops's true pixel coverage,
-sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all round the
+sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all around the
 disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset

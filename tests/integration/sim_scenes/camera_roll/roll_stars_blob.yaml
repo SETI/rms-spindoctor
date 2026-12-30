@@ -43,14 +43,14 @@ offset_v: 1.21
 offset_u: -2.64
 offset_rotation_deg: -1.37
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  On 22 draws the star techniques land within 0.06 px: StarUniqueMatchNav
-# within 0.036 px, StarRefineNav within 0.058 px, and StarFieldFromCatalogNav within
-# 0.014 px.  On those draws the converted blob lands 0.82 to 0.83 px off and the fused
-# answer 0.37 to 0.40 px off, 1.85 to 1.96 of its reported sigmas.  On two draws,
-# noise_seed 2404 and 2707, the converted blob lands 2.64 to 2.65 px off and the fused
-# answer 1.22 px off, 6.1 sigmas.  Those draws are listed as outliers of the fused and
-# blob rows: each tolerance is measured over the other 22 draws and each outlier draw has
-# a band of its own.  The star techniques land alike on all 24 draws.  The disc
+# 2101 to 2808).  On all 24 draws the star techniques land within 0.06 px:
+# StarUniqueMatchNav within 0.036 px, StarRefineNav within 0.058 px, and
+# StarFieldFromCatalogNav within 0.014 px.  On the 22 draws other than noise_seed 2404 and
+# 2707, the converted blob lands 0.82 to 0.83 px off and the fused answer 0.37 to 0.40 px
+# off, 1.85 to 1.96 of its reported sigmas.  On noise_seed 2404 and 2707 the converted
+# blob lands 2.64 to 2.65 px off and the fused answer 1.22 px off, 6.1 sigmas.  Those two
+# draws are listed as outliers of the fused and blob rows: each tolerance is measured over
+# the other 22 draws and each outlier draw has a band of its own.  The disc
 # correlation on the 11 px moon is spurious on every draw.  Each tolerance's margin is
 # max(0.05 px, a fifth of its largest error).  Each outlier band's margin is 0.05 px.
 expected:

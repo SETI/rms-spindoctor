@@ -20,7 +20,8 @@ The body is placed on the working grid by
 :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, the projection the
 navigator's predicted body uses, so a smooth body shaded with the Lambert law renders
 exactly as the predicted body when the working grid has the same factor.  On an
-oversampled grid the two differ on the limb, whose pixels the render samples more finely.
+oversampled grid the two differ on the limb, because the render samples the limb's pixels
+more finely.
 
 The relief and the craters are laid out on the *detector grid*, one point per
 detector pixel, and interpolated onto the working grid: the tilt the relief gives
@@ -309,9 +310,10 @@ def render_ellipsoid_body(
         if field.h_max <= field.h_min:
             field = None
 
-    # On the detector grid the anti-aliasing knob supersamples the body.  A finer render
-    # grid is the work grid, and the knob samples only the pixels crossed by the outline,
-    # each on as many points as a detector pixel at oversampling 1 (#1684).
+    # On the detector grid the anti-aliasing amount supersamples the body.  A finer render
+    # grid is the working grid, and the anti-aliasing amount sets how finely each pixel
+    # crossed by the outline is sampled: on as many points as a detector pixel at
+    # oversampling 1 (#1684).
     anti_aliasing = spec.anti_aliasing if block == 1 else 0.0
     aa_scale = supersampling_scale(anti_aliasing)
     outline_subsamples = 1 if block == 1 else supersampling_scale(spec.anti_aliasing)

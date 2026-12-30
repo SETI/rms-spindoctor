@@ -655,9 +655,10 @@ def test_a_body_running_off_the_frame_renders_its_edge_pixels_as_a_larger_frame(
     """Where a body runs off the frame, the frame's edge pixels match a larger frame's.
 
     At oversample 4 the top of a sphere of radius 120 render pixels crosses the frame's
-    first row 0.3 render pixels below the frame's top edge, so the first row's centers lie
-    inside the body and each pixel there is crossed by the outline.  The frame is drawn
-    whole and as the middle of a frame 16 render pixels larger on every side.
+    first row 0.3 render pixels below the frame's top edge, above the sphere's center.
+    The first-row pixels near the center have their centers inside the body and are
+    crossed by the outline.  The frame is drawn whole and as the middle of a frame 16
+    render pixels larger on every side.
     """
     radius, oversample, pad = 120.0, 4, 16
     spec = EllipsoidBodySpec(radius, radius, radius, anti_aliasing=1.0)

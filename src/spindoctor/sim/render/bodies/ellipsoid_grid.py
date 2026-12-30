@@ -11,7 +11,8 @@ the navigator's predicted body uses too.  This module finds the box the body
 covers, carries values from one grid to the other, and marks the regions the
 renderer treats specially: the silhouette and the coverage of the pixels crossed by
 the outline, the band along the limb, the cells along the day-night edge, and the
-cells where the relief surface point a pixel sees pulls away from its neighbor's.
+cells where the relief surface point seen by a pixel pulls away from the one seen by its
+neighbor.
 """
 
 import math
@@ -792,14 +793,14 @@ def coverage_mask(inside: NDArrayBoolType, edge: OutlineCoverage | None) -> NDAr
 def light_crossed_pixels(
     shaded: NDArrayFloatType, inside: NDArrayBoolType, edge: OutlineCoverage | None
 ) -> None:
-    """Give the covered pixels whose centers lie outside the body the light of the body.
+    """Light each covered pixel centered outside the body from its neighbors inside.
 
     A pixel crossed by the outline can be partly covered while its center lies outside
-    the body, where the shading reads the limb itself and a law can give 0 there.  Each
-    such pixel takes the mean light of its neighbors, among the eight around it, whose
-    centers lie inside.  The light changes little across one pixel of a grid finer than
-    the detector's.  A pixel on the grid's edge whose only neighbors inside the body lie
-    beyond the edge keeps the light at its own center.
+    the body.  There the shading takes the values at the limb, where a law can give 0.
+    Each such pixel takes the mean light of its neighbors, among the eight around it,
+    whose centers lie inside.  The light changes little across one pixel of a grid finer
+    than the detector's.  If a pixel on the grid's edge has neighbors inside the body only
+    beyond the edge, it keeps the light at its own center.
 
     Parameters:
         shaded: The light at each pixel's center, updated in place.

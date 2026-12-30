@@ -448,9 +448,9 @@ _LIMB_DIRECTIONS = 36
 _LIMB_STEP_PX = 0.01
 # The pixels within this distance of the limb are sampled finely for the predicted limb.
 _LIMB_BAND_PX = 4.0
-# The twin's own render oversampling.  At the default anti-aliasing each render pixel crossed
-# by the limb is sampled on 4 x 4 points, so the drawing covers a limb pixel by 16 x 16 points.
-# The finer grid is taken as oops's true coverage.
+# The twin's own render oversampling, the points per pixel of oops's coverage matched to
+# the drawing (16 x 16, since each render pixel crossed by the limb is sampled on 4 x 4
+# points), and the finer points per pixel taken as oops's true coverage.
 _OVERSAMPLE = 4
 _DRAWN_SUBSAMPLES = 16
 _TRUE_SUBSAMPLES = 32
@@ -469,8 +469,9 @@ def _uniform_disc(scene: dict[str, Any]) -> dict[str, Any]:
 
     The Lommel-Seeliger law at phase 0 lights every point of a disc alike, so a pixel's
     value is the body's coverage of it, and the limb lies where that coverage is one half.
-    The drawing is made at oversampling 4, set here because a scene without a PSF would
-    render at 1, so the coverage of each limb pixel comes from 16 x 16 points.
+    The drawing is made at oversampling 4.  It is set here because a scene without a PSF
+    would render at 1.  At oversampling 4 the coverage of each limb pixel comes from
+    16 x 16 points.
     """
     measured = copy.deepcopy(scene)
     measured['oversample'] = _OVERSAMPLE
