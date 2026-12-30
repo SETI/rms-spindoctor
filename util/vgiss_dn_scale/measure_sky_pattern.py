@@ -65,7 +65,9 @@ the list.
   clusters', with ranks over the camera's clusters divided by their count plus 1.
   ``PERMUTATIONS`` shuffles of the cluster labels within each camera
   (``PERMUTATION_SEED``) give each camera's p, and the sum of the cameras' statistics
-  gives the pooled p.
+  gives the pooled p.  A shuffle keeps each sequence whole: the two clusters of a
+  sequence that holds both swap their labels with probability one half, and the labels
+  of the other clusters are permuted among themselves.
 
 The compared frames of the realism match are measured by ``measure_sky_pattern_matched.py``.
 
@@ -465,7 +467,8 @@ def moon_frames(table: list[dict[str, Any]]) -> dict[str, Any]:
 
     Frames of one sequence share their sky, so the test runs on clusters: the moon frames
     of one sequence form one cluster and its planet frames another, and a cluster's offset
-    is the median of its frames'.
+    is the median of its frames'.  The shuffles of :func:`shuffled_labels` keep each
+    sequence whole.
 
     Parameters:
         table: The entries of :func:`frame_table`.
@@ -486,11 +489,11 @@ def moon_frames(table: list[dict[str, Any]]) -> dict[str, Any]:
         offsets = np.array([e['darkest_quarter_dn'] for e in entries])
         moon = np.array([is_moon_target(e['target']) for e in entries])
         clusters = moon_clusters(entries)
-        cluster_offsets = np.array([np.median(offsets[members]) for members, _ in clusters])
-        cluster_moon = np.array([is_moon for _, is_moon in clusters])
+        cluster_offsets = np.array([np.median(offsets[members]) for members, _, _ in clusters])
+        cluster_moon = np.array([is_moon for _, is_moon, _ in clusters])
+        cluster_sequence = np.array([sequence for _, _, sequence in clusters])
         ranks = stats.rankdata(cluster_offsets) / (len(clusters) + 1)
-        shuffled = rng.permuted(np.tile(cluster_moon, (PERMUTATIONS, 1)), axis=1)
-        null = _rank_gap(ranks, shuffled)
+        null = _rank_gap(ranks, shuffled_labels(rng, cluster_moon, cluster_sequence))
         observed = float(_rank_gap(ranks, cluster_moon[np.newaxis, :])[0])
         cameras[camera] = {
             'moon_frames': int(moon.sum()),
@@ -509,25 +512,52 @@ def moon_frames(table: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def moon_clusters(entries: list[dict[str, Any]]) -> list[tuple[list[int], bool]]:
+def moon_clusters(entries: list[dict[str, Any]]) -> list[tuple[list[int], bool, int]]:
     """Split one camera's frames into sequences, and each sequence into moon and planet frames.
 
     Parameters:
         entries: One camera's entries of :func:`frame_table`.
 
     Returns:
-        Each cluster's indices into ``entries`` and whether its frames are moon frames.  A
-        sequence of moon frames alone gives one cluster, and a sequence that holds both
-        gives one of each.
+        Each cluster's indices into ``entries``, whether its frames are moon frames, and the
+        index of its sequence in time order.  A sequence of moon frames alone gives one
+        cluster, and a sequence that holds both gives one of each.
     """
     times = [{'frame': str(k), 'time_sec': _seconds(e['time_utc'])} for k, e in enumerate(entries)]
     out = []
-    for group in sequences(times):
+    for sequence, group in enumerate(sequences(times)):
         members = [int(k) for k in group]
         for is_moon in (True, False):
             chosen = [k for k in members if is_moon_target(entries[k]['target']) is is_moon]
             if chosen:
-                out.append((chosen, is_moon))
+                out.append((chosen, is_moon, sequence))
+    return out
+
+
+def shuffled_labels(rng: np.random.Generator, moon: np.ndarray, sequence: np.ndarray) -> np.ndarray:
+    """``PERMUTATIONS`` shuffles of one camera's cluster labels that keep each sequence whole.
+
+    The two clusters of a sequence that holds both moon and planet frames share their sky,
+    so their labels are swapped with each other, with probability one half.  The labels
+    of the clusters of single-target sequences are permuted among those clusters.
+
+    Parameters:
+        rng: The generator of the shuffles.
+        moon: Whether each cluster holds moon frames.
+        sequence: Each cluster's sequence index, as :func:`moon_clusters` gives it.
+
+    Returns:
+        One row of labels per shuffle, one column per cluster.
+    """
+    out = np.tile(moon, (PERMUTATIONS, 1))
+    clusters_in_sequence = np.bincount(sequence)[sequence]
+    single = clusters_in_sequence == 1
+    out[:, single] = rng.permuted(out[:, single], axis=1)
+    for mixed in np.unique(sequence[~single]):
+        pair = np.flatnonzero(sequence == mixed)
+        swap = rng.random(PERMUTATIONS) < 0.5
+        first, second = out[swap, pair[0]], out[swap, pair[1]]
+        out[swap, pair[0]], out[swap, pair[1]] = second, first
     return out
 
 

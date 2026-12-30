@@ -2411,11 +2411,14 @@ A sequence is a run of frames of one camera, each taken at most 90 minutes after
 before. Frames of one sequence share their sky, so the test counts the moon frames of one
 sequence as one observation and its planet frames as another, each at the median offset
 of its frames. A permutation test of the two groups' mean ranks over these observations,
-within each camera, gives a one-sided p of 0.0006 pooled over the four cameras. It is
-below 0.001 on ``vgiss_2_nac`` and 0.02 on ``vgiss_2_wac``, and 0.23 and 0.31 on the two
-Voyager 1 cameras. The measurement does not include a frame of a star field or of empty
-sky. The frames, the pairs, and the test are in ``sky_pattern.json`` (``frames``,
-``close_pairs``, and ``moon_frames``), from the same script.
+within each camera, gives a one-sided p of 0.0009 pooled over the four cameras. Each
+shuffle keeps the two observations of a sequence that holds both kinds of frames
+together, swapping their labels or leaving them, and permutes the labels of the other
+observations among themselves. The p is below 0.001 on ``vgiss_2_nac`` and 0.02 on
+``vgiss_2_wac``, and 0.23 and 0.36 on the two Voyager 1 cameras. The measurement does
+not include a frame of a star field or of empty sky. The frames, the pairs, and the test
+are in ``sky_pattern.json`` (``frames``, ``close_pairs``, and ``moon_frames``), from the
+same script.
 
 The surfaces drawn this way reproduce the darkest quarter. For each frame, 20 surfaces
 are drawn at that frame's patches, and the frame's value is the median offset of their

@@ -32,6 +32,7 @@ from util.vgiss_dn_scale.measure_sky_pattern import (
     pattern_basis,
     residual_map,
     sequences,
+    shuffled_labels,
 )
 
 _SIZE = 800
@@ -208,7 +209,29 @@ def test_moon_clusters_split_a_sequence_by_target() -> None:
         _moon_entry(1, 'JUPITER', -0.3),
         _moon_entry(30, 'IO', -0.2),
     ]
-    assert moon_clusters(entries) == [([0], True), ([1], False), ([2], True)]
+    assert moon_clusters(entries) == [([0], True, 0), ([1], False, 0), ([2], True, 1)]
+
+
+def _shuffles() -> np.ndarray:
+    """Shuffles of a mixed sequence's two clusters (columns 0 and 1) and three single ones."""
+    moon = np.array([True, False, True, False, False])
+    return shuffled_labels(np.random.default_rng(0), moon, np.array([0, 0, 1, 2, 3]))
+
+
+def test_a_mixed_sequence_keeps_one_moon_cluster_in_every_shuffle() -> None:
+    """The two clusters of a sequence that holds both kinds of frames keep one moon label."""
+    assert np.all(_shuffles()[:, :2].sum(axis=1) == 1)
+
+
+def test_a_mixed_sequence_swaps_its_labels_in_half_the_shuffles() -> None:
+    """The moon label moves to the planet cluster of a mixed sequence half the time."""
+    assert np.mean(_shuffles()[:, 1]) == pytest.approx(0.5, abs=0.01)
+
+
+def test_single_target_sequences_share_their_moon_labels() -> None:
+    """The one moon label of the single-target sequences lands on each of them a third of
+    the time."""
+    assert np.mean(_shuffles()[:, 2:], axis=0) == pytest.approx([1 / 3] * 3, abs=0.01)
 
 
 def test_frames_of_one_sequence_count_once_in_the_moon_test() -> None:
