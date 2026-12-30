@@ -1796,53 +1796,53 @@ cannot close, it is recorded here rather than force-fitted:
         - 2007
         - 60.6
         - ``CL1+RED``
-        - +67
+        - +58
       * - W1561790952
         - 2007
         - 166.5
         - ``CL1+CL2``
-        - +102
+        - +89
       * - N1634463227
         - 2009
         - 81.1
         - ``CL1+CL2``
-        - +27
+        - +34
       * - N1702239331
         - 2011
         - 107.1
         - ``CL1+CL2``
-        - +25
+        - +12
       * - W1721822901
         - 2012
         - 149.2
         - ``CL1+CL2``
-        - +67
+        - +62
       * - W1822132529
         - 2015
         - 63.1
         - ``CL1+BL1``
-        - 0
+        - -2
 
-   The offset is largest on the frames from 2007 and zero on the frame from 2015.  The
-   frames also differ in phase and filter, and six frames cannot separate those effects
-   from a change with epoch.  The simulator keeps the one published profile, because
-   fitting the profile to these frames would tune the simulator to the frames that check
-   it.
+   The offset is largest on a frame from 2007, at 89 km, and close to zero on the frame
+   from 2015, at -2 km.  The frames also differ in phase and filter, and six frames
+   cannot separate those effects from a change with epoch.  The simulator keeps the one
+   published profile, because fitting the profile to these frames would tune the
+   simulator to the frames that check it.
 
    The real limb stands higher in a broad clear filter than in a narrow red filter, and
-   by more than the simulated limb does.  At 166.5 deg phase the real clear-filter limb
-   stands 34 km above the red one, and the simulated limb 3.9 km.  The simulator averages
-   the haze over the filter's passband.  Rendering the haze in wavelength bins that each
-   hold close to an equal share of the solar-weighted light, and summing their light,
-   raises the simulated clear-filter limb by only 5.9 km.  The sum changes little
-   because the clear passband carries little of its light below 430 nm, where the haze
-   is deepest.  The rest of the difference points to the haze model.  From a red to a
-   violet filter the real limb rises more than the published optical-depth law
-   predicts, so the real haze deepens toward short wavelengths more steeply than the
-   law.  A steeper law has to come from a published measurement.  The simulator does
-   not fit one to these frames, since that would tune it to the frames that check it.
-   The simulator keeps the averaged haze.  The Cassini ISS chapter gives the
-   measurements (see
+   by more than the simulated limb does.  On two real frames taken 54 minutes apart at
+   166.5 deg phase, the real clear-filter limb stands 36.2 km above the red one, and the
+   simulated limb 4.0 km.  The simulator averages the haze over the filter's passband.
+   Rendering the haze in wavelength bins that each hold close to an equal share of the
+   solar-weighted light, and summing their light, raises the simulated difference only
+   to 8.3 km.  The sum changes little because the clear passband carries little of its
+   light below 430 nm, where the haze is deepest.  The rest of the difference points to
+   the haze model.  From a red to a violet filter the real limb rises more than the
+   published optical-depth law predicts, so the real haze deepens toward short
+   wavelengths more steeply than the law.  A steeper law has to come from a published
+   measurement.  The simulator does not fit one to these frames, since that would tune
+   it to the frames that check it.  The simulator keeps the averaged haze.  The Cassini
+   ISS chapter gives the measurements and the tool that makes them (see
    :ref:`Titan's limb in the clear filter <coiss-titan-limb>`).
 
    .. The measurements are from issue #1220. A published haze law below 430 nm belongs
