@@ -995,9 +995,9 @@ that bound.
    * - ``spice_frame_is_frozen``
      - boolean
      - ``true`` when the host fixes the image's frame from a single pointing
-       lookup, so the object's attitude is the same throughout the exposure.
-       ``false`` for every instrument that evaluates the frame over the
-       exposure.
+       lookup, so the image's frame is the same throughout the exposure even
+       where the object's attitude changes. ``false`` for every instrument that
+       evaluates the frame over the exposure.
 
 The times block
 ---------------
