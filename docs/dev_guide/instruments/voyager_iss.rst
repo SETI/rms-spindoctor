@@ -901,13 +901,15 @@ of 2026-12-29 on the compared frames took each step between the two in turn. Eac
 uses one statistic: the median of the levels at or below their 25th percentile, less the
 median of all the levels. The pattern measurement uses the same statistic.
 
-* The resample to the GEOMED grid does not move the darkest quarter. On each real frame,
-  the statistic of its dark patches read on CALIB changes by at most 0.006 DN when each
-  patch is read on the GEOMED pixels that map into it through the frame's tiepoints. A
-  matched frame gives the same statistic, within 0.003 DN, on its GEOMED pixels and on
-  its frame read back onto the raw grid through the camera's map.
-* The tile size does not move it. Replacing each dark patch by a 32 by 32 GEOMED tile
-  centered on it changes the statistic by at most 0.022 DN.
+* The resample to the GEOMED grid does not move the darkest quarter. A dark patch's level
+  leaves out the pixels beyond its outlier limit. On each real frame, the statistic of its
+  dark patches read on CALIB changes by at most 0.003 DN when every pixel of each patch
+  enters its mean. It changes by at most 0.006 DN more when each patch is then read on the
+  GEOMED pixels that map into it through the frame's tiepoints. A matched frame gives the
+  same statistic, within 0.003 DN, on its GEOMED pixels and on its frame read back onto
+  the raw grid through the camera's map.
+* The tile size does not move it. Replacing each patch's GEOMED pixels by a 32 by 32
+  GEOMED tile centered on the patch changes the statistic by at most 0.020 DN.
 * The realism match's tiles cover more of the frame than the dark patches, so a drawn
   surface's darkest quarter lies deeper on them. A frame's darkest quarter is taken from
   a median of 820 to 840 uniform tiles, and its dark patches number a median of 140 to
@@ -915,9 +917,12 @@ median of all the levels. The pattern measurement uses the same statistic.
   each frame's patches or tiles, the median offset of their darkest quarter. Each frame's
   value is the median over 4000 draws, and the table gives the median over the frames.
 * The reference level does not move it. The real offset is taken from the far-sky level,
-  a median of the frame's sky. The simulated offset is taken from the level stated by the
-  matched scene, which is the mean of the drawn surface over the field. Over many draws,
-  the two references give the same offset to within 0.007 DN.
+  the median of the frame's sky pixels at least 40 pixels from every lit pixel. The
+  simulated offset is taken from the level stated by the matched scene, which is the mean
+  of the drawn surface over the field. On each frame, the same 4000 surfaces are read at
+  the tiles and at the frame's far-sky pixels. Taking the tiles' darkest quarter from the
+  surfaces' median over the far-sky pixels, in place of their level, changes a camera's
+  median offset by at most 0.013 DN.
 
 .. list-table::
    :header-rows: 1
@@ -943,13 +948,13 @@ median of all the levels. The pattern measurement uses the same statistic.
    * - ``vgiss_2_nac``
      - 8
      - -0.25
-     - -0.32
+     - -0.31
      - -0.16
      - -0.17
    * - ``vgiss_2_wac``
      - 8 (6 with dark patches)
-     - -0.26
-     - -0.33
+     - -0.27
+     - -0.32
      - -0.37
      - -0.36
 
@@ -958,14 +963,14 @@ On ``vgiss_2_wac``, C1036959 has no dark patches and C1137515 has 12, too few fo
 pattern measurement, so the dark-patch columns of that camera use the other 6 frames.
 
 Referred to the level, as a matched frame's offset is, the drawn surfaces put the darkest
-quarter of the realism tiles 0.32 to 0.37 DN below it, and the noise adds about 0.03 DN.
-Each matched frame draws one surface, so a camera's median offset scatters about that
-prediction. In 20000 simulated sets of the compared frames, the middle 68 percent of a
-camera's median offsets lies within 0.28 to 0.53 DN. The twins rendered by the
-measurement give median offsets of 0.35, 0.42, and 0.36 DN on the first three cameras,
-each within the middle 68 percent of its camera's simulated medians. On ``vgiss_2_wac``
-the twins' median offset is 0.26 DN, and 88 percent of that camera's simulated
-medians lie deeper.
+quarter of the realism tiles 0.32 to 0.37 DN below it. Each matched frame draws one
+surface, so a camera's median offset scatters about that value. In 20000 simulated sets
+of the compared frames, each surface is added to the tiles of its frame's twin rendered
+without the pattern, and the darkest quarter is taken on the sums as the realism match
+takes it. The medians of the four cameras' simulated medians are 0.37, 0.38, 0.32, and
+0.30 DN, and the middle 68 percent of a camera's simulated medians lies within 0.23 to
+0.50 DN. The twins rendered by the measurement give median offsets of 0.35, 0.42, 0.36,
+and 0.26 DN, each within the middle 68 percent of its camera's simulated medians.
 
 The real offsets of three cameras are smaller because their compared frames come from a
 few sequences with small patterns. Frames of one sequence share their pattern (see Sky
@@ -991,15 +996,15 @@ measurement has a planet, Saturn's rings, or a moon as its target.
 
 Each of the first three cameras' real median is set by its largest sequence. When the
 matched frames of each sequence share one drawn surface, the real median of
-``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` lies shallower than 93, 99, and 93
-percent of 20000 simulated medians, and that of ``vgiss_2_wac`` shallower than 46 percent.
+``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` lies shallower than 89, 97, and 88
+percent of 20000 simulated medians, and that of ``vgiss_2_wac`` shallower than 29 percent.
 
 The spreads therefore do not need a measurement on GEOMED tiles. The resample leaves the
 darkest quarter as it is, and the tiles' coverage deepens it for the real and the
 simulated frames alike.
 
-The measurement of the compared frames is the ``--matched`` stage of
-``util/vgiss_dn_scale/measure_sky_pattern.py``, and its results are in
+The measurement script for the compared frames is
+``util/vgiss_dn_scale/measure_sky_pattern_matched.py``, and its results are in
 ``util/vgiss_dn_scale/results/sky_pattern_matched.json``. These two commands, the first of
 which writes the pattern's results, reproduce every value of the measurement and the noise
 offset of the twins rendered without the pattern:
@@ -1007,7 +1012,7 @@ offset of the twins rendered without the pattern:
 .. code-block:: bash
 
    python -m util.vgiss_dn_scale.measure_sky_pattern
-   python -m util.vgiss_dn_scale.measure_sky_pattern --matched
+   python -m util.vgiss_dn_scale.measure_sky_pattern_matched
 
 .. The read noise match is tracked as issue #1700.
 
@@ -2402,12 +2407,15 @@ below their median.
      - 73
      - -0.29
 
-A permutation test of the two groups' mean ranks within each camera gives a one-sided p of
-0.004 pooled over the four cameras. On ``vgiss_2_nac`` alone it is below 0.001, and on
-each other camera it lies between 0.18 and 0.45. The measurement does not include a frame
-of a star field or of empty sky. The frames, the pairs, and the test are in
-``sky_pattern.json`` (``frames``, ``close_pairs``, and ``moon_frames``), from the same
-script.
+A sequence is a run of frames of one camera, each taken at most 90 minutes after the one
+before. Frames of one sequence share their sky, so the test counts the moon frames of one
+sequence as one observation and its planet frames as another, each at the median offset
+of its frames. A permutation test of the two groups' mean ranks over these observations,
+within each camera, gives a one-sided p of 0.0006 pooled over the four cameras. It is
+below 0.001 on ``vgiss_2_nac`` and 0.02 on ``vgiss_2_wac``, and 0.23 and 0.31 on the two
+Voyager 1 cameras. The measurement does not include a frame of a star field or of empty
+sky. The frames, the pairs, and the test are in ``sky_pattern.json`` (``frames``,
+``close_pairs``, and ``moon_frames``), from the same script.
 
 The surfaces drawn this way reproduce the darkest quarter. For each frame, 20 surfaces
 are drawn at that frame's patches, and the frame's value is the median offset of their

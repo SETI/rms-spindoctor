@@ -3,25 +3,27 @@
     "vgiss_1_nac": {
       "dark_patches_median": 182.0,
       "drawn_dark_patches_dn": -0.283784979874769,
-      "drawn_tiles_dn": -0.3604956997745679,
-      "drawn_tiles_from_level_dn": -0.3628626168720579,
+      "drawn_tiles_dn": -0.3555344928160252,
+      "drawn_tiles_from_far_sky_dn": -0.3550516156407708,
+      "drawn_tiles_from_level_dn": -0.35745705692882856,
       "frames": 4,
       "frames_with_dark_patches": 4,
       "geomed_footprints_max_dn": 0.002851067151277087,
-      "geomed_tiles_max_dn": 0.006208502353602263,
+      "geomed_tiles_max_dn": 0.007253708972857487,
       "noise_offset_median_dn": -0.02559695651597424,
       "one_draw_per_frame": {
-        "median": -0.392819869387373,
-        "p16": -0.5270238541380413,
-        "p84": -0.29217687758534383,
-        "twin_shallower_than": 0.65035
+        "median": -0.36788043713271024,
+        "p16": -0.501437282848263,
+        "p84": -0.26711492746582666,
+        "twin_shallower_than": 0.56015
       },
       "one_draw_per_sequence": {
-        "median": -0.3848541167162285,
-        "p16": -0.6552184150846289,
-        "p84": -0.22788996688730487,
-        "real_shallower_than": 0.9293
+        "median": -0.36005831964213575,
+        "p16": -0.6288534480707779,
+        "p84": -0.2042039535802685,
+        "real_shallower_than": 0.8898
       },
+      "outlier_rejection_max_dn": 7.441166215554906e-05,
       "real_dark_patches_dn": -0.12424193617736129,
       "real_dn": -0.18124485589570866,
       "sequences": [
@@ -41,25 +43,27 @@
     "vgiss_1_wac": {
       "dark_patches_median": 139.0,
       "drawn_dark_patches_dn": -0.28688043690500564,
-      "drawn_tiles_dn": -0.37158871508301494,
-      "drawn_tiles_from_level_dn": -0.37376176534355543,
+      "drawn_tiles_dn": -0.36788333055298905,
+      "drawn_tiles_from_far_sky_dn": -0.3655002077332914,
+      "drawn_tiles_from_level_dn": -0.3705743909642844,
       "frames": 8,
       "frames_with_dark_patches": 8,
       "geomed_footprints_max_dn": 0.004568277672280852,
-      "geomed_tiles_max_dn": 0.02207248129198036,
+      "geomed_tiles_max_dn": 0.019482989098067005,
       "noise_offset_median_dn": -0.029961141572994704,
       "one_draw_per_frame": {
-        "median": -0.40923494503356495,
-        "p16": -0.5024376607301199,
-        "p84": -0.3352221629072026,
-        "twin_shallower_than": 0.44885
+        "median": -0.3801911731810245,
+        "p16": -0.47359777051869334,
+        "p84": -0.3062809157357304,
+        "twin_shallower_than": 0.32395
       },
       "one_draw_per_sequence": {
-        "median": -0.4005417917423003,
-        "p16": -0.6309830399899335,
-        "p84": -0.2755419403245378,
-        "real_shallower_than": 0.99205
+        "median": -0.3726126150594643,
+        "p16": -0.6002744369131939,
+        "p84": -0.24850605957043406,
+        "real_shallower_than": 0.97445
       },
+      "outlier_rejection_max_dn": 0.0019637430778069176,
       "real_dark_patches_dn": -0.18451632836755577,
       "real_dn": -0.17612902762796895,
       "sequences": [
@@ -89,25 +93,27 @@
     "vgiss_2_nac": {
       "dark_patches_median": 138.5,
       "drawn_dark_patches_dn": -0.2478523731985267,
-      "drawn_tiles_dn": -0.3150775765913003,
-      "drawn_tiles_from_level_dn": -0.31610958256128496,
+      "drawn_tiles_dn": -0.3109566731014325,
+      "drawn_tiles_from_far_sky_dn": -0.3120825220517701,
+      "drawn_tiles_from_level_dn": -0.31733124649684064,
       "frames": 8,
       "frames_with_dark_patches": 8,
-      "geomed_footprints_max_dn": 0.0058408922018069465,
-      "geomed_tiles_max_dn": 0.012583855891995066,
+      "geomed_footprints_max_dn": 0.005655451600059758,
+      "geomed_tiles_max_dn": 0.0079772027511055,
       "noise_offset_median_dn": -0.030667538285187784,
       "one_draw_per_frame": {
-        "median": -0.349668559724563,
-        "p16": -0.4285099021696137,
-        "p84": -0.28408621827553066,
-        "twin_shallower_than": 0.4496
+        "median": -0.32091423166192146,
+        "p16": -0.40025403430957635,
+        "p84": -0.25553960566272393,
+        "twin_shallower_than": 0.3072
       },
       "one_draw_per_sequence": {
-        "median": -0.348495744583441,
-        "p16": -0.5664940418767136,
-        "p84": -0.21651445752425075,
-        "real_shallower_than": 0.93105
+        "median": -0.31977724524249107,
+        "p16": -0.5367594436787935,
+        "p84": -0.18943132276030172,
+        "real_shallower_than": 0.87965
       },
+      "outlier_rejection_max_dn": 0.0021672169921084505,
       "real_dark_patches_dn": -0.1576571295099497,
       "real_dn": -0.17148376711847307,
       "sequences": [
@@ -134,26 +140,28 @@
     },
     "vgiss_2_wac": {
       "dark_patches_median": 175.0,
-      "drawn_dark_patches_dn": -0.2648331245569519,
-      "drawn_tiles_dn": -0.32776395568467326,
-      "drawn_tiles_from_level_dn": -0.33493128839679653,
+      "drawn_dark_patches_dn": -0.26629850247963116,
+      "drawn_tiles_dn": -0.32399034115902126,
+      "drawn_tiles_from_far_sky_dn": -0.32159448733905505,
+      "drawn_tiles_from_level_dn": -0.3346173462639631,
       "frames": 8,
       "frames_with_dark_patches": 6,
-      "geomed_footprints_max_dn": 0.0027695700681824587,
-      "geomed_tiles_max_dn": 0.019689774015851924,
+      "geomed_footprints_max_dn": 0.00235750646901689,
+      "geomed_tiles_max_dn": 0.020197250380034504,
       "noise_offset_median_dn": -0.025081944562944658,
       "one_draw_per_frame": {
-        "median": -0.34971849978744085,
-        "p16": -0.4492951866273767,
-        "p84": -0.27463310625224835,
-        "twin_shallower_than": 0.88225
+        "median": -0.29903562613202583,
+        "p16": -0.3945502442860132,
+        "p84": -0.22767434972980435,
+        "twin_shallower_than": 0.68455
       },
       "one_draw_per_sequence": {
-        "median": -0.35170334229331474,
-        "p16": -0.46919132257625823,
-        "p84": -0.2681260930026427,
-        "real_shallower_than": 0.4594
+        "median": -0.3020050249672819,
+        "p16": -0.41445547938129135,
+        "p84": -0.2214982200367595,
+        "real_shallower_than": 0.287
       },
+      "outlier_rejection_max_dn": 0.0026989409691322575,
       "real_dark_patches_dn": -0.3704085654442954,
       "real_dn": -0.36179788018190673,
       "sequences": [
@@ -188,7 +196,9 @@
   "compared_frames": 28,
   "frames": [
     {
+      "calib_untrimmed_dn": -0.08404707267801759,
       "camera": "vgiss_1_nac",
+      "ceiling_dn": 14.023995999397599,
       "dark_patches_dn": -0.08404707267801759,
       "frame": "C1635651",
       "geomed_footprints_dn": -0.08360445883763712,
@@ -206,7 +216,9 @@
       "twin_resample_dn": -0.000795141082156614
     },
     {
+      "calib_untrimmed_dn": -0.11397386253501657,
       "camera": "vgiss_1_nac",
+      "ceiling_dn": 63.80274187431394,
       "dark_patches_dn": -0.11404827419717212,
       "frame": "C1737332",
       "geomed_footprints_dn": -0.11378682072458263,
@@ -224,7 +236,9 @@
       "twin_resample_dn": 0.0013323954162045015
     },
     {
+      "calib_untrimmed_dn": -0.1529403512532978,
       "camera": "vgiss_1_nac",
+      "ceiling_dn": 63.84066601105546,
       "dark_patches_dn": -0.1529403512532978,
       "frame": "C1737336",
       "geomed_footprints_dn": -0.15409345584647743,
@@ -242,7 +256,9 @@
       "twin_resample_dn": -0.0002811089776525999
     },
     {
+      "calib_untrimmed_dn": -0.13443559815755046,
       "camera": "vgiss_1_nac",
+      "ceiling_dn": 32.09151353332002,
       "dark_patches_dn": -0.13443559815755046,
       "frame": "C1737348",
       "geomed_footprints_dn": -0.13728666530882755,
@@ -261,6 +277,7 @@
     },
     {
       "camera": "vgiss_1_wac",
+      "ceiling_dn": -3.407920711304544,
       "frame": "C1638927",
       "noise_offset_dn": -0.04115585934983379,
       "pair_status": "dropped",
@@ -272,7 +289,9 @@
       "twin_dn": -0.14449613115019844
     },
     {
+      "calib_untrimmed_dn": -0.22257488244110343,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 5.471554729829895,
       "dark_patches_dn": -0.22165841432446015,
       "frame": "C1640315",
       "geomed_footprints_dn": -0.22152927175494178,
@@ -290,7 +309,9 @@
       "twin_resample_dn": 0.0011606918667837751
     },
     {
+      "calib_untrimmed_dn": -0.40789300100611614,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 23.61398842768517,
       "dark_patches_dn": -0.40789300100611614,
       "frame": "C1642205",
       "geomed_footprints_dn": -0.4051418556228338,
@@ -308,7 +329,9 @@
       "twin_resample_dn": 0.0014361670849354358
     },
     {
+      "calib_untrimmed_dn": -0.10779370535148042,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 28.009141335442255,
       "dark_patches_dn": -0.10901119464687482,
       "frame": "C1737237",
       "geomed_footprints_dn": -0.11127116916565848,
@@ -326,7 +349,9 @@
       "twin_resample_dn": 0.000647796634951403
     },
     {
+      "calib_untrimmed_dn": -0.1493379854884583,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 336.82121270544,
       "dark_patches_dn": -0.1473742424106514,
       "frame": "C1737306",
       "geomed_footprints_dn": -0.14817240525595876,
@@ -344,7 +369,9 @@
       "twin_resample_dn": 0.0007651371833951037
     },
     {
+      "calib_untrimmed_dn": -0.11738587098691136,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 449.5329021633488,
       "dark_patches_dn": -0.11682481265505676,
       "frame": "C1737335",
       "geomed_footprints_dn": -0.1204657103210208,
@@ -362,7 +389,9 @@
       "twin_resample_dn": -2.3452655923628107e-05
     },
     {
+      "calib_untrimmed_dn": -0.11883461828110897,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 224.92480428790088,
       "dark_patches_dn": -0.11896866642703213,
       "frame": "C1737343",
       "geomed_footprints_dn": -0.11777363686288311,
@@ -380,7 +409,9 @@
       "twin_resample_dn": 0.0015644799735008985
     },
     {
+      "calib_untrimmed_dn": -0.3964857095183234,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 0.07530838217172398,
       "dark_patches_dn": -0.39560458462055936,
       "frame": "C3446143",
       "geomed_footprints_dn": -0.3981940768144727,
@@ -398,7 +429,9 @@
       "twin_resample_dn": 0.0008026174805331188
     },
     {
+      "calib_untrimmed_dn": -0.3798430389218441,
       "camera": "vgiss_1_wac",
+      "ceiling_dn": 0.14704268751522487,
       "dark_patches_dn": -0.3798430389218441,
       "frame": "C3448723",
       "geomed_footprints_dn": -0.384411316594125,
@@ -416,7 +449,9 @@
       "twin_resample_dn": -0.0006351348848733229
     },
     {
+      "calib_untrimmed_dn": -0.15148796259743091,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 12.294802138075259,
       "dark_patches_dn": -0.14932074560532246,
       "frame": "C1138709",
       "geomed_footprints_dn": -0.1518541169051332,
@@ -434,7 +469,9 @@
       "twin_resample_dn": 0.0024902815169248194
     },
     {
+      "calib_untrimmed_dn": -0.30669668620882384,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 0.5711486231349645,
       "dark_patches_dn": -0.30688212681057103,
       "frame": "C1205021",
       "geomed_footprints_dn": -0.3010412346087641,
@@ -452,7 +489,9 @@
       "twin_resample_dn": -0.0011030022937765782
     },
     {
+      "calib_untrimmed_dn": -0.16702201149672785,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 4.092133198374201,
       "dark_patches_dn": -0.16599351341457697,
       "frame": "C1205128",
       "geomed_footprints_dn": -0.1674512896789324,
@@ -470,7 +509,9 @@
       "twin_resample_dn": 0.0015518964561906934
     },
     {
+      "calib_untrimmed_dn": -0.14416814621303392,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 1.1038663134813087,
       "dark_patches_dn": -0.14359648249126777,
       "frame": "C1205151",
       "geomed_footprints_dn": -0.14508214203784447,
@@ -488,7 +529,9 @@
       "twin_resample_dn": -0.0017815210771900958
     },
     {
+      "calib_untrimmed_dn": -0.12685456547519403,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 2.641343137809713,
       "dark_patches_dn": -0.12685456547519403,
       "frame": "C1205202",
       "geomed_footprints_dn": -0.1280143777397021,
@@ -506,7 +549,9 @@
       "twin_resample_dn": -0.0006958525491579381
     },
     {
+      "calib_untrimmed_dn": -0.11752073343513514,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 0.7419408793074651,
       "dark_patches_dn": -0.11752073343513514,
       "frame": "C1205245",
       "geomed_footprints_dn": -0.12016994795189306,
@@ -524,7 +569,9 @@
       "twin_resample_dn": 0.0013514171252635987
     },
     {
+      "calib_untrimmed_dn": -0.31664705594584497,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 254.14473924128959,
       "dark_patches_dn": -0.31664705594584497,
       "frame": "C2032603",
       "geomed_footprints_dn": -0.318175394526496,
@@ -542,7 +589,9 @@
       "twin_resample_dn": -0.0025028531761857042
     },
     {
+      "calib_untrimmed_dn": -0.17163498798682852,
       "camera": "vgiss_2_nac",
+      "ceiling_dn": 10.976643729777622,
       "dark_patches_dn": -0.17163498798682852,
       "frame": "C2058302",
       "geomed_footprints_dn": -0.17517762338107334,
@@ -560,7 +609,9 @@
       "twin_resample_dn": -0.0029131195084856065
     },
     {
+      "calib_untrimmed_dn": -0.18796081234232398,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 1.0652205261826593,
       "dark_patches_dn": -0.18837287594148955,
       "frame": "C1036118",
       "geomed_footprints_dn": -0.1856033058733071,
@@ -579,6 +630,7 @@
     },
     {
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 57.85189039323703,
       "frame": "C1036959",
       "noise_offset_dn": -0.0790309376253262,
       "pair_status": "compared",
@@ -591,6 +643,7 @@
     },
     {
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 9.890800014305107,
       "frame": "C1137515",
       "noise_offset_dn": -0.0007696863150481459,
       "pair_status": "compared",
@@ -602,7 +655,9 @@
       "twin_dn": 0.27696622897732404
     },
     {
+      "calib_untrimmed_dn": -0.5164248435252861,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 11.063721042647465,
       "dark_patches_dn": -0.5164248435252861,
       "frame": "C1139416",
       "geomed_footprints_dn": -0.5187645490739259,
@@ -620,7 +675,9 @@
       "twin_resample_dn": -0.0017002992848150766
     },
     {
+      "calib_untrimmed_dn": -0.6599410704328288,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 64.07596802897679,
       "dark_patches_dn": -0.6596322335841669,
       "frame": "C1205026",
       "geomed_footprints_dn": -0.6601397099483495,
@@ -638,7 +695,9 @@
       "twin_resample_dn": -0.0005597926269498288
     },
     {
+      "calib_untrimmed_dn": -0.5513095283659601,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 132.1425751704703,
       "dark_patches_dn": -0.5486105873968279,
       "frame": "C1205207",
       "geomed_footprints_dn": -0.5506295978382783,
@@ -656,7 +715,9 @@
       "twin_resample_dn": -0.001856364355897533
     },
     {
+      "calib_untrimmed_dn": -0.20291406833923942,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 7.263760330073229,
       "dark_patches_dn": -0.20322108916496162,
       "frame": "C2061703",
       "geomed_footprints_dn": -0.20112076370839388,
@@ -674,7 +735,9 @@
       "twin_resample_dn": 0.001026466168513318
     },
     {
+      "calib_untrimmed_dn": -0.22383683932917575,
       "camera": "vgiss_2_wac",
+      "ceiling_dn": 11.99754835739039,
       "dark_patches_dn": -0.22439228736330474,
       "frame": "C2065233",
       "geomed_footprints_dn": -0.22529527530551108,
@@ -693,6 +756,6 @@
     }
   ],
   "noise_offset_median_dn": -0.0283214458502421,
-  "reference_max_dn": 0.0071673327121232755,
-  "unit_notes": "DN are raw 8-bit DN, as in matched_sky.json. Each offset is the median of the levels at or below their 25th percentile, less the median of all the levels or, where stated, less the level."
+  "reference_max_dn": 0.013022858924908065,
+  "unit_notes": "DN are raw 8-bit DN, as in matched_sky.json. Each offset is the median of the levels at or below their 25th percentile, less the median of all the levels or, where stated, less the level or the median over the far-sky pixels."
 }

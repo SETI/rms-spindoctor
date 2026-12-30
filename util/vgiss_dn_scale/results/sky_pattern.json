@@ -2996,35 +2996,43 @@
   "moon_frames": {
     "cameras": {
       "vgiss_1_nac": {
+        "moon_clusters": 6,
         "moon_darkest_quarter_dn": -0.20608346119865997,
         "moon_frames": 6,
-        "p_one_sided": 0.18144,
+        "p_one_sided": 0.22689,
+        "planet_clusters": 53,
         "planet_darkest_quarter_dn": -0.24108763416653572,
         "planet_frames": 63
       },
       "vgiss_1_wac": {
+        "moon_clusters": 12,
         "moon_darkest_quarter_dn": -0.2790515720286238,
         "moon_frames": 16,
-        "p_one_sided": 0.45295,
+        "p_one_sided": 0.30908,
+        "planet_clusters": 55,
         "planet_darkest_quarter_dn": -0.33338560395329153,
         "planet_frames": 68
       },
       "vgiss_2_nac": {
+        "moon_clusters": 13,
         "moon_darkest_quarter_dn": -0.13408158569029843,
         "moon_frames": 15,
-        "p_one_sided": 0.00012,
+        "p_one_sided": 0.00019,
+        "planet_clusters": 51,
         "planet_darkest_quarter_dn": -0.2559905147646894,
         "planet_frames": 54
       },
       "vgiss_2_wac": {
+        "moon_clusters": 5,
         "moon_darkest_quarter_dn": -0.254125998850951,
         "moon_frames": 9,
-        "p_one_sided": 0.18902,
+        "p_one_sided": 0.02304,
+        "planet_clusters": 64,
         "planet_darkest_quarter_dn": -0.28932608077347544,
         "planet_frames": 73
       }
     },
-    "pooled_p_one_sided": 0.00426
+    "pooled_p_one_sided": 0.00055
   },
   "unit_notes": "DN are calibrated DN: CALIB I/F times the frame DN per unit I/F of measure_sky.py. Coordinates v and u run from -1 to 1 across the raw frame lines and samples; the terms are v, u, (3 v^2 - 1) / 2, (3 u^2 - 1) / 2, and v u."
 }

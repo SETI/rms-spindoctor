@@ -5,6 +5,7 @@ from __future__ import annotations
 # The package applies its NumPy SIMD pin on import, so it comes before NumPy.
 import tests  # noqa: F401  # isort: skip
 
+from datetime import datetime, timedelta
 from typing import Any
 
 import numpy as np
@@ -14,19 +15,18 @@ from util.vgiss_dn_scale.measure_sky_pattern import (
     CLOSE_SEC,
     MIN_PATCHES,
     TERMS,
-    centered_tile_levels,
     close_pairs,
     darkest_quarter_offset,
+    darkest_quarters,
     drawn_darkest_quarter,
-    drawn_offsets,
+    drawn_values,
     fit_frame,
     fixed_map_check,
-    footprint_levels,
     frame_patches,
     frame_table,
     is_moon_target,
     lag_correlations,
-    matched_summary,
+    moon_clusters,
     moon_frames,
     patch_coordinates,
     pattern_basis,
@@ -127,27 +127,17 @@ def test_patch_levels_leave_out_a_hot_pixel() -> None:
     assert levels[0] == pytest.approx(0.5)
 
 
-def test_drawn_offsets_take_each_surface_s_darkest_quarter() -> None:
-    """A surface of given coefficients gives the darkest-quarter offset of its values."""
+def test_darkest_quarters_take_each_surface_s_darkest_quarter() -> None:
+    """A surface of given coefficients gives the darkest quarter of its values."""
     v, u = patch_coordinates(_grid_corners())
     basis = pattern_basis(v, u)[:, 1:]
     sigma = np.array([0.5, 0.2, 0.1, 0.1, 0.1])
     unit = np.array([[1.0, -0.5, 0.3, 0.2, -1.0]])
-    rng = np.random.default_rng(0)
-    offsets = drawn_offsets(basis, sigma, draws=1, rng=rng, coefficients=unit)
-    assert offsets[0] == pytest.approx(darkest_quarter_offset(basis @ (sigma * unit[0])))
-
-
-def test_drawn_offsets_from_the_level_add_the_surface_s_median() -> None:
-    """The offset from the level is the offset from the median plus the median."""
-    v = np.linspace(0.0, 1.0, 101)
-    basis = pattern_basis(v, np.zeros_like(v))[:, 1:]
-    sigma = np.array([1.0, 0.0, 0.0, 0.0, 0.0])
-    unit = np.array([[1.0, 0.0, 0.0, 0.0, 0.0]])
-    rng = np.random.default_rng(0)
-    from_median = drawn_offsets(basis, sigma, draws=1, rng=rng, coefficients=unit)
-    from_level = drawn_offsets(basis, sigma, draws=1, rng=rng, from_level=True, coefficients=unit)
-    assert from_level[0] - from_median[0] == pytest.approx(0.5)
+    values = drawn_values(basis, sigma, unit)
+    expected = basis @ (sigma * unit[0])
+    assert darkest_quarters(values)[0] == pytest.approx(
+        darkest_quarter_offset(expected) + np.median(expected)
+    )
 
 
 def _frame(name: str, patches: int, *, line: float = 0.4, target: str = 'SATURN') -> dict[str, Any]:
@@ -200,35 +190,43 @@ def test_a_moon_target_is_one_other_than_a_planet_or_rings(target: str, moon: bo
     assert is_moon_target(target) is moon
 
 
+def _moon_entry(hour: int, target: str, offset: float) -> dict[str, Any]:
+    """A frame-table entry of one camera, taken the given hours after the start of 1980."""
+    time = datetime(1980, 1, 1) + timedelta(hours=hour)
+    return {
+        'camera': 'vgiss_1_nac',
+        'target': target,
+        'time_utc': time.isoformat(),
+        'darkest_quarter_dn': offset,
+    }
+
+
+def test_moon_clusters_split_a_sequence_by_target() -> None:
+    """A sequence of a moon and a planet frame gives two clusters; a lone frame gives one."""
+    entries = [
+        _moon_entry(0, 'IO', -0.1),
+        _moon_entry(1, 'JUPITER', -0.3),
+        _moon_entry(30, 'IO', -0.2),
+    ]
+    assert moon_clusters(entries) == [([0], True), ([1], False), ([2], True)]
+
+
+def test_frames_of_one_sequence_count_once_in_the_moon_test() -> None:
+    """Ten moon frames of one sequence form one cluster."""
+    table = [_moon_entry(0, 'IO', -0.1)] * 10 + [
+        _moon_entry(2 * (k + 1), 'SATURN', -0.3) for k in range(3)
+    ]
+    assert moon_frames(table)['cameras']['vgiss_1_nac']['moon_clusters'] == 1
+
+
 def test_shallower_moon_frames_give_a_small_p() -> None:
     """Moon frames that are all shallower than the planet frames give a p below 0.001."""
-    table = [
-        {'camera': 'vgiss_1_nac', 'target': 'IO', 'darkest_quarter_dn': -0.1 - 0.001 * k}
-        for k in range(10)
-    ] + [
-        {'camera': 'vgiss_1_nac', 'target': 'SATURN', 'darkest_quarter_dn': -0.3 - 0.001 * k}
-        for k in range(30)
+    table = [_moon_entry(2 * k, 'IO', -0.1 - 0.001 * k) for k in range(10)] + [
+        _moon_entry(20 + 2 * k, 'SATURN', -0.3 - 0.001 * k) for k in range(30)
     ]
     result = moon_frames(table)
     assert result['cameras']['vgiss_1_nac']['p_one_sided'] < 0.001
     assert result['pooled_p_one_sided'] < 0.001
-
-
-def test_footprint_levels_average_the_pixels_inside_each_patch() -> None:
-    """On an identity map, a patch's footprint is the patch itself."""
-    image = np.arange(100.0 * 100.0).reshape(100, 100)
-    rows, cols = np.mgrid[0:100, 0:100].astype(float)
-    levels = footprint_levels(image, rows, cols, np.array([[10, 40]]))
-    assert levels[0] == pytest.approx(image[10 : 10 + PATCH_PX, 40 : 40 + PATCH_PX].mean())
-
-
-def test_a_centered_tile_off_the_image_has_no_level() -> None:
-    """A tile that would leave the image gives NaN, and one inside gives its mean."""
-    image = np.ones((100, 100))
-    rows, cols = np.mgrid[0:100, 0:100].astype(float) - 10.0
-    levels = centered_tile_levels(image, rows, cols, np.array([[0, 0], [30, 30]]))
-    assert np.isnan(levels[0])
-    assert levels[1] == 1.0
 
 
 def test_sequences_chain_frames_taken_close_together() -> None:
@@ -240,39 +238,3 @@ def test_sequences_chain_frames_taken_close_together() -> None:
         {'frame': 'C4', 'time_sec': 4 * CLOSE_SEC},
     ]
     assert sequences(frames) == [['C1', 'C2', 'C3'], ['C4']]
-
-
-def _matched(name: str, time_sec: float, noise: float, real: float) -> dict[str, Any]:
-    """A compared frame's result with dark patches and tiles on the patch grid."""
-    vu = np.column_stack(patch_coordinates(_grid_corners())).tolist()
-    return {
-        'frame': name,
-        'time_sec': time_sec,
-        'patches': len(vu),
-        'patch_vu': vu,
-        'tile_vu': vu,
-        'tiles': len(vu),
-        'line_dn': 0.0,
-        'dark_patches_dn': -0.2,
-        'geomed_footprints_dn': -0.2,
-        'geomed_tiles_dn': -0.2,
-        'twin_resample_dn': 0.0,
-        'noise_offset_dn': noise,
-        'realism_dn': real,
-        'twin_dn': -0.3,
-    }
-
-
-def test_a_flat_pattern_leaves_each_simulated_median_at_the_noise_offset() -> None:
-    """Without spreads, the simulated medians are the median noise offset."""
-    frames = [_matched('C1', 0.0, -0.02, -0.1), _matched('C2', 1e5, -0.04, -0.1)]
-    summary = matched_summary(frames, [0.0] * len(TERMS), [-0.3, -0.1])
-    assert summary['one_draw_per_frame']['median'] == pytest.approx(-0.03)
-    assert summary['one_draw_per_sequence']['real_shallower_than'] == 0.0
-
-
-def test_the_population_fraction_counts_the_deeper_frames() -> None:
-    """A frame at -0.2 DN has one of the two population frames deeper."""
-    frames = [_matched('C1', 0.0, -0.02, -0.1)]
-    matched_summary(frames, [0.0] * len(TERMS), [-0.3, -0.1])
-    assert frames[0]['population_deeper'] == 0.5
