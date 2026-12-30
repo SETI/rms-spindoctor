@@ -3912,26 +3912,24 @@ to the square of the lumpiness. At 0.7 the volume-equivalent radius grows by
 about 0.75% and the volume centroid moves by about 0.8% of the radius (medians
 over 40 seeds, the centroid up to 1.3%).
 
-Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb.
-Each seed's draw is scaled so that they have an RMS of exactly
-``mesh_lumpiness / 8`` of the radius. A lumpiness of 0.4 therefore plants a
-non-ellipsoidal shape error of 5% of the radius RMS on every seed. On a body
-whose semi-axes differ, the stretch of the lumps by the axes leaves a small
-ellipsoidal part. For the catalog's mesh scenes and the 13 shapes of
-``test_sim_irregularity_population`` at lumpiness 0.7, the best-fit ellipsoid of the drawn body
-differs from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in
+Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's
+draw is scaled so that they have an RMS of exactly ``mesh_lumpiness / 8`` of the radius. A
+lumpiness of 0.4 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on
+every seed. On a body whose semi-axes differ, the stretch of the lumps by the axes leaves
+a small ellipsoidal part. For the catalog's mesh scenes and the 13 shapes of
+``test_sim_irregularity_population`` at lumpiness 0.7, the best-fit ellipsoid of the drawn
+body differs from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in
 orientation. The surface's RMS distance from that ellipsoid is 1.00 to 1.04 times
 ``mesh_lumpiness / 8`` of the mean radius.
 
-A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.62
-times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.52 at
-octaves 6 (20 seeds) and 8 (10 seeds), on a mesh of 40 latitude bands and 80
-longitude divisions, so the lumpiness alone keeps every vertex within twice the
-body's semi-axes. The renderer sizes a small mesh's drawing box from
-its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
-and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
-at twice the body. The unit test repeats the check at octaves 0,
-2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.62 times the unit
+radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.52 at octaves 6 (20 seeds) and
+8 (10 seeds), on a mesh of 40 latitude bands and 80 longitude divisions, so the lumpiness
+alone keeps every vertex within twice the body's semi-axes. The renderer sizes a small
+mesh's drawing box from its farthest vertex after limb relief, which can add up to a tenth
+of the radius RMS, and pads it to whole pixels, so the limit bounds the box's size rather
+than fixing it at twice the body. The unit test repeats the check at octaves 0, 2, and 4
+on 60 seeds; the finer octaves take too long per mesh for the unit suite.
 
 The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
 (0.092, 0.072, and 0.040 for degrees 3 to 5), are a convention for the

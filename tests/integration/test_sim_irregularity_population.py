@@ -103,9 +103,11 @@ def test_irregularity_population_never_confidently_wrong() -> None:
     including noise seed 404, which is in the five read here, so the test does not ask
     every frame to succeed.
     """
+    rows = _population(stated_relief=True)
+    assert any(row.status == 'success' for row in rows)
     wrong = [
         int(row.value)
-        for row in _population(stated_relief=True)
+        for row in rows
         if row.status == 'success'
         and row.confidence >= _CONFIDENT
         and row.offset_error_px is not None

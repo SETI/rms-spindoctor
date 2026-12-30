@@ -1936,7 +1936,8 @@ Observations:
   an ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the
   ellipsoid bodies the template bias puts the disc 0.44 px and the limb 0.22 px toward the
   Sun, and the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px
-  over the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the
+  over the noise seeds, and the mesh disc's by 0.17 px (0.37 to 0.54 px). Every other
+  error varies by 0.02 px or less. At 120 deg phase the
   default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The full
   ensemble on the limb scene fuses the limb fit with the disc correlation and lands 0.40
   px off.
