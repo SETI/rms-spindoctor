@@ -105,10 +105,10 @@ vgiss_1_nac:
     exposure_ref_sec: 1.0
     # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
     # calibration subtracts.  The pixel read noise below rises with it.  The value is the median
-    # level of the 54 lit frames used to fit the pixel noise below, where a frame's level is the
+    # level of the 54 lit frames used to fit the pixel noise below.  A frame's level is the
     # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
-    # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 7 to 27 DN, and half
-    # of the frames lie from 10 to 18 DN.
+    # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 7 to 27 DN, and their
+    # quartiles are 10 and 17.75 DN.
     bias_dn: 12.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
@@ -242,9 +242,9 @@ vgiss_1_nac:
       # fits a Theil-Sen line of 0.118 DN^2 plus 0.0127 DN^2 per DN of level (95% interval of the
       # slope 0.0075 to 0.0180).  The line gives 0.48, 0.52, and 0.59 DN at the thirds' median
       # levels of 9, 12, and 18 DN.  The residuals about the line are flat across the levels (rank
-      # correlation 0.01 with the level) and correlate at 0.22 with the exposure.  The pixel value
-      # is the line's sigma at the bias, 0.52 DN, the frame-to-frame value above.  A frame at
-      # another bias has the line's variance at that bias.
+      # correlation 0.01 with the level) and correlate at 0.22 with the exposure.  The pixel value,
+      # 0.52 DN, is the line's sigma at the bias and equals the frame-to-frame value above.  A
+      # frame at another bias has the line's variance at that bias.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
       read_noise_pixel_dn2_per_bias_dn: 0.0127
@@ -848,10 +848,9 @@ vgiss_2_nac:
     exposure_ref_sec: 1.0
     # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
     # calibration subtracts.  The value is the median level of the 53 lit frames used to fit the
-    # pixel noise below, where a frame's level is the median raw DN of its dark 32 by 32 patches
+    # pixel noise below.  A frame's level is the median raw DN of its dark 32 by 32 patches
     # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-    # The levels run from 10 to 36 DN, and half of the frames lie from 14 to 24.5 DN.  The pixel
-    # read noise below is one value at every bias.
+    # The levels run from 10 to 36 DN, and their quartiles are 14 and 24.5 DN.
     bias_dn: 23.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
@@ -1004,11 +1003,12 @@ vgiss_2_nac:
       # lowest, middle, and highest third of the raw sky levels (10 to 36 DN, median 23 DN).  A
       # Theil-Sen line of the variance against the level has a slope of 0.0045 DN^2 per DN (95%
       # interval 0.0007 to 0.0077), and the line does not describe the noise.  The median noise
-      # is 0.62 DN in the 45 frames from 10 to 25.5 DN, whose values run from 0.24 to 0.71 DN, and
-      # 0.68 DN in the 8 frames above, whose values run from 0.50 to 0.93 DN.  The residuals about
-      # the line rise with the distance from the median level (rank correlation 0.43).  Without
-      # the one frame farthest from the line, the slope's interval runs from -0.0002 to 0.0068.
-      # The chain draws one pixel value at every bias.
+      # is 0.62 DN in the 45 frames from 10 to 25.5 DN, and 0.68 DN in the 8 frames above.  The
+      # values run from 0.24 to 0.71 DN in the first group and from 0.50 to 0.93 DN in the second.
+      # The residuals about the line rise with the distance from the median level (rank
+      # correlation 0.43).  Without the one frame farthest from the line, the slope's interval
+      # runs from -0.0002 to 0.0068, which includes 0.  The pixel read noise is one value at every
+      # bias.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,

@@ -2592,14 +2592,14 @@ A vidicon frame's bias is its raw dark level. The bias (``bias_dn``) of each ent
 median level of the camera's lit frames in the table, rounded to a whole DN for the reason
 given under Realism match above. The medians are 12.0 DN on ``vgiss_1_nac``, 26.0 DN on
 ``vgiss_1_wac``, 23.0 DN on ``vgiss_2_nac``, and 25.5 DN on ``vgiss_2_wac``, so the
-entries' biases are 12, 26, 23, and 26 DN. Half of the ``vgiss_1_nac`` frames lie from 10
-to 18 DN. In an entry that draws the rise, the pixel noise (``read_noise_pixel_dn``) is
-the line's sigma at that bias. The line's slope (``read_noise_pixel_dn2_per_bias_dn``) is
-added to a frame's pixel noise variance for each DN of its bias above the entry's bias,
-and subtracted for each DN below.
-A scene that sets its bias (``detector.bias_dn``) draws the noise of a frame at that
-level, and the realism match sets each matched scene's bias to its frame's measured level,
-rounded to a whole DN (see Realism match above).
+entries' biases are 12, 26, 23, and 26 DN. The quartiles of the ``vgiss_1_nac`` levels are
+10 and 17.75 DN. In an entry that draws the rise, the pixel noise
+(``read_noise_pixel_dn``) is the line's sigma at that bias. The line's slope
+(``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise variance for each
+DN of its bias above the entry's bias, and subtracted for each DN below. A scene that sets
+its bias (``detector.bias_dn``) draws the noise of a frame at that level, and the realism
+match sets each matched scene's bias to its frame's measured level, rounded to a whole DN
+(see Realism match above).
 
 On ``vgiss_2_wac`` the residuals of the variance about the line rise with the exposure
 (rank correlation 0.50). On ``vgiss_1_wac`` they do not (-0.07). The line alone gives
@@ -2651,20 +2651,20 @@ third's median level.
 
 On ``vgiss_1_nac`` the rank correlation of the calibrated noise with the exposure is 0.43
 and with the calibrated sky level 0.25, against 0.54 with the raw dark level. The
-residuals about the line are flat across the levels: their rank correlation with the level
-is 0.01, with the distance from the median level -0.08, and with the exposure 0.22. A
-second-degree term fitted beside the line is insignificant (p = 0.55).
+residuals about the line are flat across the levels. Their rank correlation with the level
+is 0.01, and with the distance from the median level -0.08. Their rank correlation with
+the exposure is 0.22. A second-degree term fitted beside the line is insignificant (p =
+0.55).
 
 The ``vgiss_2_nac`` entry draws one pixel value at every bias. The same fit gives a slope
 of 0.0045 DN\ :sup:`2` per DN there (95% interval 0.0007 to 0.0077), at levels of 10 to 36
 DN with a median of 23 DN. The line does not describe the camera's noise. The median CALIB
-noise is 0.62 DN in the 45 frames from 10 to 25.5 DN, whose values run from 0.24 to 0.71
-DN, and 0.68 DN in the 8 frames above, whose values run from 0.50 to 0.93 DN. The
-residuals about the line rise with the distance from the median level (rank correlation
-0.43), and a second-degree term fitted beside the line is significant (p below 0.001).
-Without the one frame farthest from the line (C2602422, whose noise is 0.93 DN at 34 DN),
-the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias is the camera's
-median level, 23 DN, and half of the camera's frames lie from 14 to 24.5 DN.
+noise is 0.62 DN in the 45 frames from 10 to 25.5 DN, and 0.68 DN in the 8 frames above.
+The values run from 0.24 to 0.71 DN in the first group and from 0.50 to 0.93 DN in the
+second. The residuals about the line rise with the distance from the median level (rank
+correlation 0.43), and a second-degree term fitted beside the line is significant (p below
+0.001). Without the one frame farthest from the line (C2602422, whose noise is 0.93 DN at
+34 DN), the slope's interval, -0.0002 to 0.0068, includes 0.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -3014,8 +3014,8 @@ verdict for any Voyager camera, because no bin holds three of its limbs.
 Three of the discs' twins reach the camera's ceiling (see :ref:`sim-realism-law-study`).
 Each twin takes its real frame's raw dark level as its bias: 20 DN on the Voyager 2
 narrow angle Triton frame, 15 DN on the Voyager 1 wide angle Ganymede frame, and 19 DN on
-the Voyager 1 wide angle Callisto frame. On each of the three frames the bias lies below
-the camera's entry value, 23 DN on the Voyager 2 narrow angle camera and 26 DN on the
+the Voyager 1 wide angle Callisto frame. On each of the three frames, the bias lies below
+the camera's entry value: 23 DN on the Voyager 2 narrow angle camera and 26 DN on the
 Voyager 1 wide angle camera. The lower bias leaves room for more signal below the ceiling.
 
 Image library and test coverage
@@ -3227,9 +3227,9 @@ Open items
   follow the filter.
 * The sky pattern drawn has five terms, and the real sky scatters about them by 0.08 to
   0.10 DN on smaller scales, which the simulator does not draw (see Sky pattern).
-* The ``vgiss_2_nac`` entry draws one pixel noise at every raw dark level, and its median
-  CALIB noise is 0.62 DN up to 25.5 DN and 0.68 DN in the 8 frames above (see Read noise).
-  Measure more of its frames at high raw levels and decide whether its entry draws a rise
-  there.
+* The ``vgiss_2_nac`` entry draws one pixel noise value at every raw dark level. The
+  camera's median CALIB noise is 0.62 DN up to 25.5 DN and 0.68 DN in the 8 frames above
+  (see Read noise). Measure more of the camera's frames at high raw levels, and decide
+  whether the entry draws a rise there.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
