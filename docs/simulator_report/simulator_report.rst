@@ -2830,8 +2830,8 @@ definitions' 3.5 km for Janus, under half the relief (see
 :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The farthest disc- or limb-carried
 success is then seed 10's, 4.48 to 4.50 px off at 0.82 to 0.83 confidence, on every draw.
 Seed 9 ends a success 3.72 to 3.75 px off at 0.90 to 0.92 confidence, and seed 1 one 3.31
-to 3.62 px off at 0.65 to 0.69 confidence, each on every draw. When a body definition understates the relief this much, these frames report too
-small a sigma.
+to 3.62 px off at 0.65 to 0.69 confidence, each on every draw. When a body definition
+understates the relief this much, these frames report too small a sigma.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius
