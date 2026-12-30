@@ -445,8 +445,9 @@ def test_a_narrow_gaps_interior_takes_the_tables_lowest_sample_between_its_edges
 
 
 def test_a_gap_between_two_table_samples_takes_the_table_at_its_darker_edge() -> None:
-    """A gap from 80,001 to 80,003 km holds no sample of a table sampled every 4 km, and it
-    takes the table interpolated at its inner edge, where the optical depth is lower."""
+    """A gap from 80,001 to 80,003 km lies between two samples of a table sampled every
+    4 km, and it takes the table interpolated at its inner edge, where the optical depth is
+    lower."""
     profile = TauProfile(
         radius_km=np.array([80000.0, 80004.0, 80008.0]),
         tau=np.array([0.2, 0.6, 0.6]),

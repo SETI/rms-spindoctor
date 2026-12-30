@@ -104,7 +104,7 @@ def ring_plane_geometry(
     node angle is read after undoing that lift, which matters when the center is far from
     the optical axis.  A face-on plane, whose pole lies along the line of sight, meets the
     sky plane along every line through its center.  Its node angle is 0, and the catalog's
-    longitudes are counted from the node the renderer builds for that angle.
+    longitudes are counted from the renderer's node for that angle.
 
     Parameters:
         center_km: The apparent position of the planet's center, in km, in the camera
