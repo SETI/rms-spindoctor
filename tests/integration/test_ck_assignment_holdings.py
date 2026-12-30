@@ -264,7 +264,7 @@ def _cassini_entry(
                 'cmatrix_original': flat,
                 'camera_frame': camera_frame,
                 'ck_frame_id': _CASSINI_CK_FRAME_ID,
-                'ck_sclk_id': -82,
+                'ck_sclk_id': _CASSINI_SCLK_ID,
                 'spice_frame_is_frozen': False,
             },
             'times': {
@@ -510,7 +510,7 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType) -> ImageEntry:
                 'cmatrix_original': flat,
                 'camera_frame': _VOYAGER_CAMERA_FRAME,
                 'ck_frame_id': _VOYAGER_CK_FRAME_ID,
-                'ck_sclk_id': -31,
+                'ck_sclk_id': _VOYAGER_SCLK_ID,
                 'spice_frame_is_frozen': True,
             },
             'times': {
