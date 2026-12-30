@@ -734,20 +734,20 @@ def test_frozen_attitude_ignores_the_baseline_time_variation(pool: KernelPool) -
     ids=['cassini', 'galileo', 'new-horizons', 'voyager-1', 'voyager-2'],
 )
 def test_resolve_sclk_id(ck_frame_id: int, sclk_id: int) -> None:
-    """Each CK object resolves to the spacecraft clock its record gave.
+    """Each CK object resolves to the spacecraft clock recorded in its metadata.
 
     Voyager 1 is the case integer division gets wrong: ``-31100 // 1000`` is
     -32 in Python, which is the other spacecraft.
 
     Parameters:
         ck_frame_id: SPICE id of the object a corrected kernel targets.
-        sclk_id: Spacecraft clock that object's time tags are encoded against.
+        sclk_id: Spacecraft clock used to encode that object's time tags.
     """
     assert resolve_sclk_id(ck_frame_id, sclk_id) == sclk_id
 
 
 def test_resolve_sclk_id_refuses_a_recorded_clock_that_ckmeta_does_not_resolve() -> None:
-    """A record naming another spacecraft's clock is refused, not trusted."""
+    """A record of another spacecraft's clock is refused instead of trusted."""
     with pytest.raises(
         ValueError, match='CK object -82000 resolves to spacecraft clock -82, not the recorded -31'
     ):
@@ -755,7 +755,7 @@ def test_resolve_sclk_id_refuses_a_recorded_clock_that_ckmeta_does_not_resolve()
 
 
 def test_resolve_sclk_id_refuses_a_nonexistent_object_whose_clock_ckmeta_invents() -> None:
-    """``ckmeta`` answers for an object that does not exist; the record is the check."""
+    """``ckmeta`` answers for an object that does not exist.  The record is the check."""
     with pytest.raises(
         ValueError,
         match='CK object -999999 resolves to spacecraft clock -999, not the recorded -82',

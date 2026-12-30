@@ -427,13 +427,13 @@ HOST_CK_FACTS: dict[int, tuple[int, bool]] = {
 
 
 def host_sclk_id(ck_frame_id: int) -> int:
-    """Return the spacecraft clock a host publishes for a CK object.
+    """Return the host-provided spacecraft clock for a CK object.
 
     Parameters:
         ck_frame_id: SPICE id of the object.
 
     Returns:
-        The clock id, or 0 for an object no host publishes.
+        The clock id, or 0 for an object without a host entry.
     """
     return HOST_CK_FACTS.get(ck_frame_id, (0, False))[0]
 

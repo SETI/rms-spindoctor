@@ -156,8 +156,8 @@ class _FrameIdentity:
     Parameters:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets, the host's
             ``ck_object_id``.
-        sclk_id: SPICE id of the spacecraft clock that object's time tags are
-            encoded against, the host's ``ck_sclk_id``.
+        sclk_id: SPICE id of the spacecraft clock used to encode that object's time
+            tags, the host's ``ck_sclk_id``.
         frozen_oops_attitude: The host's ``spice_frame_is_frozen``: True when the
             host freezes the observation frame from one pointing lookup, so
             ``pxform`` cannot evaluate the camera frame at all and the declared flip

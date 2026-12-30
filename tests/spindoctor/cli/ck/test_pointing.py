@@ -506,7 +506,7 @@ def test_from_metadata_refuses_a_document_without_the_hosts_facts(field: str) ->
 
 @pytest.mark.parametrize('flag', [1, 'false', None], ids=['number', 'text', 'null'])
 def test_from_metadata_refuses_a_frozen_flag_that_is_not_a_boolean(flag: Any) -> None:
-    """A flag is never coerced: ``bool('false')`` is True.
+    """The parser does not coerce a flag.  ``bool('false')`` evaluates to True.
 
     Parameters:
         flag: A recorded flag of the wrong kind.

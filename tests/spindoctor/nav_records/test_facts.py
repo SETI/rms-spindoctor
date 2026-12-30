@@ -682,7 +682,8 @@ def test_the_hosts_clock_and_frozen_flag_are_stored_as_recorded() -> None:
     document = metadata_document()
     document['navigation_result']['pointing'] = {'ck_sclk_id': -31, 'spice_frame_is_frozen': True}
     rows = facts_from_document(document, SOURCE)
-    assert (rows.image['ck_sclk_id'], rows.image['spice_frame_is_frozen']) == (-31, True)
+    assert rows.image['ck_sclk_id'] == -31
+    assert rows.image['spice_frame_is_frozen'] is True
 
 
 def test_a_frozen_flag_that_is_not_a_boolean_is_stored_as_nothing() -> None:
