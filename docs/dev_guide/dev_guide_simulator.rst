@@ -3489,16 +3489,20 @@ render pixel crossed by the outline is sampled on the same 4 x 4 points, and eve
 render pixel by its center alone
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`). A render pixel
 counts as crossed when one of the eight pixels around it lies on the other side of the
-outline. At oversample 4 a detector pixel on the limb then takes its coverage from 16 x 16
-points. Where the limb runs along a grid axis, the drawn limb lies within 1/32 of a pixel
-of the limb of the true coverage. Sampled by the render pixels' centers alone, it would
-step by up to about 0.15 pixels there. A crossed render pixel whose center lies outside
-the body takes the mean law shading of its neighbors whose centers lie inside
+outline. A pixel one step beyond the frame's edge counts too, so a body that runs off the
+frame covers the frame's edge pixels as it would on a larger frame. At oversample 4 a
+detector pixel on the limb then takes its coverage from 16 x 16 points. Where the limb
+runs along a grid axis, the drawn limb lies within 1/32 of a pixel of the limb of the true
+coverage. Sampled by the render pixels' centers alone, it would step by up to about 0.15
+pixels there. A crossed render pixel whose center lies outside the body takes the mean law
+shading of its neighbors whose centers lie inside
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), because the
-law can give 0 on the limb itself. The textures and transits are then applied at the
-pixel's own center, as at every other pixel, so a crossed pixel whose center lies in a
-moon's shadow renders dark. The sampling adds 1.1% to the single-core render time
-of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's relief taken out.
+law can give 0 on the limb itself. A pixel on the frame's edge whose only neighbors inside
+the body lie beyond the edge keeps the shading at its own center. The textures and
+transits are then applied at the pixel's own center, as at every other pixel, so a crossed
+pixel whose center lies in a moon's shadow renders dark. The sampling adds 1.1% to the
+single-core render time of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's
+relief taken out.
 
 .. The coverage of the render pixels crossed by the outline is #1684 (2026-12-29).
 

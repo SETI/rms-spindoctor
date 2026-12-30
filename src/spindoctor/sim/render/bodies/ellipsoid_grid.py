@@ -797,9 +797,9 @@ def light_crossed_pixels(
     A pixel crossed by the outline can be partly covered while its center lies outside
     the body, where the shading reads the limb itself and a law can give 0 there.  Each
     such pixel takes the mean light of its neighbors, among the eight around it, whose
-    centers lie inside.  It has at least one, since a pixel is crossed only when one of
-    those neighbors lies on the other side of the outline.  The light changes little
-    across one pixel of a grid finer than the detector's.
+    centers lie inside.  The light changes little across one pixel of a grid finer than
+    the detector's.  A pixel on the grid's edge whose only neighbors inside the body lie
+    beyond the edge keeps the light at its own center.
 
     Parameters:
         shaded: The light at each pixel's center, updated in place.
@@ -824,7 +824,8 @@ def light_crossed_pixels(
             lit = on_grid & inside[near_v, near_u]
             total += np.where(lit, shaded[near_v, near_u], 0.0)
             count += lit
-    shaded[rows, cols] = total / count
+    near_lit = count > 0
+    shaded[rows[near_lit], cols[near_lit]] = total[near_lit] / count[near_lit]
 
 
 def _outline_coverage(
@@ -843,9 +844,9 @@ def _outline_coverage(
     the fraction of its points inside the body.
 
     A pixel is taken to be crossed by the outline when one of the eight pixels around it
-    lies on the other side of the outline in ``inside``.  A straight outline that crosses
-    a pixel always leaves one of those neighbors' centers on the far side, so every pixel
-    it crosses is sampled.
+    lies on the other side of the outline (:func:`_crossed_pixels`).  A straight outline
+    that crosses a pixel always leaves one of those neighbors' centers on the far side, so
+    each pixel crossed by such an outline is sampled.
 
     Parameters:
         grid: The body's projection onto the working grid.
@@ -857,12 +858,7 @@ def _outline_coverage(
     Returns:
         The pixels crossed by the outline and their coverage.
     """
-    crossed = np.zeros_like(inside)
-    for (rows_a, cols_a), (rows_b, cols_b) in _NEIGHBOR_PAIRS:
-        differ = inside[rows_a, cols_a] != inside[rows_b, cols_b]
-        crossed[rows_a, cols_a] |= differ
-        crossed[rows_b, cols_b] |= differ
-    rows, cols = np.nonzero(crossed)
+    rows, cols = np.nonzero(_crossed_pixels(grid, field, inside))
     offsets = (np.arange(subsamples, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX) / subsamples
     offsets -= PIXEL_CENTER_TO_CORNER_PX
     v_px = grid.v_coords[rows, cols][:, np.newaxis, np.newaxis] + offsets[:, np.newaxis]
@@ -872,6 +868,54 @@ def _outline_coverage(
         silhouette_mask(points, field).reshape(rows.size, subsamples * subsamples).mean(axis=1)
     )
     return OutlineCoverage(rows=rows, cols=cols, fraction=fraction)
+
+
+def _crossed_pixels(
+    grid: EllipsoidProjection, field: ReliefField | None, inside: NDArrayBoolType
+) -> NDArrayBoolType:
+    """The pixels that have one of their eight neighbors on the other side of the outline.
+
+    The pixels one step beyond the grid's edge are tested as :func:`silhouette_mask` tests
+    a pixel center.  Where the body runs off the frame, a pixel on the frame's edge is
+    then found as it is on a larger frame holding the body.
+
+    Parameters:
+        grid: The body's projection onto the working grid.
+        field: The relief realization, or None for the smooth limb.
+        inside: The pixels whose centers lie inside the body.
+
+    Returns:
+        The pixels crossed by the outline.
+    """
+    crossed = np.zeros_like(inside)
+    for (rows_a, cols_a), (rows_b, cols_b) in _NEIGHBOR_PAIRS:
+        differ = inside[rows_a, cols_a] != inside[rows_b, cols_b]
+        crossed[rows_a, cols_a] |= differ
+        crossed[rows_b, cols_b] |= differ
+    # The lines of pixels one step beyond the top, bottom, left, and right edges, each
+    # running one pixel past both ends so that the corners' diagonal neighbors are in it.
+    n_rows, n_cols = inside.shape
+    v_first, u_first = grid.v_coords[0, 0], grid.u_coords[0, 0]
+    across = np.arange(-1, n_cols + 1, dtype=np.float64)
+    down = np.arange(-1, n_rows + 1, dtype=np.float64)
+    lines_v = (np.full(n_cols + 2, -1.0), np.full(n_cols + 2, float(n_rows)), down, down)
+    lines_u = (across, across, np.full(n_rows + 2, -1.0), np.full(n_rows + 2, float(n_cols)))
+    beyond = silhouette_mask(
+        _points_projection(
+            grid, v_first + np.concatenate(lines_v), u_first + np.concatenate(lines_u)
+        ),
+        field,
+    )
+    top, bottom, left, right = np.split(beyond, np.cumsum([n_cols + 2, n_cols + 2, n_rows + 2]))
+    for edge, line in (
+        ((0, slice(None)), top),
+        ((-1, slice(None)), bottom),
+        ((slice(None), 0), left),
+        ((slice(None), -1), right),
+    ):
+        pixels = inside[edge]
+        crossed[edge] |= (pixels != line[:-2]) | (pixels != line[1:-1]) | (pixels != line[2:])
+    return crossed
 
 
 # The pairs of overlapping slices that line each pixel up with its neighbor to the right,
