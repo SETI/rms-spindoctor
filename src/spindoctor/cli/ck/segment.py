@@ -29,11 +29,15 @@ image was paired with it on, so an exposure straddling the end of its baseline's
 coverage raises ``BaselineCoverageGapError`` rather than being corrected against
 an attitude read from somewhere else in the window.
 
-Voyager is the exception.  Its navigated attitude came from a frozen,
-tolerance-snapped pointing lookup rather than a time-varying frame chain, so a
-Voyager segment carries the single corrected attitude, constant across its
-window; writing time-varying pointing there would disagree with what was
-navigated.
+A frozen-attitude object, Voyager's scan platform, is the exception.  Its
+navigated attitude came from a single pointing lookup rather than a time-varying
+frame chain, so its segment carries the single corrected attitude, constant
+across its window; writing time-varying pointing there would disagree with what
+was navigated.  That lookup is made at the image's own spacecraft clock stop
+count, which can fall minutes after the exposure, so the segment carries a
+record there as well.  It is a separate interpolation interval, so that the
+attitude is not interpolated across the minutes between the exposure and the
+count, where other images' records lie.
 
 Angular velocity is copied unchanged and never rotated.  CK angular velocity is
 expressed in the segment's base reference frame (J2000), and two frames rigidly
@@ -68,6 +72,7 @@ import cspyce
 import numpy as np
 
 from spindoctor.cli.ck.pointing import ImagePointing
+from spindoctor.cli.ck.voyager import clock_stop_tick
 from spindoctor.spice_ids import CK_OBJECT_SCLK_ID, FROZEN_ATTITUDE_CK_IDS
 from spindoctor.support.types import NDArrayFloatType
 
@@ -99,9 +104,6 @@ _MAX_RECORDS = 10_000
 # Baseline pointing is read at the record epoch itself, not at whatever nearby
 # epoch a tolerance would admit.
 _LOOKUP_TOL_TICKS = 0.0
-
-# One interpolation interval per segment, spanning the exposure exactly.
-_INTERVAL_COUNT = 1
 
 # SPICE segment identifiers hold at most this many characters.
 _SEGID_MAX_CHARS = 40
@@ -144,6 +146,12 @@ class CkSegment:
             those from the next loaded kernel that does carry angular velocity
             for the same object and epoch.  :func:`build_segment` therefore
             never produces one.
+        interval_starts: The time tags at which interpolation intervals begin,
+            strictly increasing, each one of ``sclkdp``, the first being
+            ``sclkdp[0]``.  SPICE interpolates between records of one interval
+            and never across two, so a record in its own interval answers only
+            within the lookup tolerance of its time tag.  ``None`` is one
+            interval spanning the segment.
 
     Raises:
         ValueError: if the arrays disagree on the record count, have the wrong
@@ -156,6 +164,7 @@ class CkSegment:
     sclkdp: NDArrayFloatType
     quats: NDArrayFloatType
     avvs: NDArrayFloatType | None
+    interval_starts: NDArrayFloatType | None = None
 
     def __post_init__(self) -> None:
         """Refuse a record set SPICE would reject, and store it read-only.
@@ -195,6 +204,20 @@ class CkSegment:
                 f'encoded SCLK time tags are not strictly increasing: smallest step is '
                 f'{float(np.min(gaps))!r}'
             )
+        if self.interval_starts is not None:
+            starts = np.array(self.interval_starts, dtype=np.float64)
+            if starts.ndim != 1 or starts.size == 0 or starts[0] != sclkdp[0]:
+                raise ValueError(
+                    f'interval_starts must begin at the first time tag {float(sclkdp[0])!r}; '
+                    f'got {starts.tolist()}'
+                )
+            if not bool(np.all(np.isin(starts, sclkdp))) or bool(np.any(np.diff(starts) <= 0.0)):
+                raise ValueError(
+                    f'interval_starts must be strictly increasing time tags of the segment; '
+                    f'got {starts.tolist()}'
+                )
+            starts.setflags(write=False)
+            object.__setattr__(self, 'interval_starts', starts)
         sclkdp.setflags(write=False)
         quats.setflags(write=False)
         object.__setattr__(self, 'sclkdp', sclkdp)
@@ -310,7 +333,10 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
     segment carries one constant attitude and never reads the baseline.
 
     Records go at the exposure start, midtime and stop, plus a 1 s cadence once
-    the exposure reaches 10 s, each encoded with ``cspyce.sce2c``.  Time
+    the exposure reaches 10 s, each encoded with ``cspyce.sce2c``.  A
+    frozen-attitude object's segment also carries a record at the image's own
+    spacecraft clock stop count, in an interval of its own unless the count lies
+    within the exposure.  Time
     tags that do not strictly increase are dropped, and epochs that all encode
     to one tick yield a single record at the midtime.  Since ``sce2c`` encodes
     a fractional tick, that happens only for an exposure whose start, midtime
@@ -327,7 +353,9 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
 
     Raises:
         ValueError: if the CK object is not one this writer knows, if the
-            resolved spacecraft clock is not the expected one, if the image
+            resolved spacecraft clock is not the expected one, if a
+            frozen-attitude object's record carries no usable stop count, if
+            the image
             name does not fit a SPICE segment identifier, if the baseline
             supplies angular velocity at only some of the record epochs, if a
             record epoch lies outside the furnished spacecraft clock's
@@ -343,6 +371,9 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
     segid = _segment_id(pointing.image_name)
     sclk_id = resolve_sclk_id(pointing.ck_frame_id)
     ticks = _record_ticks(pointing, sclk_id)
+    interval_starts: NDArrayFloatType | None = None
+    if pointing.ck_frame_id in FROZEN_ATTITUDE_CK_IDS:
+        (ticks, interval_starts) = _with_own_record(ticks, clock_stop_tick(pointing, sclk_id))
     corrected_midtime = _corrected_attitude_at_midtime(pointing)
     attitudes: list[NDArrayFloatType]
     avvs: NDArrayFloatType
@@ -371,6 +402,7 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
         sclkdp=np.asarray(ticks, dtype=np.float64),
         quats=_quaternion_sequence(attitudes),
         avvs=avvs,
+        interval_starts=interval_starts,
     )
 
 
@@ -379,8 +411,9 @@ def write_segment(handle: int, segment: CkSegment) -> None:
 
     The segment is descriptor-bounded and interpolation-bounded by its own
     records: its begin and end times are the first and last time tag, and its
-    one interpolation interval starts at the first.  A consumer asking
-    ``ckcov`` what the file covers is therefore told exactly the exposure, and
+    interpolation intervals start where the segment says, at the first time tag
+    when it says nothing.  A consumer asking
+    ``ckcov`` what the file covers is therefore told exactly the records, and
     is never handed interpolated pointing outside the window the correction was
     measured over.
 
@@ -403,6 +436,7 @@ def write_segment(handle: int, segment: CkSegment) -> None:
         # Only a segment built by hand reaches this, since build_segment always
         # supplies angular velocity.
         avvs = np.zeros((segment.record_count, 3), dtype=np.float64)
+    starts = [segment.begtim] if segment.interval_starts is None else segment.interval_starts
     cspyce.ckw03(
         handle,
         segment.begtim,
@@ -414,8 +448,8 @@ def write_segment(handle: int, segment: CkSegment) -> None:
         np.asarray(segment.sclkdp, dtype=np.float64),
         np.asarray(segment.quats, dtype=np.float64),
         np.asarray(avvs, dtype=np.float64),
-        _INTERVAL_COUNT,
-        [segment.begtim],
+        len(starts),
+        starts,
     )
 
 
@@ -498,6 +532,30 @@ def _record_ticks(pointing: ImagePointing, sclk_id: int) -> list[float]:
     if len(ticks) < 2:
         return [float(cspyce.sce2c(sclk_id, pointing.midtime_et))]
     return ticks
+
+
+def _with_own_record(ticks: list[float], own_tick: float) -> tuple[list[float], NDArrayFloatType]:
+    """Add the tick of an image's own platform record to its exposure records.
+
+    A count within the exposure joins the exposure's interval, where the
+    attitude is constant anyway.  A count outside it begins an interval of its
+    own, which keeps the segment from claiming the minutes between the exposure
+    and the count, and the records of other images that lie there.
+
+    Parameters:
+        ticks: The exposure's record time tags, strictly increasing.
+        own_tick: The encoded tick of the image's own record.
+
+    Returns:
+        The time tags with the record added, and the interval starts.
+    """
+    if own_tick in ticks:
+        return (ticks, np.array([ticks[0]], dtype=np.float64))
+    if ticks[0] < own_tick < ticks[-1]:
+        return (sorted([*ticks, own_tick]), np.array([ticks[0]], dtype=np.float64))
+    if own_tick > ticks[-1]:
+        return ([*ticks, own_tick], np.array([ticks[0], own_tick], dtype=np.float64))
+    return ([own_tick, *ticks], np.array([own_tick, ticks[0]], dtype=np.float64))
 
 
 def _corrected_attitude_at_midtime(pointing: ImagePointing) -> NDArrayFloatType:

@@ -30,6 +30,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     baseline_segment,
     rotation_angle_between,
     sweeping_attitude,
+    voyager_count_units,
     write_baseline_ck,
     write_ck,
 )
@@ -65,6 +66,13 @@ _STOP_ET = ET0 + 3.0
 _ANGLE_TOL_RAD = 1e-9
 
 _IMAGE_NAME = 'N1484573295_1.IMG'
+
+# Where a frozen-attitude object's own record lies unless a test says otherwise:
+# minutes after the exposure, as an FDS count can.
+_OWN_RECORD_DELAY_S = 120.0
+
+# The tolerance the Voyager host looks a platform record up with, in ticks.
+_OWN_RECORD_TOL_TICKS = 20.0
 
 # The clocks the two test CK objects encode their time tags against: what
 # resolve_sclk_id returns for CASSINI_CK_FRAME_ID and VOYAGER_CK_FRAME_ID.
@@ -105,6 +113,7 @@ def _build_case(
     exposure_s: float | None = None,
     correction_rad: float = _CORRECTION_RAD,
     image_name: str = _IMAGE_NAME,
+    own_record_et: float | None = None,
 ) -> _Case:
     """Plant a correction, write the corrected kernel, and report both.
 
@@ -125,6 +134,9 @@ def _build_case(
         exposure_s: Exposure duration; ``stop_et - start_et`` when None.
         correction_rad: Size of the planted correction.
         image_name: Basename recorded for the image.
+        own_record_et: Epoch of the image's own scan platform record, recorded as
+            its published stop count; two minutes after the exposure when None.
+            Only a frozen-attitude object reads it.
 
     Returns:
         The case.
@@ -156,6 +168,9 @@ def _build_case(
         stop_et=stop_et,
         midtime_et=midtime,
         exposure_s=stop_et - start_et if exposure_s is None else exposure_s,
+        published_stop_sclk=voyager_count_units(
+            stop_et + _OWN_RECORD_DELAY_S if own_record_et is None else own_record_et
+        ),
     )
     segment = build_segment(pointing)
     corrected_path = pool.root / 'corrected.bc'
@@ -680,6 +695,51 @@ def test_frozen_attitude_object_is_constant_across_the_exposure(
     assert rotation_angle_between(read, truth) < _ANGLE_TOL_RAD
 
 
+def test_a_frozen_segment_holds_a_record_at_the_images_own_count(pool: KernelPool) -> None:
+    """The record the host looks up is the corrected attitude, at the count's tick."""
+    case = _build_case(pool, ck_frame_id=VOYAGER_CK_FRAME_ID, camera_frame=VOYAGER_CAMERA_FRAME)
+    _swap_to_corrected(pool, case)
+    own_tick = round(_tick(_VOYAGER_SCLK_ID, _STOP_ET + _OWN_RECORD_DELAY_S))
+    cmat, _clkout = cspyce.ckgp(VOYAGER_CK_FRAME_ID, float(own_tick), 0.0, 'J2000')
+    truth = case.correction @ baseline_attitude(case.pointing.midtime_et)
+    assert rotation_angle_between(np.asarray(cmat, np.float64), truth) < _ANGLE_TOL_RAD
+
+
+def test_a_frozen_segment_does_not_claim_the_time_between_exposure_and_count(
+    pool: KernelPool,
+) -> None:
+    """Another image's record between the exposure and the count is not covered."""
+    case = _build_case(pool, ck_frame_id=VOYAGER_CK_FRAME_ID, camera_frame=VOYAGER_CAMERA_FRAME)
+    _swap_to_corrected(pool, case)
+    between = _tick(_VOYAGER_SCLK_ID, _STOP_ET + _OWN_RECORD_DELAY_S / 2.0)
+    with pytest.raises(OSError, match='CKINSUFFDATA'):
+        cspyce.ckgp(VOYAGER_CK_FRAME_ID, between, _OWN_RECORD_TOL_TICKS, 'J2000')
+
+
+@pytest.mark.parametrize(
+    ('own_record_et', 'interval_count'),
+    [(_START_ET + 0.4, 1), (_STOP_ET + _OWN_RECORD_DELAY_S, 2), (_START_ET - 5.0, 2)],
+    ids=['within-the-exposure', 'after-the-exposure', 'before-the-exposure'],
+)
+def test_a_frozen_segment_gives_a_record_outside_the_exposure_its_own_interval(
+    pool: KernelPool, own_record_et: float, interval_count: int
+) -> None:
+    """A record inside the exposure joins its interval; one outside begins another.
+
+    Parameters:
+        own_record_et: Epoch of the image's own record.
+        interval_count: How many interpolation intervals the segment has.
+    """
+    case = _build_case(
+        pool,
+        ck_frame_id=VOYAGER_CK_FRAME_ID,
+        camera_frame=VOYAGER_CAMERA_FRAME,
+        own_record_et=own_record_et,
+    )
+    assert case.segment.interval_starts is not None
+    assert len(case.segment.interval_starts) == interval_count
+
+
 def test_frozen_attitude_object_carries_zero_angular_velocity(pool: KernelPool) -> None:
     """A constant-attitude segment declares an angular velocity of zero.
 
@@ -761,6 +821,34 @@ def test_segment_refuses_repeated_time_tags() -> None:
             sclkdp=np.array([1.0, 1.0]),
             quats=quats,
             avvs=None,
+        )
+
+
+def test_segment_refuses_an_interval_that_does_not_begin_at_the_first_tag() -> None:
+    """The first interpolation interval has to begin where the segment does."""
+    quats = np.vstack([cspyce.m2q(np.eye(3))] * 2)
+    with pytest.raises(ValueError, match='must begin at the first time tag'):
+        CkSegment(
+            ck_frame_id=CASSINI_CK_FRAME_ID,
+            segid='late',
+            sclkdp=np.array([1.0, 2.0]),
+            quats=quats,
+            avvs=None,
+            interval_starts=np.array([2.0]),
+        )
+
+
+def test_segment_refuses_an_interval_start_that_is_not_a_time_tag() -> None:
+    """An interval can only begin at one of the segment's own records."""
+    quats = np.vstack([cspyce.m2q(np.eye(3))] * 2)
+    with pytest.raises(ValueError, match='strictly increasing time tags of the segment'):
+        CkSegment(
+            ck_frame_id=CASSINI_CK_FRAME_ID,
+            segid='stray',
+            sclkdp=np.array([1.0, 2.0]),
+            quats=quats,
+            avvs=None,
+            interval_starts=np.array([1.0, 1.5]),
         )
 
 

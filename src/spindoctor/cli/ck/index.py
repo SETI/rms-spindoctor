@@ -62,19 +62,13 @@ _COVERAGE_LEVEL = 'SEGMENT'
 _COVERAGE_TIME_SYSTEM = 'TDB'
 _COVERAGE_NEEDS_ANGULAR_VELOCITY = False
 
-# The widest tolerance, in spacecraft clock ticks, that a snapped pointing
-# lookup can be made at: the value oops registers its fallback Voyager frame
-# with.  It is declared once and read twice, because the two uses have to
-# agree.  The reproduction step asks for pointing this far from an exposure
-# midtime, and the scan below widens a frozen-attitude object's coverage by
-# the same amount so that every image that lookup can serve survives the
-# coverage filter and reaches the reproduction step at all.  Widening by less
-# than the lookup reaches drops the only candidate that reproduces and reports
-# the image as having no baseline.  The two agree to within half a tick at the
-# extreme edge, because the filter measures from the exposure midtime while
-# the lookup measures from that midtime rounded to a whole tick; an image that
-# far from any pointing record is refused rather than corrected, which is the
-# safe direction.
+# How far from an exposure midtime, in spacecraft clock ticks, a frozen-attitude
+# object's pointing record may lie and still be a candidate for the image.  The
+# host looks the record up at the image's own clock stop count, which can fall
+# whole FDS minutes after the exposure, so the coverage filter measures from the
+# midtime with this wide reach and the reproduction step makes the lookup itself.
+# A kernel whose records lie farther from the midtime than this is not
+# considered, which omits the image rather than correcting it against a guess.
 SNAPPED_LOOKUP_TOL_TICKS = 80000.0
 
 # Coverage tolerance for an object whose attitude is read by evaluating a

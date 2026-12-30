@@ -23,6 +23,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     axis_rotation,
     baseline_attitude,
     image_metadata,
+    voyager_count_units,
     write_baseline_ck,
     write_type1_ck,
 )
@@ -63,6 +64,9 @@ VOYAGER_MIDTIME_ET = VOYAGER_START_ET + EXPOSURE_S / 2.0
 
 VOYAGER_KERNEL_NAME = 'vg1_sat_version1_type1_iss_sedr.bc'
 VOYAGER_IMAGE_NAME = 'C1205021_CALIB.IMG'
+
+# The image's own count falls this long after the exposure, as an FDS count can.
+OWN_RECORD_DELAY_S = 120.0
 
 
 def turned(angle_rad: float) -> Callable[[float], NDArrayFloatType]:
@@ -197,82 +201,78 @@ def cassini_recorded(*, midtime_et: float = MIDTIME_ET) -> NDArrayFloatType:
     return recorded
 
 
-def voyager_recorded(snapped_et: float) -> NDArrayFloatType:
+def voyager_recorded(record_et: float) -> NDArrayFloatType:
     """Return the attitude a Voyager image froze, in camera terms.
 
     Parameters:
-        snapped_et: The epoch the pointing lookup actually answered at.
+        record_et: The epoch of the scan platform record the host read.
 
     Returns:
         The 3x3 J2000-to-camera rotation.
     """
     recorded: NDArrayFloatType = camera_from_object(
         VOYAGER_CK_FRAME_ID, VOYAGER_CAMERA_FRAME
-    ) @ baseline_attitude(snapped_et)
+    ) @ baseline_attitude(record_et)
     return recorded
 
 
-def snapped_et(midtime_et: float) -> float:
-    """Return the epoch the whole-tick pointing lookup lands on.
+def own_record_et(delay_s: float = OWN_RECORD_DELAY_S) -> float:
+    """Return the epoch of the test image's own platform record.
 
     Parameters:
-        midtime_et: The exposure midtime.
+        delay_s: How long after the exposure the image's own count falls.
 
     Returns:
-        TDB seconds past J2000 of the encoded whole tick.
+        The epoch, on a whole tick of the test Voyager clock.
     """
-    return float(cspyce.sct2e(VOYAGER_SCLK_ID, float(cspyce.sce2t(VOYAGER_SCLK_ID, midtime_et))))
+    tick = round(float(cspyce.sce2c(VOYAGER_SCLK_ID, VOYAGER_MIDTIME_ET + delay_s)))
+    return float(cspyce.sct2e(VOYAGER_SCLK_ID, float(tick)))
 
 
-def write_discrete_candidate(
-    directory: Path, name: str, *, offset_ticks: float, midtime_et: float
-) -> Path:
-    """Write a discrete baseline holding one record near an epoch.
+def write_discrete_candidate(directory: Path, name: str, *, record_ets: list[float]) -> Path:
+    """Write a discrete baseline holding one record at each given epoch.
 
     Parameters:
         directory: Directory to write into.
         name: Basename of the kernel.
-        offset_ticks: How far after the midtime's whole tick the record sits.
-        midtime_et: The exposure midtime the record is placed relative to.
+        record_ets: The record epochs, strictly increasing, each on a whole tick.
 
     Returns:
         The path written.
     """
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
-    tick = float(cspyce.sce2t(VOYAGER_SCLK_ID, midtime_et)) + offset_ticks
     write_type1_ck(
         path,
         ck_frame_id=VOYAGER_CK_FRAME_ID,
-        ticks=[tick],
+        ticks=[float(cspyce.sce2c(VOYAGER_SCLK_ID, et)) for et in record_ets],
         attitude=baseline_attitude,
         sclk_id=VOYAGER_SCLK_ID,
     )
     return path
 
 
-def discrete_entry(offset_ticks: float, *, exposure_s: float = EXPOSURE_S) -> ImageEntry:
-    """Build the entry for an image whose baseline holds one nearby record.
+def voyager_entry(
+    *, recorded_et: float, count_et: float | None = None, **overrides: Any
+) -> ImageEntry:
+    """Build the entry for a Voyager image whose own record lies at an epoch.
 
     Parameters:
-        offset_ticks: How far after the midtime's whole tick the record sits.
-        exposure_s: The recorded exposure, which widens the lookup tolerance.
+        recorded_et: The epoch of the record whose attitude the image recorded.
+        count_et: The epoch of the image's published stop count; the image's own
+            record epoch when None.
+        overrides: Further keyword arguments for the metadata builder.
 
     Returns:
-        The entry, recording the attitude at the record's own epoch.
+        The entry.
     """
-    midtime = VOYAGER_MIDTIME_ET
-    tick = float(cspyce.sce2t(VOYAGER_SCLK_ID, midtime)) + offset_ticks
-    record_et = float(cspyce.sct2e(VOYAGER_SCLK_ID, tick))
-    start = midtime - exposure_s / 2.0
     return image_entry(
-        cmatrix_original=voyager_recorded(record_et),
+        cmatrix_original=voyager_recorded(recorded_et),
         kernels=(VOYAGER_KERNEL_NAME,),
         image_name=VOYAGER_IMAGE_NAME,
         ck_frame_id=VOYAGER_CK_FRAME_ID,
         camera_frame=VOYAGER_CAMERA_FRAME,
-        start_et=start,
-        stop_et=start + exposure_s,
-        midtime_et=midtime,
-        exposure_s=exposure_s,
+        start_et=VOYAGER_START_ET,
+        published_stop_sclk=voyager_count_units(own_record_et() if count_et is None else count_et),
+        **overrides,
     )

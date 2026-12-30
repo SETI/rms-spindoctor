@@ -57,6 +57,10 @@ class ImagePointing:
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.
         exposure_s: Exposure duration in seconds.
+        published_stop_sclk: The spacecraft clock stop count the instrument publishes
+            for the image, in the units the instrument publishes it in, or ``None``
+            when the record carries none.  Only a frozen-attitude object's lookup
+            reads it.
 
     Raises:
         TypeError: if either C-matrix holds values that are not real numbers.
@@ -82,6 +86,7 @@ class ImagePointing:
     stop_et: float
     midtime_et: float
     exposure_s: float
+    published_stop_sclk: float | None = None
 
     def __post_init__(self) -> None:
         """Store the C-matrices read-only and refuse anything unusable."""
@@ -135,7 +140,8 @@ class ImagePointing:
         ``navigation_result.pointing`` block (``cmatrix``,
         ``cmatrix_original``, ``camera_frame``, ``ck_frame_id``) and the
         ``navigation_result.times`` block (``start_et``, ``stop_et``,
-        ``midtime_et``, ``exposure_s``).  Nothing else is consulted, and no
+        ``midtime_et``, ``exposure_s``), and the observation's optional
+        ``end_time_sclk``.  Nothing else is consulted, and no
         eligibility rule is applied here: an image whose pointing this
         constructor accepts is one the writer can express, not necessarily one
         that should be written.
@@ -180,6 +186,11 @@ class ImagePointing:
             stop_et=read_number(times, 'stop_et', 'times'),
             midtime_et=read_number(times, 'midtime_et', 'times'),
             exposure_s=read_number(times, 'exposure_s', 'times'),
+            published_stop_sclk=(
+                None
+                if observation.get('end_time_sclk') is None
+                else read_optional_number(observation, 'end_time_sclk', 'observation')
+            ),
         )
 
 

@@ -72,5 +72,3 @@ chain, so a segment for one of these objects carries a single attitude and the
 step that identifies which baseline kernel an image navigated against has to
 make the same lookup rather than evaluating a chain.
 """
-# The baseline step still makes its lookup at the exposure midtime, where the host makes it
-# at the clock stop count (#1085).

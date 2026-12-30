@@ -39,6 +39,9 @@ VOYAGER_CAMERA_FRAME = 'SD_TEST_VGCAM'
 ET0 = 5.0e8
 TICKS_PER_SECOND = 256.0
 
+# The lines of 60 ms in one leading unit of a Voyager count: 60 frames of 800.
+_LINES_PER_UNIT = 48000
+
 # The baseline attitude turns at a constant rate about a fixed axis, which
 # makes SPICE's spherical interpolation exact at every epoch between records
 # and lets a test assert against the analytic attitude rather than against
@@ -71,8 +74,11 @@ DELTET/DELTA_AT  = ( 10, @1972-JAN-1
 _SCLK_TEXT = """KPL/SCLK
 
 Minimal spacecraft clock kernel written by the SpinDoctor C-kernel writer
-tests.  Both clocks tick at 1/256 second and run on TDB, so an encoded tick is
-exactly 256 times the TDB seconds past J2000.
+tests.  The first clock ticks at 1/256 second and runs on TDB, so an encoded
+tick is exactly 256 times the TDB seconds past J2000.  The second is laid out as
+the Voyager FDS clock is, with a count of hours, frames and lines of 60
+milliseconds.  Its second coefficient row puts the tick one million 4000 s before
+``ET0``, and its first keeps the epoch zero on the clock.
 
 \\begindata
 SCLK_KERNEL_ID           = ( @2000-01-01/00:00:00 )
@@ -89,13 +95,14 @@ SCLK01_COEFFICIENTS_82   = ( 0.0000000000000E+00 0.0000000000000E+00 1.000000000
 
 SCLK_DATA_TYPE_31        = ( 1 )
 SCLK01_TIME_SYSTEM_31    = ( 1 )
-SCLK01_N_FIELDS_31       = ( 2 )
-SCLK01_MODULI_31         = ( 4294967296 256 )
-SCLK01_OFFSETS_31        = ( 0 0 )
-SCLK01_OUTPUT_DELIM_31   = ( 1 )
+SCLK01_N_FIELDS_31       = ( 3 )
+SCLK01_MODULI_31         = ( 65536 60 800 )
+SCLK01_OFFSETS_31        = ( 0 0 1 )
+SCLK01_OUTPUT_DELIM_31   = ( 2 )
 SCLK_PARTITION_START_31  = ( 0.0000000000000E+00 )
-SCLK_PARTITION_END_31    = ( 1.0995116277750E+12 )
-SCLK01_COEFFICIENTS_31   = ( 0.0000000000000E+00 0.0000000000000E+00 1.0000000000000E+00 )
+SCLK_PARTITION_END_31    = ( 3.1457280000000E+09 )
+SCLK01_COEFFICIENTS_31   = ( 0.0000000000000E+00 -1.0000000000000E+03 2.8800000000000E+03
+                             1.0000000000000E+06 4.9999600000000E+08 2.8800000000000E+03 )
 \\begintext
 """
 
@@ -203,6 +210,24 @@ def write_support_kernels(root: Path) -> tuple[Path, ...]:
         path.write_text(text)
         written.append(path)
     return tuple(written)
+
+
+def voyager_count_units(et: float) -> float:
+    """Return the FDS count of an epoch on the test Voyager clock, in leading units.
+
+    This is the count the metadata records for an image whose own platform
+    record lies at that epoch: the leading field plus the frame and line fields
+    as a fraction of one.  The test clock has one partition that starts at the
+    count zero, so a tick is a line of the count.  The support kernels must be
+    furnished.
+
+    Parameters:
+        et: TDB seconds past J2000.
+
+    Returns:
+        The count in leading units, to the nearest line.
+    """
+    return round(float(cspyce.sce2c(-31, et))) / _LINES_PER_UNIT
 
 
 def axis_rotation(axis: NDArrayFloatType, angle_rad: float) -> NDArrayFloatType:
@@ -437,6 +462,7 @@ def image_metadata(
     confidence: float | None = None,
     confidence_rank: str | None = None,
     status_reason: str | None = None,
+    published_stop_sclk: float | None = None,
 ) -> dict[str, Any]:
     """Build a per-image metadata document shaped like the pipeline's own.
 
@@ -475,6 +501,8 @@ def image_metadata(
         confidence_rank: The recorded rank; the field is omitted when None.
         status_reason: The recorded status reason; the field is omitted when
             None.
+        published_stop_sclk: The spacecraft clock stop count the observation
+            publishes; the field is omitted when None.
 
     Returns:
         The metadata dict.
@@ -514,6 +542,8 @@ def image_metadata(
         observation['camera'] = camera
     if shutter_mode is not None:
         observation['shutter_mode'] = shutter_mode
+    if published_stop_sclk is not None:
+        observation['end_time_sclk'] = published_stop_sclk
     metadata: dict[str, Any] = {
         'status': status,
         'observation': observation,
