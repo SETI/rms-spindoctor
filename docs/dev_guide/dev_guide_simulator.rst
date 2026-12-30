@@ -363,7 +363,9 @@ applies where. The *channel* is structural:
   it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
   without it. The name matches the one the render's truth records. A ring feature
   behaves the same way: an unnamed feature behind a withheld one is ``RING-FEATURE-2``
-  where it would be ``RING-FEATURE-1`` without it.
+  where it would be ``RING-FEATURE-1`` without it. The ring system's ``planet`` is the
+  planet's name in the view, after its ``nav_override``, and None when the planet is
+  withheld.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -5744,8 +5746,8 @@ also draws an orthographic view. Every line of sight is parallel, as from a came
 infinitely far away. The frame has one center, one opening angle, and one scale. A system
 with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
 line of sight to the ring center passes through ``center_v`` and ``center_u``. In
-perspective the line of nodes is the ring-plane direction, perpendicular to that line of
-sight, whose image at the ring center runs along ``node_deg``. Each pixel
+perspective, the line of nodes lies in the ring plane, perpendicular to that line of
+sight. Its image at the ring center runs along ``node_deg``. Each pixel
 maps to the ring plane where its line of sight crosses the plane. In a perspective view,
 concentric circles project as ellipses that are not concentric. The near side of the
 ring is larger than the far side, and the radial scale changes across the frame. A pixel
@@ -5758,17 +5760,18 @@ alone, when the orbits are free of inclination modes and of a planted orbit erro
 navigator leaves inclination modes out. The camera's lens distortion is drawn by the
 optics stage, apart from the projection.
 
-The planet the rings circle is drawn in the frame of the ring view, so its pole is the
-ring pole wherever the ring center sits in the frame. Every other body is drawn in its own
+The ring system's planet is drawn in the frame of the ring view, so its pole is the ring
+pole wherever the ring center sits in the frame. Every other body is drawn in its own
 observer frame: the camera frame carried onto the line of sight to its center by the
-shortest turn (:func:`~spindoctor.sim.shared.body_view.sight_turn`). Off the boresight
-that frame and the ring view's frame differ by a turn about the line of sight
+shortest turn (``sight_turn``). Off the boresight that frame and the ring view's frame
+differ by a turn about the line of sight
 (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`). The planet drawn in
-perspective has its in-plane rotation increased by that turn. At a ring center 80 px off
-the boresight along each axis, at a focal length of 200 px, with an opening angle of 20
-degrees and a node angle of 0, the turn is 3.96 degrees, and the planet's pole would
-otherwise lie 3.72 degrees from the ring pole. The planet in the simulated frame's oops
-geometry takes the same turn.
+perspective has its in-plane rotation increased by that turn. The turn counts from ``+u``
+toward ``+v``, as the in-plane rotation does. Take a ring center 80 px from the boresight
+toward increasing ``v`` and 80 px toward increasing ``u``, at a focal length of 200 px,
+with an opening angle of 20 degrees and a node angle of 0. The turn there is -3.96
+degrees. Without it, the planet's pole would lie 3.72 degrees from the ring pole. The
+planet in the simulated frame's oops geometry takes the same turn.
 
 The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the

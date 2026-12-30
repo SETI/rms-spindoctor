@@ -566,18 +566,19 @@ def _ring_planet_twist_deg(
 ) -> float:
     """The turn that gives the ring system's planet the frame of the ring system's view.
 
-    The planet stands at the ring center, so the pinhole view of the rings from its camera
-    is the one the rings are drawn in.  Its in-plane rotation, increased by the angle
-    :func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg` gives for that
-    view, puts its pole on the ring pole.  A planet drawn orthographically needs only its
-    stated rotation.
+    The planet stands at the ring center, so the rings are drawn in the pinhole view from
+    its camera.  The planet's observer frame and the frame of that view differ by a turn
+    about the line of sight
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  Adding the turn
+    to the planet's in-plane rotation puts its pole on the ring pole.  A planet drawn
+    orthographically needs only its stated rotation.
 
     Parameters:
         scene: The typed scene.
         body_number: The body's position in the scene's ``bodies`` list.
-        view: The pinhole camera the body is drawn through, or None for an orthographic
+        view: The pinhole camera used to draw the body, or None for an orthographic
             drawing.
-        roll_deg: The render's roll, which the rings' node angle takes.
+        roll_deg: The render's roll, in degrees, added to the rings' node angle.
 
     Returns:
         The angle in degrees to add to the body's ``rotation_z``: 0 for every body other
@@ -699,7 +700,8 @@ def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> Ri
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_km`` and its
     equatorial semi-axis ``semi_b_km`` give it whole.  The planet is drawn in the frame of
-    the rings' view (:func:`place_scene_body`), so its pinhole camera completes it.
+    the rings' view (:func:`place_scene_body`), so the only other value needed for its
+    shadow is its pinhole camera.
 
     Parameters:
         scene: The scene.

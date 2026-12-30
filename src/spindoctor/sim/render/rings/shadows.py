@@ -302,7 +302,7 @@ class RingPlanet:
 def planet_view_projection(planet: RingPlanet, *, rings: RingProjection) -> RingProjection:
     """Return the view in which the body renderer draws the planet, as a ring view.
 
-    The planet stands at the ring center with its pole on the ring pole, and the body
+    The planet stands at the ring center with its pole on the ring pole.  The body
     renderer draws it in the frame of the rings' pinhole view from the planet's camera
     (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  Its view takes
     the rings' opening and node angles, seen from that camera.  The rings themselves may
@@ -310,7 +310,7 @@ def planet_view_projection(planet: RingPlanet, *, rings: RingProjection) -> Ring
 
     Parameters:
         planet: The planet.
-        rings: The view the rings are drawn in.
+        rings: The view used to draw the rings.
 
     Returns:
         The view of the planet: the orthographic view for a planet drawn
@@ -693,8 +693,8 @@ class RingShadowCaster:
         axes differ from the rings' when one of the two is drawn in perspective and the
         other orthographically.  Both frames lie in the same camera space at the planet's
         center, so a point keeps its camera-space position and takes the coordinates along
-        the rings' axes.  The axes are those the two views' sight rays use.  The two frames
-        are the same when the planet and the rings are drawn in one view.
+        the rings' axes.  The axes are the ones used by the two views' sight rays.  The two
+        frames are the same when the planet and the rings are drawn in one view.
 
         Parameters:
             x: The points' components along the planet frame's node axis.

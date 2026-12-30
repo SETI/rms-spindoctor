@@ -514,8 +514,7 @@ def ring_view_twist_deg(projection: RingProjection) -> float:
     """The turn about the line of sight between a ring view's frame and a body's.
 
     A body is drawn in its own observer frame: the camera frame carried onto the line of
-    sight to its center by the shortest turn
-    (:func:`~spindoctor.sim.shared.body_view.sight_turn`).  A perspective ring view
+    sight to its center by the shortest turn (``sight_turn``).  A perspective ring view
     carries the line of nodes onto the plane perpendicular to the line of sight to the
     ring center, so that its image at the ring center keeps the angle ``node_deg``.  Off
     the optical axis the two frames differ by a turn about that line of sight.  The ring

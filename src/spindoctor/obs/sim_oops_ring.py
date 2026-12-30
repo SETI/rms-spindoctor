@@ -98,9 +98,9 @@ def ring_view(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int)
         size_u: Frame width, in pixels.
 
     Returns:
-        The view from a camera ``1 / scale`` pixels from the ring center, the focal length,
-        with the ring center offset from the optical axis by its pixel's offset from the
-        frame center.
+        The view from a camera at the focal length, ``1 / scale`` pixels, from the ring
+        center.  The ring center is offset from the optical axis by its pixel's offset from
+        the frame center.
     """
     geometry = ring.geometry
     center_v, center_u = geometry.center_vu((size_v, size_u))

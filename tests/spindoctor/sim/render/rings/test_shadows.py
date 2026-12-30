@@ -445,10 +445,10 @@ def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
     """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
 
     The planet's surface points are in its own view's frame, which differs from the frame
-    of the orthographic rings off the optical axis.  The radius where each pixel's Sun ray
-    crosses the ring plane, found in camera space with no change of frame, decides whether
-    the pixel is dimmed.  Pixels clear of the band's edges are dimmed to ``exp(-tau / mu0)``
-    or not at all.
+    of the orthographic rings off the optical axis.  Each pixel's Sun ray crosses the ring
+    plane at a radius found in camera space, without a change of frame.  That radius decides
+    whether the pixel is dimmed.  Pixels clear of the band's edges are dimmed to
+    ``exp(-tau / mu0)`` or not at all.
     """
     caster, band = _far_off_axis_caster()
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
