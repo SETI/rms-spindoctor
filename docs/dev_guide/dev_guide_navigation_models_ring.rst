@@ -463,7 +463,7 @@ Call path traced through
 Examples
 ========
 
-``ring_only_curved`` (Cassini ISS NAC, image ``N1447064164_1``)
+``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
     A high-resolution Saturn-ring scene whose individual catalog edges resolve into
     separable polylines. The ring model emits multiple
     :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE` features (the F-ring outer

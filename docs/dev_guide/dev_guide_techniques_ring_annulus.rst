@@ -416,7 +416,7 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``ring_only_curved`` (Cassini ISS NAC, image ``N1447064164_1``)
+``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
     A high-resolution Saturn-ring scene whose individual ring edges resolve into separable
     polylines. On this scene the rings model emits ``RING_EDGE`` features rather than
     ``RING_ANNULUS``, so :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`

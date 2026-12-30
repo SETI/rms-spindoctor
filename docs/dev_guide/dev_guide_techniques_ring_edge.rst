@@ -596,7 +596,7 @@ Call path traced through
 Examples
 ========
 
-``ring_only_curved`` (Cassini ISS NAC, image ``N1447064164_1``)
+``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
     A curved Saturn-ring scene with no body in FOV. The rings model emits multiple
     ``RING_EDGE`` polylines (the F ring, the A-ring outer edge, etc.) at different orbital
     radii; the curvature gives the joint Jacobian non-degenerate column rank.

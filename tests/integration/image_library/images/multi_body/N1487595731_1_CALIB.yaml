@@ -33,9 +33,11 @@ ground_truth:
 
     The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). BodyTerminatorNav emits no result on this frame, so the agreeing BodyDiscCorrelateNav + BodyLimbNav pair carries the fuse to the operator offset at medium tier.
 
+    2026-12-30: the lead technique is re-pinned from BodyDiscCorrelateNav to StarRefineNav (#483). Status, tier and offset are unchanged.
+
 expected:
   status: success
   confidence_tier: medium
-  primary_technique: BodyDiscCorrelateNav
+  primary_technique: StarRefineNav
   techniques_must_run: [BodyDiscCorrelateNav, BodyLimbNav]
   techniques_must_skip: []
