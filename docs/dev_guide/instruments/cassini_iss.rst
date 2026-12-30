@@ -2098,17 +2098,19 @@ either.
 
 .. _coiss-titan-limb:
 
-**Titan's limb in the clear filter.** The simulator report lists the differences between
-the real and simulated Titan limbs under :ref:`sim-report-known-gaps`. On the wide angle
-camera at 166.5 deg phase, the real limb sits 34 km higher in ``CL1+CL2`` than in
-``CL1+RED``, and the simulated limb 3.9 km higher. Each altitude below is the sunward half
+**Titan's limb in the clear filter.** The simulator report lists the difference in
+Titan's limb altitude as a known gap (:ref:`sim-report-known-gaps`). On the wide angle
+camera at 166.5 deg phase, the simulated limb sits 3.9 km higher in ``CL1+CL2`` than in
+``CL1+RED``, and the real limb sits 34 km higher. Each altitude below is the sunward half
 maximum above the 2575 km solid radius. It is read from a wedge of plus or minus 10 deg
-about the sunward direction, in bins of 0.25 px, before the optics and the detector. The
-averaged row is the simulator's render, and its ``CL1+CL2`` value matches the simulated
-W1561790952 half max in the table above. The summed row renders the haze separately in 16
-bins of equal solar-weighted light across the passband and adds their I/F, each weighted
-by its bin's share of the light. The simulator does not render this sum; it was measured
-for comparison. Each difference is taken before rounding.
+about the sunward direction, in radial bins of 0.25 px, before the optics and the
+detector. The averaged row comes from the simulator's own render, and its ``CL1+CL2``
+value matches the simulated W1561790952 half max in the table above. The summed row comes
+from rendering the haze separately in 16 wavelength bins, each holding close to a
+sixteenth of the passband's solar-weighted light. Their I/F is added, each bin weighted by
+its own share of the light, which comes to 0.057 to 0.067 in ``CL1+CL2`` because the bin
+edges fall on the passband table's wavelengths. The simulator does not render this sum.
+A prototype rendered it for this comparison. Each difference is taken before rounding.
 
 .. list-table::
    :header-rows: 1
@@ -2130,25 +2132,35 @@ for comparison. Each difference is taken before rounding.
      - --
      - +34
 
-The sum lifts the ``CL1+CL2`` limb by 5.9 km. It dims the sunward peak from 2.436 to 2.215
-I/F, so the real frame's peak is about 1.22 times the summed one, against 1.11 times the
-averaged one. Eight bins give altitudes within 0.3 km of sixteen at 166.5 deg on the wide
-angle camera, and at 155 and 60 deg on the narrow angle camera.
+The real offset of 34 km comes from an earlier measurement of real frames at this phase,
+made with the same wedge. The frames measured and their two altitudes are not recorded,
+so the row gives only the difference.
+
+The sum raises the ``CL1+CL2`` limb by 5.9 km. It dims the sunward peak from 2.436 to
+2.215 I/F, so the real W1561790952 peak of 2.693 is about 1.22 times the summed one,
+against 1.11 times the averaged one. Sixteen bins are enough: summing over eight bins
+moves the altitude by less than 0.3 km, at 166.5 deg on the wide angle camera and at 155
+and 60 deg on the narrow angle camera.
 
 The sum and the average differ little because the clear passband carries little light
 where the haze is deepest. The wide angle camera's ``CL1+CL2`` passband carries 1.1% of
-its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. In the
-limb's tail a sum of exponential limbs sits at the scale height times the logarithm of the
-mean optical depth. The averaged haze sits at the scale height times the logarithm of the
-geometric mean. Over the ``CL1+CL2`` passband the two differ by 3.5 km on the wide angle
-camera and by 7.1 km on the narrow angle camera.
+its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. Far
+out on the limb, where the haze is thin, the altitude at which the light falls to a given
+level goes as the scale height times the logarithm of the optical depth. For the summed
+haze that optical depth is the passband's mean. For the averaged haze it is the geometric
+mean, because the simulator averages the optical depth in its logarithm. Over the
+``CL1+CL2`` passband the two altitudes differ by 3.5 km on the wide angle camera and by
+7.1 km on the narrow angle camera.
 
-The real haze deepens toward short wavelengths faster than the published law. At 60.6 deg
-the real ``VIO`` limb sits 87 km above the real ``RED`` limb, from the table above. The
-published optical-depth law, with its exponent of -2.339 and the 45 km scale height,
-raises the limb by about 46 km from 650 to 420 nm. The haze table starts at 430 nm, and a
-steeper law below it needs a published measurement. The simulator does not fit one to
-these frames.
+The real haze deepens toward short wavelengths more steeply than the published
+optical-depth law. At 60.6 deg the real ``VIO`` limb sits 87 km above the real ``RED``
+limb (347 against 260 km in the table above). The published law, with its exponent of
+-2.339 and the 45 km scale height, raises the limb by about 46 km from 650 to 420 nm. The
+simulator evaluates this law at every wavelength of a passband. Its table of the haze's
+albedo and phase function covers the Huygens wavelengths from 430 to 1078 nm, and below
+430 nm it takes the values at 430 nm. A steeper law needs a published measurement. The
+simulator does not fit one to these frames, since that would tune it to the frames that
+check it.
 
 .. These measurements are from issue #1220. A published haze law below 430 nm belongs
    with issue #1219.
