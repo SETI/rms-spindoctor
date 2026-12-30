@@ -18,3 +18,9 @@ features such as a crescent or a faint star field use a higher gamma). The scene
 definitions live in `_GUI_GALLERY` in the generator. Edit there to change a
 panel's export settings or a hand-built scene. Edit the catalog scene YAML to change
 the geometry of a ring panel.
+
+`giant_planet_minnaert_k.png` is a plot, and the gallery generator does not render it.
+`util/sim_realism/plot_planet_curves.py` draws it from the measured Minnaert curves of the
+albedo table. Regenerate it after a change to the curves or to the way a scene takes them:
+
+    /seti/newnav/capped-run.sh python -m util.sim_realism.plot_planet_curves

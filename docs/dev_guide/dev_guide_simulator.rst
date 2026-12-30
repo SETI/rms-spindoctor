@@ -3879,6 +3879,20 @@ in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's in
 chapter gives its curves, with their wavelengths and measured ranges, and the curves that
 bracket some of its filters' wavelengths.
 
+The figure below plots the coefficient that a scene of each giant planet takes from these
+curves and from Saturn's, drawn by ``util/sim_realism/plot_planet_curves.py``.
+
+.. figure:: _sim_images/giant_planet_minnaert_k.png
+   :width: 100%
+   :align: center
+
+   The Minnaert coefficient ``K`` of a continuum scene of each giant planet. The top row
+   plots ``K`` against phase for scenes at 380 to 680 nm. Each curve alone is drawn as a
+   pale band over its measured phase range, and the dashed line is a methane-band scene
+   at the wavelength of Jupiter's methane-band curve. The bottom row plots ``K`` against
+   wavelength at six phases. Each curve is a dot at its wavelength, filled when the phase
+   lies inside the curve's measured range, and a gray line marks each curve's wavelength.
+
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
 shows the disc center and the limb; from 135 degrees on the frames show the lit part near the
