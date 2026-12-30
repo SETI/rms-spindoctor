@@ -162,7 +162,7 @@ frames carry is absorbed into the reported translation. What the setting
 decides is in :doc:`/dev_guide/dev_guide_rotation`.
 
 **Measured twist.** Over all eighteen frames of the star-frame cohort, the twist
-is -0.0581 +/- 0.0015 degrees, which displaces the field corner by 0.57 pixels,
+is -0.0578 +/- 0.0016 degrees, which displaces the field corner by 0.57 pixels,
 with a frame-to-frame scatter of 0.076 pixels. That is consistent frame to
 frame, which points at a static camera-frame alignment error rather than
 per-frame attitude noise.

@@ -241,18 +241,18 @@ twist counts as one common value.
      - Scatter at the corner (pixels)
    * - Voyager 1 wide angle
      - 4
-     - +0.450 +/- 0.008
-     - 5.56
+     - +0.450 +/- 0.009
+     - 5.55
      - 0.28
    * - Voyager 2 narrow angle
      - 19
-     - +0.049 +/- 0.003
-     - 0.61
+     - +0.042 +/- 0.003
+     - 0.52
      - 0.61
    * - Voyager 2 wide angle
      - 20
-     - +0.212 +/- 0.004
-     - 2.61
+     - +0.210 +/- 0.004
+     - 2.59
      - 0.86
 
 The Voyager 1 narrow angle camera is unmeasured: its four star frames lock, but

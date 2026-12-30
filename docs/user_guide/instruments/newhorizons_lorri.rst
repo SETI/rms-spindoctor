@@ -181,10 +181,10 @@ the size of the number. Until such a correction is applied, expect a systematic
 translation it reports.
 
 The later epoch cohort holds frames of two binning modes, measured apart. Over
-its 17 unbinned frames the twist is +0.1803 +/- 0.0014 degrees, 2.28 pixels at
+its 17 unbinned frames the twist is +0.1802 +/- 0.0014 degrees, 2.28 pixels at
 the corner, with a frame-to-frame scatter the size of the uncertainty of a
-single frame's twist. Over its 63 frames binned 4x4 the twist is +0.1870 +/-
-0.0019 degrees, and the frame-to-frame scatter is larger than those frames'
+single frame's twist. Over its 63 frames binned 4x4 the twist is +0.1872 +/-
+0.0020 degrees, and the frame-to-frame scatter is larger than those frames'
 uncertainties allow: either the uncertainties are too small or the twist varies
 from frame to frame, and the measurement does not tell which.
 

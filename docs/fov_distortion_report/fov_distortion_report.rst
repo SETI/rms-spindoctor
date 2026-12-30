@@ -99,6 +99,10 @@ distinct parts:
 A radial distortion field and a rigid rotation are not quite orthogonal -- a
 strong radial term biases a single-pass rotation fit and vice versa -- so the
 two fits are alternated until they converge, which takes a couple of iterations.
+The twist's uncertainty on one frame is the per-star residual scatter over the
+stars' lever arms about their weighted centroid. The translation is fitted
+freely, so the rotation turns about that centroid, and a compact star field gets
+the same uncertainty wherever it sits on the detector.
 
 The radial residual is fitted as a displacement
 ``rho_ref * (d1 * rho_n**3 + d2 * rho_n**5)``, positive outward, where ``rho_n``
@@ -109,11 +113,14 @@ position ``center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, so a
 positive ``k1`` draws a star inward, and to first order the warp that reproduces
 the fitted displacement has ``k1 = -d1`` and ``k2 = -d2``. The analysis converts
 the fitted displacement to the warp coefficients by least squares over the
-normalized radii from the center to the corner, matching the drawn position of a
-star to the measured one. On the largest displacement measured here, the Voyager
-1 wide-angle fit, which reaches 9.7 px at the corner, the converted warp draws a
-star within 0.05 px of the fitted position inside the farthest measured star and
-within 0.19 px out to the corner, where the plain negation misses by 1.0 px.
+normalized radii from the center to the farthest fitted star, matching the drawn
+position of a star to the measured one. Beyond that star the fit is an
+extrapolation, and matching it there could reverse the drawn displacement at the
+radii the stars measure. On the largest displacement measured here, the Voyager 1
+wide-angle fit, the converted warp draws a star within 0.006 px of the fitted
+position out to the farthest measured star, at 0.73 of the half diagonal, where
+the plain negation misses by 0.010 px. At the corner the warp draws 10.7 px, and
+the fitted polynomial gives 9.7 px.
 
 The distortion stage works in pixel-centric coordinates on the render grid, and
 ``center`` and ``p`` are positions there, while a scene states its optical
@@ -186,7 +193,7 @@ enough stars survived the centroid and residual tests.
      - Verdict
    * - Cassini ISS NAC
      - 50 / 50
-     - +0.0118 +/- 0.0001
+     - +0.0119 +/- 0.0001
      - +0.15
      - 0.032
      - consistent
@@ -198,7 +205,7 @@ enough stars survived the centroid and residual tests.
      - consistent
    * - Galileo SSI
      - 18 / 18
-     - -0.0581 +/- 0.0015
+     - -0.0578 +/- 0.0016
      - -0.57
      - 0.076
      - consistent
@@ -210,13 +217,13 @@ enough stars survived the centroid and residual tests.
      - consistent
    * - New Horizons LORRI (post-KE, unbinned)
      - 17 / 17
-     - +0.1803 +/- 0.0014
+     - +0.1802 +/- 0.0014
      - +2.28
      - 0.108
      - consistent
    * - New Horizons LORRI (post-KE, 4x4 binned)
      - 63 / 64
-     - +0.1870 +/- 0.0019
+     - +0.1872 +/- 0.0020
      - +0.59
      - 0.109
      - consistent
@@ -228,26 +235,26 @@ enough stars survived the centroid and residual tests.
      - too few stars
    * - Voyager 1 ISS WAC
      - 4 / 4
-     - +0.4504 +/- 0.0078
-     - +5.56
+     - +0.4500 +/- 0.0088
+     - +5.55
      - 0.281
      - frame-varying
    * - Voyager 2 ISS NAC
      - 19 / 27
-     - +0.0492 +/- 0.0030
-     - +0.61
+     - +0.0422 +/- 0.0034
+     - +0.52
      - 0.611
      - frame-varying
    * - Voyager 2 ISS WAC
      - 20 / 45
-     - +0.2115 +/- 0.0040
-     - +2.61
+     - +0.2096 +/- 0.0044
+     - +2.59
      - 0.865
      - frame-varying
 
 The 4x4-binned LORRI frames are 256 pixels on a side, so their corner and scatter
 are in binned pixels, each four unbinned pixels wide: the mean twist moves their
-corner by 2.36 unbinned pixels, and the scatter is 0.44 unbinned pixels.
+corner by 2.37 unbinned pixels, and the scatter is 0.44 unbinned pixels.
 
 The three regimes appear directly in the sample figures. A well-aligned camera
 (Cassini ISS NAC) shows a residual field with no coherent rotation once the
@@ -313,15 +320,15 @@ rotation whose value changes from image to image:
 
 The post-KE LORRI frames come in two binning modes, measured as separate cohorts.
 On the 17 unbinned frames the scatter, 0.0085 deg, is the size of the per-frame
-uncertainty (a median of 0.0070 deg; reduced chi-square 0.50 on 16 degrees of
-freedom), so those frames show one common twist, +0.1803 +/- 0.0014 deg, 0.010 deg
+uncertainty (a median of 0.0073 deg; reduced chi-square 0.48 on 16 degrees of
+freedom), so those frames show one common twist, +0.1802 +/- 0.0014 deg, 0.010 deg
 below the pre-KE value. On the 63 binned frames the scatter, 0.0345 deg, is close
-to the median per-frame uncertainty of 0.0329 deg, but the weighted reduced
-chi-square is 2.15 on 62 degrees of freedom, a tail probability of 4e-7 under the
+to the median per-frame uncertainty of 0.0338 deg, but the weighted reduced
+chi-square is 1.99 on 62 degrees of freedom, a tail probability of 6e-6 under the
 stated uncertainties. The binned twists scatter more than their uncertainties
-allow: either those uncertainties are too small by a factor of about 1.5 or the
+allow: either those uncertainties are too small by a factor of about 1.4 or the
 twist varies from frame to frame, and this measurement does not tell which. The
-binned mean, +0.1870 +/- 0.0019 deg, is 0.0067 deg above the unbinned mean, 2.8
+binned mean, +0.1872 +/- 0.0020 deg, is 0.0069 deg above the unbinned mean, 2.8
 times their combined uncertainty. In binned pixels the scatter is under the corner
 threshold, so the verdict is consistent on both cohorts.
 
@@ -409,14 +416,14 @@ and star-catalog noise.
      - 0.218
      - 0.174
    * - New Horizons LORRI (post-KE, 4x4 binned)
-     - -2.5e-03
+     - -2.4e-03
      - +3.4e-03
      - 0.243
      - 0.195
      - 0.340
    * - Voyager 1 ISS WAC
-     - +1.0e-02
-     - -2.3e-02
+     - +1.1e-02
+     - -2.5e-02
      - 0.307
      - 0.227
      - 0.245
@@ -427,14 +434,14 @@ and star-catalog noise.
      - 0.252
      - 0.300
    * - Voyager 2 ISS WAC (20 frames)
-     - +4.2e-03
-     - -1.0e-02
+     - +4.4e-03
+     - -1.1e-02
      - 0.571
      - 0.366
      - 0.337
    * - Voyager 2 ISS WAC (16 frames)
-     - +5.9e-03
-     - -1.4e-02
+     - +6.3e-03
+     - -1.5e-02
      - 0.341
      - 0.203
      - 0.322
@@ -453,8 +460,8 @@ them is an extrapolation. The farthest stars sit at 0.73 of the half
 diagonal on the Voyager 1 wide-angle frames, at 0.76 on the 16 Voyager 2
 wide-angle frames, and at 0.87 on the Voyager 2 narrow-angle frames. The
 Voyager 1 wide-angle fit moves a star by -0.46 px at 0.52 and by +0.55 px at
-0.73, and the warp draws 9.9 px at the corner. Two stars beyond 0.65 set its
-outer rise.
+0.73, and beyond the farthest star the warp draws 10.7 px at the corner, where
+the fitted polynomial gives 9.7 px. Two stars beyond 0.65 set its outer rise.
 
 The pooled radial profile and the residual-floor curve are shown for a
 well-behaved camera and for the Voyager cameras:
@@ -555,10 +562,10 @@ Rotation fitting during navigation
 * **New Horizons LORRI.** The pre-KE twist is a common +0.191 deg (+2.4 px at
   the corner) with a corner scatter of 0.052 px over 48 frames: a static
   camera-frame alignment error, although the scatter exceeds the per-frame
-  uncertainties modestly (reduced chi-square 1.66 on 47 degrees of freedom). The
+  uncertainties modestly (reduced chi-square 1.60 on 47 degrees of freedom). The
   17 unbinned post-KE frames give +0.180 deg, with a scatter the size of their
   uncertainties. The 63 binned post-KE frames give +0.187 deg, and their scatter
-  exceeds their uncertainties (reduced chi-square 2.15 on 62 degrees of freedom),
+  exceeds their uncertainties (reduced chi-square 1.99 on 62 degrees of freedom),
   so on those frames a variation from frame to frame of up to a few hundredths of a
   degree is not excluded. A fixed pointing kernel correction fits the pre-KE and
   unbinned post-KE frames; whether one value also serves the binned frames, or
@@ -655,11 +662,11 @@ several fold.
 The Voyager fits also depend on how many catalog stars each frame offers to the
 centroid search, which the cohort file caps at 15. With a cap of 50, the four
 Voyager 1 wide-angle frames keep 60 stars, and the pooled fit becomes ``k1``
-+2.7e-03 and ``k2`` -1.1e-02, which draws a star 0.00 px out at half the half
-diagonal and 1.01 px out at 0.75, against 0.41 px in and 0.80 px out at a cap of
++3.0e-03 and ``k2`` -1.1e-02, which draws a star 0.02 px in at half the half
+diagonal and 1.01 px out at 0.75, against 0.45 px in and 0.83 px out at a cap of
 15. The 20 Voyager 2 wide-angle frames keep 475 stars at a cap of 50. C2000214
 then fails to lock, another frame takes its place, and the pooled fit gives
-``k1`` +3.7e-03 and ``k2`` -1.0e-02. The twists of C1204836, C1204847, and
+``k1`` +3.9e-03 and ``k2`` -1.1e-02. The twists of C1204836, C1204847, and
 C1204858 fall from +0.32 to +0.35 deg to +0.19 to +0.24 deg, and the corner
 scatter falls from 0.87 px to 0.56 px, which is above the threshold. The Galileo fit moves by less than 0.02 px inside its
 farthest star between the two caps.
@@ -687,8 +694,8 @@ candidate lists the Voyager 1 NAC keeps 2 of 234 frames (50 lock), the Voyager 1
 WAC 17 of 57 (30 lock), the Voyager 2 NAC 25 of 255 (45 lock), and the Voyager
 2 WAC 25 of 575 (40 lock). Most of the misses fail navigation on sparse, faint
 fields or fail to load. The candidate frames' locks are not verified, and the
-lists extend the Voyager 1 wide-angle measurement to 17 frames: +0.435 deg mean
-twist with a corner scatter of 1.47 px, and ``k1`` +4.4e-03, ``k2`` -1.1e-02.
+lists extend the Voyager 1 wide-angle measurement to 17 frames: +0.434 deg mean
+twist with a corner scatter of 1.47 px, and ``k1`` +4.6e-03, ``k2`` -1.1e-02.
 The four verified frames are among them.
 
 The Voyager entries also under-represent the instrument spread: Voyager 1 and

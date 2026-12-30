@@ -29,7 +29,7 @@ exposure_sec: 0.00215
 #
 # The roll is the camera's twist measured on 7 frames, -0.0526 deg, planted with
 # roll fitting off as the camera ships; all 18 frames of the measurement give
-# -0.0581 deg.
+# -0.0578 deg.
 artifacts:
   instrument_defaults: true
 noise:
@@ -51,8 +51,8 @@ expected:
   # The fused answer lands 0.23 to 0.24 px off over 24 draws, at medium tier.  The
   # planted roll, which roll fitting off leaves in the translation, moves it: without
   # the roll the committed draw lands 0.11 px off.  On a Lambert surface it lands 0.25
-  # to 0.26 px off, and 0.17 px off without the roll.
+  # to 0.26 px off, and 0.18 px off without the roll.
   # The band holds the fused error over the seeds, measured as sim_truth.py
   # describes.
-  known_offset_error_px: 0.2385
-  known_offset_error_tol_px: 0.0555
+  known_offset_error_px: 0.2375
+  known_offset_error_tol_px: 0.0545

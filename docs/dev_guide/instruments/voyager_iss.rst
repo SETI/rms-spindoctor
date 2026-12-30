@@ -1993,7 +1993,8 @@ this factor once, as it does to the archive's frames.
 
 **Distortion residuals.** Each entry states its own block, from the star-field
 distortion analysis. A positive ``k1`` draws a star inward, and the analysis
-converts the stars' fitted outward displacement to the warp's coefficients.
+converts the stars' fitted outward displacement to the warp's coefficients over
+the field radii its stars cover.
 
 .. list-table:: Distortion residual per entry
    :header-rows: 1
@@ -2004,23 +2005,23 @@ converts the stars' fitted outward displacement to the warp's coefficients.
      - ``nonradial_rms_px``
      - Source
    * - ``vgiss_1_nac``
-     - 5.92e-03
-     - -1.44e-02
+     - 6.30e-03
+     - -1.52e-02
      - 0.2
      - the Voyager 2 wide angle measurement on 16 frames
    * - ``vgiss_1_wac``
-     - 1.04e-02
-     - -2.32e-02
+     - 1.14e-02
+     - -2.51e-02
      - 0.2
      - this camera's 4 verified library star frames
    * - ``vgiss_2_nac``
-     - 4.86e-04
-     - -1.62e-03
+     - 4.90e-04
+     - -1.63e-03
      - 0.2
      - this camera's 19 kept frames of 27
    * - ``vgiss_2_wac``
-     - 5.92e-03
-     - -1.44e-02
+     - 6.30e-03
+     - -1.52e-02
      - 0.2
      - 16 of this camera's 20 kept frames of 45
 
@@ -2029,8 +2030,8 @@ lock, but too few stars on each can be measured. The Voyager 2 wide angle block
 leaves out the four of its 20 kept frames whose residual exceeds twice the
 median, one of them a frame whose star-only lock lies 450 px from the others. The
 measured stars reach 0.73 to 0.87 of the half diagonal, so the value of a block
-at the corner is an extrapolation: 6.3 px for the Voyager 2 wide angle block and
-9.9 px for the Voyager 1 wide angle block, whose outer rise rests on two stars.
+at the corner is an extrapolation: 6.7 px for the Voyager 2 wide angle block and
+10.7 px for the Voyager 1 wide angle block, whose outer rise rests on two stars.
 The non-radial wander is 0.2 px on every entry: the measured non-radial RMS,
 0.20 to 0.25 px, does not separate from the centroid floor, and
 the resampled vidicon geometry carries coherent tangential distortion that a
@@ -2317,11 +2318,11 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
 
 On three of the four Voyager catalog scenes, the drawn pattern moves the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
-give the same answers with and without the pattern, to within 0.001 px. The blob centroid
+give the same answers with and without the pattern, to within 0.002 px. The blob centroid
 moves by 0.01 px, and the ensemble drops it either way, because the disc and limb answers
 supersede it. With the pattern, the fused answer is the disc correlation's alone, at
-confidence 0.78, and lands 0.22 px off. Without it, the disc and limb answers fuse at
-0.99, and the answer lands 0.19 px off, 0.06 px from the answer with the pattern. Drawing the pattern on the raw grid's 800 by 800
+confidence 0.78, and lands 0.20 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.18 px off, 0.06 px from the answer with the pattern. Drawing the pattern on the raw grid's 800 by 800
 pixels takes 1.6 ms, and a whole render of the ``vgiss_1_wac_saturn`` catalog scene takes
 3.2 s with it or without it (medians of 7 interleaved renders each, 2026-12-28).
 
@@ -3064,7 +3065,7 @@ navigates on: a moon, Saturn, or stars. The offsets are 32 to 49 px, the size of
 the image library's Voyager offsets, and point in four different directions. The
 Voyager 2 scenes plant each camera's mean twist from its first measurement, on 5
 and 14 locked frames (0.030 and 0.358 degrees). The measurement on 19 and 20 kept
-frames gives 0.049 and 0.212 degrees. The two Voyager 1 scenes plant a
+frames gives 0.042 and 0.210 degrees. The two Voyager 1 scenes plant a
 placeholder roll of 0.023 degrees, the size of the frame-to-frame twist scatter
 on the Voyager 2 cameras in their first measurement (0.28 pixels at the corner).
 Both Voyager 1 scenes plant the same value because rotation is grouped per
@@ -3087,10 +3088,10 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
-  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.46 px off over 24
+  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.45 px off over 24
   draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence,
   and on 4 it is the disc correlation's alone, at low confidence. On a Lambert surface it
-  lands 0.04 to 0.58 px off, so the navigator's Lambert template (see
+  lands 0.02 to 0.60 px off, so the navigator's Lambert template (see
   :ref:`sim-photometric-laws`) moves the answer on the lunar-Lambert surface by less than
   the draws scatter it.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6

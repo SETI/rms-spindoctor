@@ -30,7 +30,7 @@ exposure_sec: 0.48
 # image library's Voyager frames.  The roll is the camera's mean twist measured
 # on 14 locked frames, +0.358 deg (4.42 px at the corner), planted with roll
 # fitting off as the camera ships.  Those frames give 0.30 to 0.39 deg.  The 20
-# frames kept by a rerun of the measurement give a mean of +0.212 deg.  A
+# frames kept by a rerun of the measurement give a mean of +0.210 deg.  A
 # translation cannot undo a roll, so the answer lands where the turned stars it
 # measures moved.  The stars in the frame lie 11 to 512 px from the boresight,
 # the frame center after the offset, and the roll moves them 0.07 to 3.2 px;
@@ -38,11 +38,11 @@ exposure_sec: 0.48
 #
 # The fused answer lands 1.15 to 1.52 px off over 24 distinct draws, at medium
 # tier (confidence 0.68 to 0.72), within 1.8 of its reported sigmas.  The
-# refinement carries it on 6 stars.  The two-star match lands 0.08 to 2.31 px
-# off on 22 draws and 35.2 px off on 2, which it flags, and the fused answer does
-# not follow those 2.  The star-field fit locks by its wide-offset lock and lands
+# refinement carries it on 6 stars.  The two-star match lands 0.08 to 2.33 px
+# off on 21 draws and 35.2 px off on 3, which it flags, and the fused answer does
+# not follow those 3.  The star-field fit locks by its wide-offset lock and lands
 # 0.21 to 0.75 px off.  Without the roll, the committed draw lands 0.27 px off,
-# against 1.43 px with it.  The tolerance holds that 1.43 px error.  A
+# against 1.45 px with it.  The tolerance holds that 1.45 px error.  A
 # lost twist passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
@@ -76,4 +76,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 1.433, worst_px: 1.520, spread_px: 0.373, margin_px: 0.31}
+      tolerance: {error_px: 1.453, worst_px: 1.525, spread_px: 0.376, margin_px: 0.31}

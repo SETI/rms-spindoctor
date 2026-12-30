@@ -18,8 +18,8 @@ exposure_sec: 1.6
 # at V 0, measured on real frames (#1153): the image holds 17 sources at the
 # 8-bit ceiling.  The navigator's copy of the zero point for simulated frames
 # matches the simulator's, and its star width is the measured 0.65 px, so it
-# predicts stars to V 13.9, matches 11 of them, and lands 0.03 to 0.05 px off over
-# 24 draws, at high confidence on 21 and medium on three (0.028 px on the committed
+# predicts stars to V 13.9, matches 11 of them, and lands 0.03 to 0.06 px off over
+# 24 draws, at high confidence on 22 and medium on two (0.028 px on the committed
 # draw without the roll).
 #
 # instrument_defaults turns on the camera's whole chain.  The scene plants the
@@ -29,7 +29,7 @@ exposure_sec: 1.6
 #
 # The roll is the camera's twist measured on 7 frames, -0.0526 deg (0.5 px at
 # the corner), planted with roll fitting off as the camera ships; all 18 frames
-# of the measurement give -0.0581 deg.  The roll turns the scene about the
+# of the measurement give -0.0578 deg.  The roll turns the scene about the
 # boresight, the frame center after the offset, so it moves the two bright stars
 # in view by 0.02 and 0.34 px.  Without the roll the committed draw lands
 # 0.028 px off, against 0.031 px with it.
@@ -63,4 +63,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.031, worst_px: 0.055, spread_px: 0.026, margin_px: 0.05}
+      tolerance: {error_px: 0.031, worst_px: 0.056, spread_px: 0.026, margin_px: 0.05}

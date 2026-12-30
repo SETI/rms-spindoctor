@@ -37,7 +37,7 @@ exposure_sec: 0.48
 # turned to point mostly along -u.  The roll is the camera's mean twist
 # measured on 5 frames, +0.030 deg (0.37 px at the corner), planted with roll
 # fitting off as the camera ships.  The 19 frames kept by a rerun of the
-# measurement give a mean of +0.049 deg, and their twist varies from frame to
+# measurement give a mean of +0.042 deg, and their twist varies from frame to
 # frame by 0.61 px at the corner.
 #
 # The fused answer lands 0.02 to 0.28 px off over 24 distinct draws, at high

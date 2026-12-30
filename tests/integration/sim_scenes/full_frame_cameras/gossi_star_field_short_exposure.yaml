@@ -17,7 +17,7 @@ exposure_sec: 0.1
 # matches the simulator's, and its star width is the measured 0.65 px, so it
 # predicts stars to V 10.9, matches 11 of them, and lands 0.001 to 0.076 px off
 # over 24 draws, at high confidence on all 24.  Without the roll the committed
-# draw lands 0.046 px off, against 0.001 px with it.
+# draw lands 0.046 px off, against 0.002 px with it.
 #
 # The scene keeps the camera's zero point, which follows the 1992 Pleiades
 # frames.  The 1990 frames it is modeled on (GO_0002 and GO_0003) read about
@@ -53,4 +53,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.001, worst_px: 0.076, spread_px: 0.075, margin_px: 0.05}
+      tolerance: {error_px: 0.002, worst_px: 0.077, spread_px: 0.075, margin_px: 0.05}

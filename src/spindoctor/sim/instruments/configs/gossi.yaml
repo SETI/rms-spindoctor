@@ -56,7 +56,7 @@ gossi:
   # k1 and k2 are the simulator warp's coefficients, under which a positive k1 draws
   # a star inward; util/fov_distortion converts the fitted outward displacement of
   # the stars to them.
-  distortion_residual: {k1: 2.44e-03, k2: -2.49e-03, nonradial_rms_px: 0.0}
+  distortion_residual: {k1: 2.45e-03, k2: -2.49e-03, nonradial_rms_px: 0.0}
 
   # Electrons a magnitude-0 star deposits per second through the clear filter.
   # Measured 2026-11-26 (#1153) by aperture photometry of catalog stars at

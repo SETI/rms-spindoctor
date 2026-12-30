@@ -712,7 +712,7 @@ value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lie
 nearest the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
-``{k1: 2.44e-03, k2: -2.49e-03, nonradial_rms_px: 0.0}``, measured by the
+``{k1: 2.45e-03, k2: -2.49e-03, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis on all 18 frames of its cohort: a barrel term
 that draws a star inward by about 0.25 px at 0.75 to 0.8 of the half diagonal. A
 positive ``k1`` draws a star inward, and the analysis converts the stars' fitted
@@ -812,13 +812,13 @@ uncorrected one, and is not omitted as ``rotation_unsupported``.
 **Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
 :ref:`sim-full-frame-cameras`) holds three scenes of this instrument, each at the
 full 800 px frame with the twist of -0.0526 degrees measured on 7 frames; all 18
-frames of the measurement give -0.0581 degrees. Simulated skies of
+frames of the measurement give -0.0578 degrees. Simulated skies of
 this camera are about four times quieter than real ones, so each scene plants
 the measured sky noise of 0.96 DN in place of the catalog's read noise.
 
 - ``gossi_star_field``: two bright stars among 14 fainter ones at 1.6 s, offset
   257 px, the size of the library's scattered-light frames. Every star in view
-  saturates. The navigator matches 11 stars and lands 0.03 to 0.05 px off over
+  saturates. The navigator matches 11 stars and lands 0.03 to 0.06 px off over
   24 draws, and 0.028 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
   the real Pleiades frames, which navigate on three stars. At this exposure the
@@ -831,7 +831,7 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
 - ``gossi_disc``: a moon 240 px across, offset 286 px, as bright as Europa in a
   real frame at 27 degrees phase. The answer lands 0.23 to 0.24 px off with the
   twist, and 0.11 px off without it. On a Lambert surface it lands 0.25 to 0.26 px
-  off with the twist, and 0.17 px off without it, so the navigator's Lambert
+  off with the twist, and 0.18 px off without it, so the navigator's Lambert
   template (see :ref:`sim-photometric-laws`) moves the answer on the lunar-Lambert
   surface by less than the twist does. The middle of the simulated disc reads
   120 DN above the sky, where the real one reads 105 DN, because the real Europa
