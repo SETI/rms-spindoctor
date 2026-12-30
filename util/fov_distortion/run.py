@@ -141,6 +141,7 @@ def _summary_dict(summary: InstrumentSummary) -> dict[str, object]:
             'k_sim': list(model.k_sim),
             'coeffs_px': list(model.coeffs_px),
             'rho_ref_px': model.rho_ref_px,
+            'rho_max_n': model.rho_max_n,
             'rms_radial_px': model.rms_radial_px,
             'rms_nonradial_px': model.rms_nonradial_px,
         }

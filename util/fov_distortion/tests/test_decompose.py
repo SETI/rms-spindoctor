@@ -189,10 +189,38 @@ def test_simulator_block_draws_a_star_where_the_fit_moved_it(
     center = np.array([(shape[0] - 1) / 2.0, (shape[1] - 1) / 2.0])
     radius = 0.8 * rho_ref
     measured_px = rho_ref * (displacement_k[0] * 0.8**3 + displacement_k[1] * 0.8**5)
-    k1, k2 = simulator_coefficients(displacement_k)
+    k1, k2 = simulator_coefficients(displacement_k, 0.8)
     frame = stage_frame({'random_seed': 7}, shape=shape)
     star = np.array([center + radius / math.sqrt(2.0)])
     drawn = drawn_positions(frame, star, random_seed=7, distortion=OpticsDistortion(k1=k1, k2=k2))
     drawn_px = float(np.hypot(*(drawn[0] - center))) - radius
     assert measured_px == pytest.approx(expected_px, abs=1e-4)
     assert drawn_px == pytest.approx(measured_px, abs=0.02)
+
+
+def test_simulator_block_keeps_the_direction_measured_in_the_central_field() -> None:
+    """Stars at 0.2 and 0.3 of the half diagonal give a block that draws the outer one inward.
+
+    The displacement fit extrapolates to 16 px outward at 0.75 and to 85 px outward at the
+    corner; the block matches it only out to the farthest star.
+    """
+    shape = (1000, 1000)
+    rho_ref = 0.5 * math.hypot(*shape)
+    center = np.array([(shape[0] - 1) / 2.0, (shape[1] - 1) / 2.0])
+    displacement_k = (-0.03, 0.15)
+    diagonals = np.array([[1.0, 1.0], [-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0]]) / math.sqrt(2.0)
+    rho_n = np.array([0.2, 0.2, 0.3, 0.3])
+    pred = center + rho_ref * rho_n[:, None] * diagonals
+    shift_px = rho_ref * (displacement_k[0] * rho_n**3 + displacement_k[1] * rho_n**5)
+    model = fit_radial_distortion(pred, shift_px[:, None] * diagonals, tuple(center), rho_ref)
+    frame = stage_frame({'random_seed': 7}, shape=shape)
+    distortion = OpticsDistortion(k1=model.k_sim[0], k2=model.k_sim[1])
+    drawn = drawn_positions(frame, pred[2:3], random_seed=7, distortion=distortion)
+    drawn_px = float(np.hypot(*(drawn[0] - center))) - 0.3 * rho_ref
+    assert shift_px[2] == pytest.approx(-0.3150, abs=1e-4)
+    assert drawn_px == pytest.approx(shift_px[2], abs=0.02)
+
+
+def test_simulator_coefficients_need_a_measured_range() -> None:
+    with pytest.raises(ValueError, match=r'rho_max_n must be positive; got 0\.0'):
+        simulator_coefficients((1.0e-3, 2.0e-3), 0.0)

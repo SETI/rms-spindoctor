@@ -14,8 +14,9 @@ predicted-to-measured displacement into three physically distinct parts:
    its uncertainty.
 3. The displacement remaining after translation and rotation are removed -- the
    lateral residual distortion.  Its radial part is fitted with a low-order
-   polynomial on the simulator's basis and converted to the coefficients of the
-   simulator's distortion warp.  Its non-radial part is reported as a scalar RMS.
+   polynomial on the simulator's basis and converted, over the field radii the stars
+   cover, to the coefficients of the simulator's distortion warp.  Its non-radial
+   part is reported as a scalar RMS.
 
 Coordinates are image ``(v, u)`` = ``(row, column)`` throughout.  The axis order
 is all this module fixes: the star positions and ``center_vu`` need only be in one
@@ -56,9 +57,9 @@ FloatArray = NDArray[np.float64]
 #: displacement the simulator distortion warp draws: ``k1`` and ``k2``.
 RADIAL_POWERS = (3, 5)
 
-# Normalized field radii, out to the corner, at which simulator_coefficients matches the
-# warp's drawn displacement to the fitted one.
-_CONVERSION_RHO_N = np.linspace(0.0, 1.0, 201)[1:]
+# Normalized field radii, as fractions of the farthest fitted star's, at which
+# simulator_coefficients matches the warp's drawn displacement to the fitted one.
+_CONVERSION_FRACTIONS = np.linspace(0.0, 1.0, 201)[1:]
 
 
 @dataclass(frozen=True)
@@ -114,14 +115,17 @@ class RadialModel:
     The simulator distortion warp reads each output pixel ``p`` from the source
     position ``center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, so a
     positive ``k1`` draws a star inward.  ``k_sim`` holds the warp coefficients
-    whose drawn displacement matches the fitted one (see
-    :func:`simulator_coefficients`); to first order they are
+    whose drawn displacement matches the fitted one out to the farthest fitted star,
+    ``rho_max_n`` (see :func:`simulator_coefficients`); to first order they are
     ``-coeffs_px / rho_ref_px``.
 
     Parameters:
         coeffs_px: Fitted coefficients in pixels, one per power of
             :data:`RADIAL_POWERS`.
         rho_ref_px: Normalizing radius (half the image diagonal) in pixels.
+        rho_max_n: The largest normalized radius among the fitted stars, the outer
+            end of the range over which ``k_sim`` matches the fit; 0.0 when the fit
+            has fewer stars than coefficients.
         k_sim: The simulator distortion-stage coefficients ``(k1, k2)`` that draw a
             star displaced as the fit moves it.
         rms_radial_px: RMS of the radial residual component (the signal being
@@ -135,6 +139,7 @@ class RadialModel:
 
     coeffs_px: tuple[float, float]
     rho_ref_px: float
+    rho_max_n: float
     k_sim: tuple[float, float]
     rms_radial_px: float
     rms_nonradial_px: float
@@ -293,7 +298,8 @@ def fit_radial_distortion(
     The radial component of each residual (its projection onto the outward
     line from ``center_vu``) is fitted against the powers :data:`RADIAL_POWERS` of the
     normalized field radius; the tangential component's RMS is reported separately as
-    the non-radial wander.
+    the non-radial wander.  The warp coefficients ``k_sim`` match the fit out to the
+    farthest star with a positive weight.
 
     Parameters:
         predicted_vu: ``(N, 2)`` predicted star positions in ``(v, u)``.
@@ -304,8 +310,8 @@ def fit_radial_distortion(
 
     Returns:
         A :class:`RadialModel`.  When there are fewer stars than free
-        coefficients the model is returned with zero coefficients and zero
-        ``k_sim``, and the measured radial / non-radial RMS populated.
+        coefficients the model is returned with zero coefficients, zero ``k_sim``
+        and ``rho_max_n``, and the measured radial / non-radial RMS populated.
 
     Raises:
         ValueError: if the shapes disagree or ``rho_ref_px`` is not positive.
@@ -344,16 +350,21 @@ def fit_radial_distortion(
         coeffs, *_ = np.linalg.lstsq(sqrt_w[:, None] * design, sqrt_w * radial_comp, rcond=None)
         coeffs_px = (float(coeffs[0]), float(coeffs[1]))
         modeled_radial = design @ coeffs
-        k_sim = simulator_coefficients((coeffs_px[0] / rho_ref_px, coeffs_px[1] / rho_ref_px))
+        rho_max_n = float(rho_n[w > 0.0].max())
+        k_sim = simulator_coefficients(
+            (coeffs_px[0] / rho_ref_px, coeffs_px[1] / rho_ref_px), rho_max_n
+        )
     else:
         coeffs_px = (0.0, 0.0)
         modeled_radial = np.zeros_like(radial_comp)
+        rho_max_n = 0.0
         k_sim = (0.0, 0.0)
     rms_unmodeled = _weighted_rms(radial_comp - modeled_radial, w)
 
     return RadialModel(
         coeffs_px=coeffs_px,
         rho_ref_px=float(rho_ref_px),
+        rho_max_n=rho_max_n,
         k_sim=k_sim,
         rms_radial_px=rms_radial,
         rms_nonradial_px=rms_nonradial,
@@ -362,26 +373,36 @@ def fit_radial_distortion(
     )
 
 
-def simulator_coefficients(displacement_k: tuple[float, float]) -> tuple[float, float]:
+def simulator_coefficients(
+    displacement_k: tuple[float, float], rho_max_n: float
+) -> tuple[float, float]:
     """Convert a fitted radial displacement into the simulator warp's coefficients.
 
     The fit moves a star predicted at normalized radius ``s`` outward to
     ``r = s * (1 + d1 * s**2 + d2 * s**4)``, with ``(d1, d2)`` the displacement
     coefficients.  The simulator warp draws a star whose source sits at ``s`` at the
     radius ``r`` for which ``r * (1 + k1 * r**2 + k2 * r**4) = s``.  The returned
-    ``(k1, k2)`` minimize, in the least-squares sense over normalized radii out to 1
-    (the image corner), the difference between the two drawn radii, written in the
-    linear form ``k1 * r**3 + k2 * r**5 = s - r``.
+    ``(k1, k2)`` minimize, in the least-squares sense over normalized radii ``s`` in
+    ``(0, rho_max_n]``, the difference between the two drawn radii, written in the
+    linear form ``k1 * r**3 + k2 * r**5 = s - r``.  The range is the one the stars
+    measured: beyond the farthest fitted star the fit is an extrapolation, and
+    matching it there can reverse the drawn displacement at the measured radii.
 
     Parameters:
         displacement_k: The fitted displacement coefficients ``(d1, d2)``,
             ``coeffs_px / rho_ref_px``.
+        rho_max_n: The largest normalized radius among the fitted stars.
 
     Returns:
         The simulator warp coefficients ``(k1, k2)``; both zero when the displacement
         is zero.
+
+    Raises:
+        ValueError: if ``rho_max_n`` is not positive.
     """
-    source = _CONVERSION_RHO_N
+    if not rho_max_n > 0.0:
+        raise ValueError(f'rho_max_n must be positive; got {rho_max_n}')
+    source = rho_max_n * _CONVERSION_FRACTIONS
     drawn = source * (1.0 + displacement_k[0] * source**2 + displacement_k[1] * source**4)
     design = np.stack([drawn**power for power in RADIAL_POWERS], axis=1)
     solution, *_ = np.linalg.lstsq(design, source - drawn, rcond=None)
