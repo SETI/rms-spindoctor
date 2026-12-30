@@ -6933,12 +6933,15 @@ ratio.
 
 **The background.** The background is the median of the real frame over its empty sky.
 Empty sky is the pixels farther than the margin (3 or 25 pixels, see below) from every
-ring and every body in the model. The model's bodies are found against the blank-sky
-drawing, so a planet that fills most of the frame is not taken for sky. A frame filled by
-rings can have fewer than 500 pixels of empty sky. Each region of such a frame takes its
-background from the blank-sky drawing instead, as that drawing's median over the region's
-pixels. That level is the model's own background. The real frame's level above it, its
-pedestal plus any stray light left out of the model, then stays in the factor.
+ring and every body in the model. They also lie farther than the margin from the radii of
+Saturn's rings, from the D ring's inner edge (66,900 km) to the F ring's outer limit
+(140,612 km). The twin leaves out the rings outside the main rings, and their light in the
+real frame would otherwise be read as sky. The model's bodies are found against the
+blank-sky drawing, so a planet that fills most of the frame is not taken for sky. A frame
+filled by rings can have fewer than 500 pixels of empty sky. Each region of such a frame
+takes its background from the blank-sky drawing instead, as that drawing's median over the
+region's pixels. That level is the model's own background. The real frame's level above
+it, its pedestal plus any stray light left out of the model, then stays in the factor.
 
 **A region's pixels.** A pixel belongs to the region whose factor scales the table's level
 drawn there:

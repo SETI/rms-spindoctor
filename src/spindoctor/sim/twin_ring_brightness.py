@@ -27,13 +27,15 @@ real frame's own units.
    pixels.  The scale is fitted through the origin with Tukey biweight weights, after the
    real frame's background is removed.
 3. The background is the median of the real frame over its empty sky.  Empty sky lies at
-   least the pointing margin from every ring region in view and from every body.  A third
-   drawing, of the camera's blank sky without bodies or rings, locates the bodies.  A
-   planet that fills most of the frame is then not mistaken for sky.  A frame filled by
-   rings may have fewer than 500 pixels of empty sky (:data:`MIN_CLEAN_PIXELS`).  Each
-   region then takes its background from the blank-sky drawing, as the median over the
-   region's pixels.  That background is the model's, so the real frame's own level above
-   the model stays in the factor.
+   least the pointing margin from every ring and every body in the model.  It also lies
+   the margin outside the radii of Saturn's rings, from oops's inner edge of the D ring
+   to its outer limit of the F ring, because rings left out of the model, such as the D
+   ring, light the real frame there.  A third drawing, of the camera's blank sky without
+   bodies or rings, locates the bodies.  A planet that fills most of the frame is then
+   not mistaken for sky.  A frame filled by rings may have fewer than 500 pixels of empty
+   sky (:data:`MIN_CLEAN_PIXELS`).  Each region then takes its background from the
+   blank-sky drawing, as the median over the region's pixels.  That background is the
+   model's, so the real frame's own level above the model stays in the factor.
 4. A pixel belongs to the region whose factor scales the table's level drawn there.  A
    pixel outside the window of every catalog gap and ringlet
    (:attr:`~spindoctor.sim.twin_rings.RingFeatures.windows`) belongs to the region whose
@@ -78,6 +80,7 @@ import numpy as np
 import numpy.typing as npt
 from oops import Meshgrid
 from oops.backplane import Backplane
+from oops.body import SATURN_D_RING, SATURN_F_RING_LIMIT
 from scipy.ndimage import distance_transform_edt, median_filter
 
 from spindoctor.config import Config
@@ -645,9 +648,13 @@ def _fit(
     median_signal = float(np.median(positive)) if positive.size else 0.0
     bodies = _dilate(body_light > _BODY_FRACTION * median_signal, margin)
     # The real frame's pointing may differ from the model's by the margin, so a pixel near
-    # the modeled rings or bodies may hold their light.
+    # the modeled rings or bodies may hold their light.  The rings left out of the model,
+    # such as the D ring, light the real frame too, so a pixel at the rings' radii is not
+    # sky.
     quiet = _BACKGROUND_FRACTION * median_signal
-    drawn = _dilate((ring_signal > quiet) | (body_light > quiet), margin)
+    with np.errstate(invalid='ignore'):
+        ring_radii = (radius >= SATURN_D_RING[0]) & (radius < SATURN_F_RING_LIMIT)
+    drawn = _dilate((ring_signal > quiet) | (body_light > quiet) | ring_radii, margin)
     empty = ~drawn & read & ~outliers
     # The real frame's background is its detector pedestal and its sky.  The difference of
     # the model's drawings leaves both out.  A frame filled by rings has too little empty

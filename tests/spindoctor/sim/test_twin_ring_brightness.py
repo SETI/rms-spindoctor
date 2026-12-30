@@ -108,6 +108,7 @@ def test_a_missing_pixel_is_not_an_outlier() -> None:
 
 
 _C_LOW = SATURN_RING_REGIONS['C'][0] + 1000.0
+_BEYOND_F_RING_KM = 2.0e5
 
 
 _SKY_COLUMNS = 80
@@ -132,6 +133,7 @@ def _measure(
     marker: float = float('nan'),
     sky_level: float = 0.0,
     radius_start_km: float = _C_LOW,
+    sky_radius_km: np.ndarray[Any, Any] | None = None,
     windows: list[tuple[float, float]] | None = None,
     sides: list[SideRinglet] | None = None,
     light_time_s: float = 0.0,
@@ -163,6 +165,9 @@ def _measure(
         sky_level: The level of the blank sky, in DN.  The default is 0.
         radius_start_km: The ring radius of the first column, in km.  The default is
             1000 km outside the C ring's inner radius.
+        sky_radius_km: The ring radius of each column where the drawing of the rings is
+            the drawing without them, in km, or None, the default, for a radius beyond the
+            F ring's outer limit.
         windows: The bands' windows, in km, or None, the default, for none.
         sides: The side ringlets in the windows, or None, the default, for none.
         light_time_s: The light time from the rings to the camera, in seconds.  The
@@ -203,6 +208,8 @@ def _measure(
     monkeypatch.setattr(module, 'ring_features_for_view', features)
     blank = np.full_like(with_rings, sky_level)
     planet_only = blank if without_rings is None else without_rings
+    sky = np.all(with_rings == planet_only, axis=0)
+    radius[:, sky] = _BEYOND_F_RING_KM if sky_radius_km is None else sky_radius_km[sky]
 
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
         """The drawing requested by the scene: rings, the planet alone, or blank sky.
@@ -457,6 +464,28 @@ def test_a_planet_that_fills_most_of_the_frame_is_not_read_as_sky(
     real = planet + 0.2 * ring + 5.0
     result = _measure(monkeypatch, with_rings=planet + ring, without_rings=planet, real=real)
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_the_radii_of_a_ring_left_out_of_the_model_are_not_read_as_sky(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The F ring, left out of the model, lights 30 columns beside the A ring at 10 DN.
+    The background comes from the 20 columns beyond the F ring's outer limit, at 0 DN, and
+    the A ring's factor is the real frame's 0.5."""
+    model = np.zeros((100, 100))
+    model[:, :50] = 60.0
+    real = 0.5 * model
+    real[:, 50:80] = 10.0
+    sky_radius = np.full(100, _BEYOND_F_RING_KM)
+    sky_radius[50:80] = 140000.0
+    result = _measure(
+        monkeypatch,
+        with_rings=model,
+        real=real,
+        radius_start_km=SATURN_RING_REGIONS['A'][1] - 600.0,
+        sky_radius_km=sky_radius,
+    )
+    assert result.factors['A'] == pytest.approx(0.5, rel=1e-6)
 
 
 def test_the_background_stays_clear_of_ring_light_within_the_pointing_margin(
