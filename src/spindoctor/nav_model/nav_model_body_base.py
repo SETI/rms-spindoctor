@@ -429,14 +429,9 @@ class NavModelBodyBase(NavModel):
         sigma_centroid = self._predicted_diameter_px / (
             2.0 * math.sqrt(max(int(self._body_mask.sum()), 1)) * max(snr, 1e-6)
         )
-        phase_angle_deg = float(self._metadata.get('phase_angle_deg', 0.0))
-        if not math.isfinite(phase_angle_deg):
-            phase_angle_deg = 0.0
-        # Clamp to the BodyBlobFlags valid range; phase outside [0, 180]
-        # is a corner-case artifact, never a physical value.
-        phase_angle_deg = max(0.0, min(180.0, phase_angle_deg))
+        phase_angle_deg = self._clamped_phase_angle_deg()
         phase_irregularity_factor = self._phase_irregularity_factor(shape, phase_angle_deg)
-        sigma_irregular_px = phase_irregularity_factor * (self._predicted_diameter_px / 2.0)
+        sigma_irregular_px = self._shape_sigma_px(shape)
         sigma_total_px = math.sqrt(sigma_centroid * sigma_centroid + sigma_irregular_px**2)
         cov = (sigma_total_px * sigma_total_px) * np.eye(2, dtype=np.float64)
         predicted_center_vu = self._lit_weighted_centroid_vu()
@@ -469,6 +464,34 @@ class NavModelBodyBase(NavModel):
                 sub_solar_dir_vu=sub_solar_dir_vu,
             ),
         )
+
+    def _clamped_phase_angle_deg(self) -> float:
+        """Return the frame's phase angle in degrees, clamped to [0, 180].
+
+        Returns:
+            The metadata's ``phase_angle_deg`` limited to [0, 180], or 0 when it is
+            missing or not finite.
+        """
+        phase_angle_deg = float(self._metadata.get('phase_angle_deg', 0.0))
+        if not math.isfinite(phase_angle_deg):
+            return 0.0
+        return max(0.0, min(180.0, phase_angle_deg))
+
+    def _shape_sigma_px(self, shape: BodyShape) -> float:
+        """Return how far the body's shape can move its center from the ellipsoid's.
+
+        The phase-and-irregularity factor times the body's predicted radius in pixels.
+        The factor comes from the shape entry's ellipsoid residual and the phase angle.
+        The blob and the disc both locate the whole silhouette, so both carry this term.
+
+        Parameters:
+            shape: The body's shape entry.
+
+        Returns:
+            The one-axis sigma, in pixels.
+        """
+        factor = self._phase_irregularity_factor(shape, self._clamped_phase_angle_deg())
+        return factor * (self._predicted_diameter_px / 2.0)
 
     def _phase_irregularity_factor(self, shape: BodyShape, phase_angle_deg: float) -> float:
         """Return the dimensionless phase-and-irregularity coupling.

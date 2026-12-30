@@ -652,10 +652,12 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the extreme lumpiness of the
-  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
-  with the ``body_shape_lock_suspect`` reason, but some of the others end
-  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it
+  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
+  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
+  confidence on every draw. When the scene states the relief, the body model emits the
+  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -2710,15 +2712,15 @@ other twelve:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
-  alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
+  alone. Its limb uncertainty of 5.26 px would also exceed the 3 px that the emission rule
   allows. No technique fits the roll. The fused answer is the blob's, stated with the
   roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
   0.31 times its reported sigma, as a success in the low confidence tier.
-- In ``roll_disc``, the limb fit reports a roll 0.63 degrees short of the planted one,
-  with a sigma of 2.7 degrees. The disc correlation and the blob fit do not report an
+- In ``roll_disc``, the limb fit reports a roll 0.56 degrees short of the planted one,
+  with a sigma of 2.5 degrees. The disc correlation and the blob fit do not report an
   angle, so their shifts are stated with that short roll. Each also carries the roll's
-  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 3.20
-  to 3.26 px off, 0.64 to 0.65 times its reported sigma. It is a success with a
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.88
+  to 3.04 px off, 0.40 to 0.42 times its reported sigma. It is a success with a
   confidence of 0.99, in the low tier because its sigma is above the medium tier's
   limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
@@ -7802,6 +7804,19 @@ as the real body's light (the scene's ``illumination_angle``). A scene states th
 Sun angles for a body on the boresight, and the renderer turns them by each body's angle
 off the boresight. The scene's Sun angles are therefore chosen so that, after that turn,
 the matched body takes the real body's phase angle and light direction.
+
+A ring-plus-body frame's matched body is placed and lit in the same way. Its rings are up
+to three catalog ringlets around Saturn. They are seen at the class's opening angle of 12
+degrees, near an ansa (the point where a ring reaches farthest from the planet in the
+image). The scene chooses one anchor ringlet at random and picks the other ringlets
+nearest it. The rings are placed beside the matched body. Their anchor point, on the ansa
+at the mean radius of the chosen ringlets, lies off to one side of the body, along the
+direction in which the ring radius grows in the image. Every ring edge lies at least 10 px
+outside the body's limb in the renderer's perspective view. The distance is measured to
+each edge as it is drawn, with its eccentricity and modes. Saturn lies outside the frame.
+Both edges of the anchor ringlet cross the frame. The body's position, size, and lighting
+come from the real frame, and so does its brightness where the real disc's brightness can
+be measured. The rings come from the ring catalog.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring

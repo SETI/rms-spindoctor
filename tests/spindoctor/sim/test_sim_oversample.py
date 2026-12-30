@@ -79,7 +79,9 @@ def _predicted_sphere(
     )
     scale = projection.aa_scale
     rows, cols = intensity.shape
-    blocks = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
+    blocks: NDArrayFloatType = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(
+        axis=(1, 3)
+    )
     return np.clip(blocks, 0.0, 1.0)
 
 

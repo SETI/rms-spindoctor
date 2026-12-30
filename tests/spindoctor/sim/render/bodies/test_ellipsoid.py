@@ -54,7 +54,10 @@ def _centroid(img: NDArrayFloatType) -> NDArrayFloatType:
 def _detector(img: NDArrayFloatType, factor: int) -> NDArrayFloatType:
     """Average an image down by ``factor`` onto the detector grid."""
     rows, cols = img.shape
-    return img.reshape(rows // factor, factor, cols // factor, factor).mean(axis=(1, 3))
+    detector: NDArrayFloatType = img.reshape(rows // factor, factor, cols // factor, factor).mean(
+        axis=(1, 3)
+    )
+    return detector
 
 
 # ----------------------------------------------------------------------------

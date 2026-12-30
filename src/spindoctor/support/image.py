@@ -501,7 +501,7 @@ def filter_downsample(arr: NDArrayFloatType, amt_y: int, amt_x: int) -> NDArrayF
     assert arr.shape[1] % amt_x == 0
     ny = arr.shape[0] // amt_y
     nx = arr.shape[1] // amt_x
-    ret = (
+    ret: NDArrayFloatType = (
         np.swapaxes(arr.reshape(ny, amt_y, nx, amt_x), 1, 2)
         .reshape(ny, nx, amt_x * amt_y)
         .mean(axis=2)

@@ -17,9 +17,11 @@ import pytest
 import scipy.ndimage
 from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
+    anchor_crosses_frame,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     planet_covers_point,
+    ring_clearance_px,
 )
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
@@ -297,6 +299,72 @@ def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
         node_deg=0.0,
         margin_px=0.5 * math.hypot(256.0, 256.0),
     )
+
+
+@pytest.mark.parametrize(
+    ('image_id', 'size', 'diameter_px', 'body_center_vu', 'anchor'),
+    [
+        ('N1', 1024, 60.0, (512.0, 812.0), 'FEATURE_27_41_RINGLET'),
+        ('N53', 256, 230.0, (110.0, 165.0), 'MAXWELL_RINGLET'),
+    ],
+    ids=['small_body_far_right', 'large_body_beside_the_maxwell_ringlet'],
+)
+def test_the_rings_of_an_off_center_matched_body_clear_its_limb(
+    image_id: str,
+    size: int,
+    diameter_px: float,
+    body_center_vu: tuple[float, float],
+    anchor: str,
+) -> None:
+    """The drawn ring edges beside an off-center body lie at least 10 px off its limb.
+
+    The gap is measured from the body's center to the edges drawn by the renderer, with
+    their eccentricity and modes, in the perspective view of the scene.  The Maxwell
+    ringlet is eccentric.  Beside the 230 px body, a circle at its inner edge's catalog
+    radius lies about 0.7 px farther from the limb than the drawn inner edge.
+    """
+    scene = matched_scene(
+        image_id,
+        'ring_plus_body',
+        'coiss_calib_nac',
+        0.5,
+        size_vu=(size, size),
+        diameter_px=diameter_px,
+        body_center_vu=body_center_vu,
+    )
+    ring = scene['ring_system']
+    rad_per_px = frame_rad_per_px(scene)
+    distance = ring_clearance_px(
+        body_center_vu,
+        (ring['geometry']['center_v'], ring['geometry']['center_u']),
+        frame_center_vu=(size / 2.0, size / 2.0),
+        ringlets=ring['features'],
+        km_per_px=ring['range_km'] * rad_per_px,
+        rad_per_px=rad_per_px,
+        opening_deg_obs=ring['geometry']['opening_deg_obs'],
+        node_deg=0.0,
+    )
+    assert ring['features'][0]['name'] == anchor
+    assert distance - diameter_px / 2.0 >= 10.0
+
+
+def test_the_rings_beside_a_large_off_center_body_cross_the_frame() -> None:
+    """Beside a 300 px body right of center on a 256 px frame, the anchor ringlet is in view.
+
+    Both edges of the anchor ringlet cross the frame.  The scene tries the opposite ansa
+    when the rings at the first ansa tried miss the detector.
+    """
+    scene = matched_scene(
+        'N1',
+        'ring_plus_body',
+        'coiss_calib_nac',
+        0.5,
+        size_vu=(256, 256),
+        diameter_px=300.0,
+        body_center_vu=(128.0, 200.0),
+    )
+    anchor = scene['ring_system']['features'][0]['name']
+    assert anchor_crosses_frame(scene, anchor)
 
 
 def test_a_curved_ring_frame_keeps_its_class_opening() -> None:

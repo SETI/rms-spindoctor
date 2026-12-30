@@ -386,7 +386,8 @@ class FlatCamera:
         los = np.ones((*vu.shape[:-1], 3))
         los[..., 0] = (vu[..., 1] - self.size_u / 2.0) * self.rad_per_px
         los[..., 1] = (vu[..., 0] - self.size_v / 2.0) * self.rad_per_px
-        return los / np.linalg.norm(los, axis=-1, keepdims=True)
+        unit: NDArrayFloatType = los / np.linalg.norm(los, axis=-1, keepdims=True)
+        return unit
 
 
 def _xy_from_uv_inverting(fov: Any, uv: NDArrayFloatType) -> NDArrayFloatType:

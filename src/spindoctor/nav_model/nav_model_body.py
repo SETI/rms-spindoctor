@@ -1129,7 +1129,18 @@ class NavModelBody(NavModelBodyBase):
         # try to downsample an already-downsampled array, asserting on
         # the (downsampled-)shape vs oversample divisibility.
         if body_mask_valid.any():
-            km_per_pixel_local = filter_downsample(strips.resolution, oversample_v, oversample_u)
+            # The resolution backplane is zero off the silhouette, so a limb pixel's
+            # mean is taken over the sub-samples on the body alone.  A plain block
+            # mean would scale each limb pixel's km per pixel by its coverage.
+            on_body = filter_downsample(
+                (strips.resolution > 0.0).astype(np.float64), oversample_v, oversample_u
+            )
+            km_per_pixel_local = np.divide(
+                filter_downsample(strips.resolution, oversample_v, oversample_u),
+                on_body,
+                out=np.zeros_like(on_body),
+                where=on_body > 0.0,
+            )
         else:
             km_per_pixel_local = np.zeros_like(body_mask_valid, dtype=np.float64)
 
@@ -1398,7 +1409,7 @@ class NavModelBody(NavModelBodyBase):
                 overflow_fraction=self._overflow_fraction,
             ),
             subject_range_km=self._subject_range_km,
-            position_cov_px=None,
+            position_cov_px=(self._shape_sigma_px(shape) ** 2) * np.eye(2, dtype=np.float64),
             intensity_sigma_rel=float(min(0.5, shape.albedo_variation)),
             preferred_filter=NavFilterSpec(kind=NavFilterKind.NONE),
             reliability=_disc_reliability(

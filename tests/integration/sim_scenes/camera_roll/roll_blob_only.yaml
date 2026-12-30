@@ -20,7 +20,7 @@ detector:
 # model withholds the limb, terminator, and disc of a resolved body of the
 # highly_irregular shape class, and HYPERION is of that class and 190 px across.  Its limb
 # would fail the uncertainty rule as well: the catalog ellipsoid residual of 10 km at the
-# 1.23 km/px that the model measures at the limb is 8.16 px, above the 3 px allowed.
+# 1.90 km/px that the model measures at the limb is 5.26 px, above the 3 px allowed.
 # Only the blob remains.
 # A small or very irregular moon that is the only content of a short exposure gives the
 # same frame on a real image.

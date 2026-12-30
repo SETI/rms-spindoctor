@@ -20,16 +20,10 @@ detector:
 # body's orientation from the kernels, so the mesh's relief is the shape mismatch the
 # scene measures.
 #
-# The production body model withholds the limb and the disc of this frame (#1604).  It
-# divides Janus's 3.5 km ellipsoid residual by the km-per-pixel scale at the limb, and
-# that scale reads 0.98 km/px where the frame's is 1.52 km/px, because it counts the
-# off-silhouette samples of each limb pixel as zero.  The limb uncertainty comes out at
-# 3.57 px, over the navigator's 3 px limit, so the model emits only the blob and a
-# terminator arc dropped by the reliability gate.  An ellipsoid Janus of the same size
-# draws the same gate.  BodyLimbNav and BodyDiscCorrelateNav do not return a result on any
-# of the 24 draws sim_truth describes, so the scene does not exercise the mesh limb fit.
-# The blob carries the frame, a low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22
-# times its reported sigma.
+# The body model emits the limb, the disc, and the blob.  Over the 24 draws sim_truth
+# describes, the limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and
+# the blob 0.68 to 0.75 px.  The fused answer is a medium-tier success 0.39 to 0.40 px
+# off at 0.99 confidence, 0.20 to 0.21 times its reported sigma.
 #
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
 # semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
@@ -63,12 +57,11 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
-# Measured outcome over 24 draws: success at low tier.  The blob is the only technique
-# that returns a result, and the fused answer is its.  It lands 0.679 to 0.749 px from
-# the planted offset, at 0.20 to 0.22 times the reported sigma.
 expected:
   status: success
   techniques:
-    # The blob of the mesh, against the ellipsoid the navigator predicts.
+    # The mesh's relief moves each fit from the predicted ellipsoid.
     fused:
-      known_error: {smallest: 0.679, largest: 0.749, margin: 0.05, low: 0.629, high: 0.799}
+      known_error: {smallest: 0.388, largest: 0.397, margin: 0.05, low: 0.338, high: 0.447}
+    BodyLimbNav:
+      known_error: {smallest: 0.267, largest: 0.283, margin: 0.05, low: 0.217, high: 0.333}
