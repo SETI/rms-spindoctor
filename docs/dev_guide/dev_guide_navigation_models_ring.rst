@@ -464,15 +464,12 @@ Examples
 ========
 
 ``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
-    A high-resolution Saturn-ring scene whose individual catalog edges resolve into
-    separable polylines. The ring model emits multiple
-    :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE` features (the F-ring outer
-    edge, the A-ring outer edge, gaps, ringlets); the per-planet km/px on this scene is
-    well below the annulus threshold so the annulus path does not fire. Curvature
-    classification flags the edges curved (each surviving polyline arcs noticeably across
-    the FOV); the rank of the joint :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeNav`
-    fit is full-rank because the curvature lifts the rank-1 degeneracy. See
-    :doc:`dev_guide_techniques_ring_edge`.
+    A distant view of Saturn and its rings. Every catalog edge collapses radially below
+    the annulus threshold, so the ring model takes the annulus path and emits one
+    :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_ANNULUS` feature for the
+    Saturn ring system and no
+    :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE` features. See
+    :doc:`dev_guide_techniques_ring_annulus`.
 
 ``ring_annulus_unresolved`` (Cassini ISS WAC, low-resolution approach phase)
     A low-resolution approach-phase Saturn image whose km/px exceeds the per-planet

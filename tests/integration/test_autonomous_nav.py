@@ -89,7 +89,8 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
     Every check is evaluated and its failure collected.  A frame without a
     ``known_failure`` block fails when any check fails.  A frame with one is reported as
     xfailed only when exactly the declared checks fail; it fails when it passes (the block
-    is stale) or when any other set of checks fails.
+    is stale), when any other set of checks fails, or when navigation raised or broke a
+    contract.
     """
     obs_class = _MISSION_TO_OBS_CLASS[sidecar.mission]
     image_url = _resolve_pds3_url(sidecar.image_url)
@@ -116,6 +117,9 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
         if failures:
             pytest.fail('\n'.join(message for _name, message in failures))
         return
+    error = _navigation_error(metadata, nav_meta)
+    if error is not None:
+        pytest.fail(f'{sidecar.image_id}: {error}, which no known_failure block covers')
     failed_checks = {name for name, _message in failures}
     if failed_checks == set(known.checks):
         pytest.xfail(f'#{known.issue}: {known.reason}')
@@ -129,6 +133,23 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
         f'{sidecar.image_id}: failed checks {sorted(failed_checks)} differ from the '
         f'declared known_failure.checks {sorted(known.checks)} (#{known.issue}):\n{messages}'
     )
+
+
+def _navigation_error(metadata: dict[str, Any], nav_meta: dict[str, Any]) -> str | None:
+    """Describe a navigation that raised or broke a contract, or return None.
+
+    The driver records a raise as status ``error``; the orchestrator records a component
+    failure as status_reason ``internal_error`` or ``contract_violation``.
+    """
+    if metadata.get('status') == 'error':
+        return (
+            f'navigation raised ({metadata.get("status_error")}: '
+            f'{metadata.get("status_exception")})'
+        )
+    reason = nav_meta.get('status_reason')
+    if reason in ('internal_error', 'contract_violation'):
+        return f'navigation failed with status_reason={reason} ({nav_meta.get("internal_error")})'
+    return None
 
 
 def _collect_failures(

@@ -26,9 +26,11 @@ ground_truth:
     technique runs one joint NCC against the composite annulus
     template.
 
-    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The Saturn disc and limb, RingAnnulusNav, and the star techniques agree and fuse to 0.990 within slack, with BodyDiscCorrelateNav the highest-confidence contributor, so the frame is a medium-tier success.
-
-    2026-12-30: the lead technique is re-pinned from BodyDiscCorrelateNav to BodyLimbNav, and the frame moves from ring_only_curved to ring_plus_body, since a body leads its answer. Since the Saturn-disc relief sigma of PR 1755 the answer is (5.632, 4.181) px at confidence 0.990 (medium), against the truth (5.847, 3.553); before it was (5.623, 4.182).
+    The Saturn limb and disc, RingAnnulusNav, and the star techniques
+    agree and fuse to (5.632, 4.181) px at confidence 0.990 (medium),
+    against the truth (5.847, 3.553). BodyLimbNav is the
+    highest-confidence contributor, and since a body leads the answer the
+    frame belongs to ring_plus_body.
 
 expected:
   status: success                           # success | failed | conflicted

@@ -118,8 +118,9 @@ The names in ``checks`` come from ``status``, ``dv``, ``du``, ``edge_normal``,
 frame, then compares the checks that failed with ``checks``. The frame is reported as
 xfailed when the two sets are equal. It fails the run when it passes every check, and
 the block is then removed and its issue updated. It also fails the run when any other set
-of checks fails, so a different failure is reported. A navigation exception fails the run
-as well. When the status check fails, the other checks do not run, since
+of checks fails, so a different failure is reported. A navigation that raised, or that
+ended with an internal error or a contract violation in a component, fails the run as well,
+whatever ``checks`` names. When the status check fails, the other checks do not run, since
 they assume the expected status. The block is for a failure that has an open issue;
 ``expected.pending_issue`` instead marks a pinned outcome that is provisional.
 
