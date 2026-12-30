@@ -180,7 +180,8 @@ def register_ring_system(
     center_id = f'SIM{number}_RING_CENTER'
     frame_id = f'SIM{number}_RING_FRAME'
     LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=center_id)
-    Cmatrix(np.array(axes), camera_id, frame_id=frame_id)
+    axes_matrix: NDArrayAnyType = np.array(axes)
+    Cmatrix(axes_matrix, camera_id, frame_id=frame_id)
     outer_km = 2.0 * float(max(size_v, size_u)) * km_per_pixel * 1.0e3
     ring_body = Body(f'SIM{number}_RING', center_id, frame_id)  # type: ignore[no-untyped-call]
     ring_body.apply_surface(RingPlane(center_id, frame_id), outer_km)  # type: ignore[no-untyped-call]
