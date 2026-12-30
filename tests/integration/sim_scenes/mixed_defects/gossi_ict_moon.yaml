@@ -60,7 +60,7 @@ exposure_sec: 0.0034245
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  The fused answer lands 0.45 to 0.50 px off, toward the Sun, at medium
 # tier on 23 draws and at low tier on random seed 1212.  The disc correlation lands 0.21
-# to 0.25 px off and BodyLimbNav 0.61 to 0.74 px off, pulled toward the Sun by the
+# to 0.24 px off and BodyLimbNav 0.61 to 0.74 px off, pulled toward the Sun by the
 # Lambert template's bias on the lunar-Lambert body (#1110).  No expected block asserts
 # the tier.  BodyBlobNav flags its answer on the 13 draws where it lands 260 px off.  On
 # the other 11 it lands 1.98 to 2.67 px off without flagging it (#975).
@@ -69,7 +69,7 @@ exposure_sec: 0.0034245
 # lands 0.23 to 0.28 px off over the same 24 draws, at medium tier on all of them.  The
 # disc correlation lands 0.02 to 0.08 px off on every draw, including those whose band of
 # lost slices crosses the disc.  BodyLimbNav lands 0.51 to 0.54 px off.  BodyBlobNav
-# flags its answer on 13 draws and lands 4.17 to 5.14 px off without flagging it on the
+# flags its answer on 13 draws and lands 4.17 to 5.13 px off without flagging it on the
 # other 11.
 artifacts:
   instrument_defaults: true
@@ -93,5 +93,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.3365
-  known_offset_error_tol_px: 0.1869
+  known_offset_error_px: 0.478
+  known_offset_error_tol_px: 0.075
