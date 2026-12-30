@@ -43,8 +43,8 @@ real frame's own units.
    drawn by a window's side ringlet belongs to the ringlet's region
    (:attr:`~spindoctor.sim.twin_rings.RingFeatures.sides`), which can lie past the
    region's radii, such as the B ring out to its eccentric edge at the Huygens gap.  Any
-   other pixel of a window is drawn from the catalog's orbits rather than from the
-   table, and it does not belong to any region.
+   other pixel of a window is drawn by the band's interior or by a ringlet inside the
+   band, and it does not belong to any region.
 5. A clean pixel belongs to the region and is finite in the real frame.  It is not a
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the real frame's clip level.
@@ -515,7 +515,8 @@ def _region_owners(
 
     A pixel outside every window belongs to the region whose radii hold it.  A pixel drawn
     by a side ringlet belongs to the ringlet's region.  Any other pixel of a window is
-    drawn from the catalog's orbits, and it does not belong to any region.
+    drawn by the band's interior or by a ringlet inside the band, and it does not belong
+    to any region.
 
     Parameters:
         radius: The ring-plane radius at each pixel, in km, NaN off the rings.

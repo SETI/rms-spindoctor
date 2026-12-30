@@ -2158,28 +2158,28 @@ frame's verified offset from the image library planted in it.
      - Clean pixels
    * - ``N1467344214``
      - C
-     - 0.79
-     - 130,244
+     - 0.77
+     - 190,686
    * - ``N1747232897``
      - B
      - 0.39
-     - 64,316
+     - 65,276
    * - ``N1747232897``
      - Cassini Division
      - 1.35
-     - 24,192
+     - 29,334
    * - ``N1747232897``
      - A
      - 1.41
-     - 259,317
+     - 261,102
    * - ``N1863267861``
      - A
      - 1.26
-     - 441,290
+     - 442,277
    * - ``N1867601758``
      - A
-     - 1.83
-     - 231,629
+     - 1.84
+     - 282,130
    * - ``N1486991973``
      - None: no clean pixel in the Cassini Division or the A ring
      -

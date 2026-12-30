@@ -6955,8 +6955,7 @@ drawn there:
   eccentric edge, so a frame that sees the B ring only beside the Huygens gap measures the
   B ring there.
 - Any other pixel of a window is drawn by the band's interior or by a ringlet inside the
-  band. Its light comes from the catalog's orbits, and the table's level does not set it,
-  so it does not belong to any region.
+  band. It does not belong to any region, so the fit leaves it out.
 
 **Clean pixels.** A pixel is clean when all of these hold:
 
@@ -7014,7 +7013,11 @@ view, so the A ring is drawn at a factor of 1.
 **Known biases.**
 
 - The planet's stray light in the real frame is read as ring brightness. The twin then
-  adds its own stray light on top.
+  adds its own stray light on top. On ``N1851728792``, every pixel lies within the margin
+  of the planet or of the rings' radii, so the frame has no empty sky. A fit of the real C
+  ring against the twin's gives an offset of 0.011 I/F, the planet's halo, and a scale of
+  about 1.1 times the packaged albedo. The measured factor, 2.35, carries the halo as
+  well.
 - A region has one factor. The single-scattering photometry misses part of the
   brightness's dependence on the frame's geometry. That part goes into the region's single
   factor, so it does not vary within the region.
@@ -7025,9 +7028,10 @@ view, so the A ring is drawn at a factor of 1.
 - The pieces drawn in a band's window are its side ringlets, its interior, and the
   ringlets inside it. Relative to the sheet, they are drawn brighter than the real frame
   shows them. On ``N1467344214``, the C ring's factor is 0.79 over its clean pixels
-  outside the windows and 0.47 over the pixels inside them. The window pieces are
-  therefore drawn about 1.7 times too bright. The fit leaves out each window's interior
-  and the ringlets inside it, so the measured factor is the sheet's and the side
+  outside the windows, 0.69 over its side ringlets, and 0.39 over the window interiors and
+  the ringlets inside them. The side ringlets are therefore drawn about 1.14 times too
+  bright, and the interiors about 2.0 times. The fit leaves out each window's interior and
+  the ringlets inside it, so the measured factor, 0.77, is the sheet's and the side
   ringlets'. The cause is not known.
 - The table's effective optical depth and albedo reproduce the Voyager brightness only at
   the geometries of the two Voyager profiles. At another geometry, the contrast between
@@ -7040,7 +7044,7 @@ view, so the A ring is drawn at a factor of 1.
   degrees above the ring plane, it is drawn 8.4 times brighter. One factor per region
   scales all of a region's levels together. It corrects the region's overall level, but it
   cannot correct the contrast between the region's levels. The overall level can move a
-  long way. The B ring's factor is 0.16 on ``N1541398634`` and 2.85 on ``N1627300636``.
+  long way. The B ring's factor is 0.16 on ``N1541398634`` and 2.90 on ``N1627300636``.
 - Where the rings are thin, the two Voyager profiles fix only the product of the optical
   depth and the albedo. The inversion then takes the smallest optical depth that fits, and
   the albedo rises to match. At 118 of the Cassini Division's 1,136 samples in the table,
