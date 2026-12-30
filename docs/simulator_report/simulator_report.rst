@@ -1782,7 +1782,9 @@ cannot close, it is recorded here rather than force-fitted:
 5. **Titan's limb altitude.**  The simulator draws Titan's haze from one published
    profile, the same at every epoch (see :ref:`Titan's haze <sim-titan-haze>`).  Six real
    frames of Titan have simulated twins in the Cassini ISS chapter.  On each, the limb's
-   altitude is the sunward half maximum, where the sunward profile falls to half its peak:
+   altitude is the sunward half maximum, where the sunward profile falls to half its peak.
+   The table gives the real altitude minus the simulated one, each difference taken before
+   rounding:
 
    .. list-table::
       :header-rows: 1
@@ -1823,8 +1825,8 @@ cannot close, it is recorded here rather than force-fitted:
         - ``CL1+BL1``
         - -2
 
-   The offset is largest on a frame from 2007, at 89 km, and close to zero on the frame
-   from 2015, at -2 km.  The frames also differ in phase and filter, and six frames
+   The difference is largest on a frame from 2007, at 89 km, and close to zero on the
+   frame from 2015, at -2 km.  The frames also differ in phase and filter, and six frames
    cannot separate those effects from a change with epoch.  The simulator keeps the one
    published profile, because fitting the profile to these frames would tune the
    simulator to the frames that check it.
@@ -1840,12 +1842,11 @@ cannot close, it is recorded here rather than force-fitted:
    is a real haze that deepens toward short wavelengths more steeply than the published
    optical-depth law.  From a red to a violet filter the real limb rises 79 km, and the
    law raises a surface of fixed optical depth by about 46 km.  The two half maxima are
-   taken against peaks of different brightness, and they depend on the haze's
-   scattering in each filter as well as on its optical depth, so these frames fall short
-   of measuring the law's steepness.  A steeper law has to come from a published
-   measurement.  The simulator does not fit one to these frames, since that would tune
-   it to the frames that check it.  The simulator keeps the averaged haze.  The Cassini
-   ISS chapter gives the measurements and the tool that makes them (see
+   taken against peaks of different brightness.  Each also depends on the haze's
+   scattering in its filter as well as on its optical depth.  These frames therefore
+   cannot measure the law's steepness.  A steeper law has to come from a published
+   measurement, and the simulator keeps the averaged haze.  The Cassini ISS chapter gives
+   the measurements and the tool that makes them (see
    :ref:`Titan's limb in the clear filter <coiss-titan-limb>`).
 
    .. The measurements are from issue #1220. A published haze law below 430 nm belongs

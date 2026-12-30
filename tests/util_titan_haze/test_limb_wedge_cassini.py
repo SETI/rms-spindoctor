@@ -96,7 +96,8 @@ def test_half_max_altitude_takes_a_last_bin_at_exactly_half() -> None:
 
 
 def test_measure_limb_finds_the_half_max_of_a_ring() -> None:
-    """A Gaussian ring 10 px above the limb falls to half outward at sqrt(ln 2) widths."""
+    """A Gaussian ring 10 px above the limb falls to half its peak sqrt(ln 2) widths
+    outside its center."""
     width_px = 4.0
     image = np.exp(-(((_radius_px() - 60.0) / width_px) ** 2))
     measures = _TOOL.measure_limb(_view(image))
@@ -131,7 +132,7 @@ def _ones_view(center_vu: tuple[float, float], sunward_rad: float) -> object:
 
 def test_measure_limb_keeps_the_sunward_measures_of_a_center_outside_the_frame() -> None:
     """A center 30 px past the last column refuses the disc center and keeps the sunward
-    peak; the anti-sunward wedge, pointing away from the frame, misses it."""
+    peak.  The anti-sunward wedge points away from the frame and misses it."""
     measures = _TOOL.measure_limb(_ones_view((100.0, _SIZE + 30.0), math.pi))
     assert measures.disc_center is None
     assert 'lies outside the 200 by 200' in measures.refused['disc_center']
@@ -150,8 +151,8 @@ def test_measure_limb_keeps_the_disc_center_of_a_clipped_anti_sunward_wedge() ->
 
 
 def test_measure_limb_refuses_the_sunward_measures_of_a_wedge_off_the_frame() -> None:
-    """A sunward wedge pointing away from a frame that lies wholly on the anti-sunward side
-    refuses the three sunward measures."""
+    """A frame that lies wholly on the anti-sunward side of Titan's center refuses the
+    three sunward measures."""
     measures = _TOOL.measure_limb(_ones_view((100.0, -30.0), math.pi))
     assert measures.sunward_peak is None
     assert measures.refused['half_max_km'] == 'the sunward wedge misses the frame'
@@ -231,7 +232,8 @@ def test_passband_bins_refuses_a_count_below_one() -> None:
 
 
 def test_passband_bins_refuses_an_empty_bin() -> None:
-    """More bins than the red passband has light-carrying wavelengths leave a bin empty."""
+    """Asking for more bins than the red passband has light-carrying wavelengths leaves a
+    bin empty."""
     passband = solar_weighted_passband('coiss_wac', 'CL1+RED')
     with pytest.raises(
         _TOOL.MeasurementRefusedError, match=r'256 bins leave bin \d+ of .CL1\+RED. empty'

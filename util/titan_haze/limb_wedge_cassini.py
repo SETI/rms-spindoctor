@@ -7,30 +7,32 @@ Usage::
 
 Each ``<frame>`` is an image name such as ``W1561790952_1``.  Its navigation record,
 ``<frame>_metadata.json`` in the ``--records`` directory, gives the raw image's path and
-the navigated offset.  The calibrated product beside it in the PDS3 holdings
-(``--pds3-holdings-root``, by default ``PDS3_HOLDINGS_DIR``) is read in I/F, and its
-missing pixels, which hold the camera's missing-data marker, are left out.
+the navigated offset.  Its calibrated product, the ``_CALIB.IMG`` file at the raw image's
+volume path under the ``calibrated`` tree of the PDS3 holdings (``--pds3-holdings-root``,
+by default ``PDS3_HOLDINGS_DIR``), is read in I/F, and its missing pixels, which hold the
+camera's missing-data marker, are left out.
 
-The real frame and its twin are measured by the same code.  On each, the brightness is
-averaged in a wedge of plus or minus 10 deg about the sunward direction, in radial bins
-of 0.25 px from Titan's center, and the bin radii are turned into altitudes above the
-2575 km solid radius at the frame's scale.  The measures are:
+The real frame and its simulated twin, described below, are measured by the same code.
+On each, the I/F is averaged in a wedge of plus or minus 10 deg about the sunward
+direction, in radial bins of 0.25 px from Titan's center, and the bin radii are turned
+into altitudes above the 2575 km solid radius at the frame's scale.  The measures are:
 
 - the disc center: the I/F of the pixel that holds Titan's center;
 - the sunward peak: the brightest bin of the sunward profile, and its altitude, which is
   negative where the peak lies on the disc;
 - the half maximum: the altitude where the sunward profile, followed outward from its
   peak, falls to half the peak, interpolated linearly between the two bins around it;
-- the anti-sunward peak: the brightest bin above the solid limb of the same wedge turned
-  to the anti-sunward side.
+- the anti-sunward peak: the brightest bin above the solid radius in the same wedge,
+  turned to the anti-sunward side.
 
 Each unavailable measure is null in ``--json``, with its reason under
 ``<measure>_refused``, and the frame's other measures are kept.  The disc center needs
-Titan's center inside the frame, the sunward measures need the sunward wedge to reach into
-the frame, the half maximum needs the sunward profile to fall to half its peak, and the
-anti-sunward peak needs the anti-sunward wedge to reach above the solid radius.  A frame
-whose navigation record lacks a navigated offset gets every real measure null, with
-that reason, and its twin is measured as usual.
+Titan's center inside the frame and a valid pixel there.  The sunward measures need the
+sunward wedge to reach into the frame.  The half maximum also needs a positive peak and a
+sunward profile that falls to half its peak.  The anti-sunward peak needs the
+anti-sunward wedge to reach above the solid radius.  A frame whose navigation record
+lacks a navigated offset gets every real measure null, with that reason, and its twin is
+measured as usual.
 
 On the real frame, Titan's center is the center predicted by the navigator's Titan model
 moved by the frame's navigated offset, and the sunward direction is the model's symmetry
@@ -109,7 +111,7 @@ _TWIN_SEED = 7
 
 
 class MeasurementRefusedError(ValueError):
-    """A measurement that the frame or the requested passband bins cannot support."""
+    """Raised when the frame or the passband bins cannot support a measurement."""
 
 
 @dataclass(frozen=True)
@@ -172,7 +174,8 @@ class FrameView:
 
 @dataclass(frozen=True)
 class RealFrame:
-    """A calibrated frame read for measurement, with what its twin needs.
+    """A calibrated frame read for measurement, with the camera, filters, phase, and scale
+    needed for its twin.
 
     Parameters:
         view: The frame's image and Titan's place in it, or None when the navigation
@@ -196,13 +199,15 @@ def radial_profile(
     """The mean I/F in radial bins of a wedge about one direction from Titan's center.
 
     A pixel is in the wedge when the direction from Titan's center to the pixel's center
-    lies within ``half_width_deg`` of ``toward_rad``.  Pixels are binned by that
-    distance, in bins of :data:`BIN_PX`, and empty bins are left out.
+    lies within ``half_width_deg`` of ``toward_rad``.  Pixels are binned by the distance
+    from Titan's center to their centers, in bins of :data:`BIN_PX`, and empty bins are
+    left out.
 
     Parameters:
         view: The image and Titan's place in it.
         toward_rad: The wedge's direction, measured from ``+u`` toward ``+v``, in radians.
-        half_width_deg: The wedge's half width, deg.
+        half_width_deg: The wedge's half width, deg; 10 deg (:data:`WEDGE_HALF_WIDTH_DEG`)
+            by default.
 
     Returns:
         The altitude of each bin's center above the solid radius in km, rising outward,
@@ -227,8 +232,9 @@ def radial_profile(
 def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) -> float:
     """The altitude outward of a profile's peak where it falls to half the peak.
 
-    The first bin outward of the peak at or below half the peak and the bin inside it are
-    interpolated linearly, so a bin exactly at half the peak gives its own altitude.
+    The altitude is interpolated linearly between the first bin outward of the peak at or
+    below half the peak and the bin just inside it.  A bin exactly at half the peak gives
+    its own altitude.
 
     Parameters:
         altitude_km: The bins' altitudes, rising outward.
@@ -258,11 +264,12 @@ def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) 
 
 
 def measure_limb(view: FrameView) -> LimbMeasures:
-    """Measure the limb of one frame, keeping every measure the frame can give.
+    """Measure the limb of one frame, keeping every available measure.
 
     The disc center is refused when Titan's center lies outside the frame or its pixel is
     NaN.  The sunward peak and its altitude are refused when the sunward wedge misses the
-    frame, and the half maximum also when :func:`half_max_altitude` refuses it.  The
+    frame.  The half maximum is refused then too, and also when the peak is not positive
+    or the profile ends before it falls to half the peak.  The
     anti-sunward peak is refused when the anti-sunward wedge misses the frame or ends
     inside the solid radius.
 
@@ -330,7 +337,7 @@ def _disc_center(view: FrameView, refused: dict[str, str]) -> float | None:
 
 
 def measure_real(real: RealFrame) -> LimbMeasures:
-    """Measure a real frame's limb, or refuse every measure when Titan is unplaced.
+    """Measure a real frame's limb, or refuse every measure without a navigated offset.
 
     Parameters:
         real: The real frame.
@@ -372,8 +379,8 @@ def image_without_missing(data: NDArrayFloatType, marker: float) -> NDArrayFloat
 
     Parameters:
         data: The image as read.
-        marker: The value a missing pixel carries, 0 in a calibrated Cassini ISS product;
-            a NaN marker leaves the copy as read.
+        marker: The value carried by a missing pixel, 0 in a calibrated Cassini ISS
+            product.  A NaN marker leaves the copy as read.
 
     Returns:
         The image in float64, with every pixel equal to ``marker`` set to NaN.
@@ -432,8 +439,8 @@ def sim_filter(filters: tuple[str, ...]) -> str | None:
         filters: The frame's filter names, such as ``('CL1', 'RED')``.
 
     Returns:
-        The combination, such as ``'CL1+RED'``, or None for ``CL1`` with ``CL2``, which
-        the simulator takes as the camera's clear combination.
+        The combination, such as ``'CL1+RED'``, or None for ``CL1`` with ``CL2``, since a
+        scene without a filter renders the camera's clear combination.
     """
     if filters == ('CL1', 'CL2'):
         return None
@@ -445,8 +452,9 @@ def twin_scene(
 ) -> dict[str, Any]:
     """The scene of a frame's twin: Titan alone, at the frame's scale and phase.
 
-    Titan sits at the center of a square frame that reaches :data:`TWIN_REACH_KM` above
-    the solid radius on each side, at a range that gives ``km_per_px`` on the sim camera.
+    Titan sits at the center of a square frame that reaches 1500 km
+    (:data:`TWIN_REACH_KM`) above the solid radius on each side, at a range that gives
+    ``km_per_px`` on the sim camera.
 
     Parameters:
         instrument: The sim instrument.
@@ -556,10 +564,11 @@ def passband_bins(passband: Passband, count: int) -> list[tuple[float, Passband]
 def summed_twin_signal(
     scene: dict[str, Any], bin_count: int
 ) -> tuple[NDArrayFloatType, tuple[float, float]]:
-    """Render a twin's haze in wavelength bins and sum their I/F, weighted by each share.
+    """Render a twin's haze in wavelength bins and sum their I/F.
 
-    Each bin's haze is the simulator's passband average over that bin alone, written into
-    the scene in explicit keys.
+    Each bin's I/F is weighted by its share of the light.  Each bin's haze is the
+    simulator's passband average over that bin alone, written into the scene in explicit
+    keys.
 
     Parameters:
         scene: The twin's scene, its body taking ``haze_model: titan``.
@@ -667,7 +676,7 @@ def _measures_entry(measures: LimbMeasures) -> dict[str, float | str | None]:
 
 
 def _measure_into(entry: dict[str, Any], label: str, measure: Callable[[], LimbMeasures]) -> None:
-    """Print and store one set of measures, or None and the reason it was refused.
+    """Print and store one set of measures, or None and the reason for the refusal.
 
     Parameters:
         entry: The frame's entry, updated in place: ``entry[label]`` takes the measures,
@@ -690,7 +699,7 @@ def _measure_into(entry: dict[str, Any], label: str, measure: Callable[[], LimbM
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Measure each frame named on the command line and its twin, and print the measures.
+    """Measure each frame given on the command line and its twin, and print the measures.
 
     Parameters:
         argv: The command-line arguments; ``sys.argv[1:]`` when None.
@@ -715,7 +724,10 @@ def main(argv: list[str] | None = None) -> int:
         '--passband-bins',
         type=int,
         default=None,
-        help='also measure the twin with its haze summed over this many wavelength bins',
+        help=(
+            "also render the twin's haze in this many wavelength bins, one render per bin,"
+            ' and measure their sum'
+        ),
     )
     parser.add_argument('--json', type=Path, default=None, help='also write the measures here')
     args = parser.parse_args(argv)
