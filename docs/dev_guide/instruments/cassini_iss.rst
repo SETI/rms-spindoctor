@@ -303,12 +303,13 @@ its clipped pixels raises an error. A twin's ring brightness fit reads these pix
 A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
 reads a raw frame on a scale linear in the light
 (:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.linear_data`). A raw frame sent
-through the 12-to-8-bit table holds 8-bit codes, which the host does not decode. The fit's
-reading decodes them through the same inverse table, read under the holdings root that
-holds the frame's ``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read as
-they are. An ``8LSB`` frame, raw or calibrated, is refused, because a pixel above 255 DN
-wrapped around and cannot be told from a dim one. The twin's ring brightness fit does not
-measure any region of such a frame, and gives that reason for each.
+through the 12-to-8-bit table holds 8-bit codes, which the host does not decode. The fit
+decodes them through the calibration volume's inverse table, as for the clipped pixels
+above. It reads the table under the holdings root that holds the frame's ``volumes/``
+tree. A calibrated frame and a 12-bit raw frame are read as they are. An ``8LSB`` frame,
+raw or calibrated, is refused, because a pixel above 255 DN wrapped around and cannot be
+told from a dim one. The twin's ring brightness fit does not measure any region of such a
+frame, and gives that reason for each.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times

@@ -102,9 +102,10 @@ def ring_plane_geometry(
     inverts that construction.  The renderer lifts the image direction ``(cos node, -sin
     node)`` onto the plane perpendicular to the line of sight to get the node axis.  The
     node angle is read after undoing that lift, which matters when the center is far from
-    the optical axis.  A face-on plane, whose pole lies along the line of sight, meets the
-    sky plane along every line through its center.  Its node angle is 0, and the catalog's
-    longitudes are counted from the renderer's node for that angle.
+    the optical axis.  A face-on plane, whose pole lies along the line of sight, lies in
+    the sky plane, so it has no line of nodes.  Its node angle is 0.  The renderer puts
+    the node for that angle along the image's +u direction, carried onto the plane
+    perpendicular to the line of sight, and the scene's longitudes start there.
 
     Parameters:
         center_km: The apparent position of the planet's center, in km, in the camera
@@ -130,9 +131,9 @@ def ring_plane_geometry(
     cos_opening = math.sqrt(1.0 - sin_opening * sin_opening)
     v, u = (float(value) for value in flat.flat_from_los(center))
     if cos_opening == 0.0:
-        # A face-on plane meets the sky plane along every line through its center.  The
-        # node is put where the renderer puts a node angle of 0: the image's +u direction,
-        # carried onto the plane perpendicular to the line of sight.
+        # A face-on plane lies in the sky plane, so it has no line of nodes.  The node is
+        # put where the renderer puts a node angle of 0: the image's +u direction, carried
+        # onto the plane perpendicular to the line of sight.
         axis_x = _IMAGE_U - sight[0] * sight
         axis_x = axis_x / float(np.linalg.norm(axis_x))
     else:

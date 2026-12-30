@@ -28,12 +28,12 @@ real frame's own units.
    real frame's background is removed.
 3. The background is the median of the real frame over its empty sky.  Empty sky lies at
    least the pointing margin from every ring and every body in the model.  It also lies
-   the margin outside the radii of Saturn's rings, from oops's inner edge of the D ring
-   to its outer limit of the F ring, because rings left out of the model, such as the D
-   ring, light the real frame there.  A third drawing, of the camera's blank sky without
-   bodies or rings, locates the bodies.  A planet that fills most of the frame is then
-   not mistaken for sky.  A frame filled by rings may have fewer than 500 pixels of empty
-   sky (:data:`MIN_CLEAN_PIXELS`).  Each region then takes its background from the
+   the margin outside the radii of Saturn's rings, from the D ring's inner edge to the F
+   ring's outer limit, as oops gives them, because rings left out of the model, such as
+   the D ring, light the real frame there.  A third drawing, of the camera's blank sky
+   without bodies or rings, locates the bodies.  A planet that fills most of the frame is
+   then not mistaken for sky.  A frame filled by rings may have fewer than 500 pixels of
+   empty sky (:data:`MIN_CLEAN_PIXELS`).  Each region then takes its background from the
    blank-sky drawing, as the median over the region's pixels.  That background is the
    model's, so the real frame's own level above the model stays in the factor.
 4. A pixel belongs to the region whose factor scales the table's level drawn there.  A
@@ -41,10 +41,11 @@ real frame's own units.
    (:attr:`~spindoctor.sim.twin_rings.RingFeatures.windows`) belongs to the region whose
    radii of :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS` hold it.  A pixel
    drawn by a window's side ringlet belongs to the ringlet's region
-   (:attr:`~spindoctor.sim.twin_rings.RingFeatures.sides`), which can lie past the
-   region's radii, such as the B ring out to its eccentric edge at the Huygens gap.  The
-   ringlet is placed as the renderer places it, so an edge with an inclination mode lies
-   where the view shows its height.  Any other pixel of a window is drawn by the band's
+   (:attr:`~spindoctor.sim.twin_rings.RingFeatures.sides`).  Such a pixel can lie past the
+   region's radii, as the B ring's pixels do out to its eccentric edge at the Huygens gap.
+   The ringlet is placed as the renderer places it.  An edge raised by an inclination mode
+   therefore lies where the twin draws it: at its radius plus the radial shift by which
+   the view shows its height.  Any other pixel of a window is drawn by the band's
    interior or by a ringlet inside the band, and it does not belong to any region.
 5. A clean pixel belongs to the region and is finite in the real frame.  It is not a
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
@@ -317,7 +318,8 @@ def _ring_radius_map(
     """The ring-plane radius and the scene's longitude at each pixel of the real frame.
 
     The twin's pixel ``q`` shows what the SPICE pointing predicts at ``q - d``, where
-    ``d`` is the planted offset.  The radius is therefore read at ``q - d``.
+    ``d`` is the planted offset.  The radius and the longitude are therefore read at
+    ``q - d``.
 
     Parameters:
         obs: The real observation.
@@ -479,9 +481,9 @@ def _side_ringlet_pixels(
     """The pixels drawn by a side ringlet: those between its two orbits.
 
     The ringlet is placed as the renderer places it, in km
-    (:func:`~spindoctor.sim.render.rings.placement.place_feature`).  An edge with an
-    inclination mode therefore lies at the radius by which the view shows its height,
-    where the twin draws it.
+    (:func:`~spindoctor.sim.render.rings.placement.place_feature`).  An edge raised by an
+    inclination mode therefore lies where the twin draws it: at its radius plus the radial
+    shift by which the view shows its height.
 
     Parameters:
         radius: The ring-plane radius at each pixel, in km, NaN off the rings.
@@ -504,10 +506,10 @@ def _side_ringlet_pixels(
         height_per_radius=height_shift[1],
         margin=0.0,
     )
-    # A ringlet is a band, so it has an outer orbit.
+    # A ringlet has an outer orbit.
     assert placed.outer_orbit is not None
-    # Outside the placed ringlet's radial band, no pixel lies between its orbits, so only
-    # the pixels within the band are evaluated.
+    # Outside the placed ringlet's radial span (lo to hi), no pixel lies between its
+    # orbits, so only the pixels within the span are evaluated.
     with np.errstate(invalid='ignore'):
         near = np.flatnonzero((radius >= placed.lo) & (radius <= placed.hi))
     near_radius = radius.ravel()[near]

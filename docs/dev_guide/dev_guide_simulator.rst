@@ -6130,7 +6130,7 @@ The angle that turns the planet's pole onto the ring pole (``rotation_z``) depen
 the scene is drawn. In an orthographic drawing, and for a ring center on the optical axis,
 it is 180 minus ``node_deg``. In a perspective drawing with the ring center off the axis,
 the ring renderer and the body renderer build their frames differently (see *The Sun*
-under :ref:`sim-ring-renderer`). At an opening angle of 10 degrees, a node angle of -45
+under :ref:`sim-ring-system`). At an opening angle of 10 degrees, a node angle of -45
 degrees, and a ring center 0.4 of a focal length off the axis along a row or a column, the
 difference is 2.1 degrees. A helper derives the perspective value
 (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`). The value
@@ -6793,21 +6793,64 @@ Each piece takes its optical depth and albedo from the table:
   median optical depth over those radii, and its albedo is the table's mean there,
   weighted by optical depth.
 - A gap whose interior holds fewer than 3 table samples takes the optical depth and albedo
-  of the table's lowest sample between its edges. The profile's 5 km resolution spreads
-  the ring beside a narrow gap, and any ringlet inside it, over the gap's radii, so the
-  gap's own level is at most that sample's. The Bond, Dawes, Herschel, Russell, Kuiper,
-  Bessel, and Barnard gaps are read this way. The Bond gap's interior takes an optical
-  depth of 0.022. Every gap of the catalog is wider than the table's 4 km step. A
-  narrower gap may lie between two samples, and it then takes the table interpolated at
-  its two edges, at the edge where the optical depth is lower.
+  of the table's lowest sample between its edges. Its interior is that small when its
+  edges' reach and the 10 km margins, or the window of a ringlet inside the gap, take up
+  most of its radii. Most samples between its edges then lie near an edge, where the
+  profile's 5 km resolution mixes in the ring beside the gap, or inside a ringlet's
+  window. The gap's own level is therefore at most the lowest sample's. Seven gaps of the
+  catalog are read this way:
+
+  .. list-table::
+     :header-rows: 1
+
+     * - Gap
+       - Width (km)
+       - Interior samples
+       - Radii taken up by
+     * - Kuiper
+       - 4.63
+       - 0
+       - the edges' reach and the margins
+     * - Barnard
+       - 12.35
+       - 0
+       - the edges' reach and the margins
+     * - Bessel
+       - 12.54
+       - 0
+       - the edges' reach and the margins
+     * - Dawes
+       - 20.39
+       - 0
+       - the edges' reach and the margins
+     * - Bond
+       - 37.03
+       - 0
+       - the Bond ringlet's window, which covers 4 samples
+     * - Russell
+       - 38.48
+       - 2
+       - the edges' reach and the margins
+     * - Herschel
+       - 95.10
+       - 2
+       - the Herschel ringlet's window, which covers 12 samples
+
+  The Dawes gap's inner edge has a reach of 14.47 km, so its edges' reach and the margins
+  exceed its width. The Jeffreys gap is 37.07 km wide, as wide as the Bond gap, and its
+  interior keeps 4 samples. The Bond gap's interior takes an optical depth of 0.022. Every
+  gap of the catalog is wider than the table's 4 km step. A narrower gap may lie between
+  two samples. It then takes the table's values interpolated at whichever of its two edges
+  has the lower optical depth.
 - A ringlet whose interior holds fewer than 3 table samples keeps the table's equivalent
   width. The span read is the ringlet widened by its edges' reach and by 15 km on each
   side. The reach covers every radius taken by an edge, so the span holds the ringlet at
   the longitude where the Voyager profile crossed it. The ringlet's optical depth is a
-  level, plus the table's area above that level over the span, spread over the ringlet's
-  width. The level is the mean level of the band's side ringlets. For a ringlet inside a
-  gap, the level is the gap's interior level, and the span ends at the gap's edges, less
-  their reach. The Bond ringlet, inside the Bond gap, takes an optical depth of 0.79.
+  baseline, plus the table's area above the baseline over the span, spread over the
+  ringlet's width. A ringlet that is a band takes as its baseline the mean level of its
+  own two side ringlets. A ringlet inside a gap takes the gap's interior level as its
+  baseline, and its span ends at the gap's edges, less their reach. The Bond ringlet,
+  inside the Bond gap, takes an optical depth of 0.79.
 - A piece whose optical depth is 0 is not drawn. A gap whose interior has no optical
   depth in the table is drawn by its side ringlets and the ringlets inside it alone.
 
@@ -6953,11 +6996,12 @@ drawn there:
 - A pixel drawn by a side ringlet belongs to the side ringlet's region (see *Drawing each
   radius once* above). The side ringlet runs from its window's circle to the band's edge,
   at the edge's radius at the pixel's longitude. The fit places the edge as the renderer
-  does, so an edge with an inclination mode lies where the view shows its height (see
-  *Inclination modes* under :ref:`sim-ring-system`). The side ringlet's pixels can lie
-  past the region's boundary. The Huygens gap's inner side ringlet carries the B ring out
-  to the gap's eccentric edge, so a frame that sees the B ring only beside the Huygens gap
-  measures the B ring there.
+  does. An edge raised by an inclination mode therefore lies where the twin draws it: at
+  its radius plus the radial shift by which the view shows its height (see *Inclination
+  modes* under :ref:`sim-ring-system`). The side ringlet's pixels can lie past the
+  region's boundary. The Huygens gap's inner side ringlet carries the B ring out to the
+  gap's eccentric edge. On a frame that shows the B ring only inside the gap's window, the
+  B ring is measured on that side ringlet.
 - Any other pixel of a window is drawn by the band's interior or by a ringlet inside the
   band. It does not belong to any region, so the fit leaves it out.
 
@@ -6977,9 +7021,10 @@ drawn there:
 - Its model is at least 5 percent of the region's largest. The largest is taken over all
   of the region's pixels, before the other tests in this list. A clipped or missing bright
   part therefore leaves the floor where it is.
-- It lies at least the margin from every pixel outside the region, which keeps it the
-  margin from the region's boundaries and from each band's interior. It also lies at least the margin from any pixel of the region below that 5
-  percent floor. This leaves out the narrow features and the shadow's edge.
+- It lies at least the margin from every pixel outside the region. It is therefore at
+  least the margin from the region's boundaries, and from each band's interior and the
+  ringlets inside it. It also lies at least the margin from any pixel of the region below
+  that 5 percent floor. This leaves out the narrow features and the shadow's edge.
 
 The real frame's clip level is in its own units. A pixel counts as clipped at 99.9 percent
 of the level:
@@ -7019,9 +7064,9 @@ view, so the A ring is drawn at a factor of 1.
 - The planet's stray light in the real frame is read as ring brightness. The twin then
   adds its own stray light on top. On ``N1851728792``, every pixel lies within the margin
   of the planet or of the rings' radii, so the frame has no empty sky. A fit of the real C
-  ring against the twin's gives an offset of 0.011 I/F, the planet's halo, and a scale of
-  about 1.1 times the packaged albedo. The measured factor, 2.35, carries the halo as
-  well.
+  ring against the twin's gives an offset of 0.011 I/F, which is the planet's halo, and a
+  slope of 0.47. The twin is drawn at the measured factor of 2.35, so the ring's own scale
+  is about 1.1 times the packaged albedo. The factor carries the halo as well.
 - A region has one factor. The single-scattering photometry misses part of the
   brightness's dependence on the frame's geometry. That part goes into the region's single
   factor, so it does not vary within the region.

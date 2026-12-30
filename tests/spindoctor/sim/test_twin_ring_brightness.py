@@ -167,9 +167,9 @@ def _measure(
         sky_level: The level of the blank sky, in DN.  The default is 0.
         radius_start_km: The ring radius of the first column, in km.  The default is
             1000 km outside the C ring's inner radius.
-        sky_radius_km: The ring radius of each column where the drawing of the rings is
-            the drawing without them, in km, or None, the default, for a radius beyond the
-            F ring's outer limit.
+        sky_radius_km: The ring radius, in km, of each column where the rings model
+            matches the drawing without rings in every row.  None, the default, puts those
+            columns beyond the F ring's outer limit.
         windows: The bands' windows, in km, or None, the default, for none.
         sides: The side ringlets in the windows, or None, the default, for none.
         light_time_s: The light time from the rings to the camera, in seconds.  The
@@ -375,8 +375,8 @@ def test_the_pixels_of_a_side_ringlet_count_for_its_regions_fit(
 
     The frame starts 67 km inside the B ring's outer radius.  The window starts 57 km
     inside it, and the side ringlet runs out to an edge 3 km past it.  The B ring's
-    pixels from the frame's edge to the edge less the margin, 64 columns of 94 rows,
-    give the real frame's factor of 0.8 there.
+    pixels from the frame's edge to the side ringlet's outer edge, less the margin at each
+    end, are 64 columns of 94 rows.  They give the real frame's factor of 0.8.
     """
     start = SATURN_RING_REGIONS['B'][1] - 67.0
     model = _ring_frame(60.0)
@@ -414,8 +414,9 @@ def test_a_side_ringlet_reaches_its_inclined_edge_where_the_view_shows_it() -> N
     farther out, and the side ringlet's pixels reach it there.
 
     Each column lies 1 km farther out than the one before, and every pixel lies 90 degrees
-    from the edge's ascending node.  The ringlet runs from 10 km to the edge at 70 km plus
-    the shift, so its pixels are the 66 columns from 10 to 75.
+    from the edge's ascending node.  The ringlet runs from 10 km past the first column's
+    radius to the edge 70 km past it, plus the shift, so its pixels are the 66 columns
+    from 10 to 75.
     """
     start = SATURN_RING_REGIONS['B'][1] - 67.0
     radius = np.broadcast_to(start + np.arange(100, dtype=np.float64), (4, 100))
@@ -522,8 +523,8 @@ def test_the_radii_of_a_ring_left_out_of_the_model_are_not_read_as_sky(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The F ring, left out of the model, lights 30 columns beside the A ring at 10 DN.
-    The background comes from the 20 columns beyond the F ring's outer limit, at 0 DN, and
-    the A ring's factor is the real frame's 0.5."""
+    The background comes from the 17 columns beyond the F ring's outer limit and the
+    3-pixel margin, at 0 DN, and the A ring's factor is the real frame's 0.5."""
     model = np.zeros((100, 100))
     model[:, :50] = 60.0
     real = 0.5 * model

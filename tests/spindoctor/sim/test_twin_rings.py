@@ -425,12 +425,13 @@ def test_a_ringlet_in_a_gap_is_drawn_between_its_own_edges() -> None:
 
 
 @pytest.mark.parametrize('name', ['DAWES_GAP', 'BOND_GAP-1'])
-def test_a_narrow_gaps_interior_takes_the_tables_lowest_sample_between_its_edges(
+def test_a_sparse_gap_interior_takes_the_tables_lowest_sample_between_its_edges(
     name: str,
 ) -> None:
-    """The Dawes gap, and the Bond gap that holds a ringlet, are too narrow for a median
-    inside their edges' reach, and each interior takes the optical depth and albedo of
-    the table's lowest sample between the gap's edges."""
+    """The reach of the Dawes gap's edges and the margins leave its interior without a
+    table sample, and the Bond ringlet's window covers all 4 samples of the Bond gap's
+    interior.  Each interior takes the optical depth and albedo of the table's lowest
+    sample between the gap's edges."""
     rings = _full_view(factors=_EVERY_REGION)
     gap = _catalog_band(name.removesuffix('-1'))
     profile = load_saturn_tau()
@@ -444,7 +445,7 @@ def test_a_narrow_gaps_interior_takes_the_tables_lowest_sample_between_its_edges
     assert interior['albedo'] == pytest.approx(float(profile.albedo[lowest]))
 
 
-def test_a_gap_between_two_table_samples_takes_the_table_at_its_darker_edge() -> None:
+def test_a_gap_between_two_table_samples_takes_the_table_at_its_thinner_edge() -> None:
     """A gap from 80,001 to 80,003 km lies between two samples of a table sampled every
     4 km, and it takes the table interpolated at its inner edge, where the optical depth is
     lower."""
