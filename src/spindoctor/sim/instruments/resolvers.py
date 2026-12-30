@@ -805,10 +805,10 @@ def canonical_filter(instrument: str | None, filter_name: str) -> str:
 
 
 def resolve_scene_filter(instrument: str | None, filter_name: str | None) -> str:
-    """Return the filter combination a scene's frame is taken through, as the catalog keys it.
+    """Return the filter combination of a scene's frame, in the catalog's spelling.
 
-    A scene that leaves out the filter takes the camera's clear combination: the one the
-    filter table states, or ``CLEAR`` for a camera without a filter table.
+    A scene that leaves out the filter takes the camera's clear combination, as stated in
+    the filter table, or ``CLEAR`` for a camera without a filter table.
 
     Parameters:
         instrument: The sim instrument name.
