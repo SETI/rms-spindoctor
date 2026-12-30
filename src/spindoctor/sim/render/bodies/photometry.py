@@ -91,6 +91,7 @@ from functools import lru_cache
 import numpy as np
 
 from spindoctor.sim.instruments.passbands import minnaert_curve_wavelength_nm
+from spindoctor.sim.instruments.resolvers import canonical_filter, resolve_detector_id
 from spindoctor.sim.scene.fields import body_albedo_row, value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
@@ -132,6 +133,11 @@ __all__ = [
 _LL_A = -0.019
 _LL_B = 2.42e-4
 _LL_C = -1.46e-6
+
+# The relative difference within which a stated exponent equals the curves' weighted
+# exponent.  The weighted sum rounds in its last bits: Uranus at 404 nm weighs exponents
+# of 0.75 and 0.77 to 0.7509999999999999, so a body that states 0.751 gives that sum.
+_CURVE_EXPONENT_RTOL = 1e-9
 
 
 def incidence_cosines(
@@ -304,19 +310,23 @@ def resolve_body_photometry(
     """The law, exponent, and albedo source a body is drawn with, resolved once for its scene.
 
     Each key the body states is used as stated.  A body whose albedo-table row has measured
-    Minnaert curves takes the curve that lists the scene's camera and filter, if any.
-    Otherwise it takes the curves of the kind of the scene's filter, continuum or methane
-    band, that bracket the scene's effective wavelength, weighted linearly in wavelength
+    Minnaert curves takes the curve that lists the scene's camera and filter, if any.  The
+    match reads the filter in its cataloged spelling, so ``cl1 + grn`` matches ``CL1+GRN``,
+    and reads a calibrated product as the camera that took its frames
+    (:func:`~spindoctor.sim.instruments.resolvers.resolve_detector_id`).  Otherwise the
+    body takes the curves of the kind of the scene's filter, continuum or methane band,
+    that bracket the scene's effective wavelength, weighted linearly in wavelength
     (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`).  Beyond the
     outermost curve of the kind, the body takes that curve.  A scene without a wavelength
-    gives the row's default curve.  The curves supply the keys left out by the body: the law is
-    ``minnaert`` and the exponent is the weighted sum of the curves' exponents.  The curves
-    also give the body's normal albedo at the scene's phase when three things hold.  The
-    body does not state one, it is drawn with the Minnaert law and the weighted exponent,
-    and it is not a mesh (a mesh is shaded with the Lambert law).  A methane-band scene
-    whose curves give the albedo, one of them measured outside the filter's band, issues
-    one :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`.  Any other body leaves
-    the albedo to :func:`effective_normal_albedo`.
+    gives the row's default curve.  The curves supply the keys left out by the body: the
+    law is ``minnaert`` and the exponent is the weighted sum of the curves' exponents.  The
+    curves also give the body's normal albedo at the scene's phase when three things hold.
+    The body does not state one, it is drawn with the Minnaert law and an exponent within a
+    relative 1e-9 of the weighted exponent, and it is not a mesh (a mesh is shaded with the
+    Lambert law).  A methane-band scene whose curves give the albedo, one of them measured
+    outside the filter's band, issues one
+    :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`.  Any other body leaves the
+    albedo to :func:`effective_normal_albedo`.
 
     Parameters:
         body: The body (its ``name``, ``shape_model``, ``photometric_law``, ``minnaert_k``,
@@ -325,7 +335,8 @@ def resolve_body_photometry(
             None for a scene whose camera or filter has none.
         methane_band: Whether the scene's filter passes a methane absorption band.
         instrument: The scene's camera, or None when the scene does not state one.
-        filter_name: The scene's filter, or None for the camera's clear filter.
+        filter_name: The scene's filter, as the scene spells it, or None for the camera's
+            clear filter.
 
     Returns:
         The resolved photometry.
@@ -345,8 +356,8 @@ def resolve_body_photometry(
         wavelength_nm,
         methane_band=methane_band,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
-        instrument=instrument,
-        filter_name=filter_name,
+        instrument=None if instrument is None else resolve_detector_id(instrument),
+        filter_name=None if filter_name is None else canonical_filter(instrument, filter_name),
     )
     curves_k = sum(weight * curve.minnaert_k for curve, weight in taken)
     law = value_or(body.photometric_law, 'minnaert')
@@ -354,7 +365,7 @@ def resolve_body_photometry(
     gives_albedo = (
         body.normal_albedo is None
         and law == 'minnaert'
-        and minnaert_k == curves_k
+        and math.isclose(minnaert_k, curves_k, rel_tol=_CURVE_EXPONENT_RTOL)
         and body.effective_shape_model() != 'polyhedral_mesh'
     )
     if not gives_albedo:

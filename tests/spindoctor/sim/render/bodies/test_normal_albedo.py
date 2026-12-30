@@ -963,6 +963,18 @@ def test_a_stated_law_alone_takes_the_exponent_of_the_curve() -> None:
     assert photometry.curves == ((_saturn_curve(), 1.0),)
 
 
+def test_a_stated_exponent_equal_to_the_curves_keeps_their_coefficient() -> None:
+    """Uranus at 404 nm weighs exponents of 0.75 and 0.77 by 0.95 and 0.05.
+
+    The weighted sum rounds to 0.7509999999999999, and a body that states 0.751 takes the
+    curves' coefficient as one that leaves the exponent out.
+    """
+    stated = _photometry(_ellipsoid(name='URANUS', minnaert_k=0.751), wavelength=404.0)
+    unstated = _photometry(_ellipsoid(name='URANUS'), wavelength=404.0)
+    assert unstated.curves is not None
+    assert stated.curves == unstated.curves
+
+
 def test_a_mesh_body_takes_no_curve_coefficient() -> None:
     """A mesh is shaded with the Lambert law, so a Saturn mesh takes the derived albedo."""
     mesh = {

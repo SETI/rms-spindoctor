@@ -127,26 +127,34 @@ def test_a_curve_lies_at_its_filters_wavelength_on_its_first_camera() -> None:
     assert [(curve.filter, weight) for curve, weight in taken] == [('CL1+GRN', 1.0)]
 
 
-def test_jupiter_through_wide_angle_cl1_grn_takes_the_two_camera_curve_alone() -> None:
+@pytest.mark.parametrize('instrument', ['coiss_wac', 'coiss_calib_wac'], ids=['raw', 'calibrated'])
+def test_jupiter_through_wide_angle_cl1_grn_takes_the_two_camera_curve_alone(
+    instrument: str,
+) -> None:
     """Jupiter's CL1+GRN curve lists the wide-angle camera second and lies at 569.2 nm.
 
     A wide-angle scene, at 568.2 nm, lies below the curve's wavelength.  It takes the
-    curve alone, because the curve lists its camera and filter.
+    curve alone, because the curve lists its camera and filter.  A calibrated product's
+    camera is the camera that took its frames.
     """
-    curves = _placed_photometry('JUPITER', 'coiss_wac', 'CL1+GRN').curves
+    curves = _placed_photometry('JUPITER', instrument, 'CL1+GRN').curves
     assert curves is not None
     assert [(curve.filter, curve.cameras, weight) for curve, weight in curves] == [
         ('CL1+GRN', ('coiss_nac', 'coiss_wac'), 1.0)
     ]
 
 
-def test_saturn_through_narrow_angle_cl1_grn_takes_the_two_camera_curve_alone() -> None:
+@pytest.mark.parametrize('filter_name', ['CL1+GRN', 'cl1 + grn'], ids=['cataloged', 'lowercase'])
+def test_saturn_through_narrow_angle_cl1_grn_takes_the_two_camera_curve_alone(
+    filter_name: str,
+) -> None:
     """Saturn's CL1+GRN curve lists the narrow-angle camera second and lies at 568.2 nm.
 
     A narrow-angle scene, at 569.2 nm, lies above the curve's wavelength.  It takes the
-    curve alone, because the curve lists its camera and filter.
+    curve alone, because the curve lists its camera and filter.  The scene's filter is read
+    in its cataloged spelling, whatever its case and spacing.
     """
-    curves = _placed_photometry('SATURN', 'coiss_nac', 'CL1+GRN').curves
+    curves = _placed_photometry('SATURN', 'coiss_nac', filter_name).curves
     assert curves is not None
     assert [(curve.filter, curve.cameras, weight) for curve, weight in curves] == [
         ('CL1+GRN', ('coiss_wac', 'coiss_nac'), 1.0)

@@ -534,8 +534,10 @@ def bracketing_minnaert_curves(
         methane_band: Whether the scene's filter passes a methane absorption band.
         curve_wavelength_nm: The wavelength at which a curve lies, in nm
             (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`).
-        instrument: The scene's camera, or None when the scene does not state one.
-        filter_name: The scene's filter, or None for the camera's clear filter.
+        instrument: The physical camera that took the scene's frame, as a curve's
+            ``cameras`` lists it, or None when the scene does not state one.
+        filter_name: The scene's filter in its cataloged spelling, as a curve's ``filter``
+            states it, or None for the camera's clear filter.
 
     Returns:
         One or two curves, each with a positive weight, in increasing wavelength.  The

@@ -1625,8 +1625,10 @@ The calibrated entries share the raw entry's table. The simulator reads the wave
 choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
 <sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
 of its combination on the first camera it lists. A scene through that combination on any
-camera that the curve lists takes the curve alone. A scene without a filter takes its
-camera's clear combination.
+camera that the curve lists takes the curve alone. A scene of a calibrated product matches
+a curve that lists its raw camera, so a ``coiss_calib_wac`` scene through ``CL1+GRN``
+takes the curve that lists ``coiss_wac`` and ``CL1+GRN``. A scene without a filter takes
+its camera's clear combination.
 
 .. _coiss-jupiter-frames:
 

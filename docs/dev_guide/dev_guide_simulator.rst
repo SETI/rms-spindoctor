@@ -3745,7 +3745,10 @@ of phase, fitted on frames of the body through one filter combination (see
 emission. Each curve states the filter its frames were taken through and the cameras the
 frames come from. The curve lies at the effective wavelength of that filter on the first
 camera listed. A scene through a curve's filter on any camera that the curve lists takes
-that curve alone, with a weight of 1, as the curve's own frames do.
+that curve alone, with a weight of 1, as the curve's own frames do. The match reads the
+scene's filter as the camera's entry spells it, so ``cl1 + grn`` matches ``CL1+GRN``. It
+reads a calibrated product as the camera that took its frames, the entry's
+``detector_id``.
 
 *Which curves.*  The scene's camera and filter give an effective wavelength
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
@@ -3799,11 +3802,14 @@ renderer and the scene editor both read it. The rule is:
   ``minnaert_k`` out takes the exponent interpolated between its curves. A row without
   curves gives the declared defaults.
 * A body that leaves ``normal_albedo`` out and is drawn with the Minnaert law at the
-  interpolated exponent takes the interpolated ``K`` at the scene's phase. Each curve's
-  ``K`` is interpolated linearly in phase between its bin centers. A body drawn with
-  another law or exponent takes the normal albedo that the row's ``value`` gives under
-  that law, as a row without curves does. A mesh body is shaded with Lambert, so it takes
-  that value too.
+  interpolated exponent takes the interpolated ``K`` at the scene's phase. A stated
+  ``minnaert_k`` within a relative 1e-9 of the interpolated exponent counts as that
+  exponent, because the weighted sum rounds in its last bits: Uranus at 404 nm weighs
+  exponents of 0.75 and 0.77 to 0.7509999999999999, and a body that states 0.751 takes
+  the interpolated ``K``. Each curve's ``K`` is interpolated linearly in phase between its
+  bin centers. A body drawn with another law or exponent takes the normal albedo that the
+  row's ``value`` gives under that law, as a row without curves does. A mesh body is
+  shaded with Lambert, so it takes that value too.
 
 *Phase.*  Each curve is read at the scene's phase on its own. Beyond the centers of the
 first and last bins, a curve's ``K`` takes the end bin's value. At a phase outside the
