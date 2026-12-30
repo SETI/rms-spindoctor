@@ -738,7 +738,7 @@ def _saturn_exponent(wavelength_nm: float) -> float:
 
 
 #: The effective wavelength of CL1+GRN, whose curve covers the widest range of phase.
-_GREEN_NM = 568.21414
+_GREEN_NM = 568.2116991078246
 
 
 def _curve_albedo(phase: float, wavelength_nm: float | None = None) -> float:
@@ -755,12 +755,12 @@ def _curve_albedo(phase: float, wavelength_nm: float | None = None) -> float:
 def test_the_curves_of_saturn_are_the_three_cassini_passbands() -> None:
     """Saturn's row has a curve at each of the effective wavelengths of CL1+BL1, GRN, and CL2."""
     wavelengths = sorted(curve.wavelength_nm for curve in _saturn_curves())
-    assert wavelengths == [462.86494, 568.21414, 633.81717]
+    assert wavelengths == [462.86816334587957, 568.2116991078246, 633.8181696013191]
 
 
 def test_the_default_curve_is_the_clear_one() -> None:
     """A scene with no wavelength takes the CL1+CL2 curve."""
-    assert _saturn_curve(None).wavelength_nm == 633.81717
+    assert _saturn_curve(None).wavelength_nm == 633.8181696013191
 
 
 def test_a_curve_gives_a_bin_value_at_the_bin_center() -> None:
@@ -866,7 +866,7 @@ def test_a_body_named_saturn_takes_the_weighted_exponent_of_its_curves() -> None
 
     Their exponents are 0.85 and 0.88, so the body is drawn with an exponent of 0.8645.
     """
-    weight = (633.81717 - 600.0) / (633.81717 - 568.21414)
+    weight = (633.8181696013191 - 600.0) / (633.8181696013191 - 568.2116991078246)
     photometry = _photometry(_ellipsoid(name='SATURN'), wavelength=600.0)
     assert photometry.minnaert_k == pytest.approx(weight * 0.85 + (1.0 - weight) * 0.88)
 
@@ -1027,7 +1027,7 @@ def _placed_saturn_exponent(instrument: str, filter_name: str | None) -> float:
 
 @pytest.mark.parametrize(
     ('instrument', 'filter_name', 'wavelength_nm'),
-    [('vgiss_1_nac', 'BLUE', 480.0), ('gossi', 'VIOLET', 404.0), ('nhlorri', None, 607.6)],
+    [('vgiss_1_nac', 'BLUE', 480.0), ('gossi', 'VIOLET', 404.0), ('nhlorri', None, 607.62)],
     ids=['voyager', 'galileo', 'lorri'],
 )
 def test_a_scene_takes_the_curves_at_its_cameras_wavelength(

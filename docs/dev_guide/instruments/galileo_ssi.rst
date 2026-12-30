@@ -820,7 +820,7 @@ interpolated linearly in wavelength:
    * - ``VIOLET``
      - 404
      - 0.80 of the Voyager ``VIOLET`` curve (400 nm) and 0.20 of the Cassini wide-angle
-       ``CL1+VIO`` curve (419.82 nm)
+       ``CL1+VIO`` curve (419.80 nm)
    * - ``GREEN``
      - 559
      - 0.10 of the Voyager ``BLUE`` curve (480 nm) and 0.90 of the Cassini wide-angle

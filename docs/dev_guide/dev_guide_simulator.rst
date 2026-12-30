@@ -3836,31 +3836,33 @@ through that filter (the frame selection and masking are in the table's ``source
      - Measured range
    * - ``CL1+GRN``
      - wide and narrow angle
-     - 568.21414 nm wide, 569.23560 nm narrow
+     - 568.21 nm wide, 569.24 nm narrow
      - 0.85
      - 14, from 0 to 162.5 degrees
      - 67
      - 3.6 to 160.4 degrees
    * - ``CL1+CL2``
      - wide angle
-     - 633.81717 nm wide, 651.05671 nm narrow
+     - 633.82 nm wide, 651.06 nm narrow
      - 0.88
      - 11, from 0 to 147.5 degrees
      - 48
      - 12.45 to 146.06 degrees
    * - ``CL1+BL1``
      - wide angle
-     - 462.86494 nm wide
+     - 462.87 nm wide
      - 0.75
      - 10, from 0 to 142.5 degrees
      - 49
      - 13.07 to 141.49 degrees
 
 Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
-combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-angle
-scene's wavelength is that of its own passband. Through ``CL1+CL2`` it is 651.1 nm, beyond
-the CL1+CL2 curve, so the scene takes that curve. Through ``CL1+GRN`` it is 569.2 nm, and
-the scene takes 0.984 of the CL1+GRN curve and 0.016 of the CL1+CL2 curve.
+combination from the wide-angle passband table (see :ref:`the Cassini ISS chapter
+<coiss-effective-wavelengths>`), so a wide-angle scene through the combination takes the
+curve alone. A narrow-angle scene's wavelength is that of its own passband. Through
+``CL1+CL2`` it is 651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
+Through ``CL1+GRN`` it is 569.2 nm, and the scene takes 0.984 of the CL1+GRN curve and
+0.016 of the CL1+CL2 curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
 cameras. Each curve comes from the frames of one camera and filter, or from those of one

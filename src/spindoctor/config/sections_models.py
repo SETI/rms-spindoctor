@@ -200,7 +200,11 @@ class AlbedoMinnaertCurve:
         measured_phase_max_deg: The largest phase of any frame that the bins use.
         band: The filter and camera the frames were taken in, as the source calls them.
         wavelength_nm: The effective wavelength of the passband the frames were taken in,
-            in nm.  A scene takes the curves of its filter's kind whose wavelengths bracket
+            in nm, as the simulator gives it for their camera and filter
+            (:func:`~spindoctor.sim.instruments.passbands.effective_wavelength_nm`), so a
+            scene through that filter on that camera takes the curve alone.  Frames from
+            two cameras whose passbands differ give the value of the camera of most of
+            them.  A scene takes the curves of its filter's kind whose wavelengths bracket
             its filter's, interpolated linearly in wavelength.
         cameras: The simulator's camera names whose frames the curve was measured on.  They
             are provenance, and the choice of curve does not read them.

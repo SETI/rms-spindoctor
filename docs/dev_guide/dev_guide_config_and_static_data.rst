@@ -862,6 +862,11 @@ that does not lie in the first and last bins, two curves of one wavelength, a li
 the number of curves that set ``default`` is not one, and a default curve that sets
 ``methane_band``.
 
+A curve's ``wavelength_nm`` is the effective wavelength the simulator gives for the camera
+and filter of its frames, so a scene through that filter on that camera takes the curve
+alone. A curve measured on two cameras whose passbands differ carries the value of the
+camera of most of its frames. A test checks the value of every curve.
+
 A scene through a methane-band filter takes methane-band curves, and a scene through any
 other filter takes continuum curves. Of those, the scene takes the two whose
 ``wavelength_nm`` values bracket the effective wavelength of its camera and filter. The

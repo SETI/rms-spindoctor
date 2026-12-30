@@ -1623,7 +1623,9 @@ measured curves:
 
 The calibrated entries share the raw entry's table. The simulator reads the wavelength to
 choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
-<sim-minnaert-curves>`). A scene without a filter takes its camera's clear combination.
+<sim-minnaert-curves>`). A curve measured on Cassini ISS frames carries the passband value
+of its combination, so a scene through that combination takes the curve alone. A scene
+without a filter takes its camera's clear combination.
 
 .. _coiss-jupiter-frames:
 
@@ -1731,13 +1733,12 @@ longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle ``CL1+GRN`` curve hol
 its high-phase run, 119.7 to 139.0 degrees. The wide-angle curves end at 91.1 degrees or
 below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
 
-Each curve's wavelength is the effective wavelength of its camera's combination in
-``na_effwl.tab`` or ``wa_effwl.tab``. A scene of Jupiter takes the two curves of the row
-that bracket its combination's effective wavelength, interpolated linearly in wavelength.
-A scene through one of the six combinations of the curves takes that combination's curve
-at a weight of 0.999 or more. The scene's wavelength, from the passband table, differs
-from the curve's by up to 0.02 nm (see the table above), so the neighboring curve takes the
-rest of the weight. Other combinations take two curves:
+Each curve's wavelength is the effective wavelength of its camera's combination from the
+passband table (see :ref:`the table above <coiss-effective-wavelengths>`). A scene of
+Jupiter takes the two curves of the row that bracket its combination's effective
+wavelength, interpolated linearly in wavelength. A scene through one of the six
+combinations of the curves takes that combination's curve alone. Other combinations take
+two curves:
 
 .. list-table::
    :header-rows: 1
@@ -1747,7 +1748,7 @@ rest of the weight. Other combinations take two curves:
      - Curves taken, with their weights
    * - narrow-angle ``CL1+BL2``
      - 441.0
-     - 0.41 of the wide-angle ``CL1+VIO`` curve (419.82 nm) and 0.59 of the narrow-angle
+     - 0.41 of the wide-angle ``CL1+VIO`` curve (419.80 nm) and 0.59 of the narrow-angle
        ``BL1+CL2`` curve (455.47 nm)
    * - narrow-angle ``RED+GRN``
      - 601.0

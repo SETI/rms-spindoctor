@@ -341,7 +341,7 @@ def test_saturns_curves_state_their_cameras_and_one_is_the_default() -> None:
     curves = Config().sky.bodies.albedo['SATURN'].minnaert_curves
     assert curves is not None
     assert all(curve.cameras for curve in curves)
-    assert [curve.wavelength_nm for curve in curves if curve.default] == [633.81717]
+    assert [curve.wavelength_nm for curve in curves if curve.default] == [633.8181696013191]
 
 
 def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:

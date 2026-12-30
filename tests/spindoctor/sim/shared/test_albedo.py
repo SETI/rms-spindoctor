@@ -6,7 +6,9 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_scene
 
+from spindoctor.config.config import DEFAULT_CONFIG
 from spindoctor.config.sections_models import AlbedoMinnaertBin, AlbedoMinnaertCurve
+from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
@@ -94,8 +96,35 @@ def _row_curve(body: str, wavelength_nm: float) -> AlbedoMinnaertCurve:
     return next(curve for curve in _row_curves(body) if curve.wavelength_nm == wavelength_nm)
 
 
+#: Every measured curve of the albedo table, with its body.
+_TABLE_CURVES = [
+    (body, curve)
+    for body, row in DEFAULT_CONFIG.sky.bodies.albedo.items()
+    for curve in row.minnaert_curves or ()
+]
+
+
+@pytest.mark.parametrize(
+    'curve',
+    [curve for _, curve in _TABLE_CURVES],
+    ids=[f'{body}-{curve.wavelength_nm:.1f}' for body, curve in _TABLE_CURVES],
+)
+def test_a_curve_has_the_effective_wavelength_of_its_frames_filter(
+    curve: AlbedoMinnaertCurve,
+) -> None:
+    """A curve's wavelength is the simulator's effective wavelength of its frames' filter.
+
+    A scene through that filter then takes the curve alone.  A curve's band begins with the
+    mission, camera, and filter of its frames, or says "no filter" for a camera without one.
+    A curve measured on two cameras whose passbands differ carries the wavelength of one.
+    """
+    filter_name = None if 'no filter' in curve.band else curve.band.split(',')[0].split()[-1]
+    wavelengths = {effective_wavelength_nm(camera, filter_name) for camera in curve.cameras}
+    assert curve.wavelength_nm in wavelengths
+
+
 #: The weight of Saturn's 568.2 nm curve at 600 nm; its 633.8 nm curve takes the rest.
-_SATURN_600_WEIGHT = (633.81717 - 600.0) / (633.81717 - 568.21414)
+_SATURN_600_WEIGHT = (633.8181696013191 - 600.0) / (633.8181696013191 - 568.2116991078246)
 
 
 def test_a_wavelength_between_two_curves_takes_both_weighted_linearly() -> None:
@@ -103,7 +132,10 @@ def test_a_wavelength_between_two_curves_takes_both_weighted_linearly() -> None:
     taken = bracketing_minnaert_curves(_row_curves('SATURN'), 600.0, methane_band=False)
     curves = [curve for curve, _ in taken]
     weights = [weight for _, weight in taken]
-    assert curves == [_row_curve('SATURN', 568.21414), _row_curve('SATURN', 633.81717)]
+    assert curves == [
+        _row_curve('SATURN', 568.2116991078246),
+        _row_curve('SATURN', 633.8181696013191),
+    ]
     assert weights == pytest.approx([_SATURN_600_WEIGHT, 1.0 - _SATURN_600_WEIGHT], rel=1e-12)
 
 
@@ -111,7 +143,7 @@ def test_a_wavelength_between_two_curves_draws_their_weighted_coefficient() -> N
     """A Saturn at 600 nm and 30 deg takes the weighted sum of the two curves' coefficients."""
     curves = _row_curves('SATURN')
     profile = body_phase_profile(curves, curves[0])
-    low, high = _row_curve('SATURN', 568.21414), _row_curve('SATURN', 633.81717)
+    low, high = _row_curve('SATURN', 568.2116991078246), _row_curve('SATURN', 633.8181696013191)
     expected = sum(
         weight
         * minnaert_curve_albedo(((curve, 1.0),), np.radians(30.0), profile=profile, name='SATURN')
@@ -126,7 +158,7 @@ def test_a_wavelength_between_two_curves_draws_their_weighted_coefficient() -> N
 
 @pytest.mark.parametrize(
     ('wavelength_nm', 'curve_nm'),
-    [(400.0, 462.86494), (917.0, 633.81717)],
+    [(400.0, 462.86816334587957), (917.0, 633.8181696013191)],
     ids=['below', 'above'],
 )
 def test_a_wavelength_beyond_the_outermost_curve_takes_that_curve(
@@ -190,7 +222,7 @@ def test_a_methane_band_filter_between_its_band_and_another_warns_once() -> None
             'CL1+MT2',
             'SATURN has no measured disc photometry in the methane band at 727.415 nm: the disc '
             'takes the brightness of Cassini ISS CL1+CL2, wide-angle camera, measured at '
-            '633.817 nm, outside that band.',
+            '633.818 nm, outside that band.',
         ),
         (
             'JUPITER',
