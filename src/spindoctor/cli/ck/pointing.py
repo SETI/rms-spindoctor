@@ -331,7 +331,7 @@ def read_bool(section: dict[str, Any], key: str, where: str) -> bool:
     """Return one required metadata value, which must be a boolean.
 
     The value is not coerced: ``bool('false')`` and ``bool(0)`` would turn a malformed
-    value into an answer that the metadata never gave.
+    value into an answer not given by the metadata.
 
     Parameters:
         section: The dict to read.

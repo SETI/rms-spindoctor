@@ -376,12 +376,12 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
 
     The kernel index widens the coverage of these objects by the snapped lookup's
     tolerance as it reads each kernel, so it needs the set before it opens one.  The
-    run's navigation records are read first and carry the host's own answer, so the
-    set is taken from them and no observation is loaded.
+    set is taken from the run's navigation records, which are read first, so no
+    observation is loaded.
 
     Parameters:
         entries: The images that the run considered.  An entry without a pointing block
-            adds no object.
+            does not add an object.
 
     Returns:
         The objects at least one image records as frozen.

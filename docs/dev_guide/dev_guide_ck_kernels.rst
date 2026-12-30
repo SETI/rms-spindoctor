@@ -36,11 +36,10 @@ Both halves need to know which spacecraft clock each C-kernel object's time
 tags are encoded against. The attitude computation reads it from the
 observation, where each host gives the CK object and its clock as the
 ``ck_object_id`` and ``ck_sclk_id`` subfields, and whether it froze the camera
-frame from one pointing lookup as ``spice_frame_is_frozen``. The writer works
-from navigation records and kernel files rather than observations, so each
-image's ``pointing`` block records the three values (``ck_frame_id``,
-``ck_sclk_id`` and ``spice_frame_is_frozen``) and the writer reads them from
-there. A document that lacks one is refused. Both halves check the clock against
+frame from one pointing lookup as ``spice_frame_is_frozen``. The writer reads
+no observation. Each image's ``pointing`` block records the three values
+instead, as ``ck_frame_id``, ``ck_sclk_id`` and ``spice_frame_is_frozen``, and
+the writer refuses a document that lacks one. Both halves check the clock against
 what ``ckmeta`` resolves.
 
 Frames, and the trap this section exists to avoid
@@ -824,11 +823,11 @@ Invariants
   lookups as the candidate under test; the segment builder requires the
   supporting kernels and the one baseline to be furnished before it is called.
 * **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
-  ``ckmeta`` computes rather than validates -- it answers -999 for the
-  nonexistent object -999999 and raises for neither -- so both call sites return
-  the value that the host gave, which the writer reads from the document's
-  ``ck_sclk_id``, even though the check has just proved the two equal. Weakening the check later
-  cannot quietly promote ``ckmeta`` back to being the source.
+  ``ckmeta`` computes rather than validates: it answers -999 for the
+  nonexistent object -999999 and raises no error. So both call sites return the
+  clock recorded from the host, read from the document's ``ck_sclk_id``, even
+  though the check has just proved the two equal. Weakening the check later
+  then cannot make ``ckmeta`` the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /
   ``use_flags()`` is shared with ``oops``; the writer assumes the exceptions
   regime, which is the package default, and never flips it.
@@ -883,9 +882,9 @@ and the first two are the ones most easily missed.
    (``spice_to_frame``). Without the CK object, no image of that instrument
    records a corrected attitude, and the orchestrator warns to both logs when
    one reaches navigation.
-2. **The same facts in each document.** The orchestrator records the host's
-   CK object, clock, and frozen flag in the ``pointing`` block and the results
-   index, so the writer takes them from the document with no entry of its own. The clock is
+2. **The same facts in each document.** The orchestrator records the CK
+   object, clock, and frozen flag from the host in the ``pointing`` block and the
+   results index, and the writer takes them from the document. The clock is
    not derivable from the object by arithmetic: ``-31100 // 1000`` is -32 in
    Python, which is the other Voyager.
 3. **An entry in the driver's mission list** (``MISSIONS`` in
@@ -897,10 +896,11 @@ and the first two are the ones most easily missed.
    cannot make, and the flip is the dominant risk in this subsystem.
 
 An instrument whose observation frame is frozen from a tolerance-snapped lookup,
-as Voyager's is, needs more: its host sets ``spice_frame_is_frozen``, so its CK
-object joins the frozen set the writer derives from the records, which makes its segments carry one constant attitude and a zero rate, widens its
-coverage in the index by the snapped lookup's tolerance, and routes its
-reproduction through the same snapped lookup rather than through ``pxform``.
+as Voyager's is, needs more. Its host sets ``spice_frame_is_frozen``, so its CK
+object joins the frozen set read from the records. Its segments then carry one
+constant attitude and a zero rate, its coverage in the index is widened by the
+snapped lookup's tolerance, and its reproduction goes through the same snapped
+lookup instead of ``pxform``.
 
 Testing
 =======

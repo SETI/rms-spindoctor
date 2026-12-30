@@ -257,8 +257,8 @@ def _reject_non_finite(values: NDArrayFloatType, label: str) -> None:
 def resolve_sclk_id(ck_frame_id: int, recorded_sclk_id: int) -> int:
     """Return the spacecraft clock a CK object's time tags are encoded against.
 
-    The id is the one that the host gave the image when it navigated, recorded in the
-    metadata document, and ``cspyce.ckmeta`` is then required to agree with it.  It
+    The id is the one given by the host when the image navigated, as the metadata
+    document records it, and ``cspyce.ckmeta`` must agree with it.  It
     is deliberately that way round rather than the reverse, because ``ckmeta``
     computes rather than validates: it answers for objects that do not exist, so
     taking its word would turn an unnoticed wrong CK id into a wrong clock, a
@@ -284,11 +284,9 @@ def resolve_sclk_id(ck_frame_id: int, recorded_sclk_id: int) -> int:
             f'CK object {ck_frame_id} resolves to spacecraft clock {sclk_id}, not the recorded '
             f'{recorded_sclk_id}'
         )
-    # The recorded id is returned, not the one ``ckmeta`` computed, even though
-    # the check above has just proved them equal.  ``ckmeta`` answers for
-    # objects that do not exist, so it is a cross-check here and never the
-    # source: if this check is ever weakened, the time tags still come from the
-    # recorded id rather than from whatever ``ckmeta`` returned.
+    # The recorded id is returned.  ``ckmeta`` answers for objects that do not
+    # exist, so it is only a cross-check: if the check above is ever weakened, the
+    # time tags still come from the recorded id.
     return recorded_sclk_id
 
 

@@ -11,8 +11,9 @@ conversion of its own.  It writes kernels through ``cspyce``.
 
 Which spacecraft clock each CK object's time tags are encoded against, and which
 objects have a frozen attitude, are the host's own facts, recorded in each
-image's metadata document when it navigated.  The recorded clock is the check
-against ``ckmeta`` computing a clock id rather than validating one.
+image's metadata document when it navigated.  ``ckmeta`` computes a clock id
+instead of validating one, so the recorded clock is the source and ``ckmeta`` is
+the cross-check.
 
 This package is part of the ``spindoctor.cli`` tree, which holds the command
 line programs and the helpers only they use; the importable library API is the
