@@ -8429,9 +8429,12 @@ I/F before the albedo is measured.  The value includes the surface's darkening w
 since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
 filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
-matched body white.  The same measurement made on the matched frame gives back the albedo
-it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
-take an albedo, it comes back within 1.6%, least closely on small discs and at high phase.
+matched body white.  Of the 24 NAC body frames, 21 take an albedo, all but the 3 with a
+clipped disc.  The same measurement made on the matched frame gives back the albedo it was
+given to 0.4% on the 7 NAC bodies over 400 px across.  Of the 21 frames, 19 come back
+within 3.1%, least closely on small discs.  The other 2, taken through a polarizer and a
+methane-band filter (P0+MT2 and P120+MT2), come back at 41% and 43% of their albedo: 0.053
+for 0.130, and 0.062 for 0.145.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
