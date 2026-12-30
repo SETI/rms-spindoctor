@@ -3900,17 +3900,17 @@ is a function on the sphere, the surface is smooth everywhere, including at the
 mesh's poles, and raising ``mesh_n_lat`` and ``mesh_n_lon`` samples the same
 surface more finely.
 
-``h`` has no degree 0, 1, or 2 content. Degree 0 would only change the body's
-size, degree 1 would only move its center, and degree 2 would stretch and turn the
-body's best-fit ellipsoid away from the scene's semi-axes. The mean radius
-therefore stays 1 at every lumpiness, the body's center stays put to first order,
-and the scene's semi-axes are the drawn body's best-fit ellipsoid, as the
-body-shape table's radii are for a real body. The navigator predicts that
-ellipsoid, and the lumps are its only mismatch with the drawn body. To second order a large
-lumpiness grows the volume slightly and shifts its centroid, both in proportion
-to the square of the lumpiness. At 0.7 the volume-equivalent radius grows by
-about 0.75% and the volume centroid moves by about 0.8% of the radius (medians
-over 40 seeds, the centroid up to 1.3%).
+``h`` has no degree 0, 1, or 2 content. Degree 0 would only change the body's size,
+degree 1 would only move its center, and degree 2 would stretch and turn the body's
+best-fit ellipsoid away from the scene's semi-axes. The mean radius therefore stays
+1 at every lumpiness, the body's center stays put to first order, and the scene's
+semi-axes are the drawn body's best-fit ellipsoid, as the body-shape table's radii
+are for a real body. The navigator predicts that ellipsoid, and the lumps are its
+only mismatch with the drawn body. To second order a large lumpiness grows the
+volume slightly and shifts its centroid, both in proportion to the square of the
+lumpiness. At 0.7 the volume-equivalent radius grows by about 0.75% and the volume
+centroid moves by about 0.8% of the radius (medians over 40 seeds, the centroid up
+to 1.3%).
 
 Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's
 draw is scaled so that they have an RMS of exactly ``mesh_lumpiness / 8`` of the radius. A
