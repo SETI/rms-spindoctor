@@ -36,14 +36,14 @@ exposure_sec: 0.24
 # per I/F, plus the 0.0045 I/F sky residual).
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
-# the image library's Voyager frames.  No Voyager 1 twist is measured, since no
-# Voyager 1 star frame locks.  The roll, +0.0227 deg (0.28 px at the corner),
-# is a placeholder: the size of the frame-to-frame twist scatter on both
-# Voyager 2 cameras.  Both Voyager 1 scenes plant it, because rotation is
-# grouped per spacecraft (operator ruling, 2026-11-23).  The only measurement
-# points the other way: the two Voyager 2 cameras' mean twists differ, +0.030
-# and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
-# by far more than the placeholder.  Roll fitting is off, as the camera ships.
+# the image library's Voyager frames.  The roll, +0.0227 deg (0.28 px at the
+# corner), is a placeholder: the size of the frame-to-frame twist scatter on
+# both Voyager 2 cameras in their first measurement.  Both Voyager 1 scenes
+# plant the placeholder, because rotation is grouped per spacecraft (operator
+# ruling, 2026-11-23).  The narrow angle twist is unmeasured: its star frames
+# lock, but too few stars on each can be measured.  The twist measured on four
+# Voyager 1 wide angle star frames is +0.447 deg.  Roll fitting is off, as the
+# camera ships.
 #
 # The fused answer lands 0.24 to 0.83 px off over 24 distinct draws, at medium
 # tier, from the disc correlation (0.27 to 0.87 px off), the limb fit (0.21 to

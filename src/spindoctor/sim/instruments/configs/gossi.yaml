@@ -48,9 +48,12 @@ gossi:
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
-  # model, from the star-field FOV distortion analysis: a pincushion term
-  # reaching ~0.5 px at the corner.
-  distortion_residual: {k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}
+  # model, from the star-field FOV distortion analysis, pooled over all 18 frames
+  # of util/fov_distortion/configs/gossi.yaml (2026-12-29, #355; all 18 lock and
+  # are kept): a barrel term of about 0.25 px at 0.75 of the half diagonal.  The
+  # measured non-radial RMS, 0.15 px, is below the 0.18 px centroid floor, so the
+  # non-radial wander is off.
+  distortion_residual: {k1: -2.18e-03, k2: 1.97e-03, nonradial_rms_px: 0.0}
 
   # Electrons a magnitude-0 star deposits per second through the clear filter.
   # Measured 2026-11-26 (#1153) by aperture photometry of catalog stars at

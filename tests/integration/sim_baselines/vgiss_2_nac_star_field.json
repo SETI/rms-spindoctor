@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9345867789498269,
-  "confidence_rank": "medium",
-  "offset_du_px": -46.798956073431036,
-  "offset_dv_px": -12.753579756243568,
+  "confidence": 0.9363504373318228,
+  "confidence_rank": "high",
+  "offset_du_px": -46.7051735488157,
+  "offset_dv_px": -12.755980337117782,
   "scene_name": "vgiss_2_nac_star_field",
   "status": "success"
 }

@@ -53,14 +53,13 @@ exposure_sec: 7.68
 # Saturn. The planet and the rings shadow each other under the scene's Sun.
 #
 # The planted offset, 31.7 px down and left, matches the library frames' 28.8
-# and 33.4 px, which point up and left.  No Voyager 1 twist is measured, since
-# no Voyager 1 star frame locks.  The roll, +0.0227 deg (0.28 px at the
+# and 33.4 px, which point up and left.  The roll, +0.0227 deg (0.28 px at the
 # corner), is a placeholder: the size of the frame-to-frame twist scatter on
-# both Voyager 2 cameras.  Both Voyager 1 scenes plant it, because rotation is
-# grouped per spacecraft (operator ruling, 2026-11-23).  The only measurement
-# points the other way: the two Voyager 2 cameras' mean twists differ, +0.030
-# and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
-# by far more than the placeholder.  Roll fitting is off, as the camera ships.
+# both Voyager 2 cameras in their first measurement.  Both Voyager 1 scenes
+# plant the placeholder, because rotation is grouped per spacecraft (operator
+# ruling, 2026-11-23).  The twist measured on four Voyager 1 wide angle star
+# frames is +0.447 deg (5.5 px at the corner), and the narrow angle twist is
+# unmeasured.  Roll fitting is off, as the camera ships.
 #
 # As on the real frame, the disc correlation passes its quality threshold and
 # the limb fit runs beside it.  Over 24 distinct draws the disc correlation

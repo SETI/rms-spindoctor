@@ -15,9 +15,9 @@ exposure_sec: 0.1
 # a pixel and the V 6.0 star at some, and the V 7.3 stars peak 31 to 80 times the
 # sky noise.  The navigator's copy of the zero point for simulated frames
 # matches the simulator's, and its star width is the measured 0.65 px, so it
-# predicts stars to V 10.9, matches 11 of them, and lands 0.03 to 0.04 px off
-# over 24 draws, at high confidence on 23 and medium on one.  Without the roll
-# the committed draw lands 0.038 px off too, so the twist does not set the error.
+# predicts stars to V 10.9, matches 11 of them, and lands 0.07 to 0.11 px off
+# over 24 draws, at high confidence on all 24.  Without the roll the committed
+# draw lands 0.080 px off, against 0.106 px with it.
 #
 # The scene keeps the camera's zero point, which follows the 1992 Pleiades
 # frames.  The 1990 frames it is modeled on (GO_0002 and GO_0003) read about
@@ -53,4 +53,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.038, worst_px: 0.046, spread_px: 0.012, margin_px: 0.05}
+      tolerance: {error_px: 0.106, worst_px: 0.109, spread_px: 0.041, margin_px: 0.05}

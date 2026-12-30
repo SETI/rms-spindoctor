@@ -12,7 +12,7 @@ exposure_sec: 1.0
 # measured 0.9 px (#342), so it predicts stars to V 14.8 and measures all 18.
 # Their mean position lies about 120 px from the boresight, so the +0.19 deg
 # twist moves it about 0.4 px, and the answer lands 0.41 to 0.43 px off at high
-# confidence over 24 draws (0.01 px on the committed draw without the roll).
+# confidence over 24 draws (0.004 px on the committed draw without the roll).
 artifacts:
   instrument_defaults: true
 sky_counts: {}

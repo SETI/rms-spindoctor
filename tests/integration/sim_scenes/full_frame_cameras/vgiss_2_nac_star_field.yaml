@@ -34,17 +34,17 @@ exposure_sec: 0.48
 # distance.
 #
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
-# turned to point mostly along -u.  The roll is the camera's measured mean
-# twist, +0.030 deg (0.37 px at the corner), planted with roll fitting off as
-# the camera ships.  The twist varies from frame to frame by 0.28 px at the
-# corner, and the mean lies inside that spread.
+# turned to point mostly along -u.  The roll is the camera's mean twist
+# measured on 5 frames, +0.030 deg (0.37 px at the corner), planted with roll
+# fitting off as the camera ships.  The 19 frames kept by a rerun of the
+# measurement give a mean of +0.038 deg, and their twist varies from frame to
+# frame by 0.61 px at the corner.
 #
-# The fused answer lands 0.05 to 0.20 px off over 24 distinct draws, at
-# medium tier on 12 and high tier on 12 (confidence 0.93 to 0.94).  On the
-# committed draw the star-field fit locks on 6 of 13 predicted stars at
-# confidence 0.93, as on the real frame, and the refinement carries the answer
-# on 6 stars.  Without the roll, the committed draw lands 0.12 px off, against
-# 0.15 px with it.
+# The fused answer lands 0.01 to 0.26 px off over 24 distinct draws, at high
+# tier on all 24 (confidence 0.94).  On the committed draw the star-field fit
+# locks on 6 of 12 predicted stars at confidence 0.93, as on the real frame, and
+# the refinement carries the answer on 6 stars.  Without the roll, the committed
+# draw lands 0.18 px off, against 0.24 px with it.
 artifacts:
   instrument_defaults: true
   despike: {probability: 1.0}
@@ -73,4 +73,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.154, worst_px: 0.205, spread_px: 0.154, margin_px: 0.05}
+      tolerance: {error_px: 0.240, worst_px: 0.261, spread_px: 0.248, margin_px: 0.06}

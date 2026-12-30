@@ -27,13 +27,14 @@ exposure_sec: 0.48
 # scales the vidicon's DN scale from its 9.5 AU reference.
 #
 # The planted offset, 35.2 px up and right, lies inside the 28 to 49 px of the
-# image library's Voyager frames.  The roll is the camera's measured mean
-# twist, +0.358 deg (4.42 px at the corner), planted with roll fitting off as
-# the camera ships.  The 14 locked frames of the twist measurement give 0.30 to
-# 0.39 deg.  A translation cannot undo a roll, so the answer lands where the
-# turned stars it measures moved.  The stars in the frame lie 11 to 512 px from
-# the boresight, the frame center after the offset, and the roll moves them
-# 0.07 to 3.2 px; their mean position moves 1.6 px.
+# image library's Voyager frames.  The roll is the camera's mean twist measured
+# on 14 locked frames, +0.358 deg (4.42 px at the corner), planted with roll
+# fitting off as the camera ships.  Those frames give 0.30 to 0.39 deg.  The 20
+# frames kept by a rerun of the measurement give a mean of +0.211 deg.  A
+# translation cannot undo a roll, so the answer lands where the turned stars it
+# measures moved.  The stars in the frame lie 11 to 512 px from the boresight,
+# the frame center after the offset, and the roll moves them 0.07 to 3.2 px;
+# their mean position moves 1.6 px.
 #
 # The fused answer lands 1.03 to 1.38 px off over 24 distinct draws, at medium
 # tier (confidence 0.67 to 0.72), within 1.9 of its reported sigmas.  The
