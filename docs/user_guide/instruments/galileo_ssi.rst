@@ -162,14 +162,14 @@ frames carry is absorbed into the reported translation. What the setting
 decides is in :doc:`/dev_guide/dev_guide_rotation`.
 
 **Measured twist.** Over all eighteen frames of the star-frame cohort, the twist
-is -0.0567 +/- 0.0016 degrees, which displaces the field corner by 0.56 pixels,
+is -0.0581 +/- 0.0015 degrees, which displaces the field corner by 0.57 pixels,
 with a frame-to-frame scatter of 0.076 pixels. That is consistent frame to
 frame, which points at a static camera-frame alignment error rather than
 per-frame attitude noise.
 
 **Residual distortion.** A barrel term that moves a star inward by about a
-quarter of a pixel at 0.8 of the way to the field corner, with a radial RMS of
-0.224 pixels against a centroid-and-astrometry floor of 0.181. The navigator
+quarter of a pixel at 0.75 to 0.8 of the way to the field corner, with a radial
+RMS of 0.224 pixels against a centroid-and-astrometry floor of 0.184. The navigator
 does not remove it. See
 :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients, the
 method, and the figures.

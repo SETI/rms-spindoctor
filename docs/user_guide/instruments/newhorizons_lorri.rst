@@ -180,15 +180,18 @@ the size of the number. Until such a correction is applied, expect a systematic
 2.4 pixel displacement at the field corner that navigation absorbs into the
 translation it reports.
 
-Over the 80 frames of the later epoch cohort the twist is +0.1825 +/- 0.0011
-degrees, 2.31 pixels at the corner. Its frame-to-frame scatter, 0.42 pixels at
-the corner, is the size of the uncertainty of a single frame's twist on those
-frames, so the measurements do not resolve a variation from frame to frame.
+The later epoch cohort holds frames of two binning modes, measured apart. Over
+its 17 unbinned frames the twist is +0.1803 +/- 0.0014 degrees, 2.28 pixels at
+the corner, with a frame-to-frame scatter the size of the uncertainty of a
+single frame's twist. Over its 63 frames binned 4x4 the twist is +0.1870 +/-
+0.0019 degrees, and the frame-to-frame scatter is larger than those frames'
+uncertainties allow: either the uncertainties are too small or the twist varies
+from frame to frame, and the measurement does not tell which.
 
 **Residual distortion.** Small and close to the noise: at most 0.06 pixels, with
 a radial RMS of 0.104 pixels against a centroid-and-astrometry floor of 0.126 on
-the earlier epoch cohort. The later epoch cohort gives a radial term of zero
-against a floor of 0.31 pixels. The twist, not the distortion, is this
+the earlier epoch cohort. The later epoch cohort's unbinned frames give a
+radial term of at most 0.02 pixels against a floor of 0.17 pixels. The twist, not the distortion, is this
 camera's significant geometric signature. See
 :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients, the
 method, and the figures.

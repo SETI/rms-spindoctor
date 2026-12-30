@@ -489,11 +489,13 @@ radiance, so the value stands for the passband and is not a weighted mean. It li
 the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
-``{k1: 4.08e-04, k2: -5.50e-04, nonradial_rms_px: 0.0}``, measured by the
-star-field distortion analysis on the 48 frames of the earlier epoch cohort. The
-radial term is at most 0.06 px, below the 0.13 px centroid floor, and so is the
-measured non-radial RMS of 0.10 px; this camera's significant geometric
-signature is the twist, not the distortion.
+``{k1: -4.19e-04, k2: 5.68e-04, nonradial_rms_px: 0.0}``, measured by the
+star-field distortion analysis on the 48 frames of the earlier epoch cohort. A
+positive ``k1`` draws a star inward, and the analysis converts the stars' fitted
+outward displacement to the warp's coefficients. The radial term is at most
+0.06 px, below the 0.13 px centroid floor, and so is the measured non-radial RMS
+of 0.10 px; this camera's significant geometric signature is the twist, not the
+distortion.
 
 **Artifact-mode availability.** The instrument entry's ``artifact_modes.offered``
 lists its modes, and the simulator guide's mode tables
@@ -604,11 +606,11 @@ instead reaches half the camera's search window.
 
 - ``nhlorri_star_field``: 18 stars of V 10.5 to 13.0 at 5 s. The navigator
   measures all 18. The twist moves their mean position by about 0.4 px, because
-  a translation follows the turned stars it measures, and the answer lands 0.41
-  to 0.42 px off over 24 draws. Without the twist it lands 0.005 px off.
+  a translation follows the turned stars it measures, and the answer lands 0.40
+  to 0.41 px off over 24 draws. Without the twist it lands 0.012 px off.
 - ``nhlorri_star_field_short_exposure``: the same field at 1 s. The navigator
   measures all 18, and the twist moves their mean position by about 0.4 px. The
-  answer lands 0.41 to 0.43 px off over 24 draws, and 0.004 px off without the
+  answer lands 0.40 to 0.43 px off over 24 draws, and 0.010 px off without the
   twist.
 
 **Mixed-defect guard scene.** ``nhlorri_moon_raw`` in the ``mixed_defects`` scene class
@@ -703,5 +705,7 @@ Open items
 * The star wing's level rests on faint stars: the 35 stars of the fit have a
   signal-to-noise ratio of 5 or more, and the full-resolution frames hold 2 stars with a
   ratio of 100 or more. Stars of a high ratio are needed to confirm the form and the level.
-* The camera twist is measured over one epoch cohort only. The later epochs
-  fall outside the pointing-kernel coverage that was loaded and are unmeasured.
+* The camera twist of the later epoch cohort's 4x4-binned frames scatters more
+  than their per-frame uncertainties allow, and the measurement does not tell
+  whether those uncertainties are too small or the twist varies from frame to
+  frame.

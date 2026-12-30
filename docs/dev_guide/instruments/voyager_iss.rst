@@ -414,9 +414,9 @@ configuration refers to a spacecraft.
 
 **Rotation fitting.** ``fit_camera_rotation`` is ``false``, and that is **not**
 because there is nothing to fit. The distortion analysis measures a
-frame-varying twist on both Voyager 2 cameras, with a corner scatter of 0.28
-pixels, well above the threshold at which a twist counts as one common value,
-and the wide angle mean twist is +0.36 degrees, 4.4 pixels at the corner. No
+frame-varying twist on both Voyager 2 cameras, with corner scatters of 0.61 and
+0.86 pixels, well above the threshold at which a twist counts as one common
+value, and the wide angle mean twist is +0.21 degrees, 2.6 pixels at the corner. No
 static kernel removes a frame-varying twist. The flag is off for cost, and the
 config comment says so.
 
@@ -1992,7 +1992,8 @@ values are measured on raw frames and applied on the raw grid, so the resample a
 this factor once, as it does to the archive's frames.
 
 **Distortion residuals.** Each entry states its own block, from the star-field
-distortion analysis.
+distortion analysis. A positive ``k1`` draws a star inward, and the analysis
+converts the stars' fitted outward displacement to the warp's coefficients.
 
 .. list-table:: Distortion residual per entry
    :header-rows: 1
@@ -2003,34 +2004,35 @@ distortion analysis.
      - ``nonradial_rms_px``
      - Source
    * - ``vgiss_1_nac``
-     - -6.88e-03
-     - 1.46e-02
+     - 5.92e-03
+     - -1.44e-02
      - 0.2
-     - the Voyager 2 wide angle measurement on 14 frames
+     - the Voyager 2 wide angle measurement on 16 frames
    * - ``vgiss_1_wac``
-     - -9.94e-03
-     - 1.85e-02
+     - 1.04e-02
+     - -2.32e-02
      - 0.2
      - this camera's 4 verified library star frames
    * - ``vgiss_2_nac``
-     - -6.03e-04
-     - 1.41e-03
+     - 4.86e-04
+     - -1.62e-03
      - 0.2
      - this camera's 19 kept frames of 27
    * - ``vgiss_2_wac``
-     - -6.88e-03
-     - 1.46e-02
+     - 5.92e-03
+     - -1.44e-02
      - 0.2
-     - this camera's 14 frames
+     - 16 of this camera's 20 kept frames of 45
 
 The Voyager 1 narrow angle camera has no measurement of its own: its star frames
-lock, but too few stars on each can be measured. A rerun of the Voyager 2 wide
-angle cohort keeps 20 frames, and with the frames whose residual exceeds twice
-the median left out it gives ``k1`` -6.66e-03 and ``k2`` 1.58e-02, within 10%
-of the block. The measured stars reach 0.74 to 0.95 of the half diagonal, so
-the value of a block at the corner is an extrapolation: 5 to 6 px for the
-wide angle blocks. The non-radial wander is 0.2 px on every entry: the measured
-non-radial RMS, 0.20 to 0.38 px, does not separate from the centroid floor, and
+lock, but too few stars on each can be measured. The Voyager 2 wide angle block
+leaves out the four of its 20 kept frames whose residual exceeds twice the
+median, one of them a frame whose star-only lock lies 450 px from the others. The
+measured stars reach 0.73 to 0.87 of the half diagonal, so the value of a block
+at the corner is an extrapolation: 6.3 px for the Voyager 2 wide angle block and
+9.9 px for the Voyager 1 wide angle block, whose outer rise rests on two stars.
+The non-radial wander is 0.2 px on every entry: the measured non-radial RMS,
+0.20 to 0.25 px, does not separate from the centroid floor, and
 the resampled vidicon geometry carries coherent tangential distortion that a
 radial polynomial cannot represent.
 
@@ -2313,13 +2315,13 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
      - -0.25
      - -0.24
 
-On the four Voyager catalog scenes, the drawn level and pattern move the navigator's
+On three of the four Voyager catalog scenes, the drawn pattern moves the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
 give the same answers with and without the pattern, to within 0.001 px. The blob centroid
-moves by 0.26 px, and the ensemble drops it either way, because the disc and limb answers
+moves by 0.01 px, and the ensemble drops it either way, because the disc and limb answers
 supersede it. With the pattern, the fused answer is the disc correlation's alone, at
-confidence 0.81, and lands 0.63 px off. Without it, the disc and limb answers fuse at
-0.99, and the answer lands 0.61 px off. Drawing the pattern on the raw grid's 800 by 800
+confidence 0.78, and lands 0.22 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.19 px off, 0.06 px from the answer with the pattern. Drawing the pattern on the raw grid's 800 by 800
 pixels takes 1.6 ms, and a whole render of the ``vgiss_1_wac_saturn`` catalog scene takes
 3.2 s with it or without it (medians of 7 interleaved renders each, 2026-12-28).
 
@@ -3062,11 +3064,11 @@ navigates on: a moon, Saturn, or stars. The offsets are 32 to 49 px, the size of
 the image library's Voyager offsets, and point in four different directions. The
 Voyager 2 scenes plant each camera's mean twist from its first measurement, on 5
 and 14 locked frames (0.030 and 0.358 degrees). The measurement on 19 and 20 kept
-frames gives 0.038 and 0.211 degrees. The two Voyager 1 scenes plant a
+frames gives 0.049 and 0.212 degrees. The two Voyager 1 scenes plant a
 placeholder roll of 0.023 degrees, the size of the frame-to-frame twist scatter
 on the Voyager 2 cameras in their first measurement (0.28 pixels at the corner).
 Both Voyager 1 scenes plant the same value because rotation is grouped per
-spacecraft. The Voyager 1 wide angle twist measured on four star frames is 0.447
+spacecraft. The Voyager 1 wide angle twist measured on four star frames is 0.450
 degrees, and the narrow angle twist is unmeasured. Roll fitting stays off, as the
 cameras ship.
 
@@ -3085,24 +3087,24 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
-  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.24 to 0.83 px off over 24
-  draws, at medium confidence. On 20 draws it fuses the disc correlation and the limb fit,
-  and on 4 it is the disc correlation's alone. It lands toward the Sun, where the
-  navigator's Lambert template meets the lunar-Lambert surface (see
-  :ref:`sim-photometric-laws`). On a Lambert
-  surface it lands 0.08 to 0.59 px off.
+  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.46 px off over 24
+  draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence,
+  and on 4 it is the disc correlation's alone, at low confidence. On a Lambert surface it
+  lands 0.04 to 0.58 px off, so the navigator's Lambert template (see
+  :ref:`sim-photometric-laws`) moves the answer on the lunar-Lambert surface by less than
+  the draws scatter it.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6
   degrees, after two library frames at 7.68 s, offset 32 px. The scale, the ring radii,
   and the ring brightness follow the real frame, and the planet's disc follows the real
   frame's flatter limb with a Minnaert law. The real frames navigate on the planet, and
   the navigator models the rings only as an annulus, which it flags spurious, so the scene
   marks no ring navigable. As on the real frame, the disc correlation passes its quality
-  threshold and the limb fit runs. Over 24 draws the answer lands 0.15 to 0.61 px off, at
+  threshold and the limb fit runs. Over 24 draws the answer lands 0.16 to 0.61 px off, at
   medium confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at 0.48 s,
   offset 49 px. With the camera's measured star zero point, the star-field fit locks on 6
   of 12 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
-  and the answer lands 0.01 to 0.26 px off over 24 draws, at high confidence.
+  and the answer lands 0.02 to 0.28 px off over 24 draws, at high confidence.
   The two brightest stars peak at about 204 and 114 DN above the sky, against the 167 and
   115 raw DN of the real frame. The scene turns on the despike. The brighter star reaches
   the vidicon's full scale on the raw grid after the core broadening (see Core broadening
@@ -3115,7 +3117,7 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   magnitude brighter than the raw rate, for the GEOMED area and the light outside the
   aperture (see Star zero points). The twist of +0.358 degrees moves the navigator's
   measured stars by 0.07 to 3.2 px, and their mean position by 1.6 px, so the answer lands
-  1.0 to 1.4 px off over 24 draws. Without the twist it lands 0.18 px off.
+  1.1 to 1.5 px off over 24 draws. Without the twist it lands 0.27 px off.
 
 The two scenes with a disc are the slowest in the class. Each takes about a
 minute to render and navigate on a quiet machine and two to three minutes on a

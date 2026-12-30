@@ -50,8 +50,8 @@ scatter.
 
 **Lateral residual distortion.** The displacement of each star that remains after
 the pointing translation and the twist are removed. Its radial part is fitted
-with the same low-order polynomial the simulator distortion stage plants, so the
-measured coefficients feed the simulator's per-instrument defaults directly; its
+with a low-order polynomial and converted to the coefficients of the simulator's
+distortion warp, which feed the simulator's per-instrument defaults; its
 non-radial part is reported as a scalar amplitude.
 
 Methodology
@@ -70,9 +70,11 @@ For one image the analysis:
 3. Rejects stars with no detectable peak, a centroid that ran to the search
    limit, or a post-fit residual far larger than the rest.
 
-The surviving predicted / detected pairs are the per-star residual field. The
-navigation offset is used only to place the centroid search windows; the twist
-and distortion are fitted from the pairs themselves, so the measurement does not
+The surviving predicted / detected pairs are the per-star residual field. Each
+predicted position is shifted by the navigation offset, so it sits where the star
+falls on the detector under the navigated pointing, and the radial term is fitted
+at the field radius where the star meets the detector's distortion. The twist and
+distortion are fitted from the pairs themselves, so the measurement does not
 depend on navigation having fitted a rotation. The rotation fit is forced on for
 the measurement regardless of the instrument's shipped rotation-fitting setting,
 because that setting is an output of this study rather than an input.
@@ -98,12 +100,20 @@ A radial distortion field and a rigid rotation are not quite orthogonal -- a
 strong radial term biases a single-pass rotation fit and vice versa -- so the
 two fits are alternated until they converge, which takes a couple of iterations.
 
-The radial model is matched to the simulator distortion warp
-``source = center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, where
-``rho_n`` is the field radius normalized by half the image diagonal. Under that
-warp the radial displacement in pixels is
-``rho_ref * (k1 * rho_n**3 + k2 * rho_n**5)``, so fitting the radial residual on
-the ``rho_n**3`` and ``rho_n**5`` basis recovers ``k1`` and ``k2`` directly.
+The radial residual is fitted as a displacement
+``rho_ref * (d1 * rho_n**3 + d2 * rho_n**5)``, positive outward, where ``rho_n``
+is the field radius normalized by half the image diagonal ``rho_ref``: a positive
+displacement puts the detected star farther from the center than its prediction.
+The simulator distortion warp reads each output pixel ``p`` from the source
+position ``center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, so a
+positive ``k1`` draws a star inward, and to first order the warp that reproduces
+the fitted displacement has ``k1 = -d1`` and ``k2 = -d2``. The analysis converts
+the fitted displacement to the warp coefficients by least squares over the
+normalized radii from the center to the corner, matching the drawn position of a
+star to the measured one. On the largest displacement measured here, the Voyager
+1 wide-angle fit, which reaches 9.7 px at the corner, the converted warp draws a
+star within 0.05 px of the fitted position inside the farthest measured star and
+within 0.19 px out to the corner, where the plain negation misses by 1.0 px.
 
 The distortion stage works in pixel-centric coordinates on the render grid, and
 ``center`` and ``p`` are positions there, while a scene states its optical
@@ -123,7 +133,10 @@ negligible, so the chi-square is reported as a diagnostic but does not decide th
 verdict. When the corner-displacement scatter is below a small fraction of a
 pixel the twist counts as a single common value; otherwise it is called
 frame-varying. The per-star radial residuals of every frame are pooled and fitted
-once to give the instrument's aggregate radial distortion model.
+once to give the instrument's aggregate radial distortion model. One cohort holds
+one binning mode, so every frame it pools shares one pixel grid, and the frames are
+pooled in image-name order, so the result does not depend on the order in which
+the measurements finish.
 
 The recommendation follows from the verdict: a frame-varying twist recommends
 per-frame rotation fitting; a consistent twist large enough to displace the field
@@ -173,20 +186,20 @@ enough stars survived the centroid and residual tests.
      - Verdict
    * - Cassini ISS NAC
      - 50 / 50
-     - +0.0115 +/- 0.0002
+     - +0.0118 +/- 0.0001
      - +0.15
-     - 0.039
+     - 0.032
      - consistent
    * - Cassini ISS WAC
-     - 46 / 50
-     - -0.0115 +/- 0.0002
-     - -0.15
-     - 0.037
+     - 50 / 50
+     - -0.0108 +/- 0.0001
+     - -0.14
+     - 0.023
      - consistent
    * - Galileo SSI
      - 18 / 18
-     - -0.0567 +/- 0.0016
-     - -0.56
+     - -0.0581 +/- 0.0015
+     - -0.57
      - 0.076
      - consistent
    * - New Horizons LORRI (pre-KE)
@@ -195,12 +208,18 @@ enough stars survived the centroid and residual tests.
      - +2.41
      - 0.052
      - consistent
-   * - New Horizons LORRI (post-KE)
-     - 80 / 81
-     - +0.1825 +/- 0.0011
-     - +2.31
-     - 0.420
-     - frame-varying
+   * - New Horizons LORRI (post-KE, unbinned)
+     - 17 / 17
+     - +0.1803 +/- 0.0014
+     - +2.28
+     - 0.108
+     - consistent
+   * - New Horizons LORRI (post-KE, 4x4 binned)
+     - 63 / 64
+     - +0.1870 +/- 0.0019
+     - +0.59
+     - 0.109
+     - consistent
    * - Voyager 1 ISS NAC
      - 0 / 4
      - unmeasured
@@ -209,22 +228,26 @@ enough stars survived the centroid and residual tests.
      - too few stars
    * - Voyager 1 ISS WAC
      - 4 / 4
-     - +0.4473 +/- 0.0071
-     - +5.52
-     - 0.288
+     - +0.4504 +/- 0.0078
+     - +5.56
+     - 0.281
      - frame-varying
    * - Voyager 2 ISS NAC
      - 19 / 27
-     - +0.0383 +/- 0.0030
-     - +0.47
-     - 0.612
+     - +0.0492 +/- 0.0030
+     - +0.61
+     - 0.611
      - frame-varying
    * - Voyager 2 ISS WAC
      - 20 / 45
-     - +0.2111 +/- 0.0040
+     - +0.2115 +/- 0.0040
      - +2.61
-     - 0.840
+     - 0.865
      - frame-varying
+
+The 4x4-binned LORRI frames are 256 pixels on a side, so their corner and scatter
+are in binned pixels, each four unbinned pixels wide: the mean twist moves their
+corner by 2.36 unbinned pixels, and the scatter is 0.44 unbinned pixels.
 
 The three regimes appear directly in the sample figures. A well-aligned camera
 (Cassini ISS NAC) shows a residual field with no coherent rotation once the
@@ -244,7 +267,7 @@ translation is removed:
    :width: 100%
    :alt: Cassini ISS NAC per-frame twist across the cohort.
 
-   Cassini ISS NAC per-frame twist. The frame-to-frame scatter (0.039 px at the
+   Cassini ISS NAC per-frame twist. The frame-to-frame scatter (0.032 px at the
    corner) is far below the threshold, so the small mean twist is one common
    value.
 
@@ -283,20 +306,27 @@ rotation whose value changes from image to image:
 
    Voyager 2 ISS WAC per-frame twist. The 14 frames numbered C1205015 to
    C1205312 sit between +0.16 and +0.24 deg, and five frames (C1204825 to
-   C1204858, and C2036713) sit between +0.27 and +0.35 deg. The scatter, 0.84 px at the corner, is well above
-   the threshold: per-frame attitude error that a static kernel cannot remove.
-   The frame at +0.06 deg is the one whose star-only lock lies 450 px from the
-   others (see the distortion results below).
+   C1204858, and C2036713) sit between +0.27 and +0.35 deg. The scatter, 0.87 px
+   at the corner, is well above the threshold: per-frame attitude error that a
+   static kernel cannot remove. The frame at +0.05 deg is the one whose star-only
+   lock lies 450 px from the others (see the distortion results below).
 
-The post-KE LORRI scatter, 0.42 px at the corner, is the size of the per-frame
-twist uncertainty on those frames (a median of 0.029 deg against a scatter of
-0.033 deg, reduced chi-square 1.9). The scatter is above the corner threshold,
-which makes the verdict frame-varying, but the measurements do not resolve a
-variation beyond their own noise. The post-KE mean twist is 0.008 deg below the
-pre-KE value.
+The post-KE LORRI frames come in two binning modes, measured as separate cohorts.
+On the 17 unbinned frames the scatter, 0.0085 deg, is the size of the per-frame
+uncertainty (a median of 0.0070 deg; reduced chi-square 0.50 on 16 degrees of
+freedom), so those frames show one common twist, +0.1803 +/- 0.0014 deg, 0.010 deg
+below the pre-KE value. On the 63 binned frames the scatter, 0.0345 deg, is close
+to the median per-frame uncertainty of 0.0329 deg, but the weighted reduced
+chi-square is 2.15 on 62 degrees of freedom, a tail probability of 4e-7 under the
+stated uncertainties. The binned twists scatter more than their uncertainties
+allow: either those uncertainties are too small by a factor of about 1.5 or the
+twist varies from frame to frame, and this measurement does not tell which. The
+binned mean, +0.1870 +/- 0.0019 deg, is 0.0067 deg above the unbinned mean, 2.8
+times their combined uncertainty. In binned pixels the scatter is under the corner
+threshold, so the verdict is consistent on both cohorts.
 
 The Voyager 1 wide-angle twist rests on four frames of one Taurus sequence,
-taken within an hour of each other, which span +0.424 to +0.474 deg.
+taken within an hour of each other, which span +0.425 to +0.476 deg.
 
 The remaining kept instruments are shown below for completeness.
 
@@ -311,7 +341,7 @@ The remaining kept instruments are shown below for completeness.
    :width: 100%
    :alt: Galileo SSI residual field, twist removed, and radial profile.
 
-   Galileo SSI. A consistent -0.057 deg twist across all 18 frames.
+   Galileo SSI. A consistent -0.058 deg twist across all 18 frames.
 
 .. figure:: _figures/vg2iss_nac_sample.png
    :width: 100%
@@ -324,15 +354,16 @@ The remaining kept instruments are shown below for completeness.
    :width: 100%
    :alt: Voyager 1 ISS WAC residual field, twist removed, and radial profile.
 
-   Voyager 1 ISS WAC. A large rotation (+0.45 deg, 5.5 px at the corner) and a
+   Voyager 1 ISS WAC. A large rotation (+0.45 deg, 5.6 px at the corner) and a
    radial distortion of several tenths of a pixel.
 
 Lateral residual distortion
 ---------------------------
 
-The radial distortion coefficients are reported in the simulator distortion
-stage's convention (``k1`` on ``rho_n**2``, ``k2`` on ``rho_n**4``, with
-``rho_n`` the field radius over half the image diagonal). The radial and
+The radial distortion coefficients are the simulator distortion warp's (``k1``
+on ``rho_n**2``, ``k2`` on ``rho_n**4``, with ``rho_n`` the field radius over half
+the image diagonal), converted from the fitted displacement as the methodology
+describes, so a positive ``k1`` draws a star inward. The radial and
 non-radial RMS are the amplitudes of the distortion signal; the residual floor
 is the median per-frame RMS after the radial model is removed, set by centroid
 and star-catalog noise.
@@ -348,74 +379,82 @@ and star-catalog noise.
      - Non-radial RMS (px)
      - Floor (px)
    * - Cassini ISS NAC
-     - +3.2e-04
      - -3.5e-04
-     - 0.048
-     - 0.068
-     - 0.081
+     - +3.7e-04
+     - 0.062
+     - 0.062
+     - 0.071
    * - Cassini ISS WAC
-     - +9.0e-06
-     - +5.5e-05
-     - 0.086
-     - 0.073
-     - 0.053
+     - -6.0e-05
+     - +1.3e-06
+     - 0.074
+     - 0.065
+     - 0.085
    * - Galileo SSI
-     - -2.2e-03
-     - +2.0e-03
+     - +2.4e-03
+     - -2.5e-03
      - 0.224
      - 0.154
-     - 0.181
+     - 0.184
    * - New Horizons LORRI (pre-KE)
-     - +4.1e-04
-     - -5.5e-04
+     - -4.2e-04
+     - +5.7e-04
      - 0.104
      - 0.098
      - 0.126
-   * - New Horizons LORRI (post-KE)
-     - -2.5e-06
-     - +1.1e-07
-     - 0.244
-     - 0.186
-     - 0.310
+   * - New Horizons LORRI (post-KE, unbinned)
+     - +1.7e-05
+     - +1.2e-05
+     - 0.163
+     - 0.218
+     - 0.174
+   * - New Horizons LORRI (post-KE, 4x4 binned)
+     - -2.5e-03
+     - +3.4e-03
+     - 0.243
+     - 0.195
+     - 0.340
    * - Voyager 1 ISS WAC
-     - -9.9e-03
-     - +1.8e-02
-     - 0.305
-     - 0.239
-     - 0.244
+     - +1.0e-02
+     - -2.3e-02
+     - 0.307
+     - 0.227
+     - 0.245
    * - Voyager 2 ISS NAC
-     - -6.0e-04
-     - +1.4e-03
-     - 0.350
-     - 0.382
-     - 0.333
+     - +4.9e-04
+     - -1.6e-03
+     - 0.314
+     - 0.252
+     - 0.300
    * - Voyager 2 ISS WAC (20 frames)
-     - +1.4e-03
-     - -1.3e-03
-     - 0.521
-     - 0.436
-     - 0.333
+     - +4.2e-03
+     - -1.0e-02
+     - 0.571
+     - 0.366
+     - 0.337
    * - Voyager 2 ISS WAC (16 frames)
-     - -6.7e-03
-     - +1.6e-02
+     - +5.9e-03
+     - -1.4e-02
      - 0.341
      - 0.203
-     - 0.318
+     - 0.322
 
-The two Voyager 2 wide-angle rows differ by five frames. One kept frame, C2000214,
+The RMS and floor of the binned LORRI row are in binned pixels.
+
+The two Voyager 2 wide-angle rows differ by four frames. One kept frame, C2000214,
 locks 450 px from the other frames, and its stars leave residuals of about 2 px
-after the radial fit. Pooled with the rest, that frame and its stars set the
-fit. The 16-frame row leaves it out, together with the three frames whose
-residual floor exceeds twice the cohort median (0.69 to 0.98 px). The analysis
-driver pools every kept frame, so its summary gives the 20-frame row; the
-16-frame row is the same pooled fit over the subset.
+after the radial fit. The 16-frame row leaves it out, together with the three
+frames whose residual floor exceeds twice the cohort median (0.69 to 0.97 px).
+The analysis driver pools every kept frame, so its summary gives the 20-frame
+row; the 16-frame row is the same pooled fit over the subset.
 
 ``k1`` and ``k2`` are fitted to the cohort's stars, and the polynomial outside
-them is an extrapolation. The farthest stars sit at 0.79 of the half
-diagonal on the Voyager 1 wide-angle frames, at 0.74 on the 16 Voyager 2
-wide-angle frames, and at 0.95 on the Voyager 2 narrow-angle frames. The
-Voyager 1 wide-angle fit moves a star by -0.5 px at 0.57 and by +0.56 px at 0.79,
-and gives 6 px at the corner. Four stars beyond 0.65 set its outer rise.
+them is an extrapolation. The farthest stars sit at 0.73 of the half
+diagonal on the Voyager 1 wide-angle frames, at 0.76 on the 16 Voyager 2
+wide-angle frames, and at 0.87 on the Voyager 2 narrow-angle frames. The
+Voyager 1 wide-angle fit moves a star by -0.46 px at 0.52 and by +0.55 px at
+0.73, and the warp draws 9.9 px at the corner. Two stars beyond 0.65 set its
+outer rise.
 
 The pooled radial profile and the residual-floor curve are shown for a
 well-behaved camera and for the Voyager cameras:
@@ -430,7 +469,7 @@ well-behaved camera and for the Voyager cameras:
    hundredths of a pixel and the floor rises modestly toward the edge.
 
 Galileo SSI carries a barrel distortion. The pooled radial residual falls
-steadily toward the edge and reaches about -0.26 px at 0.8 of the half
+steadily toward the edge and reaches about -0.25 px at 0.75 to 0.8 of the half
 diagonal, above the 0.18 px floor: a real distortion the navigator does not
 remove.
 
@@ -438,38 +477,39 @@ remove.
    :width: 100%
    :alt: Galileo SSI pooled radial distortion and residual floor.
 
-   Galileo SSI. The radial residual falls to about -0.26 px at 0.8 of the half
-   diagonal (``k1`` -2.2e-03, ``k2`` +2.0e-03), pooled over 177 stars on 18
+   Galileo SSI. The radial residual falls to about -0.25 px at 0.8 of the half
+   diagonal (warp ``k1`` +2.4e-03, ``k2`` -2.5e-03), pooled over 177 stars on 18
    frames.
 
 New Horizons LORRI carries only a small radial distortion: at most 0.06 px
 inside 0.95 of the half diagonal, below its own centroid-plus-astrometric floor
 of 0.13 px, so the radial term is barely above the noise. LORRI's significant
-signature is the twist. The post-KE frames give a radial term of zero to the
-digits reported, against a floor of 0.31 px.
+signature is the twist. The unbinned post-KE frames give a radial term of at most
+0.02 px, against a floor of 0.17 px, and the binned frames at most 0.18 binned
+pixels, against a floor of 0.34 binned pixels.
 
 .. figure:: _figures/nhlorri_pre_ke_radial.png
    :width: 100%
    :alt: New Horizons LORRI pooled radial distortion and residual floor.
 
    New Horizons LORRI (pre-KE). The radial residual is a hump of a few
-   hundredths of a pixel (``k1`` +4.1e-04, ``k2`` -5.5e-04) sitting below the
-   floor.
+   hundredths of a pixel (warp ``k1`` -4.2e-04, ``k2`` +5.7e-04) sitting below
+   the floor.
 
 .. figure:: _figures/vg1iss_wac_radial.png
    :width: 100%
    :alt: Voyager 1 ISS WAC pooled radial distortion and residual floor.
 
-   Voyager 1 ISS WAC. The radial residual dips to about -0.5 px at mid-field
-   and rises past 0.65 of the half diagonal, pooled over 35 stars on four frames.
+   Voyager 1 ISS WAC. The radial residual dips to about -0.46 px at half the half
+   diagonal and rises through zero at 0.67, pooled over 35 stars on four frames.
 
 .. figure:: _figures/vg2iss_wac_radial.png
    :width: 100%
    :alt: Voyager 2 ISS WAC pooled radial distortion and residual floor.
 
    Voyager 2 ISS WAC, all 20 kept frames. The stars of C2000214 scatter by
-   2 px or more and flatten the aggregate model; the floor is high, a
-   consequence of the resampled vidicon geometry.
+   2 px or more; the floor is high, a consequence of the resampled vidicon
+   geometry.
 
 Non-rotational distortion field
 -------------------------------
@@ -512,21 +552,26 @@ Rotation fitting during navigation
   correction is warranted; the shipped setting with rotation fitting off is
   correct. The residual distortion is a few hundredths of a pixel, and the
   star-technique accuracy floor is 0.05 to 0.08 px.
-* **New Horizons LORRI.** The pre-KE twist is a clean, common +0.191 deg
-  (+2.4 px at the corner) with a corner scatter of 0.052 px over 48 frames: a
-  static camera-frame alignment error. The post-KE frames give +0.183 deg, with a
-  scatter the size of their per-frame uncertainty. It is a strong candidate for a
-  fixed pointing kernel correction, after which per-frame rotation fitting is not
-  needed.
-* **Galileo SSI.** The twist is a common -0.057 deg (-0.56 px at the corner)
+* **New Horizons LORRI.** The pre-KE twist is a common +0.191 deg (+2.4 px at
+  the corner) with a corner scatter of 0.052 px over 48 frames: a static
+  camera-frame alignment error, although the scatter exceeds the per-frame
+  uncertainties modestly (reduced chi-square 1.66 on 47 degrees of freedom). The
+  17 unbinned post-KE frames give +0.180 deg, with a scatter the size of their
+  uncertainties. The 63 binned post-KE frames give +0.187 deg, and their scatter
+  exceeds their uncertainties (reduced chi-square 2.15 on 62 degrees of freedom),
+  so on those frames a variation from frame to frame of up to a few hundredths of a
+  degree is not excluded. A fixed pointing kernel correction fits the pre-KE and
+  unbinned post-KE frames; whether one value also serves the binned frames, or
+  they need rotation fitting, needs a closer look at their uncertainties.
+* **Galileo SSI.** The twist is a common -0.058 deg (-0.57 px at the corner)
   across all 18 frames, with a corner scatter of 0.076 px. The fixed twist holds
   on the full cohort, which points to a static kernel correction rather than
   per-frame fitting.
 * **Voyager ISS.** The twist is frame-varying on the three cameras that keep
-  frames: the corner scatter is 0.29 px on the Voyager 1 wide-angle camera, 0.61
-  px on the Voyager 2 narrow-angle camera, and 0.84 px on the Voyager 2
+  frames: the corner scatter is 0.28 px on the Voyager 1 wide-angle camera, 0.61
+  px on the Voyager 2 narrow-angle camera, and 0.87 px on the Voyager 2
   wide-angle camera, each above the threshold. The mean twist is large on the two
-  wide-angle cameras (+0.45 deg, 5.5 px at the corner, and +0.21 deg, 2.6 px). No
+  wide-angle cameras (+0.45 deg, 5.6 px at the corner, and +0.21 deg, 2.6 px). No
   static kernel removes a frame-varying twist, so navigation must fit the
   rotation per frame for these cameras where accuracy at the field edge matters.
   This is the measured basis for per-frame rotation fitting on Voyager. The
@@ -534,29 +579,28 @@ Rotation fitting during navigation
   fit is too slow, and the timing below shows that on star fields the fit adds
   negligible time. On star fields the measurement supports turning it on; frames
   that navigate on the body and ring techniques need their own timing. The
-  residual floor is high (0.24 to 0.33 px), so the Voyager distortion numbers
+  residual floor is high (0.24 to 0.34 px), so the Voyager distortion numbers
   carry lower confidence than the twist verdicts.
 
 Feeding the simulator and the pointing kernels
 ----------------------------------------------
 
-The per-instrument radial coefficients ``k1`` and ``k2`` are reported in the
-simulator distortion stage's convention and populate that stage's per-instrument
-residual-distortion defaults. Each simulator camera takes its own cohort's
-pooled values where the cohort keeps enough frames for a stable fit: Galileo SSI
-(18 frames), New Horizons LORRI from the pre-KE cohort (48 frames), the Voyager 2
-narrow-angle camera (19 frames), and the Voyager 1 wide-angle camera (4 frames,
-the verified library star frames). The Voyager 2 wide-angle camera keeps the
-block measured on its 14 earlier locked frames (``k1`` -6.88e-03, ``k2``
-1.46e-02), because the 20-frame pooled fit is set by one wrong lock and the
-16-frame fit reproduces that block within 10%. The Voyager 1 narrow-angle camera
-keeps the same Voyager 2 wide-angle block, because none of its frames keeps
+The per-instrument radial coefficients ``k1`` and ``k2`` are the simulator
+distortion warp's, converted from the fitted displacement, and populate that
+stage's per-instrument residual-distortion defaults. Each simulator camera takes
+its own cohort's pooled values: Cassini ISS NAC and WAC (50 frames each), Galileo
+SSI (18 frames), New Horizons LORRI from the pre-KE cohort (48 frames), the
+Voyager 2 narrow-angle camera (19 frames), and the Voyager 1 wide-angle camera (4
+frames, the verified library star frames). The Voyager 2 wide-angle camera takes
+the 16-frame fit, which leaves out the one wrong lock and the three frames whose
+residual floor exceeds twice the cohort median. The Voyager 1 narrow-angle camera
+takes the same Voyager 2 wide-angle block, because none of its frames keeps
 enough stars.
 
 The simulator's non-radial wander amplitude is set separately: it is 0.0 px for
 Cassini ISS NAC, Cassini ISS WAC, Galileo SSI, and New Horizons LORRI, whose
 measured non-radial RMS is at or below the floor, and 0.2 px for the four
-Voyager cameras, whose measured non-radial RMS (0.20 to 0.38 px) does not
+Voyager cameras, whose measured non-radial RMS (0.20 to 0.25 px) does not
 separate from their floor. The confidence calibration and the operator-curated
 image library do not use the instrument-default distortion, so updating it
 leaves them untouched. The consistent twists (New Horizons LORRI, Galileo SSI)
@@ -610,14 +654,14 @@ several fold.
 
 The Voyager fits also depend on how many catalog stars each frame offers to the
 centroid search, which the cohort file caps at 15. With a cap of 50, the four
-Voyager 1 wide-angle frames keep 59 stars, and the pooled fit becomes ``k1``
--2.9e-03 and ``k2`` +8.4e-03: -0.07 px at half the half diagonal and +0.56 px at
-0.75, against -0.47 px and +0.14 px at a cap of 15. The 20 Voyager 2 wide-angle
-frames keep 479 stars at a cap of 50. C2000214 then fails to lock, another frame
-takes its place, and the pooled fit gives ``k1`` -3.8e-03 and ``k2`` +1.0e-02.
-The twists of C1204836, C1204847, and C1204858 fall from +0.32 to +0.35 deg to
-+0.20 to +0.23 deg, and the corner scatter falls from 0.84 px to 0.55 px, which is
-above the threshold. The Galileo fit moves by less than 0.02 px inside its
+Voyager 1 wide-angle frames keep 60 stars, and the pooled fit becomes ``k1``
++2.7e-03 and ``k2`` -1.1e-02, which draws a star 0.00 px out at half the half
+diagonal and 1.01 px out at 0.75, against 0.41 px in and 0.80 px out at a cap of
+15. The 20 Voyager 2 wide-angle frames keep 475 stars at a cap of 50. C2000214
+then fails to lock, another frame takes its place, and the pooled fit gives
+``k1`` +3.7e-03 and ``k2`` -1.0e-02. The twists of C1204836, C1204847, and
+C1204858 fall from +0.32 to +0.35 deg to +0.19 to +0.24 deg, and the corner
+scatter falls from 0.87 px to 0.56 px, which is above the threshold. The Galileo fit moves by less than 0.02 px inside its
 farthest star between the two caps.
 
 Frames that do not lock
@@ -635,16 +679,16 @@ the tables above. These cohorts lose frames:
 * **Voyager 2 ISS NAC.** 23 of 27 frames lock and 19 keep enough stars.
 * **Voyager 2 ISS WAC.** 21 of 45 frames lock, 20 keep enough stars, and 3
   fail to load.
-* **New Horizons LORRI (post-KE).** 80 of 81 frames lock and are kept; one fails
-  to load.
+* **New Horizons LORRI (post-KE, 4x4 binned).** 63 of 64 frames lock and are
+  kept; one fails to load.
 
 Each Voyager camera also carries a larger candidate frame list. On the
 candidate lists the Voyager 1 NAC keeps 2 of 234 frames (50 lock), the Voyager 1
 WAC 17 of 57 (30 lock), the Voyager 2 NAC 25 of 255 (45 lock), and the Voyager
 2 WAC 25 of 575 (40 lock). Most of the misses fail navigation on sparse, faint
 fields or fail to load. The candidate frames' locks are not verified, and the
-lists extend the Voyager 1 wide-angle measurement to 17 frames: +0.434 deg mean
-twist with a corner scatter of 1.48 px, and ``k1`` -4.1e-03, ``k2`` +8.3e-03.
+lists extend the Voyager 1 wide-angle measurement to 17 frames: +0.435 deg mean
+twist with a corner scatter of 1.47 px, and ``k1`` +4.4e-03, ``k2`` -1.1e-02.
 The four verified frames are among them.
 
 The Voyager entries also under-represent the instrument spread: Voyager 1 and

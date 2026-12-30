@@ -712,11 +712,12 @@ value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lie
 nearest the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
-``{k1: -2.18e-03, k2: 1.97e-03, nonradial_rms_px: 0.0}``, measured by the
+``{k1: 2.44e-03, k2: -2.49e-03, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis on all 18 frames of its cohort: a barrel term
-that moves a star inward by about 0.26 px at 0.8 of the half diagonal. The
-measured non-radial RMS, 0.15 px, is below the centroid floor of 0.18 px, so the
-non-radial wander is off.
+that draws a star inward by about 0.25 px at 0.75 to 0.8 of the half diagonal. A
+positive ``k1`` draws a star inward, and the analysis converts the stars' fitted
+outward displacement to the warp's coefficients. The measured non-radial RMS,
+0.15 px, is below the centroid floor of 0.18 px, so the non-radial wander is off.
 
 **Cosmic rays.** The catalog's terms are fitted in closed loop to the cohort's
 transient spikes, 57-129 per frame: a rate of 2.0e-5 events per pixel per
@@ -811,30 +812,30 @@ uncorrected one, and is not omitted as ``rotation_unsupported``.
 **Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
 :ref:`sim-full-frame-cameras`) holds three scenes of this instrument, each at the
 full 800 px frame with the twist of -0.0526 degrees measured on 7 frames; all 18
-frames of the measurement give -0.0567 degrees. Simulated skies of
+frames of the measurement give -0.0581 degrees. Simulated skies of
 this camera are about four times quieter than real ones, so each scene plants
 the measured sky noise of 0.96 DN in place of the catalog's read noise.
 
 - ``gossi_star_field``: two bright stars among 14 fainter ones at 1.6 s, offset
   257 px, the size of the library's scattered-light frames. Every star in view
-  saturates. The navigator matches 11 stars and lands 0.07 to 0.08 px off over
-  24 draws, and 0.055 px off without the twist.
+  saturates. The navigator matches 11 stars and lands 0.03 to 0.05 px off over
+  24 draws, and 0.028 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
   the real Pleiades frames, which navigate on three stars. At this exposure the
   navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
-  matches 11 stars and lands 0.07 to 0.11 px off over 24 draws, and 0.080 px off
+  matches 11 stars and lands 0.001 to 0.076 px off over 24 draws, and 0.046 px off
   without the twist. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
   copying those frames.
 - ``gossi_disc``: a moon 240 px across, offset 286 px, as bright as Europa in a
-  real frame at 27 degrees phase. The answer lands 0.42 to 0.44 px off with the
-  twist, and 0.37 px off without it, toward the Sun, where the navigator's Lambert
-  template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`). The
-  middle of the simulated disc reads 120 DN above the sky, where the real one reads
-  105 DN, because the real Europa brightens toward its limb more than the law does.
-  On a Lambert surface it lands 0.23 to 0.25 px off with the twist, and 0.11 px
-  off without it. The scene takes about 20 seconds to navigate, because the search
+  real frame at 27 degrees phase. The answer lands 0.23 to 0.24 px off with the
+  twist, and 0.11 px off without it. On a Lambert surface it lands 0.25 to 0.26 px
+  off with the twist, and 0.17 px off without it, so the navigator's Lambert
+  template (see :ref:`sim-photometric-laws`) moves the answer on the lunar-Lambert
+  surface by less than the twist does. The middle of the simulated disc reads
+  120 DN above the sky, where the real one reads 105 DN, because the real Europa
+  brightens toward its limb more than the law does. The scene takes about 20 seconds to navigate, because the search
   window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
   at 5.2 AU saturates a disc of that brightness at 0.1 s.
 
@@ -860,25 +861,19 @@ number of them with one expected, so some seeds lose none and some lose two. On 
 committed seed one band crosses the middle of the disc.
 
 The scene plants a 260 px offset and the camera's twist. The fused answer lands
-0.17 to 0.23 px off over 24 draws, all at medium confidence, toward the Sun, where
-the navigator's Lambert template meets the lunar-Lambert surface (see
-:ref:`sim-photometric-laws`). The disc correlation lands 0.21 to 0.24 px off and the
-limb fit 0.15 to 0.26 px off. The blob technique flags its answer on the draws whose
-band of lost slices crosses the disc, except the one whose band covers the bottom
-limb, where it lands 5.6 px off without flagging it. On the draws whose band misses
-the disc it lands 2.7 to 3.1 px off without flagging it.
+0.36 to 0.41 px off over 24 draws, toward the Sun, where the navigator's Lambert
+template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`), at
+medium confidence on 23 draws and at low confidence on the one whose band of lost
+slices covers the bottom limb. The disc correlation lands 0.14 to 0.17 px off and
+the limb fit 0.57 to 0.61 px off. The blob technique flags its answer on 13 draws
+and lands 1.97 to 2.66 px off without flagging it on the other 11.
 
-On a Lambert surface the fused answer lands 0.033 to 0.065 px off over the
-committed draw and its 15 other seeds, and at most 0.067 px off over the 8 draws of
-the noise alone. The disc correlation lands 0.020 to 0.039 px off on every draw,
-including the six seeds whose band of lost slices crosses the disc, so the slices
-leave the answer where it is. On the draw whose band covers the bottom limb, the
-limb fit flags its answer, and the fused answer rests on the disc correlation alone,
-at low confidence. The blob technique flags its answer on the draws whose band
-crosses the disc, except that one, where it lands 3.0 px off, and lands 0.13 to
-0.31 px off on the draws whose band misses the disc. The twist moves the answer by
-at most 0.02 px. The compression is realistic but moves the answer by at most
-0.01 px, so the scene shows that the navigator is unaffected by it.
+On a Lambert surface the fused answer lands 0.14 to 0.23 px off over the same 24
+draws, all at medium confidence. The disc correlation lands 0.07 to 0.10 px off on
+every draw, including those whose band of lost slices crosses the disc, so the
+slices leave its answer where it is, and the limb fit lands 0.34 to 0.49 px off.
+The blob technique flags its answer on 13 draws and lands 4.15 to 5.11 px off
+without flagging it on the other 11.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_galileo_ssi.py`` pins the
 star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in
