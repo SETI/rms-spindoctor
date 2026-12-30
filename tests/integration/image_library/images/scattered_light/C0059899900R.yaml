@@ -53,4 +53,4 @@ expected:
 
 known_failure:
   issue: 744
-  reason: 'du error 5.128 px, dv error 3.814 px against 2.5 px: truth fitted about the pixel origin, to be re-derived about the FOV center'
+  reason: 'dv error 3.814 px against 2.5 px: truth fitted about the pixel origin, to be re-derived about the FOV center'
