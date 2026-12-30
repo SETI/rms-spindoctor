@@ -47,9 +47,10 @@ blocks under ``navigation_result``:
 
 - ``pointing`` — ``cmatrix_original`` (the uncorrected J2000-to-camera rotation the
   furnished kernels gave at navigation time), ``cmatrix`` (the same rotation corrected
-  by the navigated offset), ``camera_frame``, ``camera_frame_id``, ``ck_frame_id``, ``ck_sclk_id`` and
-  ``spice_frame_is_frozen``. The last three are the host's ``ck_object_id``,
-  ``ck_sclk_id`` and ``spice_frame_is_frozen``, recorded so that the C-kernel writer
+  by the navigated offset), ``camera_frame``, ``camera_frame_id``, ``ck_frame_id``,
+  ``ck_sclk_id``, and ``spice_frame_is_frozen``. The last three are the host's
+  ``ck_object_id``, ``ck_sclk_id``, and ``spice_frame_is_frozen``, recorded so that the
+  C-kernel writer
   reads them from the document instead of loading an observation.
   Both matrices are nine row-major floats in the SPICE camera-frame convention at the
   exposure midtime. ``cmatrix`` is present only when the navigation produced an offset

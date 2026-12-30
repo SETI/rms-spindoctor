@@ -990,8 +990,8 @@ that bound.
        spacecraft bus or scan platform the mission's kernels describe).
    * - ``ck_sclk_id``
      - integer
-     - SPICE id of the spacecraft clock that object's time tags are encoded
-       against, as the camera's host reports it.
+     - SPICE id of the spacecraft clock used to encode that object's time tags, as
+       the camera's host reports it.
    * - ``spice_frame_is_frozen``
      - boolean
      - ``true`` when the host fixes the image's frame from a single pointing

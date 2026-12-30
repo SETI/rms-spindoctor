@@ -414,9 +414,9 @@ def write_baseline_ck(
     )
 
 
-# What each host publishes for its CK object: the spacecraft clock the object's time tags
-# are encoded against and whether the host freezes the observation frame.  A document
-# records them because the writer never loads an observation to ask the host.
+# What each host publishes for its CK object: the spacecraft clock used to encode the
+# object's time tags, and whether the host freezes the observation frame.  A metadata
+# document records them because the writer never loads an observation to ask the host.
 HOST_CK_FACTS: dict[int, tuple[int, bool]] = {
     -82000: (-82, False),
     -77001: (-77, False),

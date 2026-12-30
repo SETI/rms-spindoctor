@@ -32,14 +32,14 @@ mechanism is :func:`~spindoctor.support.cmatrix.apply_cmatrix_to_obs` (see
 so the pipeline's own downstream products are built on the same attitude a
 kernel consumer sees.
 
-Both halves need to know which spacecraft clock each C-kernel object's time
-tags are encoded against. The attitude computation reads it from the
+Both halves need to know the spacecraft clock used to encode each C-kernel
+object's time tags. The attitude computation reads it from the
 observation, where each host gives the CK object and its clock as the
 ``ck_object_id`` and ``ck_sclk_id`` subfields, and whether it froze the camera
-frame from one pointing lookup as ``spice_frame_is_frozen``. The writer reads
-no observation. Each image's ``pointing`` block records the three values
-instead, as ``ck_frame_id``, ``ck_sclk_id`` and ``spice_frame_is_frozen``, and
-the writer refuses a document that lacks one. Both halves check the clock against
+frame from one pointing lookup as ``spice_frame_is_frozen``. The writer does not
+read an observation. Each image's ``pointing`` block records the three values
+instead, as ``ck_frame_id``, ``ck_sclk_id``, and ``spice_frame_is_frozen``, and
+the writer refuses a metadata document that lacks one. Both halves check the clock against
 what ``ckmeta`` resolves.
 
 Frames, and the trap this section exists to avoid
@@ -824,8 +824,8 @@ Invariants
   supporting kernels and the one baseline to be furnished before it is called.
 * **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
   ``ckmeta`` computes rather than validates: it answers -999 for the
-  nonexistent object -999999 and raises no error. So both call sites return the
-  clock recorded from the host, read from the document's ``ck_sclk_id``, even
+  nonexistent object -999999 and does not raise an error. So both call sites return
+  the clock recorded from the host, read from the metadata document's ``ck_sclk_id``, even
   though the check has just proved the two equal. Weakening the check later
   then cannot make ``ckmeta`` the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /
@@ -882,9 +882,9 @@ and the first two are the ones most easily missed.
    (``spice_to_frame``). Without the CK object, no image of that instrument
    records a corrected attitude, and the orchestrator warns to both logs when
    one reaches navigation.
-2. **The same facts in each document.** The orchestrator records the CK
+2. **The same facts in each metadata document.** The orchestrator records the CK
    object, clock, and frozen flag from the host in the ``pointing`` block and the
-   results index, and the writer takes them from the document. The clock is
+   results index, and the writer takes them from the metadata document. The clock is
    not derivable from the object by arithmetic: ``-31100 // 1000`` is -32 in
    Python, which is the other Voyager.
 3. **An entry in the driver's mission list** (``MISSIONS`` in

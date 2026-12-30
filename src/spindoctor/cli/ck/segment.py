@@ -269,8 +269,8 @@ def resolve_sclk_id(ck_frame_id: int, recorded_sclk_id: int) -> int:
 
     Parameters:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
-        recorded_sclk_id: The spacecraft clock id the metadata document recorded for
-            that object.
+        recorded_sclk_id: The spacecraft clock id recorded for that object in the
+            metadata document.
 
     Returns:
         The spacecraft clock id, for example -82 for the Cassini bus (-82000).

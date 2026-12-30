@@ -53,10 +53,10 @@ class ImagePointing:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets --
             the bus or scan platform the existing kernels describe, not the
             camera.
-        ck_sclk_id: SPICE id of the spacecraft clock that object's time tags are
-            encoded against, as the host gave it when the image navigated.
+        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's time
+            tags, as supplied by the host when the image navigated.
         spice_frame_is_frozen: Whether the host froze the image's frame from one
-            pointing lookup, so the object's attitude is constant across the
+            pointing lookup, so that the frame keeps one attitude across the
             exposure.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.

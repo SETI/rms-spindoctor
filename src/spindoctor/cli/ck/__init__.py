@@ -9,8 +9,8 @@ offset by hand.
 The package consumes the recorded C-matrix and performs no offset-to-rotation
 conversion of its own.  It writes kernels through ``cspyce``.
 
-Which spacecraft clock each CK object's time tags are encoded against, and which
-objects have a frozen attitude, are the host's own facts, recorded in each
+The spacecraft clock used to encode each CK object's time tags, and whether the host
+froze an image's frame from one pointing lookup, are the host's own facts, recorded in each
 image's metadata document when it navigated.  ``ckmeta`` computes a clock id
 instead of validating one, so the recorded clock is the source and ``ckmeta`` is
 the cross-check.

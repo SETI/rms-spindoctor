@@ -181,10 +181,11 @@ class AttitudeBaseline:
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of the camera frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
-        ck_sclk_id: SPICE id of the spacecraft clock that object's time tags are
-            encoded against.
+        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's time
+            tags.
         spice_frame_is_frozen: Whether the host froze the observation frame from
-            one pointing lookup, so the attitude is constant across the exposure.
+            one pointing lookup, so that the frame keeps one attitude across the
+            exposure.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.

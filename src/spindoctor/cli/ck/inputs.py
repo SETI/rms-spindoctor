@@ -372,7 +372,7 @@ def clock_kernels(
 
 
 def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
-    """Return the CK objects the run's images record as having a frozen attitude.
+    """Return the CK objects marked as frozen in the run's navigation records.
 
     The kernel index widens the coverage of these objects by the snapped lookup's
     tolerance as it reads each kernel, so it needs the set before it opens one.  The
@@ -380,17 +380,17 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
     observation is loaded.
 
     Parameters:
-        entries: The images that the run considered.  An entry without a pointing block
+        entries: The images considered by the run.  An entry without a pointing block
             does not add an object.
 
     Returns:
-        The objects at least one image records as frozen.
+        The objects marked as frozen by at least one image.
 
     Raises:
         ValueError: if two images disagree about whether one object is frozen.  The
-            host decides that from the object alone, so a disagreement means the
-            records were written by different versions of it, and one index cannot
-            serve both.
+            host sets the flag per image, from whether the C kernels hold a record at
+            that image's clock count, but the index widens coverage per object, so
+            one index cannot serve both answers.
     """
     answers: dict[int, set[bool]] = {}
     for entry in entries:
@@ -402,6 +402,6 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
     if len(disputed) > 0:
         raise ValueError(
             f'the navigation records disagree about whether CK object(s) {disputed} have a '
-            f'frozen attitude'
+            f'frozen frame; the kernel index widens coverage per object and cannot serve both'
         )
     return frozenset(ck_frame_id for ck_frame_id, seen in answers.items() if True in seen)

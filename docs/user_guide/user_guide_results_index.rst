@@ -1236,8 +1236,8 @@ pair with ``ON DELETE CASCADE``.
        consumer that rebuilds a pointing block.
    * - ``ck_sclk_id``
      - INTEGER
-     - SPICE id of the spacecraft clock the C-kernel object's time tags are
-       encoded against, from ``navigation_result.pointing.ck_sclk_id``.
+     - SPICE id of the spacecraft clock used to encode the C-kernel object's time
+       tags, from ``navigation_result.pointing.ck_sclk_id``.
    * - ``spice_frame_is_frozen``
      - BOOLEAN
      - Whether the host fixed the image's frame from a single pointing lookup, from
