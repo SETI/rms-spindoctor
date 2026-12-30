@@ -19,7 +19,8 @@ in DN.
   (``calib_untrimmed_dn``), read on the GEOMED pixels that map into each through the
   tiepoints (``geomed_footprints_dn``), and on the 32 by 32 GEOMED tile centered where
   each patch's center maps (``geomed_tiles_dn``).  ``realism_dn`` is the realism match's
-  darkest quarter less the far-sky level, from ``matched_sky.json``.
+  darkest quarter less the far-sky level, from ``matched_sky.json``, and ``real_tiles``
+  the count of the uniform tiles from which the realism match takes it.
 * Per frame, on the twin: the status of the realism match's sky pair (``pair_status``),
   the twin's darkest quarter less the far-sky level (``twin_dn``), its uniform tiles
   (``tiles``), and the offset of the twin's dark patches read on the raw grid through the
@@ -35,9 +36,10 @@ in DN.
   ``geomed_tiles_max_dn`` from there to ``geomed_tiles_dn``.
 * Per camera, over the frames whose pair is compared (the compared frames): ``FRAME_DRAWS``
   surfaces are drawn per frame with the camera's spreads, and each is read at the
-  raw-grid positions of the frame's dark patches and of its twin's tiles.  A frame's value
-  is the median over the surfaces of the offset of their darkest quarter from the median
-  of the surface's values (``drawn_dark_patches_dn``, ``drawn_tiles_dn``), from its level
+  raw-grid positions of the frame's dark patches, of its twin's tiles, and of the real
+  frame's tiles.  A frame's value is the median over the surfaces of the offset of their
+  darkest quarter from the median of the surface's values (``drawn_dark_patches_dn``,
+  ``drawn_tiles_dn``, ``drawn_real_tiles_dn``), from its level
   (``drawn_tiles_from_level_dn``), or from its median over the real frame's far-sky pixels
   of ``measure_matched_sky.py``, taken every ``FAR_SKY_STEP_PX`` pixels along each axis
   (``drawn_tiles_from_far_sky_dn``).  The camera's value is the median over frames.
@@ -148,7 +150,7 @@ GEOMED_PX = 1000
 FAR_SKY_STEP_PX = 16
 
 #: The per-frame positions and levels used by the summary, left out of the written frames.
-_POSITION_KEYS = ('patch_vu', 'tile_vu', 'far_vu', 'flat_tile_dn', 'flat_tile_vu')
+_POSITION_KEYS = ('patch_vu', 'tile_vu', 'real_tile_vu', 'far_vu', 'flat_tile_dn', 'flat_tile_vu')
 
 
 def footprint_levels(
@@ -304,6 +306,9 @@ def measure_matched_frame(job: dict[str, Any]) -> dict[str, Any]:
     sky, signal = _sky_and_signal_patches(twin_if)
     out['tiles'] = len(sky) + len(signal)
     out['tile_vu'] = _tile_vu(rmap, sky + signal)
+    real_sky, real_signal = _sky_and_signal_patches(np.asarray(obs.data, dtype=float))
+    out['real_tiles'] = len(real_sky) + len(real_signal)
+    out['real_tile_vu'] = _tile_vu(rmap, real_sky + real_signal)
     truth = sidecar.ground_truth
     discs = body_discs(obs, (truth.offset_dv_px, truth.offset_du_px))
     _, sky_px, distance = sky_and_distance(
@@ -400,6 +405,9 @@ def matched_summary(
         drawn['tiles'].append(float(np.median(from_level - np.median(tiles, axis=1))))
         drawn['tiles_from_level'].append(float(np.median(from_level)))
         drawn['tiles_from_far_sky'].append(float(np.median(from_level - far_sky)))
+        real_tiles = drawn_values(basis(f['real_tile_vu']), sigma, unit)
+        real_offsets = darkest_quarters(real_tiles) - np.median(real_tiles, axis=1)
+        drawn['real_tiles'].append(float(np.median(real_offsets)))
         if f['patch_vu'] is not None:
             patches = drawn_values(basis(f['patch_vu']), sigma, unit)
             offsets = darkest_quarters(patches) - np.median(patches, axis=1)
@@ -426,6 +434,7 @@ def matched_summary(
         'frames': len(frames),
         'frames_with_dark_patches': len(fitted),
         'tiles_median': float(np.median([f['tiles'] for f in frames])),
+        'real_tiles_median': float(np.median([f['real_tiles'] for f in frames])),
         'dark_patches_median': float(np.median([f['patches'] for f in fitted])),
         'outlier_rejection_max_dn': max(
             abs(f['calib_untrimmed_dn'] - f['dark_patches_dn']) for f in fitted

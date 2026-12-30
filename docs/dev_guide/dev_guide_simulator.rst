@@ -7689,8 +7689,8 @@ instrument, on seven figures of merit:
    surface of its own.  The real frames of one sequence share their sky, so a camera's
    real sky levels can rest on fewer independent skies than the number of frames.  The
    uniform patches, from which the darkest quarter is taken, also cover more of a frame
-   than the dark patches on which a pattern is measured.  A pattern therefore puts the
-   darkest quarter deeper on the uniform patches than on the dark patches.  The Voyager
+   than the dark patches on which a pattern is measured.  A drawn pattern therefore puts
+   the darkest quarter deeper on the uniform patches than on the dark patches.  The Voyager
    instrument page (:doc:`instruments/voyager_iss`) gives the measurement for its
    cameras.
 

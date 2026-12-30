@@ -89,6 +89,8 @@ def _matched(name: str, time_sec: float, flat: list[float], real: float) -> dict
         'patches': len(vu),
         'patch_vu': vu,
         'tile_vu': vu,
+        'real_tile_vu': vu,
+        'real_tiles': len(vu),
         'far_vu': vu,
         'flat_tile_vu': vu,
         'flat_tile_dn': tiles,
@@ -128,3 +130,14 @@ def test_the_population_fraction_counts_the_deeper_frames() -> None:
     frames = [_matched('C1', 0.0, [-0.1, 0.1], -0.1)]
     matched_summary(frames, [0.0] * len(TERMS), [-0.3, -0.1])
     assert frames[0]['population_deeper'] == 0.5
+
+
+@pytest.mark.usefixtures('few_draws')
+def test_drawn_surfaces_are_read_at_the_real_frame_s_tiles() -> None:
+    """A gradient down the lines is flat across real tiles on one line, so their darkest
+    quarter lies at their median."""
+    frame = _matched('C1', 0.0, [-0.1, 0.1], -0.1)
+    frame['real_tile_vu'] = [[0.5, u] for u in np.linspace(-0.9, 0.9, 20)]
+    spreads = [0.5] + [0.0] * (len(TERMS) - 1)
+    summary = matched_summary([frame], spreads, [-0.3, -0.1])
+    assert summary['drawn_real_tiles_dn'] == pytest.approx(0.0)

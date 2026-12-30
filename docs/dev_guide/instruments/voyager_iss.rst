@@ -911,11 +911,14 @@ median of all the levels. The pattern measurement uses the same statistic.
 * The tile size does not move it. Replacing each patch's GEOMED pixels by a 32 by 32
   GEOMED tile centered on the patch changes the statistic by at most 0.020 DN.
 * The realism match's tiles cover more of the frame than the dark patches, so a drawn
-  surface's darkest quarter lies deeper on them. A frame's darkest quarter is taken from
-  a median of 820 to 840 uniform tiles, and its dark patches number a median of 140 to
-  180. The table gives, for surfaces drawn with each camera's spreads at the positions of
-  each frame's patches or tiles, the median offset of their darkest quarter. Each frame's
-  value is the median over 4000 draws, and the table gives the median over the frames.
+  surface's darkest quarter lies deeper on them. A twin's darkest quarter is taken from
+  a median of 820 to 840 uniform tiles, a real frame's from a median of 790 to 820, and
+  a real frame's dark patches number a median of 140 to 180. The table gives, for
+  surfaces drawn with each camera's spreads at the positions of each frame's dark
+  patches, of its twin's tiles, and of the real frame's tiles, the median offset of
+  their darkest quarter. Each frame's value is the median over 4000 draws, and the table
+  gives the median over the frames. At both sets of tile positions, the darkest quarter
+  lies 0.06 to 0.08 DN deeper than at the dark patches.
 * The reference level does not move it. The real offset is taken from the far-sky level,
   the median of the frame's sky pixels at least 40 pixels from every lit pixel. The
   simulated offset is taken from the level stated by the matched scene, which is the mean
@@ -930,18 +933,21 @@ median of all the levels. The pattern measurement uses the same statistic.
    * - Camera
      - Compared frames
      - Drawn surfaces, dark patches (DN)
-     - Drawn surfaces, realism tiles (DN)
+     - Drawn surfaces, twin tiles (DN)
+     - Drawn surfaces, real tiles (DN)
      - Real frames, dark patches (DN)
      - Real frames, realism (DN)
    * - ``vgiss_1_nac``
      - 4
      - -0.28
      - -0.36
+     - -0.35
      - -0.12
      - -0.18
    * - ``vgiss_1_wac``
      - 8
      - -0.29
+     - -0.37
      - -0.37
      - -0.18
      - -0.18
@@ -949,11 +955,13 @@ median of all the levels. The pattern measurement uses the same statistic.
      - 8
      - -0.25
      - -0.31
+     - -0.31
      - -0.16
      - -0.17
    * - ``vgiss_2_wac``
      - 8 (6 with dark patches)
      - -0.27
+     - -0.32
      - -0.32
      - -0.37
      - -0.36
@@ -963,7 +971,7 @@ On ``vgiss_2_wac``, C1036959 has no dark patches and C1137515 has 12, too few fo
 pattern measurement, so the dark-patch columns of that camera use the other 6 frames.
 
 Referred to the level, as a matched frame's offset is, the drawn surfaces put the darkest
-quarter of the realism tiles 0.32 to 0.37 DN below it. Each matched frame draws one
+quarter of the twins' tiles 0.32 to 0.37 DN below it. Each matched frame draws one
 surface, so a camera's median offset scatters about that value. In 20000 simulated sets
 of the compared frames, each surface is added to the tiles of its frame's twin rendered
 without the pattern, and the darkest quarter is taken on the sums as the realism match
@@ -1000,8 +1008,8 @@ matched frames of each sequence share one drawn surface, the real median of
 percent of 20000 simulated medians, and that of ``vgiss_2_wac`` shallower than 29 percent.
 
 The spreads therefore do not need a measurement on GEOMED tiles. The resample leaves the
-darkest quarter as it is, and the tiles' coverage deepens it for the real and the
-simulated frames alike.
+darkest quarter as it is, and the tiles' coverage deepens a drawn surface's darkest
+quarter by 0.06 to 0.08 DN at the real frames' tile positions and at the twins' alike.
 
 The measurement script for the compared frames is
 ``util/vgiss_dn_scale/measure_sky_pattern_matched.py``, and its results are in
