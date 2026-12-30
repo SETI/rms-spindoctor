@@ -39,8 +39,8 @@ observation, where each host gives the CK object and its clock as the
 frame from one pointing lookup as ``spice_frame_is_frozen``. The writer does not
 read an observation. Each image's ``pointing`` block records the three values
 instead, as ``ck_frame_id``, ``ck_sclk_id``, and ``spice_frame_is_frozen``, and
-the writer refuses a metadata document that lacks one. Both halves check the clock against
-what ``ckmeta`` resolves.
+the writer refuses a metadata document that lacks one. Both halves check the
+clock against what ``ckmeta`` resolves.
 
 Frames, and the trap this section exists to avoid
 =================================================
@@ -825,9 +825,9 @@ Invariants
 * **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
   ``ckmeta`` computes rather than validates: it answers -999 for the
   nonexistent object -999999 and does not raise an error. So both call sites return
-  the clock recorded from the host, read from the metadata document's ``ck_sclk_id``, even
-  though the check has just proved the two equal. Weakening the check later
-  then cannot make ``ckmeta`` the source.
+  the clock recorded from the host, read from the metadata document's
+  ``ck_sclk_id``, even though the check has just proved the two equal. Weakening the
+  check later then cannot make ``ckmeta`` the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /
   ``use_flags()`` is shared with ``oops``; the writer assumes the exceptions
   regime, which is the package default, and never flips it.

@@ -204,7 +204,7 @@ def _pointing(
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of that frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
-        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's tags.
+        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's time tags.
         spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: Constant rotation between the two frame conventions.
         midtime_et: Exposure midtime, which is also the image's epoch.
@@ -347,7 +347,7 @@ class Host:
         camera_frames: The SPICE name and id of each camera's frame, keyed by the
             camera.
         ck_frame_id: The SPICE id of the object a corrected C-kernel targets.
-        ck_sclk_id: The SPICE id of the spacecraft clock used to encode that object's tags.
+        ck_sclk_id: The SPICE id of the spacecraft clock used to encode that object's time tags.
         spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: The constant rotation between the oops and SPICE camera
             frames.

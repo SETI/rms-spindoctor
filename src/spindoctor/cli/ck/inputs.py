@@ -389,8 +389,9 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
     Raises:
         ValueError: if two images disagree about whether one object is frozen.  The
             host sets the flag per image, from whether the C kernels hold a record at
-            that image's clock count, but the index widens coverage per object, so
-            one index cannot serve both answers.
+            that image's clock count, but the kernel index widens coverage per
+            object, so one kernel index cannot serve images that give different
+            answers.
     """
     answers: dict[int, set[bool]] = {}
     for entry in entries:
@@ -402,6 +403,7 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
     if len(disputed) > 0:
         raise ValueError(
             f'the navigation records disagree about whether CK object(s) {disputed} have a '
-            f'frozen frame; the kernel index widens coverage per object and cannot serve both'
+            f'frozen frame; the kernel index widens coverage per object, so it cannot serve '
+            f'images that disagree'
         )
     return frozenset(ck_frame_id for ck_frame_id, seen in answers.items() if True in seen)
