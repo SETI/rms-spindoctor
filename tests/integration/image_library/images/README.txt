@@ -147,6 +147,13 @@ spacecraft
   frame, so the realism match can pair the frame with the instrument entry
   of its own camera. Omit it for the other missions.
 
+known_failure
+  Optional. A mapping with ``issue`` (a positive integer, the open issue that
+  tracks the failure) and ``reason`` (a non-empty string, the failure the frame
+  shows). The per-image regression test runs the frame as a strict expected
+  failure: xfailed while it fails, a failed run once it passes, which is the
+  prompt to update its pins and remove the block.
+
 filter_combo
   Filters applied for the exposure, sorted alphabetically and
   joined with '+'. Examples: 'CL1+CL2', 'CL+CL', 'BL1+CL2'. Use

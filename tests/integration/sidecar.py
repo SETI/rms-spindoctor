@@ -180,6 +180,19 @@ class Expected:
 
 
 @dataclass(frozen=True)
+class KnownFailure:
+    """A frame the navigator is known to get wrong, with the issue that tracks it.
+
+    The per-image regression test runs a frame carrying one as a strict expected
+    failure: it is reported as xfailed while it fails, and fails the run once it
+    passes, which prompts the pin to be updated and this block removed.
+    """
+
+    issue: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class CameraRotationExpected:
     """Optional expected camera-rotation for fit_camera_rotation runs."""
 
@@ -209,6 +222,7 @@ class Sidecar:
     image_datetime_utc: str | None = None
     camera_rotation_expected: CameraRotationExpected | None = None
     spacecraft: str | None = None
+    known_failure: KnownFailure | None = None
 
     @property
     def primary_scene_tag(self) -> str:
@@ -287,6 +301,7 @@ def _validate_sidecar(raw: dict[str, Any], *, path: Path) -> Sidecar:
     )
     exposure_time_sec = _validate_optional_exposure(raw.get('exposure_time_sec'), path=path)
     image_datetime_utc = _validate_optional_datetime(raw.get('image_datetime_utc'), path=path)
+    known_failure = _validate_known_failure(raw.get('known_failure'), path=path)
 
     return Sidecar(
         path=path,
@@ -303,7 +318,27 @@ def _validate_sidecar(raw: dict[str, Any], *, path: Path) -> Sidecar:
         image_datetime_utc=image_datetime_utc,
         camera_rotation_expected=camera_rotation_expected,
         spacecraft=spacecraft,
+        known_failure=known_failure,
     )
+
+
+def _validate_known_failure(raw: Any, *, path: Path) -> KnownFailure | None:
+    """Validate the optional ``known_failure`` block (``issue`` and ``reason``)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SidecarValidationError(f'{path}: known_failure must be a mapping when present')
+    issue = raw.get('issue')
+    if isinstance(issue, bool) or not isinstance(issue, int) or issue <= 0:
+        raise SidecarValidationError(
+            f'{path}: known_failure.issue must be a positive int, got {issue!r}'
+        )
+    reason = raw.get('reason')
+    if not isinstance(reason, str) or not reason.strip():
+        raise SidecarValidationError(
+            f'{path}: known_failure.reason must be a non-empty string, got {reason!r}'
+        )
+    return KnownFailure(issue=issue, reason=reason)
 
 
 def _validate_optional_datetime(raw: Any, *, path: Path) -> str | None:

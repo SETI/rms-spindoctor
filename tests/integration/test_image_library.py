@@ -365,3 +365,65 @@ def test_load_sidecar_rejects_malformed_pending_issue(tmp_path: Path) -> None:
     p.write_text(bad)
     with pytest.raises(SidecarValidationError, match=r'pending_issue'):
         load_sidecar(p)
+
+
+def _with_known_failure(block: str) -> str:
+    """Return the reference sidecar text with a ``known_failure`` block appended."""
+    return _VALID_SIDECAR_TEXT + block
+
+
+def test_load_sidecar_known_failure_absent_is_none(tmp_path: Path) -> None:
+    """A sidecar with no ``known_failure`` block has none."""
+    p = tmp_path / 'TEST_IMG_0001.yaml'
+    p.write_text(_VALID_SIDECAR_TEXT)
+    assert load_sidecar(p).known_failure is None
+
+
+def test_load_sidecar_accepts_known_failure(tmp_path: Path) -> None:
+    """A ``known_failure`` with a positive issue and a reason validates."""
+    p = tmp_path / 'TEST_IMG_0001.yaml'
+    p.write_text(_with_known_failure('known_failure:\n  issue: 350\n  reason: dv error\n'))
+    failure = load_sidecar(p).known_failure
+    assert failure is not None
+    assert failure.issue == 350
+    assert failure.reason == 'dv error'
+
+
+def test_load_sidecar_rejects_known_failure_that_is_not_a_mapping(tmp_path: Path) -> None:
+    """A ``known_failure`` that is not a mapping fails."""
+    p = tmp_path / 'BAD.yaml'
+    p.write_text(_with_known_failure('known_failure: 350\n'))
+    with pytest.raises(SidecarValidationError, match=r'known_failure must be a mapping'):
+        load_sidecar(p)
+
+
+def test_load_sidecar_rejects_known_failure_without_issue(tmp_path: Path) -> None:
+    """A ``known_failure`` with no issue fails."""
+    p = tmp_path / 'BAD.yaml'
+    p.write_text(_with_known_failure('known_failure:\n  reason: dv error\n'))
+    with pytest.raises(SidecarValidationError, match=r'known_failure.issue'):
+        load_sidecar(p)
+
+
+def test_load_sidecar_rejects_nonpositive_known_failure_issue(tmp_path: Path) -> None:
+    """A ``known_failure.issue`` of zero fails."""
+    p = tmp_path / 'BAD.yaml'
+    p.write_text(_with_known_failure('known_failure:\n  issue: 0\n  reason: dv error\n'))
+    with pytest.raises(SidecarValidationError, match=r'positive int'):
+        load_sidecar(p)
+
+
+def test_load_sidecar_rejects_string_known_failure_issue(tmp_path: Path) -> None:
+    """A ``known_failure.issue`` written as ``#350`` fails."""
+    p = tmp_path / 'BAD.yaml'
+    p.write_text(_with_known_failure('known_failure:\n  issue: "#350"\n  reason: dv error\n'))
+    with pytest.raises(SidecarValidationError, match=r'positive int'):
+        load_sidecar(p)
+
+
+def test_load_sidecar_rejects_empty_known_failure_reason(tmp_path: Path) -> None:
+    """A blank ``known_failure.reason`` fails."""
+    p = tmp_path / 'BAD.yaml'
+    p.write_text(_with_known_failure('known_failure:\n  issue: 350\n  reason: " "\n'))
+    with pytest.raises(SidecarValidationError, match=r'known_failure.reason'):
+        load_sidecar(p)

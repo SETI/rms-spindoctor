@@ -69,12 +69,26 @@ _MISSION_TO_OBS_CLASS: dict[str, type[ObsSnapshotInst]] = {
 
 
 def pytest_generate_tests(metafunc: Any) -> None:
-    """Parametrize ``test_one_library_image`` — one case per discovered sidecar."""
+    """Parametrize ``test_one_library_image`` — one case per discovered sidecar.
+
+    A sidecar with a ``known_failure`` block becomes a strict expected failure.
+    """
     if 'sidecar' not in metafunc.fixturenames:
         return
     paths = LibraryRoot().discover_sidecar_paths()
     sidecars = [load_sidecar(p) for p in paths]
-    metafunc.parametrize('sidecar', sidecars, ids=[s.image_id for s in sidecars])
+    params = []
+    for sidecar in sidecars:
+        marks = []
+        if sidecar.known_failure is not None:
+            marks.append(
+                pytest.mark.xfail(
+                    strict=True,
+                    reason=f'#{sidecar.known_failure.issue}: {sidecar.known_failure.reason}',
+                )
+            )
+        params.append(pytest.param(sidecar, id=sidecar.image_id, marks=marks))
+    metafunc.parametrize('sidecar', params)
 
 
 # ---------------------------------------------------------------------------
