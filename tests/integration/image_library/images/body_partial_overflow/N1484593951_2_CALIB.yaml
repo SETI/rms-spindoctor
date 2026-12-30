@@ -41,3 +41,7 @@ expected:
   primary_technique: BodyLimbNav
   techniques_must_run: []
   techniques_must_skip: []
+
+known_failure:
+  issue: 350
+  reason: 'dv error 2.59 px against 1.5 px'

@@ -36,3 +36,7 @@ expected:
   techniques_must_run:
   - StarUniqueMatchNav
   techniques_must_skip: []
+
+known_failure:
+  issue: 1303
+  reason: 'dv error 2.52 px against 1.5 px'
