@@ -858,23 +858,25 @@ absorption band. Each bin holds its phase range, the coefficient ``K`` (the disc
 normal incidence and emission, the law's coefficient), and the number of frames behind it.
 A load refuses a list with no curve, a curve that states both ``filter`` and
 ``wavelength_nm`` or states only its other keys, a curve with no bin, a bin whose lower
-edge is not below its upper edge, bins that overlap, a measured range that does not lie in the first
-and last bins, two curves of one first camera and filter or of one ``wavelength_nm``, a
-list in which the number of curves that set ``default`` is not one, and a default curve
-that sets ``methane_band``.
+edge is not below its upper edge, bins that overlap, a measured range that does not lie in
+the first and last bins, two curves that list one camera and filter or state one
+``wavelength_nm``, a list in which the number of curves that set ``default`` is not one,
+and a default curve that sets ``methane_band``.
 
 A curve's ``filter`` is spelled as the simulator's entry for its first camera spells it.
 The curve lies at the effective wavelength of that filter on that camera
-(:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`), so a scene
-through that filter on that camera takes the curve alone. A curve measured on two cameras
-whose passbands differ lists first the camera that took most of its frames. A curve
+(:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`). A curve
+measured on two cameras whose passbands differ lists first the camera that took most of
+its frames. A scene through a curve's filter on any camera that the curve lists takes that
+curve alone, as the curve's own frames do, so the load refuses two curves of a row that
+list one camera and filter. A curve
 measured through a filter that the simulator does not model states the wavelength of its
 passband in ``wavelength_nm`` in place of ``filter``.
 
-A scene through a methane-band filter takes methane-band curves, and a scene through any
-other filter takes continuum curves. Of those, the scene takes the two whose wavelengths
-bracket the effective wavelength of its camera and filter. The
-two curves' exponents and coefficients are interpolated linearly in wavelength. For
+Any other scene takes the curves of its filter's kind: methane-band curves through a
+methane-band filter, and continuum curves through any other filter. Of those, the scene
+takes the two whose wavelengths bracket the effective wavelength of its camera and filter.
+The two curves' exponents and coefficients are interpolated linearly in wavelength. For
 example, a scene at 600 nm takes 0.515 of Saturn's 568.2 nm curve and 0.485 of its 633.8
 nm curve. A scene beyond the outermost curve of its kind takes that curve, and a kind with
 one curve gives that curve. A methane-band scene of a body without a methane-band curve

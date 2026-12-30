@@ -47,7 +47,7 @@
 # wavelength_nm or states only its other keys, a curve with no bin, a bin whose lower edge
 # is not below its upper edge, bins that overlap, a measured range that is not inside the
 # first and last bins, a row with no default curve or with two, a default curve that sets
-# methane_band, a row with two curves of one first camera and filter or of one
+# methane_band, a row with two curves that list one camera and filter or state one
 # wavelength_nm, and a row that carries both kinds of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
@@ -61,22 +61,24 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has minnaert_curves takes the curves of the kind of its
-# scene's filter.  A filter that passes a methane absorption band (an instrument entry's
-# methane_band_filters) takes curves that set methane_band, and any other filter takes
-# continuum curves.  A curve lies at the effective wavelength of its filter on its first
-# camera, or at its wavelength_nm.  Of those curves, the body takes the two whose
-# wavelengths bracket the effective wavelength of its scene's camera and filter
+# A simulated body whose row has minnaert_curves takes the curve that lists its scene's
+# camera among its cameras and its scene's filter as its filter, when one does, alone.
+# Otherwise it takes the curves of the kind of its scene's filter.  A filter that passes a
+# methane absorption band (an instrument entry's methane_band_filters) takes curves that
+# set methane_band, and any other filter takes continuum curves.  A curve lies at the
+# effective wavelength of its filter on its first camera, or at its wavelength_nm.  Of
+# those curves, the body takes the two whose wavelengths bracket the effective wavelength
+# of its scene's camera and filter
 # (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  Their exponents and
 # coefficients are interpolated linearly in wavelength: at 600 nm, Saturn takes 0.515 of
 # its 568.2 nm curve and 0.485 of its 633.8 nm curve.  A wavelength beyond the outermost
-# curve of the kind takes that curve, and a kind with one curve gives that curve.  A
-# scene that does not set a filter takes its camera's clear combination.  A methane-band
-# filter on a body without a methane-band curve takes the continuum curves in the same
-# way.  A continuum curve, or a methane-band curve more than 25 nm from the filter, was
-# measured in another band.  When a methane-band scene takes such a curve and its curves
-# give the body's normal albedo, the scene warns once.  A scene whose camera or filter
-# has no effective wavelength takes the default curve.
+# curve of the kind takes that curve, and a kind with one curve gives that curve.  A scene
+# that does not set a filter takes its camera's clear combination.  A methane-band filter
+# on a body without a methane-band curve takes the continuum curves in the same way.  A
+# continuum curve, or a methane-band curve more than 25 nm from the filter, was measured
+# in another band.  When a methane-band scene takes such a curve and its curves give the
+# body's normal albedo, the scene warns once.  A scene whose camera or filter has no
+# effective wavelength takes the default curve.
 #
 # Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
 # stated.  A body that leaves photometric_law or minnaert_k out draws with the Minnaert law

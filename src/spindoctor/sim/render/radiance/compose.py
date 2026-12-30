@@ -527,6 +527,8 @@ def place_scene_body(
             render_body,
             wavelength_nm=effective_wavelength_nm(scene.instrument, _scene_filter(scene)),
             methane_band=is_methane_band(scene.instrument, _scene_filter(scene)),
+            instrument=scene.instrument,
+            filter_name=_scene_filter(scene),
         ),
         km_per_pixel=km_per_pixel / grid.factor,
     )

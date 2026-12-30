@@ -511,16 +511,21 @@ def bracketing_minnaert_curves(
     *,
     methane_band: bool,
     curve_wavelength_nm: 'Callable[[AlbedoMinnaertCurve], float]',
+    instrument: str | None,
+    filter_name: str | None,
 ) -> WeightedMinnaertCurves:
     """The measured curves of a scene's kind of band that bracket its wavelength, with weights.
 
-    A continuum filter reads the continuum curves.  A methane-band filter reads the
-    methane-band curves, or the continuum curves when the body has none.  A scene whose
-    wavelength lies between two of those curves takes both, weighted linearly in
-    wavelength: the curve at the nearer wavelength weighs more, and the two weights sum to
-    1.  At 600 nm, between curves at 568.2 and 633.8 nm, the weights are 0.515 and 0.485.
-    A scene at a curve's own wavelength or beyond the outermost curve takes that one curve,
-    with a weight of 1, and so does a scene whose kind has one curve.
+    A scene through a curve's filter on any camera that the curve lists takes that curve
+    alone, with a weight of 1, as the curve's own frames do.  Every other scene reads the
+    curves by wavelength.  A continuum filter reads the continuum curves.  A methane-band
+    filter reads the methane-band curves, or the continuum curves when the body has none.
+    A scene whose wavelength lies between two of those curves takes both, weighted
+    linearly in wavelength: the curve at the nearer wavelength weighs more, and the two
+    weights sum to 1.  At 600 nm, between curves at 568.2 and 633.8 nm, the weights are
+    0.515 and 0.485.  A scene at a curve's own wavelength or beyond the outermost curve
+    takes that one curve, with a weight of 1, and so does a scene whose kind has one
+    curve.
 
     Parameters:
         curves: A body's measured curves, one of which is the row's default.
@@ -529,11 +534,17 @@ def bracketing_minnaert_curves(
         methane_band: Whether the scene's filter passes a methane absorption band.
         curve_wavelength_nm: The wavelength at which a curve lies, in nm
             (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`).
+        instrument: The scene's camera, or None for a scene that states none.
+        filter_name: The scene's filter, or None for the camera's clear filter.
 
     Returns:
-        One or two curves, each with a positive weight, in increasing wavelength; the
-        row's default curve, with a weight of 1, when ``wavelength_nm`` is None.
+        One or two curves, each with a positive weight, in increasing wavelength.  The
+        curve that lists the scene's camera and filter, or the row's default curve when
+        ``wavelength_nm`` is None, comes alone with a weight of 1.
     """
+    for curve in curves:
+        if filter_name is not None and curve.filter == filter_name and instrument in curve.cameras:
+            return ((curve, 1.0),)
     if wavelength_nm is None:
         return ((next(curve for curve in curves if curve.default), 1.0),)
     candidates = sorted(

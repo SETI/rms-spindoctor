@@ -734,6 +734,8 @@ def _saturn_curve(wavelength_nm: float | None = None) -> AlbedoMinnaertCurve:
         wavelength_nm,
         methane_band=False,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        instrument=None,
+        filter_name=None,
     )
     assert len(taken) == 1
     return taken[0][0]
@@ -746,6 +748,8 @@ def _saturn_exponent(wavelength_nm: float) -> float:
         wavelength_nm,
         methane_band=False,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        instrument=None,
+        filter_name=None,
     )
     return sum(weight * curve.minnaert_k for curve, weight in taken)
 

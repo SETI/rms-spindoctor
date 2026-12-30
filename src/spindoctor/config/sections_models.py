@@ -351,13 +351,20 @@ class BodyAlbedoEntry:
                 'the default Minnaert curve of a row is a continuum curve',
                 at=('minnaert_curves',),
             )
+        # A scene through a curve's filter on a camera it lists takes that curve alone, so
+        # no two curves of a row may list one camera and filter.
         passbands = [
-            curve.wavelength_nm if curve.filter is None else (curve.cameras[:1], curve.filter)
+            passband
             for curve in curves
+            for passband in (
+                [curve.wavelength_nm]
+                if curve.filter is None
+                else [(camera, curve.filter) for camera in curve.cameras]
+            )
         ]
         if len(set(passbands)) != len(passbands):
             raise RuleError(
-                'two Minnaert curves of a row have the same first camera and filter, or the '
+                'two Minnaert curves of a row list the same camera and filter, or state the '
                 'same wavelength_nm',
                 at=('minnaert_curves',),
             )

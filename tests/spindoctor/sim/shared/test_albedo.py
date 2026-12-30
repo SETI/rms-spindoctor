@@ -109,6 +109,8 @@ def _bracketing(
         wavelength_nm,
         methane_band=methane_band,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        instrument=None,
+        filter_name=None,
     )
 
 
@@ -123,6 +125,32 @@ def test_a_curve_lies_at_its_filters_wavelength_on_its_first_camera() -> None:
     assert wavelength_nm is not None
     taken = _bracketing(_row_curves('SATURN'), wavelength_nm, methane_band=False)
     assert [(curve.filter, weight) for curve, weight in taken] == [('CL1+GRN', 1.0)]
+
+
+def test_jupiter_through_wide_angle_cl1_grn_takes_the_two_camera_curve_alone() -> None:
+    """Jupiter's CL1+GRN curve lists the wide-angle camera second and lies at 569.2 nm.
+
+    A wide-angle scene, at 568.2 nm, lies below the curve's wavelength.  It takes the
+    curve alone, because the curve lists its camera and filter.
+    """
+    curves = _placed_photometry('JUPITER', 'coiss_wac', 'CL1+GRN').curves
+    assert curves is not None
+    assert [(curve.filter, curve.cameras, weight) for curve, weight in curves] == [
+        ('CL1+GRN', ('coiss_nac', 'coiss_wac'), 1.0)
+    ]
+
+
+def test_saturn_through_narrow_angle_cl1_grn_takes_the_two_camera_curve_alone() -> None:
+    """Saturn's CL1+GRN curve lists the narrow-angle camera second and lies at 568.2 nm.
+
+    A narrow-angle scene, at 569.2 nm, lies above the curve's wavelength.  It takes the
+    curve alone, because the curve lists its camera and filter.
+    """
+    curves = _placed_photometry('SATURN', 'coiss_nac', 'CL1+GRN').curves
+    assert curves is not None
+    assert [(curve.filter, curve.cameras, weight) for curve, weight in curves] == [
+        ('CL1+GRN', ('coiss_wac', 'coiss_nac'), 1.0)
+    ]
 
 
 #: The weight of Saturn's 568.2 nm curve at 600 nm; its 633.8 nm curve takes the rest.

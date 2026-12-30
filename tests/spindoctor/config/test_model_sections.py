@@ -430,7 +430,7 @@ def test_two_curves_of_one_passband_are_refused(nav_config_with: NavConfigWith) 
     """Two curves of one filter on one camera leave the nearest one ambiguous."""
     row = _row_with_minnaert()
     row['minnaert_curves'].append({**_MINNAERT, 'default': False})
-    with pytest.raises(SchemaError, match='have the same first camera and filter'):
+    with pytest.raises(SchemaError, match='list the same camera and filter'):
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 

@@ -294,12 +294,18 @@ def lunar_lambert_blend(phase_angle: float) -> float:
 
 
 def resolve_body_photometry(
-    body: Body, *, wavelength_nm: float | None, methane_band: bool
+    body: Body,
+    *,
+    wavelength_nm: float | None,
+    methane_band: bool,
+    instrument: str | None,
+    filter_name: str | None,
 ) -> BodyPhotometry:
     """The law, exponent, and albedo source a body is drawn with, resolved once for its scene.
 
     Each key the body states is used as stated.  A body whose albedo-table row has measured
-    Minnaert curves takes the curves of the kind of the scene's filter, continuum or methane
+    Minnaert curves takes the curve that lists the scene's camera and filter, if any.
+    Otherwise it takes the curves of the kind of the scene's filter, continuum or methane
     band, that bracket the scene's effective wavelength, weighted linearly in wavelength
     (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`).  Beyond the
     outermost curve of the kind, the body takes that curve.  A scene without a wavelength
@@ -318,6 +324,8 @@ def resolve_body_photometry(
         wavelength_nm: The effective wavelength of the scene's camera and filter, in nm, or
             None for a scene whose camera or filter has none.
         methane_band: Whether the scene's filter passes a methane absorption band.
+        instrument: The scene's camera, or None for a scene that states none.
+        filter_name: The scene's filter, or None for the camera's clear filter.
 
     Returns:
         The resolved photometry.
@@ -337,6 +345,8 @@ def resolve_body_photometry(
         wavelength_nm,
         methane_band=methane_band,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        instrument=instrument,
+        filter_name=filter_name,
     )
     curves_k = sum(weight * curve.minnaert_k for curve, weight in taken)
     law = value_or(body.photometric_law, 'minnaert')

@@ -2,7 +2,9 @@
 
 The figure shows the Minnaert coefficient ``K`` that a simulated scene of each giant
 planet takes from the measured curves of the albedo table, chosen and weighted as the
-renderer chooses them (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`).
+renderer chooses them (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`)
+for a scene known by its wavelength alone.  A scene through a filter that a curve lists,
+on a camera that the curve lists, takes that curve alone.
 It has one column for each planet and two rows:
 
 - top: ``K`` against phase, from 0 to 170 degrees, for continuum scenes at 380 to 680 nm,
@@ -94,6 +96,8 @@ def scene_k(
         wavelength_nm,
         methane_band=methane_band,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        instrument=None,
+        filter_name=None,
     )
     profile = body_phase_profile(curves, taken[0][0])
     return minnaert_curve_albedo(taken, float(np.radians(phase_deg)), profile=profile, name=name)

@@ -1624,9 +1624,9 @@ measured curves:
 The calibrated entries share the raw entry's table. The simulator reads the wavelength to
 choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
 <sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
-of its combination on the first camera it lists, so a scene through that combination on
-that camera takes the curve alone. A scene without a filter takes its camera's clear
-combination.
+of its combination on the first camera it lists. A scene through that combination on any
+camera that the curve lists takes the curve alone. A scene without a filter takes its
+camera's clear combination.
 
 .. _coiss-jupiter-frames:
 
@@ -1734,10 +1734,11 @@ the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
 Each curve's wavelength is the effective wavelength of its first camera's combination
 from the passband table (see :ref:`the table above <coiss-effective-wavelengths>`). The
 ``CL1+GRN`` curve lists the narrow-angle camera first, because it took most of the frames,
-so the curve lies at 569.24 nm. A scene of Jupiter takes the two curves of the row that
-bracket its combination's effective wavelength, interpolated linearly in wavelength. A
-scene through the combination of a curve, on the curve's first camera, takes that curve
-alone. Other combinations take two curves:
+so the curve lies at 569.24 nm. A scene through the combination of a curve, on any camera
+that the curve lists, takes that curve alone, so a wide-angle ``CL1+GRN`` scene, at 568.21
+nm, takes the ``CL1+GRN`` curve alone. A scene of Jupiter through another combination
+takes the two curves of the row that bracket its effective wavelength, interpolated
+linearly in wavelength:
 
 .. list-table::
    :header-rows: 1
@@ -1749,10 +1750,6 @@ alone. Other combinations take two curves:
      - 441.0
      - 0.41 of the wide-angle ``CL1+VIO`` curve (419.80 nm) and 0.59 of the narrow-angle
        ``BL1+CL2`` curve (455.47 nm)
-   * - wide-angle ``CL1+GRN``
-     - 568.21
-     - 0.01 of the Voyager ``BLUE`` curve (480 nm) and 0.99 of the ``CL1+GRN`` curve
-       (569.24 nm)
    * - narrow-angle ``RED+GRN``
      - 601.0
      - 0.29 of the Voyager ``GREEN`` curve (585 nm) and 0.71 of the New Horizons LORRI

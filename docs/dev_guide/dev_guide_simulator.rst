@@ -3744,26 +3744,27 @@ of phase, fitted on frames of the body through one filter combination (see
 ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at normal incidence and
 emission. Each curve states the filter its frames were taken through and the cameras the
 frames come from. The curve lies at the effective wavelength of that filter on the first
-camera listed.
+camera listed. A scene through a curve's filter on any camera that the curve lists takes
+that curve alone, with a weight of 1, as the curve's own frames do.
 
 *Which curves.*  The scene's camera and filter give an effective wavelength
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
 passband table gives the solar-weighted mean wavelength of the scene's combination; the
-Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
-camera gives the wavelength stated by its entry for the filter, a published value given
-with its source in the camera's instrument chapter. A scene that does not set a filter
-takes its camera's clear combination. A filter that passes a methane absorption band takes
-curves measured in a methane band, and any other filter takes continuum curves. Each
-camera's entry lists its methane-band filter elements (``methane_band_filters``), and a
-combination with one of them is a methane-band filter.
-Of the curves of the filter's kind, the scene takes the two whose wavelengths bracket its
-own. Each curve is read at the scene's phase (see *Phase* below). The coefficient and the
-exponent are then interpolated linearly in wavelength between the two curves. For
-example, Saturn's curves lie at 568.2 and 633.8 nm, so a scene at 600 nm takes 0.515 of
-the first and 0.485 of the second. A scene beyond the outermost curve of its kind takes
-that curve, and a kind with one curve gives that curve. A camera or filter that has no
-effective wavelength takes the row's default curve, which for Saturn is the CL1+CL2 curve
-and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
+Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any
+other camera gives the wavelength stated by its entry for the filter, a published value
+given with its source in the camera's instrument chapter. A scene that does not set a
+filter takes its camera's clear combination. A filter that passes a methane absorption
+band takes curves measured in a methane band, and any other filter takes continuum curves.
+Each camera's entry lists its methane-band filter elements (``methane_band_filters``), and
+a combination with one of them is a methane-band filter. Of the curves of the filter's
+kind, any other scene takes the two whose wavelengths bracket its own. Each curve is read
+at the scene's phase (see *Phase* below). The coefficient and the exponent are then
+interpolated linearly in wavelength between the two curves. For example, Saturn's curves
+lie at 568.2 and 633.8 nm, so a scene at 600 nm takes 0.515 of the first and 0.485 of the
+second. A scene beyond the outermost curve of its kind takes that curve, and a kind with
+one curve gives that curve. A camera or filter that has no effective wavelength takes the
+row's default curve, which for Saturn is the CL1+CL2 curve and for Jupiter, Uranus, and
+Neptune the ``GREEN`` curve.
 
 The curves are interpolated because a planet's coefficient changes with wavelength
 between them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at
@@ -3861,23 +3862,24 @@ Each curve lies at the wide-angle value, the effective wavelength of the combina
 from the wide-angle passband table (see :ref:`the Cassini ISS chapter
 <coiss-effective-wavelengths>`), so a wide-angle scene through the combination takes the
 curve alone. The CL1+GRN curve lists the wide-angle camera first, because it took 48 of
-the 67 frames. A narrow-angle scene's wavelength is that of its own passband. Through
-``CL1+CL2`` it is 651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
-Through ``CL1+GRN`` it is 569.2 nm, and the scene takes 0.984 of the CL1+GRN curve and
-0.016 of the CL1+CL2 curve.
+the 67 frames, and lists the narrow-angle camera second. A narrow-angle scene through
+``CL1+GRN`` therefore takes the curve alone, at its own passband's wavelength, 569.2 nm.
+Through the narrow-angle ``CL1+CL2``, which no curve lists, the scene's wavelength is
+651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
 cameras. Each curve comes from the frames of one camera and filter, or from those of one
 filter on every camera of a mission that carries it. Each curve lies at the effective
-wavelength of its filter on the first camera listed. A scene takes the curves of its
-filter's kind that bracket its own wavelength, whichever cameras measured them. Each curve
-covers a short range of phase. A scene at a phase outside a curve's measured range takes
-the body's phase profile, scaled to the curve's value at the nearer end of that range.
-Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve
-is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The method is
-in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's instrument
-chapter gives its curves, with their wavelengths and measured ranges, and the curves that
-bracket some of its filters' wavelengths.
+wavelength of its filter on the first camera listed. A scene through a curve's filter on a
+camera that the curve lists takes that curve alone. Any other scene takes the curves of
+its filter's kind that bracket its own wavelength, whichever cameras measured them. Each
+curve covers a short range of phase. A scene at a phase outside a curve's measured range
+takes the body's phase profile, scaled to the curve's value at the nearer end of that
+range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune
+curve is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The
+method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's
+instrument chapter gives its curves, with their wavelengths and measured ranges, and the
+curves that bracket some of its filters' wavelengths.
 
 The figure below plots the coefficient that a scene of each giant planet takes from these
 curves and from Saturn's, drawn by ``util/sim_realism/plot_planet_curves.py``.

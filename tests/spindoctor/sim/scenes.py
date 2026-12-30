@@ -724,6 +724,8 @@ def lit_body(
         body,
         illumination_angle=illumination_angle,
         phase_angle=phase_angle,
-        photometry=resolve_body_photometry(body, wavelength_nm=wavelength_nm, methane_band=False),
+        photometry=resolve_body_photometry(
+            body, wavelength_nm=wavelength_nm, methane_band=False, instrument=None, filter_name=None
+        ),
         km_per_pixel=km_per_pixel,
     )
