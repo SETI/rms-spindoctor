@@ -639,8 +639,8 @@ class Body(IdealizedBody):
         'truth',
         "How finely the body's limb is supersampled: up to 4 times along each axis at 1, "
         'and not at all at 0. When the render oversamples, each render pixel on the limb of '
-        'an ellipsoid body is sampled this finely, and a mesh body is not supersampled. The '
-        "navigator's template is always drawn at full anti-aliasing.",
+        'an ellipsoid body is sampled this finely. A mesh body is then not supersampled. '
+        "The navigator's template is always drawn at full anti-aliasing.",
         default=DEFAULT_ANTI_ALIASING,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
         label='Anti-aliasing',

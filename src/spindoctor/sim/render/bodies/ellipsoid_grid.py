@@ -754,14 +754,14 @@ class OutlineCoverage:
 def silhouette_coverage(
     grid: EllipsoidProjection, field: ReliefField | None, *, subsamples: int
 ) -> tuple[NDArrayBoolType, OutlineCoverage | None]:
-    """The pixels covered by the body, and the coverage of the pixels crossed by its outline.
+    """The pixels whose centers lie inside the body, and the crossed pixels' coverage.
 
     Parameters:
         grid: The body's projection onto the working grid, or onto a box of it.
         field: The relief realization, or None for the smooth limb.
-        subsamples: The points along each axis on which each pixel crossed by the
-            outline is sampled (:func:`_outline_coverage`).  At 1 each pixel is covered
-            or not by its center alone (:func:`silhouette_mask`).
+        subsamples: The number of points along each axis on which each pixel crossed by
+            the outline is sampled (:func:`_outline_coverage`).  At 1 each pixel is
+            covered or not by its center alone (:func:`silhouette_mask`).
 
     Returns:
         The pixels whose centers lie inside the body, and the coverage of the pixels
@@ -854,7 +854,7 @@ def _outline_coverage(
         field: The relief realization, or None for the smooth limb.
         inside: The pixels whose centers lie inside the body
             (:func:`silhouette_mask`).
-        subsamples: The points along each axis of a pixel.
+        subsamples: The number of points along each axis of a pixel.
 
     Returns:
         The pixels crossed by the outline and their coverage.
@@ -877,8 +877,8 @@ def _crossed_pixels(
     """The pixels that have one of their eight neighbors on the other side of the outline.
 
     The pixels one step beyond the grid's edge are tested as :func:`silhouette_mask` tests
-    a pixel center.  Where the body runs off the frame, a pixel on the frame's edge is
-    then found as it is on a larger frame holding the body.
+    a pixel center.  Where the body runs off the grid, a pixel on the grid's edge is then
+    marked as crossed exactly as on a larger grid that holds the body.
 
     Parameters:
         grid: The body's projection onto the working grid.

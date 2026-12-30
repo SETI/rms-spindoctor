@@ -856,22 +856,28 @@ number of them with one expected, so some seeds lose none and some lose two. On 
 committed seed one band crosses the middle of the disc.
 
 The scene plants a 260 px offset and the camera's twist. Over 24 draws the fused answer
-lands 0.45 to 0.50 px off, toward the Sun, where the navigator's Lambert template meets
-the lunar-Lambert surface (see :ref:`sim-photometric-laws`). It is at medium confidence
-on 23 draws. On random seed 1212, whose band of lost slices covers the bottom limb, it is
-at low confidence. The disc correlation lands 0.21 to 0.24 px off and the limb fit 0.61
-to 0.74 px off. A band of lost slices crosses the disc on 14 draws. The blob technique
-flags its answer on 13 of them, all but random seed 1212, where it lands 2.0 px off
-without flagging it. On the other 10 draws it lands 2.50 to 2.67 px off without flagging
-it.
+lands 0.45 to 0.50 px off, toward the Sun. It is at medium confidence on 23 draws. On
+random seed 1212, whose band of lost slices covers the bottom limb, it is at low
+confidence. The disc correlation lands 0.21 to 0.24 px off and the limb fit 0.61 to 0.74
+px off. A band of lost slices crosses the disc on 14 draws. The blob technique flags its
+answer on 13 of them, all but random seed 1212, where it lands 2.0 px off without
+flagging it. On the other 10 draws, where no band of lost slices crosses the disc, it
+lands 2.50 to 2.67 px off without flagging it.
 
-On a Lambert surface the fused answer lands 0.23 to 0.28 px off over the same 24 draws,
-all at medium confidence. The disc correlation lands 0.02 to 0.08 px off on every draw,
-including the 14 whose band of lost slices crosses the disc. The limb fit lands 0.51 to
-0.54 px off and does not flag its answer on any draw. The blob technique flags its
-answer on the same 13 draws, and lands 4.17 to 5.13 px off without flagging it on the
-other 11. Taking the twist out of the scene moves the fused answer by at most 0.026 px.
-Taking the compression out moves it by at most 0.012 px.
+The scene's body is drawn with the lunar-Lambert law, and the navigator's body template
+is a Lambert surface (see :ref:`sim-photometric-laws`). A body drawn as a Lambert surface
+gives smaller errors over the same 24 draws. The fused answer lands 0.23 to 0.28 px off,
+0.18 to 0.26 px nearer than on the lunar-Lambert surface. It is at medium confidence on
+every draw. The disc correlation lands 0.02 to 0.08 px off on every draw, including the
+14 whose band of lost slices crosses the disc. The limb fit lands 0.51 to 0.54 px off,
+0.07 to 0.22 px nearer than on the lunar-Lambert surface. It does not flag its answer on
+any draw. The blob technique flags its answer on the same 13 draws, and lands 4.17 to
+5.13 px off without flagging it on the other 11.
+
+On the Lambert surface, taking the twist out of the scene moves the fused answer by at
+most 0.026 px, and taking the compression out moves it by at most 0.012 px. The twist
+and the compression account for only a few hundredths of a pixel of its 0.23 to 0.28 px
+error.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_galileo_ssi.py`` pins the
 star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in

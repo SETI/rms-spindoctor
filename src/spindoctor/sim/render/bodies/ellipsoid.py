@@ -311,8 +311,8 @@ def render_ellipsoid_body(
             field = None
 
     # On the detector grid the anti-aliasing amount supersamples the body.  A finer render
-    # grid is the working grid, and the anti-aliasing amount sets how finely each pixel
-    # crossed by the outline is sampled: on as many points as a detector pixel at
+    # grid is the working grid.  There the anti-aliasing amount sets how finely each pixel
+    # crossed by the outline is sampled.  It uses as many points as a detector pixel at
     # oversampling 1 (#1684).
     anti_aliasing = spec.anti_aliasing if block == 1 else 0.0
     aa_scale = supersampling_scale(anti_aliasing)
@@ -501,8 +501,8 @@ def _shade_body_box(
         up_factor: Pixels of the working grid per detector pixel.
         craters: Where the craters are drawn and how many there are.
         shape: The whole working grid's dimensions.
-        outline_subsamples: The points along each axis on which each pixel crossed by
-            the outline is sampled for its coverage
+        outline_subsamples: The number of points along each axis on which each pixel
+            crossed by the outline is sampled for its coverage
             (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`).
 
     Returns:
@@ -656,7 +656,7 @@ def _shade_disc(
     With relief the normals are the relief surface's and the terrain casts
     shadows (:func:`~spindoctor.sim.render.bodies.ellipsoid_relief.relief_shading`),
     which render as night.  A covered pixel whose center lies outside the body takes
-    the law shading of its neighbors inside
+    the mean law shading of its neighbors inside
     (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), and the
     textures and transits are then applied at its own center, as at every other pixel.
 
@@ -738,8 +738,9 @@ def _shade_disc_with_detector_detail(
     the regions where the relief's normals and shadows are computed on the working
     grid too.  Relief too fine for the detector grid is computed wholly on the working
     grid.  Textures and transits are drawn on the working grid, after each covered
-    pixel whose center lies outside the body takes the law shading of its neighbors
-    inside (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`).
+    pixel whose center lies outside the body takes the mean law shading of its
+    neighbors inside
+    (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`).
     Only the rectangle covered by the body is shaded.
 
     Parameters:

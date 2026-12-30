@@ -596,8 +596,8 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         semi_c_px=semi_c_px,
         illumination_angle=float(np.radians(body.illumination_angle)),
         phase_angle=float(np.radians(body.phase_angle)),
-        # The mesh rasterizer's silhouette anti-aliasing is consumed only on the detector
-        # grid: supersampling it on a finer render grid would multiply the render cost.
+        # The mesh rasterizer's silhouette anti-aliasing is used only on the detector grid,
+        # because supersampling it on a finer render grid would multiply the render cost.
         anti_aliasing=(
             value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
         ),

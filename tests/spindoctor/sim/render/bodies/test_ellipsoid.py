@@ -7,8 +7,8 @@ its relief is laid out on the detector grid, and so does a body smaller than a
 pixel.  Relief too fine for the detector grid is shaded on the working grid.  An
 albedo spot's edge is drawn on the working grid.  A sample exactly on a smooth
 body's limb lies outside the body, and a cratered body renders in a frame one
-detector pixel tall or wide.  On an oversampled grid, a limb running along a grid axis
-covers each detector pixel by the fraction of its area inside the body, and each render
+detector pixel tall or wide.  On an oversampled grid, each detector pixel on a limb
+running along a grid axis takes the fraction of its area inside the body, and each render
 pixel crossed by the outline takes the coverage of a grid supersampled 4 times.  A crossed
 render pixel whose center lies inside a transit's umbra renders dark.  A body that runs off
 the frame renders the frame's edge pixels as a larger frame holding the body does.

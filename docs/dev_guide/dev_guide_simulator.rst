@@ -3487,8 +3487,8 @@ does not share.
 A detector pixel on the limb records the fraction of its area covered by the body. At
 oversample 1, with the default ``anti_aliasing`` of 1, each detector pixel takes that
 coverage from the 4 x 4 points of the supersample grid. On an oversampled grid, each
-render pixel crossed by the outline is sampled on the same 4 x 4 points, and every other
-render pixel by its center alone
+render pixel crossed by the outline is sampled on 4 x 4 points spread over it in the same
+way, and every other render pixel by its center alone
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`). A render pixel
 counts as crossed when one of the eight pixels around it lies on the other side of the
 outline. The eight neighbors include pixels one step beyond the frame's edge, so a body
@@ -4025,8 +4025,8 @@ keys ``shading``, ``mesh_detail_octaves``, ``pose_euler_deg``, and
 grays them out on an ellipsoid body, with the mesh's shape keys.
 
 A mesh body uses its silhouette ``anti_aliasing`` at oversample 1 only. An ellipsoid
-body also uses it on an oversampled grid, where it sets the points on which each render
-pixel crossed by the outline is sampled (see :ref:`sim-shading-grids`).
+body also uses it on an oversampled grid, where it sets how many points sample each render
+pixel crossed by the outline (see :ref:`sim-shading-grids`).
 
 Mutual events
 -------------
@@ -6450,8 +6450,8 @@ catalog.
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
-within 0.049 pixels of the limb in oops's coverage of the pixels sampled on the same
-16 x 16 points per pixel, measured the same way. Against oops's true pixel coverage,
+within 0.049 pixels of the limb in oops's pixel coverage, sampled on the same 16 x 16
+points per pixel and measured the same way. Against oops's true pixel coverage,
 sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all around the
 disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
