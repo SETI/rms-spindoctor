@@ -2167,7 +2167,7 @@ frame's verified offset from the image library planted in it.
    * - ``N1747232897``
      - Cassini Division
      - 1.35
-     - 29,334
+     - 29,635
    * - ``N1747232897``
      - A
      - 1.41
