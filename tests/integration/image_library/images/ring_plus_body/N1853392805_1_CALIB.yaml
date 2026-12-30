@@ -30,5 +30,5 @@ expected:
 
 known_failure:
   issue: 1786
-  reason: 'ends conflicted; its terminator pin contradicts the #338 decision'
+  reason: 'ends conflicted; its pin expects a terminator-led success on Prometheus, whose terminator is left out as a highly irregular body'
   checks: [status]

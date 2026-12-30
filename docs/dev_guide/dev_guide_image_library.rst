@@ -116,10 +116,10 @@ The names in ``checks`` come from ``status``, ``dv``, ``du``, ``edge_normal``,
 ``confidence_tier``, ``status_reason``, ``primary_technique``, ``techniques_must_run``, and
 ``techniques_must_skip``. The per-image regression test evaluates every check of such a
 frame, then compares the checks that failed with ``checks``. The frame is reported as
-xfailed when the two sets are equal. It fails the run when it passes every check, which
-is the prompt to remove the block and update its issue, and when any other set of checks
-fails, so a different failure is never hidden behind the expected one. A navigation exception
-fails the run as well. When the status check fails, the other checks do not run, since
+xfailed when the two sets are equal. It fails the run when it passes every check, and
+the block is then removed and its issue updated. It also fails the run when any other set
+of checks fails, so a different failure is reported. A navigation exception fails the run
+as well. When the status check fails, the other checks do not run, since
 they assume the expected status. The block is for a failure that has an open issue;
 ``expected.pending_issue`` instead marks a pinned outcome that is provisional.
 

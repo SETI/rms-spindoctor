@@ -603,9 +603,8 @@ Examples
     polylines, and the ring-edge technique has no polyline to fit. The Saturn disc and
     limb, the annulus correlation, and the star techniques agree and fuse within the
     pixel tolerance of the operator-verified offset
-    :math:`(\Delta v, \Delta u) = (5.85, 3.55)` px. A body leads its answer, so the
-    highest-confidence contributor is the limb technique, not a ring technique, and the
-    frame is a ``ring_plus_body`` scene.
+    :math:`(\Delta v, \Delta u) = (5.85, 3.55)` px. The highest-confidence contributor
+    is the limb technique, which makes the frame a ``ring_plus_body`` scene.
 
 ``ring_only_curved`` (Cassini ISS NAC, image ``N1492091163_1``)
     A high-curvature single-edge scene with no other ring features in the FOV. The rings

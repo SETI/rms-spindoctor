@@ -184,10 +184,9 @@ class KnownFailure:
     """A frame the navigator is known to get wrong, with the issue that tracks it.
 
     The per-image regression test evaluates every check of a frame carrying one. It
-    reports the frame as xfailed when exactly the checks named in ``checks`` fail. It
-    fails the run when the frame passes, which prompts this block to be removed, and
-    when any other set of checks fails, so an exception or a different failure is never
-    hidden behind the expected one.
+    reports the frame as xfailed when exactly the checks listed in ``checks`` fail. It
+    fails the run when the frame passes, so the block can be removed, and when any other
+    set of checks fails, so an exception or a different failure is reported.
     """
 
     issue: int
