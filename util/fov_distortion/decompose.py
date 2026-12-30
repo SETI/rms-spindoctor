@@ -40,6 +40,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 __all__ = [
+    'RADIAL_POWERS',
     'FrameDecomposition',
     'RadialModel',
     'RigidFit',
@@ -50,6 +51,10 @@ __all__ = [
 ]
 
 FloatArray = NDArray[np.float64]
+
+#: Powers of the normalized field radius in the radial fit, the powers of the
+#: displacement the simulator distortion warp draws: ``k1`` and ``k2``.
+RADIAL_POWERS = (3, 5)
 
 # Normalized field radii, out to the corner, at which simulator_coefficients matches the
 # warp's drawn displacement to the fitted one.
@@ -101,9 +106,10 @@ class RadialModel:
 
     The radial residual (the component of each post-twist residual along the
     line from the optical center, positive outward) is fitted as
-    ``sum_k coeffs_px[k] * rho_n ** powers[k]`` where ``rho_n = |p - center| /
-    rho_ref_px`` is the normalized field radius.  A positive coefficient moves a
-    detected star outward from its predicted position.
+    ``coeffs_px[0] * rho_n**3 + coeffs_px[1] * rho_n**5`` (the powers in
+    :data:`RADIAL_POWERS`) where ``rho_n = |p - center| / rho_ref_px`` is the normalized
+    field radius.  A positive coefficient moves a detected star outward from its
+    predicted position.
 
     The simulator distortion warp reads each output pixel ``p`` from the source
     position ``center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, so a
@@ -113,12 +119,11 @@ class RadialModel:
     ``-coeffs_px / rho_ref_px``.
 
     Parameters:
-        powers: Polynomial powers of the normalized radius used as the fit
-            basis.
-        coeffs_px: Fitted coefficients in pixels, one per power.
+        coeffs_px: Fitted coefficients in pixels, one per power of
+            :data:`RADIAL_POWERS`.
         rho_ref_px: Normalizing radius (half the image diagonal) in pixels.
-        k_sim: The simulator distortion-stage coefficients, one per power, that
-            draw a star displaced as the fit moves it.
+        k_sim: The simulator distortion-stage coefficients ``(k1, k2)`` that draw a
+            star displaced as the fit moves it.
         rms_radial_px: RMS of the radial residual component (the signal being
             modeled) before the fit is subtracted.
         rms_nonradial_px: RMS of the tangential (non-radial) residual component
@@ -128,10 +133,9 @@ class RadialModel:
         n_stars: Number of stars in the fit.
     """
 
-    powers: tuple[int, ...]
-    coeffs_px: tuple[float, ...]
+    coeffs_px: tuple[float, float]
     rho_ref_px: float
-    k_sim: tuple[float, ...]
+    k_sim: tuple[float, float]
     rms_radial_px: float
     rms_nonradial_px: float
     rms_unmodeled_px: float
@@ -148,7 +152,7 @@ class RadialModel:
         """
         rho_n = np.asarray(rho_px, dtype=np.float64) / self.rho_ref_px
         out = np.zeros_like(rho_n)
-        for coeff, power in zip(self.coeffs_px, self.powers, strict=True):
+        for coeff, power in zip(self.coeffs_px, RADIAL_POWERS, strict=True):
             out = out + coeff * rho_n**power
         return out
 
@@ -282,28 +286,26 @@ def fit_radial_distortion(
     center_vu: tuple[float, float],
     rho_ref_px: float,
     *,
-    powers: tuple[int, ...] = (3, 5),
     weights: FloatArray | None = None,
 ) -> RadialModel:
     """Fit a low-order radial distortion model to post-twist residuals.
 
     The radial component of each residual (its projection onto the outward
-    line from ``center_vu``) is fitted against a polynomial in the normalized
-    field radius; the tangential component's RMS is reported separately as the
-    non-radial wander.
+    line from ``center_vu``) is fitted against the powers :data:`RADIAL_POWERS` of the
+    normalized field radius; the tangential component's RMS is reported separately as
+    the non-radial wander.
 
     Parameters:
         predicted_vu: ``(N, 2)`` predicted star positions in ``(v, u)``.
         residuals_vu: ``(N, 2)`` residuals after the rigid twist is removed.
         center_vu: Optical center ``(v, u)``.
         rho_ref_px: Normalizing radius in pixels (half the image diagonal).
-        powers: Polynomial powers of the normalized radius for the fit basis.
         weights: Optional ``(N,)`` non-negative weights; uniform if omitted.
 
     Returns:
         A :class:`RadialModel`.  When there are fewer stars than free
-        coefficients the model is returned with zero coefficients and the
-        measured radial / non-radial RMS still populated.
+        coefficients the model is returned with zero coefficients and zero
+        ``k_sim``, and the measured radial / non-radial RMS populated.
 
     Raises:
         ValueError: if the shapes disagree or ``rho_ref_px`` is not positive.
@@ -336,20 +338,20 @@ def fit_radial_distortion(
     rms_nonradial = _weighted_rms(tangential_comp, w)
 
     rho_n = rho / rho_ref_px
-    design = np.stack([rho_n**p for p in powers], axis=1)
-    if n >= len(powers) and np.any(w > 0.0):
+    design = np.stack([rho_n**p for p in RADIAL_POWERS], axis=1)
+    if n >= len(RADIAL_POWERS) and np.any(w > 0.0):
         sqrt_w = np.sqrt(w)
         coeffs, *_ = np.linalg.lstsq(sqrt_w[:, None] * design, sqrt_w * radial_comp, rcond=None)
-        coeffs_px = tuple(float(c) for c in coeffs)
+        coeffs_px = (float(coeffs[0]), float(coeffs[1]))
         modeled_radial = design @ coeffs
+        k_sim = simulator_coefficients((coeffs_px[0] / rho_ref_px, coeffs_px[1] / rho_ref_px))
     else:
-        coeffs_px = tuple(0.0 for _ in powers)
+        coeffs_px = (0.0, 0.0)
         modeled_radial = np.zeros_like(radial_comp)
+        k_sim = (0.0, 0.0)
     rms_unmodeled = _weighted_rms(radial_comp - modeled_radial, w)
-    k_sim = simulator_coefficients(tuple(c / rho_ref_px for c in coeffs_px), powers)
 
     return RadialModel(
-        powers=tuple(int(p) for p in powers),
         coeffs_px=coeffs_px,
         rho_ref_px=float(rho_ref_px),
         k_sim=k_sim,
@@ -360,43 +362,30 @@ def fit_radial_distortion(
     )
 
 
-def simulator_coefficients(
-    displacement_k: tuple[float, ...], powers: tuple[int, ...]
-) -> tuple[float, ...]:
+def simulator_coefficients(displacement_k: tuple[float, float]) -> tuple[float, float]:
     """Convert a fitted radial displacement into the simulator warp's coefficients.
 
     The fit moves a star predicted at normalized radius ``s`` outward to
-    ``r = s * (1 + g(s))`` with ``g(s) = sum_k displacement_k[k] * s**(powers[k] - 1)``.
-    The simulator warp draws a star whose source sits at ``s`` at the radius ``r``
-    for which ``r * (1 + sum_k k_sim[k] * r**(powers[k] - 1)) = s``.  The returned
-    ``k_sim`` minimize, in the least-squares sense over normalized radii out to 1
+    ``r = s * (1 + d1 * s**2 + d2 * s**4)``, with ``(d1, d2)`` the displacement
+    coefficients.  The simulator warp draws a star whose source sits at ``s`` at the
+    radius ``r`` for which ``r * (1 + k1 * r**2 + k2 * r**4) = s``.  The returned
+    ``(k1, k2)`` minimize, in the least-squares sense over normalized radii out to 1
     (the image corner), the difference between the two drawn radii, written in the
-    linear form ``r * sum_k k_sim[k] * r**(powers[k] - 1) = s - r``.
+    linear form ``k1 * r**3 + k2 * r**5 = s - r``.
 
     Parameters:
-        displacement_k: The fitted displacement coefficients, ``coeffs_px /
-            rho_ref_px``, one per power.
-        powers: The polynomial powers of the normalized radius, one per coefficient.
+        displacement_k: The fitted displacement coefficients ``(d1, d2)``,
+            ``coeffs_px / rho_ref_px``.
 
     Returns:
-        The simulator warp coefficients, one per power; all zero when the
-        displacement is zero.
-
-    Raises:
-        ValueError: if the coefficients and powers differ in length.
+        The simulator warp coefficients ``(k1, k2)``; both zero when the displacement
+        is zero.
     """
-    if len(displacement_k) != len(powers):
-        raise ValueError(
-            f'{len(displacement_k)} coefficients for {len(powers)} powers; they must match'
-        )
     source = _CONVERSION_RHO_N
-    growth = np.zeros_like(source)
-    for coeff, power in zip(displacement_k, powers, strict=True):
-        growth = growth + coeff * source ** (power - 1)
-    drawn = source * (1.0 + growth)
-    design = np.stack([drawn**power for power in powers], axis=1)
+    drawn = source * (1.0 + displacement_k[0] * source**2 + displacement_k[1] * source**4)
+    design = np.stack([drawn**power for power in RADIAL_POWERS], axis=1)
     solution, *_ = np.linalg.lstsq(design, source - drawn, rcond=None)
-    return tuple(float(k) for k in solution)
+    return (float(solution[0]), float(solution[1]))
 
 
 def decompose_frame(
@@ -405,7 +394,6 @@ def decompose_frame(
     center_vu: tuple[float, float],
     rho_ref_px: float,
     *,
-    powers: tuple[int, ...] = (3, 5),
     weights: FloatArray | None = None,
     n_iterations: int = 3,
 ) -> FrameDecomposition:
@@ -426,7 +414,6 @@ def decompose_frame(
         detected_vu: ``(N, 2)`` measured positions, same order.
         center_vu: Optical center ``(v, u)``, the radial-distortion origin.
         rho_ref_px: Normalizing radius in pixels (half the image diagonal).
-        powers: Polynomial powers for the radial fit basis.
         weights: Optional ``(N,)`` non-negative weights; uniform if omitted.
         n_iterations: Number of twist / radial alternations.
 
@@ -451,17 +438,13 @@ def decompose_frame(
     # Alternate the twist and radial fits to decouple them.
     radial_vec = np.zeros_like(det)
     twist = weighted_rigid_fit(pred, det, weights=w)
-    radial = fit_radial_distortion(
-        pred, twist.residuals_vu, center_vu, rho_ref_px, powers=powers, weights=w
-    )
+    radial = fit_radial_distortion(pred, twist.residuals_vu, center_vu, rho_ref_px, weights=w)
     for _ in range(max(0, n_iterations - 1)):
         radial_vec = radial.radial_displacement_px(rho)[:, None] * rhat
         twist = weighted_rigid_fit(pred, det - radial_vec, weights=w)
         modeled_rigid = (det - radial_vec) - twist.residuals_vu
         post_twist_resid = det - modeled_rigid
-        radial = fit_radial_distortion(
-            pred, post_twist_resid, center_vu, rho_ref_px, powers=powers, weights=w
-        )
+        radial = fit_radial_distortion(pred, post_twist_resid, center_vu, rho_ref_px, weights=w)
 
     # Final consistent products from the converged twist + radial model.
     modeled_rigid = (det - radial_vec) - twist.residuals_vu

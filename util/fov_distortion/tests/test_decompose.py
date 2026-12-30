@@ -114,7 +114,7 @@ def test_radial_fit_recovers_planted_distortion() -> None:
     rho_n = rho / rho_ref
     radial_disp = rho_ref * (k1 * rho_n**3 + k2 * rho_n**5)
     residuals = radial_disp[:, None] * rhat
-    model = fit_radial_distortion(pred, residuals, center, rho_ref, powers=(3, 5))
+    model = fit_radial_distortion(pred, residuals, center, rho_ref)
     assert model.coeffs_px[0] / rho_ref == pytest.approx(k1, abs=1e-6)
     assert model.coeffs_px[1] / rho_ref == pytest.approx(k2, abs=1e-6)
 
@@ -130,7 +130,7 @@ def test_radial_fit_separates_nonradial_component() -> None:
     that = np.column_stack([-rhat[:, 1], rhat[:, 0]])
     # Pure tangential displacement: no radial signal at all.
     residuals = 0.5 * that
-    model = fit_radial_distortion(pred, residuals, center, rho_ref, powers=(3, 5))
+    model = fit_radial_distortion(pred, residuals, center, rho_ref)
     assert model.rms_radial_px == pytest.approx(0.0, abs=1e-9)
     assert model.rms_nonradial_px == pytest.approx(0.5, abs=1e-9)
 
@@ -150,7 +150,7 @@ def test_decompose_frame_separates_twist_and_distortion() -> None:
     rho_n = rho / rho_ref
     radial_disp = rho_ref * (k1 * rho_n**3)
     det = rotated + radial_disp[:, None] * rhat
-    decomp = decompose_frame(pred, det, center, rho_ref, powers=(3, 5))
+    decomp = decompose_frame(pred, det, center, rho_ref)
     assert decomp.twist.rotation_deg == pytest.approx(0.25, abs=1e-3)
     assert decomp.radial.coeffs_px[0] / rho_ref == pytest.approx(k1, abs=1e-3)
     assert decomp.rms_after_radial_px < 1e-2
@@ -170,7 +170,7 @@ def test_decompose_frame_rms_ordering() -> None:
     rhat = (pred - np.asarray(center)) / rho[:, None]
     rho_n = rho / rho_ref
     det = rotated + (rho_ref * 0.05 * rho_n**3)[:, None] * rhat + rng.normal(0, 0.05, pred.shape)
-    decomp = decompose_frame(pred, det, center, rho_ref, powers=(3, 5))
+    decomp = decompose_frame(pred, det, center, rho_ref)
     assert decomp.rms_after_twist_px < decomp.rms_raw_px
     assert decomp.rms_after_radial_px < decomp.rms_after_twist_px
 
@@ -189,15 +189,10 @@ def test_simulator_block_draws_a_star_where_the_fit_moved_it(
     center = np.array([(shape[0] - 1) / 2.0, (shape[1] - 1) / 2.0])
     radius = 0.8 * rho_ref
     measured_px = rho_ref * (displacement_k[0] * 0.8**3 + displacement_k[1] * 0.8**5)
-    k1, k2 = simulator_coefficients(displacement_k, (3, 5))
+    k1, k2 = simulator_coefficients(displacement_k)
     frame = stage_frame({'random_seed': 7}, shape=shape)
     star = np.array([center + radius / math.sqrt(2.0)])
     drawn = drawn_positions(frame, star, random_seed=7, distortion=OpticsDistortion(k1=k1, k2=k2))
     drawn_px = float(np.hypot(*(drawn[0] - center))) - radius
     assert measured_px == pytest.approx(expected_px, abs=1e-4)
     assert drawn_px == pytest.approx(measured_px, abs=0.02)
-
-
-def test_simulator_coefficients_need_one_power_per_coefficient() -> None:
-    with pytest.raises(ValueError, match='2 coefficients for 1 powers'):
-        simulator_coefficients((1.0e-3, 2.0e-3), (3,))

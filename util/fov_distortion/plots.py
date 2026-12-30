@@ -361,7 +361,7 @@ def plot_instrument_radial(summary: InstrumentSummary, path: str) -> None:
     )
     model_curve = pooled.model.radial_displacement_px(rho_n_sorted * pooled.model.rho_ref_px)
     k1 = pooled.model.k_sim[0]
-    k2 = pooled.model.k_sim[1] if len(pooled.model.k_sim) > 1 else 0.0
+    k2 = pooled.model.k_sim[1]
     axes[0].plot(
         rho_n_sorted,
         model_curve,
