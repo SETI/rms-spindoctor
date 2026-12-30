@@ -202,6 +202,7 @@ class AlbedoMinnaertCurve:
         cameras: The simulator's camera names whose frames the curve was measured on.  The
             first is the camera whose passband places the curve in wavelength.  When the
             cameras' passbands differ, the first is the camera that took most of the frames.
+            A curve that states ``filter`` lists at least one camera.
         source: Where the values come from: the measurement, its frame set, and its masking.
         filter: The filter combination the frames were taken through, spelled as the
             simulator's camera entry spells it.  The curve's wavelength is the effective
@@ -239,7 +240,8 @@ class AlbedoMinnaertCurve:
     def __post_init__(self) -> None:
         """Refuse a curve without exactly one of filter and wavelength_nm, and bad bins.
 
-        Bins are bad when they are empty, overlap, or leave the measured range outside them.
+        A curve that states its filter and whose camera list is empty is refused too.  Bins
+        are bad when they are empty, overlap, or leave the measured range outside them.
         """
         if self.filter is not None and self.wavelength_nm is not None:
             raise RuleError(
@@ -254,6 +256,13 @@ class AlbedoMinnaertCurve:
                 'the simulator does not model',
                 at=('filter',),
                 reads=(('filter',), ('wavelength_nm',)),
+            )
+        if self.filter is not None and len(self.cameras) == 0:
+            raise RuleError(
+                'a Minnaert curve that states its filter lists at least one camera, whose '
+                'passband places the curve in wavelength',
+                at=('cameras',),
+                reads=(('filter',), ('cameras',)),
             )
         if not self.bins:
             raise RuleError('the curve needs at least one phase bin', at=('bins',))

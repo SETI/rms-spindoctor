@@ -456,6 +456,16 @@ def test_a_curve_states_exactly_one_of_its_filter_and_wavelength(
     assert 'sky.bodies.albedo.TITAN.minnaert_curves[0]' in str(info.value)
 
 
+def test_a_curve_with_a_filter_and_an_empty_camera_list_is_refused(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A curve's filter is placed in wavelength on its first camera, so it lists one."""
+    row = _row_with_minnaert(cameras=[])
+    with pytest.raises(SchemaError, match='states its filter lists at least one camera') as info:
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+    assert 'sky.bodies.albedo.TITAN.minnaert_curves[0].cameras' in str(info.value)
+
+
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
