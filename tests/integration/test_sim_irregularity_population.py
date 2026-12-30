@@ -100,7 +100,8 @@ def test_irregularity_population_never_confidently_wrong() -> None:
     the body's radius as its sigma.  Over 25 noise draws the population's highest
     confidence is 0.51, and its farthest success is mesh seed 10's, 3.99 px off at 0.50
     confidence.  Mesh seed 9 fails below the confidence threshold on 8 of the 25 draws,
-    one of them a draw this test reads, so the test does not ask every frame to succeed.
+    including noise seed 404, which is in the five read here, so the test does not ask
+    every frame to succeed.
     """
     wrong = [
         int(row.value)
