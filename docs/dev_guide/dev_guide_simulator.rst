@@ -6940,9 +6940,24 @@ background from the blank-sky drawing instead, as that drawing's median over the
 pixels. That level is the model's own background. The real frame's level above it, its
 pedestal plus any stray light left out of the model, then stays in the factor.
 
+**A region's pixels.** A pixel belongs to the region whose factor scales the table's level
+drawn there:
+
+- A pixel outside every band's window belongs to the region whose boundaries, listed
+  under *The optical-depth table*, hold its radius.
+- A pixel drawn by a side ringlet belongs to the side ringlet's region (see *Drawing each
+  radius once* above). The side ringlet runs from its window's circle to the band's edge,
+  at the edge's radius at the pixel's longitude. Its pixels can lie past the region's
+  boundary. The Huygens gap's inner side ringlet carries the B ring out to the gap's
+  eccentric edge, so a frame that sees the B ring only beside the Huygens gap measures the
+  B ring there.
+- Any other pixel of a window is drawn by the band's interior or by a ringlet inside the
+  band. Its light comes from the catalog's orbits, and the table's level does not set it,
+  so it does not belong to any region.
+
 **Clean pixels.** A pixel is clean when all of these hold:
 
-- It lies between the region's boundaries, listed under *The optical-depth table*.
+- It belongs to the region.
 - It is finite in the real frame and does not carry the camera's missing-data marker.
 - It is not a star or a cosmic ray. Such a pixel exceeds the median of its 5 by 5
   neighbors by more than half that median. It also exceeds it by more than 5 times the
@@ -6951,16 +6966,14 @@ pedestal plus any stray light left out of the model, then stays in the factor.
 - It is clear of every body. A body's light is where the drawing without rings exceeds the
   blank sky by more than 1 percent of the rings' median. The mask of the bodies' light is
   grown by the margin, which takes in the planet's disc and its wings.
-- It lies outside every band's window, widened by the margin. A window's light comes from
-  the catalog's orbits, and the table's level does not set it.
 - It is below the real frame's clip level. A clipped plateau does not scale with the
   albedo.
 - Its model is at least 5 percent of the region's largest. The largest is taken over all
   of the region's pixels, before the other tests in this list. A clipped or missing bright
   part therefore leaves the floor where it is.
-- It lies at least the margin from the region's radial boundaries. It also lies at least
-  the margin from any pixel of the region below that 5 percent floor. This leaves out the
-  narrow features and the shadow's edge.
+- It lies at least the margin from every pixel outside the region, which keeps it the
+  margin from the region's boundaries and from each band's interior. It also lies at least the margin from any pixel of the region below that 5
+  percent floor. This leaves out the narrow features and the shadow's edge.
 
 The real frame's clip level is in its own units. A pixel counts as clipped at 99.9 percent
 of the level:
@@ -6979,11 +6992,10 @@ of the level:
 
 The margin is 3 pixels when the frame's navigation record gives the pointing error, and 25
 pixels when it does not. The margin is a Euclidean distance. A mask grown or shrunk by it
-therefore follows a diagonal ring edge as closely as a straight one. A margin in km, from
-a window or a region's boundary, is the margin in pixels times the radial scale at the
-pixel. The planted offset is applied to the twin as a turn of the camera. Reading each
-pixel's radius at the pixel less the planted offset only approximates that turn, and the
-margin covers the difference.
+therefore follows a diagonal ring edge as closely as a straight one. The planted offset is
+applied to the twin as a turn of the camera. Reading each pixel's radius and longitude at
+the pixel less the planted offset only approximates that turn, and the margin covers the
+difference.
 
 **Minimums.** A region is measured when it has at least 500 clean pixels and its fitted
 factor is positive.
@@ -7011,8 +7023,9 @@ view, so the A ring is drawn at a factor of 1.
   ringlets inside it. Relative to the sheet, they are drawn brighter than the real frame
   shows them. On ``N1467344214``, the C ring's factor is 0.79 over its clean pixels
   outside the windows and 0.47 over the pixels inside them. The window pieces are
-  therefore drawn about 1.7 times too bright. The fit leaves the windows out, so the
-  measured factor is the sheet's. The cause is not known.
+  therefore drawn about 1.7 times too bright. The fit leaves out each window's interior
+  and the ringlets inside it, so the measured factor is the sheet's and the side
+  ringlets'. The cause is not known.
 - The table's effective optical depth and albedo reproduce the Voyager brightness only at
   the geometries of the two Voyager profiles. At another geometry, the contrast between
   two levels of a region comes from the single-scattering photometry alone. That contrast

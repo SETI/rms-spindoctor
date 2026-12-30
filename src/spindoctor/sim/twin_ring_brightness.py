@@ -34,23 +34,28 @@ real frame's own units.
    region then takes its background from the blank-sky drawing, as the median over the
    region's pixels.  That background is the model's, so the real frame's own level above
    the model stays in the factor.
-4. A clean pixel lies in the region, between the radii of
-   :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS`, and is finite in the real
-   frame.  It is not a point-like outlier, such as a star or a cosmic ray.  It lies clear
-   of every body, including the planet's disc and its wings.  It lies outside the window
-   of every catalog gap and ringlet
-   (:attr:`~spindoctor.sim.twin_rings.RingFeatures.windows`), whose brightness is drawn
-   from the catalog's orbits rather than from the table.  It is below the real frame's
-   clip level.  Its model value is at least 5 percent of the region's largest, taken over
-   all of the region's pixels before any of these exclusions.  It lies at least 3 pixels
-   (:data:`BOUNDARY_MARGIN_PX`) from the region's radial boundaries, from every window,
-   and from any pixel of the region below that 5 percent floor.  Without a usable
-   navigation record, the pointing error is unknown, and the margin is 25 pixels
+4. A pixel belongs to the region whose factor scales the table's level drawn there.  A
+   pixel outside the window of every catalog gap and ringlet
+   (:attr:`~spindoctor.sim.twin_rings.RingFeatures.windows`) belongs to the region whose
+   radii of :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS` hold it.  A pixel
+   drawn by a window's side ringlet belongs to the ringlet's region
+   (:attr:`~spindoctor.sim.twin_rings.RingFeatures.sides`), which can lie past the
+   region's radii, such as the B ring out to its eccentric edge at the Huygens gap.  Any
+   other pixel of a window is drawn from the catalog's orbits rather than from the
+   table, and it does not belong to any region.
+5. A clean pixel belongs to the region and is finite in the real frame.  It is not a
+   point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
+   including the planet's disc and its wings.  It is below the real frame's clip level.
+   Its model value is at least 5 percent of the region's largest, taken over all of the
+   region's pixels before any of these exclusions.  It lies at least 3 pixels
+   (:data:`BOUNDARY_MARGIN_PX`) from every pixel outside the region and from any pixel of
+   the region below that 5 percent floor.  Without a usable navigation record, the
+   pointing error is unknown, and the margin is 25 pixels
    (:data:`UNKNOWN_OFFSET_MARGIN_PX`).  When the raw product of a calibrated frame records
    the pixels clipped by the camera, the real frame's clipped pixels are those.
-5. A region is measured when it has at least 500 clean pixels (:data:`MIN_CLEAN_PIXELS`)
+6. A region is measured when it has at least 500 clean pixels (:data:`MIN_CLEAN_PIXELS`)
    and its fitted factor is positive.
-6. A region that is not measured is drawn at the median of the frame's measured factors,
+7. A region that is not measured is drawn at the median of the frame's measured factors,
    or at a factor of 1 when the frame has no measured region (:func:`stand_in_factors`).
    The twin's notes give the reason and the factor drawn (:func:`stand_in_notes`).
 
@@ -64,7 +69,8 @@ into the region's level.  It does not change the structure within the region.
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping, Sequence
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,13 +88,14 @@ from spindoctor.obs.sim_real_frame import render_navigated_frame
 from spindoctor.schema import parse
 from spindoctor.sim.render.detector.params import DetectorParams, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.twin_ring_plane import RingPlane, RingView
-from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, SideRinglet, ring_features_for_view
 from spindoctor.support.image_class import missing_data_mask
 from spindoctor.support.misc import mad_std
-from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'BOUNDARY_MARGIN_PX',
@@ -298,36 +305,41 @@ def _outliers(image: NDArrayFloatType) -> NDArrayBoolType:
 
 
 def _ring_radius_map(
-    obs: ObsSnapshotInst, planet: str, planted_offset_vu: tuple[float, float]
+    obs: ObsSnapshotInst, plane: RingPlane, planted_offset_vu: tuple[float, float]
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The ring-plane radius at each pixel of the real frame.
+    """The ring-plane radius and the scene's longitude at each pixel of the real frame.
 
     The twin's pixel ``q`` shows what the SPICE pointing predicts at ``q - d``, where
     ``d`` is the planted offset.  The radius is therefore read at ``q - d``.
 
     Parameters:
         obs: The real observation.
-        planet: The ring planet's name.
+        plane: The ring plane, which gives the ring planet and the longitude of the
+            scene's origin in the catalog's frame.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
-        The radius of each pixel in km, NaN where the pixel misses the ring plane, and
-        the magnitude of the radius's gradient, in km per pixel.
+        The radius of each pixel in km, NaN where the pixel misses the ring plane, and its
+        longitude in radians, counted as the scene counts it, from the scene's origin.
     """
     rows, cols = (int(n) for n in obs.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
     uv: npt.NDArray[np.float64] = np.stack(
         [u + 0.5 - planted_offset_vu[1], v + 0.5 - planted_offset_vu[0]], axis=-1
     )
-    key = obs.oops_ring_key(planet)
+    key = obs.oops_ring_key(plane.planet)
     assert key is not None
     backplane = Backplane(obs, Meshgrid(obs.fov, uv))
     radius = backplane.ring_radius(key)
     values = np.asarray(radius.vals, dtype=np.float64)
     missed = np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    values = np.where(missed, np.nan, values)
-    d_v, d_u = np.gradient(values)
-    return values, stable_hypot(d_v, d_u)
+    # Oops counts the longitude from the ring frame's x axis, where the catalog's
+    # longitudes start.
+    longitude = np.asarray(backplane.ring_longitude(key).vals, dtype=np.float64)
+    return (
+        np.where(missed, np.nan, values),
+        np.broadcast_to(longitude - math.radians(plane.catalog_longitude_deg), values.shape),
+    )
 
 
 def _real_clip_level(
@@ -448,30 +460,84 @@ def _sky_scene(scene: Mapping[str, Any], ring_epoch: float) -> dict[str, Any]:
     return sky
 
 
-def _outside_windows(
-    radius: NDArrayFloatType, reach: NDArrayFloatType, windows: Sequence[tuple[float, float]]
+def _side_ringlet_pixels(
+    radius: NDArrayFloatType,
+    longitude: NDArrayFloatType,
+    side: SideRinglet,
+    *,
+    epoch: float,
+    time: float,
 ) -> NDArrayBoolType:
-    """Where a pixel lies farther than a reach from every window.
+    """The pixels drawn by a side ringlet: those between its two orbits.
 
     Parameters:
         radius: The ring-plane radius at each pixel, in km, NaN off the rings.
-        reach: The distance at each pixel, in km, by which each window is widened.
-        windows: The windows, ``(inner, outer)`` in km, in increasing order and apart.
+        longitude: The scene's longitude at each pixel, in radians.
+        side: The side ringlet.
+        epoch: The scene's ring epoch, in TDB seconds.
+        time: The scene's time, in TDB seconds.
 
     Returns:
-        A mask in the frame's shape, False off the rings.
+        A mask in the frame's shape.
     """
-    if not windows:
-        return np.isfinite(radius)
-    inner, outer = (np.array(ends) for ends in zip(*windows, strict=True))
+    inner, outer = (
+        ring_orbit(parse(RingFeatureOrbit, orbit, source='twin_ring_brightness'), km_per_pixel=1.0)
+        for orbit in (side.orbit, side.outer_orbit)
+    )
+    # An orbit's radius strays from its semimajor axis by its eccentric term and its
+    # modes' amplitudes at most, so only the pixels within those radii are evaluated.
+    low = inner.a - abs(inner.ae) - sum(abs(mode.amp) for mode in inner.modes)
+    high = outer.a + abs(outer.ae) + sum(abs(mode.amp) for mode in outer.modes)
     with np.errstate(invalid='ignore'):
-        # The windows are apart and in order, so only the last window starting below a
-        # pixel's widened radius can hold it.
-        index = np.searchsorted(inner, np.where(np.isfinite(radius), radius + reach, -np.inf))
-        nearest = np.maximum(index - 1, 0)
-        held = (index > 0) & (radius - reach < outer[nearest])
-    outside: NDArrayBoolType = np.isfinite(radius) & ~held
-    return outside
+        near = np.flatnonzero((radius >= low) & (radius < high))
+    near_radius = radius.ravel()[near]
+    near_longitude = longitude.ravel()[near]
+    between = (
+        near_radius >= compute_orbit_radii(near_longitude, inner, epoch=epoch, time=time)
+    ) & (near_radius < compute_orbit_radii(near_longitude, outer, epoch=epoch, time=time))
+    drawn = np.zeros(radius.size, dtype=bool)
+    drawn[near[between]] = True
+    mask: NDArrayBoolType = drawn.reshape(radius.shape)
+    return mask
+
+
+def _region_owners(
+    radius: NDArrayFloatType,
+    longitude: NDArrayFloatType,
+    models: _Models,
+    *,
+    time: float,
+) -> NDArrayIntType:
+    """The region whose factor scales the table's level drawn at each pixel.
+
+    A pixel outside every window belongs to the region whose radii hold it.  A pixel drawn
+    by a side ringlet belongs to the ringlet's region.  Any other pixel of a window is
+    drawn from the catalog's orbits, and it does not belong to any region.
+
+    Parameters:
+        radius: The ring-plane radius at each pixel, in km, NaN off the rings.
+        longitude: The scene's longitude at each pixel, in radians.
+        models: The fit's drawings, which give the windows, the side ringlets, and the
+            ring epoch.
+        time: The scene's time, in TDB seconds.
+
+    Returns:
+        The position of each pixel's region in
+        :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS`, or -1 for a pixel that
+        does not belong to any region.
+    """
+    owners = np.full(radius.shape, -1, dtype=np.int64)
+    in_window = np.zeros(radius.shape, dtype=bool)
+    with np.errstate(invalid='ignore'):
+        for low, high in models.windows:
+            in_window |= (radius > low) & (radius < high)
+        for index, (low, high) in enumerate(SATURN_RING_REGIONS.values()):
+            owners[~in_window & (radius >= low) & (radius < high)] = index
+    regions = list(SATURN_RING_REGIONS)
+    for side in models.sides:
+        drawn = _side_ringlet_pixels(radius, longitude, side, epoch=models.ring_epoch, time=time)
+        owners[drawn] = regions.index(side.region)
+    return owners
 
 
 @dataclass(frozen=True)
@@ -484,6 +550,8 @@ class _Models:
             sky.
         sky: The drawing of the camera's blank sky.
         windows: The bands' windows, ``(inner, outer)`` in km, in increasing order.
+        sides: The side ringlets drawn in the rings model.
+        ring_epoch: The rings model's ring epoch, in TDB seconds.
         detector: The twin scene's resolved detector parameters.
     """
 
@@ -491,6 +559,8 @@ class _Models:
     bodies: NDArrayFloatType
     sky: NDArrayFloatType
     windows: list[tuple[float, float]]
+    sides: list[SideRinglet]
+    ring_epoch: float
     detector: DetectorParams
 
 
@@ -533,6 +603,8 @@ def _draw_models(
         bodies=without_rings - blank_sky,
         sky=blank_sky,
         windows=rings.windows,
+        sides=rings.sides,
+        ring_epoch=epoch,
         detector=resolve_render_settings(twin, preview=False).detector,
     )
 
@@ -564,7 +636,7 @@ def _fit(
     ring_signal, body_light, blank_sky = models.rings, models.bodies, models.sky
     shape_vu = (int(real.shape[0]), int(real.shape[1]))
     real_unclipped = _real_unclipped(obs, real, _real_clip_level(obs, models.detector, shape_vu))
-    radius, gradient = _ring_radius_map(obs, plane.planet, view.planted_offset_vu)
+    radius, longitude = _ring_radius_map(obs, plane, view.planted_offset_vu)
     # A pixel holding the camera's missing-data marker was not read.
     read = np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker())
     outliers = _outliers(real)
@@ -583,33 +655,32 @@ def _fit(
     # level as its background, and the real frame's own level above the model stays in the
     # factor.
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
-    # The distance in pixels to a radius is the distance in km divided by the km per pixel
-    # there.
-    reach = margin * gradient
-    usable = read & ~outliers & ~bodies & _outside_windows(radius, reach, models.windows)
+    owners = _region_owners(radius, longitude, models, time=float(obs.midtime))
+    usable = read & ~outliers & ~bodies
     factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
-    for region, (low, high) in SATURN_RING_REGIONS.items():
+    for index, (region, (low, high)) in enumerate(SATURN_RING_REGIONS.items()):
+        owned = owners == index
         with np.errstate(invalid='ignore'):
-            in_region = (radius >= low) & (radius < high)
-            away = (radius - reach >= low) & (radius + reach < high)
-        if not in_region.any():
+            in_view = owned | ((radius >= low) & (radius < high))
+        if not in_view.any():
             continue
         level = background
         if level is None:
-            sky_pixels = blank_sky[in_region & read]
+            sky_pixels = blank_sky[in_view & read]
             level = float(np.median(sky_pixels)) if sky_pixels.size else 0.0
         observed = real - level
         # The floor is a fraction of the region's largest model brightness, over every
         # pixel of the region.  A saturated or missing bright part then leaves the floor
         # where it is, and the faint pixels below it stay out of the fit.
-        top = max(float(ring_signal[in_region].max()), 0.0)
-        # The model floor is eroded on the region's own pixels.  Pixels excluded by the
-        # data, such as outliers, bad pixels, and bodies, then do not widen by the margin
-        # twice.
-        bright = in_region & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
-        clean = _erode(bright, margin) & away & usable & real_unclipped
+        top = float(np.max(ring_signal[owned], initial=0.0))
+        # The model floor is eroded on the region's own pixels, which keeps the clean
+        # pixels the margin from every other region, from the catalog's orbits in each
+        # window, and from the shadow's edge.  Pixels excluded by the data, such as
+        # outliers, bad pixels, and bodies, then do not widen by the margin twice.
+        bright = owned & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
+        clean = _erode(bright, margin) & usable & real_unclipped
         scale, count, reason = fit_region(observed, ring_signal, clean)
         pixels[region] = count
         if scale is None:

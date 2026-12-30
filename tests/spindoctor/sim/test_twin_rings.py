@@ -462,6 +462,18 @@ def test_the_b_ring_up_to_its_edge_at_the_huygens_gap_is_drawn_at_the_b_factor()
     )
 
 
+def test_the_side_ringlets_are_listed_with_their_regions() -> None:
+    """Each side ringlet drawn is listed with the region whose factor it takes, and the
+    Huygens gap's inner side ringlet takes the B ring's, out to the gap's inner edge."""
+    rings = _full_view()
+    drawn = [f for f in rings.features if f['name'].endswith(('-INNER', '-OUTER'))]
+    huygens = next(
+        side for side in rings.sides if side.outer_orbit == _catalog_band('HUYGENS_GAP')['orbit']
+    )
+    assert len(rings.sides) == len(drawn)
+    assert huygens.region == 'B'
+
+
 def test_a_view_at_a_hundredth_of_a_degree_from_a_million_km_keeps_every_envelope() -> None:
     """At a 0.01 degree opening from 1e6 km, the Strange ringlet's height shows up to
     47,655 km from its radius, and each region's envelopes are drawn at its middle."""

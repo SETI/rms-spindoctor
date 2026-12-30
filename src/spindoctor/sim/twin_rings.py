@@ -70,6 +70,7 @@ __all__ = [
     'SATURN_RING_REGIONS',
     'SATURN_TAU_FILE',
     'RingFeatures',
+    'SideRinglet',
     'TauProfile',
     'load_saturn_tau',
     'ring_features_for_view',
@@ -166,6 +167,21 @@ def load_saturn_tau() -> TauProfile:
 
 
 @dataclass(frozen=True)
+class SideRinglet:
+    """A side ringlet drawn by a twin: the table's level beside a band's edge.
+
+    Parameters:
+        region: The region whose brightness factor the ringlet takes.
+        orbit: The ringlet's inner orbit, in km and in the scene's longitudes.
+        outer_orbit: The ringlet's outer orbit.
+    """
+
+    region: str
+    orbit: dict[str, Any]
+    outer_orbit: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class RingFeatures:
     """The ring features drawn by a twin for a view of Saturn's rings.
 
@@ -179,12 +195,15 @@ class RingFeatures:
             model.
         notes: What the features leave out of the catalog, one line each.
         windows: The window of each band, ``(inner, outer)`` in km, in increasing order.
+        sides: The side ringlets among the features.  Each takes the table's level and
+            its region's factor, as the sheet does.
     """
 
     features: list[dict[str, Any]]
     ring_epoch: float
     notes: list[str]
     windows: list[tuple[float, float]]
+    sides: list[SideRinglet]
 
 
 @dataclass(frozen=True)
@@ -382,11 +401,13 @@ class _Piece:
         region: The region whose factor scales the piece's albedo.
         entry: The feature's scene entry, without its albedo.
         albedo: The table's albedo for the feature.
+        side: Whether the piece is a band's side ringlet.
     """
 
     region: str
     entry: dict[str, Any]
     albedo: float
+    side: bool = False
 
 
 def _ringlet(
@@ -397,6 +418,7 @@ def _ringlet(
     albedo: float,
     *,
     region: str | None,
+    side: bool = False,
 ) -> list[_Piece]:
     """A ringlet piece between two orbits, or none when its optical depth is 0 or no region
     holds it.
@@ -408,6 +430,7 @@ def _ringlet(
         level: The optical depth.
         albedo: The table's albedo.
         region: The region that holds the ringlet, or None outside the main rings.
+        side: Whether the ringlet is a band's side ringlet.  The default is False.
 
     Returns:
         The piece in a list, or an empty list.
@@ -422,7 +445,7 @@ def _ringlet(
         'orbit': dict(inner),
         'outer_orbit': dict(outer),
     }
-    return [_Piece(region=region, entry=entry, albedo=albedo)]
+    return [_Piece(region=region, entry=entry, albedo=albedo, side=side)]
 
 
 def _band_pieces(profile: TauProfile, band: _Band) -> list[_Piece]:
@@ -451,7 +474,12 @@ def _band_pieces(profile: TauProfile, band: _Band) -> list[_Piece]:
     ]
     level, albedo = _level_and_albedo(profile, band, 0.5 * (sides[0][0] + sides[1][0]))
     pieces = _ringlet(
-        f'{name}-INNER', {'a_km': low}, feature['orbit'], *sides[0], region=_region_at(low)
+        f'{name}-INNER',
+        {'a_km': low},
+        feature['orbit'],
+        *sides[0],
+        region=_region_at(low),
+        side=True,
     )
     edges = [feature['orbit']]
     for child in band.children:
@@ -483,7 +511,12 @@ def _band_pieces(profile: TauProfile, band: _Band) -> list[_Piece]:
             region=_region_at(child.middle),
         )
     pieces += _ringlet(
-        f'{name}-OUTER', feature['outer_orbit'], {'a_km': high}, *sides[1], region=_region_at(high)
+        f'{name}-OUTER',
+        feature['outer_orbit'],
+        {'a_km': high},
+        *sides[1],
+        region=_region_at(high),
+        side=True,
     )
     return pieces
 
@@ -647,7 +680,8 @@ def ring_features_for_view(
             plus 200 km, so that the rings cast their shadow on the planet.
 
     Returns:
-        The features, the scene's ring epoch, the notes, and the bands' windows.
+        The features, the scene's ring epoch, the notes, the bands' windows, and the side
+        ringlets among the features.
     """
     profile = load_saturn_tau()
     table = (float(profile.radius_km[0]), float(profile.radius_km[-1]))
@@ -689,11 +723,7 @@ def ring_features_for_view(
         low, high = max(low, covered[0]), min(high, covered[1])
         if low < high:
             pieces += _sheet_features(*sheet, region=region, low=low, high=high)
-    drawn = [
-        {**piece.entry, 'albedo': factors[piece.region] * piece.albedo}
-        for piece in pieces
-        if piece.region in factors
-    ]
+    drawn = [piece for piece in pieces if piece.region in factors]
     notes = [
         f'catalog edge {feature["name"]} has one side only, and the profile alone draws it'
         for feature in features
@@ -702,10 +732,21 @@ def ring_features_for_view(
         and _region_at(float(feature['orbit']['a_km'])) is not None
     ]
     return RingFeatures(
-        features=drawn,
+        features=[
+            {**piece.entry, 'albedo': factors[piece.region] * piece.albedo} for piece in drawn
+        ],
         ring_epoch=catalog.ring_epoch + light_time_s,
         notes=notes,
         windows=windows,
+        sides=[
+            SideRinglet(
+                region=piece.region,
+                orbit=piece.entry['orbit'],
+                outer_orbit=piece.entry['outer_orbit'],
+            )
+            for piece in drawn
+            if piece.side
+        ],
     )
 
 

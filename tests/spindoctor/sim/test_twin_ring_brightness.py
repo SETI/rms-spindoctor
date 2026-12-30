@@ -13,7 +13,9 @@ import numpy as np
 import pytest
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.schema import parse as schema_parse
 from spindoctor.sim import twin_ring_brightness
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
     RingBrightness,
@@ -25,7 +27,7 @@ from spindoctor.sim.twin_ring_brightness import (
     stand_in_notes,
     tukey_scale,
 )
-from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, RingFeatures
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, RingFeatures, SideRinglet
 
 
 def test_the_scale_of_a_clean_model_is_recovered_exactly() -> None:
@@ -131,6 +133,7 @@ def _measure(
     sky_level: float = 0.0,
     radius_start_km: float = _C_LOW,
     windows: list[tuple[float, float]] | None = None,
+    sides: list[SideRinglet] | None = None,
     light_time_s: float = 0.0,
     light_times: list[float] | None = None,
     clipped: np.ndarray[Any, Any] | None = None,
@@ -161,6 +164,7 @@ def _measure(
         radius_start_km: The ring radius of the first column, in km.  The default is
             1000 km outside the C ring's inner radius.
         windows: The bands' windows, in km, or None, the default, for none.
+        sides: The side ringlets in the windows, or None, the default, for none.
         light_time_s: The light time from the rings to the camera, in seconds.  The
             default is 0.
         light_times: A list to which the light time of each request for features is
@@ -193,6 +197,7 @@ def _measure(
             ring_epoch=1.0,
             notes=[],
             windows=windows or [],
+            sides=sides or [],
         )
 
     monkeypatch.setattr(module, 'ring_features_for_view', features)
@@ -220,8 +225,13 @@ def _measure(
         return np.minimum(np.rint(image), ceiling), {}
 
     monkeypatch.setattr(module, 'render_navigated_frame', render)
-    monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
-    monkeypatch.setattr(module, 'parse', lambda _cls, model, **_kw: model, raising=False)
+    monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.zeros_like(radius)))
+
+    def parse(cls: type[Any], data: Any, **kw: Any) -> Any:
+        """The twin's scene as it is, and any other type parsed."""
+        return data if cls is Scene else schema_parse(cls, data, **kw)
+
+    monkeypatch.setattr(module, 'parse', parse)
     detector = SimpleNamespace(
         detector_model='ccd',
         data_units='raw_dn',
@@ -340,6 +350,33 @@ def test_the_pixels_of_a_bands_window_are_left_out_of_the_fit(
     # The frame's edges erode the region to 94 rows, and the window takes the 25 columns
     # less than 3 pixels from its radii or inside them.
     assert result.pixels['C'] == whole.pixels['C'] - 94 * 25
+
+
+def test_the_pixels_of_a_side_ringlet_count_for_its_regions_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A B ring seen mostly beside the Huygens gap is measured on its side ringlet.
+
+    The frame starts 67 km inside the B ring's outer radius.  The window starts 57 km
+    inside it, and the side ringlet runs out to an edge 3 km past it.  The B ring's
+    pixels from the frame's edge to the edge less the margin, 64 columns of 94 rows,
+    give the real frame's factor of 0.8 there.
+    """
+    start = SATURN_RING_REGIONS['B'][1] - 67.0
+    model = _ring_frame(60.0)
+    real = 0.5 * model
+    real[:, :70] = 0.8 * model[:, :70]
+    side = SideRinglet(region='B', orbit={'a_km': start + 10.0}, outer_orbit={'a_km': start + 70.0})
+    result = _measure(
+        monkeypatch,
+        with_rings=model,
+        real=real,
+        radius_start_km=start,
+        windows=[(start + 10.0, start + 75.0)],
+        sides=[side],
+    )
+    assert result.factors['B'] == pytest.approx(0.8, rel=1e-6)
+    assert result.pixels['B'] == 64 * 94
 
 
 def test_the_model_floor_counts_the_regions_saturated_peak(
