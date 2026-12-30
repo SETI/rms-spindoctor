@@ -214,6 +214,10 @@ def run_cohort(
                     _ok = sum(1 for f in frames if f.decomposition is not None)
                     print(f'[{cohort_name}]   {i}/{len(jobs)} done ({_ok} ok)', flush=True)
 
+    # The pool returns frames as they finish; the configuration's order makes the
+    # CSV the same on every run.
+    position = {url: i for i, url in enumerate(urls)}
+    frames.sort(key=lambda frame: position[frame.url])
     summary = summarize_instrument(
         config.inst_id,
         config.label,

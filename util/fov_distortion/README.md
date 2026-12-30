@@ -51,10 +51,25 @@ Pass `--report-figures` to also write the twist, radial, and sample figures into
 
 For each frame the tool runs star-only navigation to recover the translation
 prior, then PSF-centroids every predictable catalog star and hands the
-predicted / detected pairs to the decomposition. The rotation fit is done on the
+predicted / detected pairs to the decomposition. Each predicted position is
+shifted by the navigation offset, so the radial term is fitted at the stars'
+positions on the detector. The rotation fit is done on the
 collected pairs independent of the navigation `fit_camera_rotation` setting, so
 an instrument that ships with rotation fitting off is still measured. The
 twist and the radial term are decoupled by alternating their fits.
+
+The fitted radial displacement is positive outward: a positive coefficient puts
+a detected star farther from the center than its prediction. The simulator's
+distortion warp reads each output pixel from a source position, so a positive
+`k1` there draws a star inward. The `k1` and `k2` the tool reports (the
+`radial_k1` and `radial_k2` columns and `k_sim` in the summary) are the warp
+coefficients whose drawn displacement matches the fitted one, ready for a
+simulator `distortion_residual` block; to first order they are the negated
+displacement coefficients, and `coeffs_px` in the summary holds the displacement
+fit itself.
+
+One cohort holds one binning mode: the summary pools every frame's stars in one
+pixel grid and refuses frames of two image shapes.
 
 A frame contributes to the instrument summary only if navigation locks and
 enough stars survive the centroid and residual gates. The per-frame CSV records

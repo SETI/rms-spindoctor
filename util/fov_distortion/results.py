@@ -4,8 +4,9 @@ Combines the per-frame twist and residual-distortion measurements from
 :mod:`measure` into an instrument-level summary: the twist-consistency verdict,
 the rotation-fitting recommendation, and an aggregate radial distortion model
 fitted to the pooled per-star residuals of every frame.  One summary covers one
-instrument and camera, so every frame shares an image shape and the pooled
-residuals can be fitted in a single common frame.
+instrument, camera, and binning mode, so every frame shares an image shape and the
+pooled residuals are fitted in a single common frame.  Frames are aggregated in
+image-name order, so the summary does not depend on the order the frames arrive in.
 """
 
 from __future__ import annotations
@@ -111,9 +112,19 @@ def summarize_instrument(
             the frame-to-frame twist scatter counts as a single common twist.
 
     Returns:
-        An :class:`InstrumentSummary`.
+        An :class:`InstrumentSummary`, whose ``ok_frames`` are in image-name order.
+
+    Raises:
+        ValueError: if the frames that yielded a decomposition differ in image shape,
+            as a cohort mixing binning modes does.
     """
-    ok = [f for f in frames if f.decomposition is not None]
+    ok = sorted((f for f in frames if f.decomposition is not None), key=lambda f: f.image_name)
+    shapes = sorted({f.image_shape for f in ok})
+    if len(shapes) > 1:
+        raise ValueError(
+            f'{label}: frames of image shapes {shapes} cannot be pooled in one frame; '
+            'give each binning mode its own cohort'
+        )
     if not ok:
         return InstrumentSummary(
             inst_id=inst_id,
