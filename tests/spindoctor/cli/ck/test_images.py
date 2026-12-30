@@ -16,6 +16,8 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     VOYAGER_CAMERA_FRAME,
     VOYAGER_CK_FRAME_ID,
     axis_rotation,
+    host_frozen,
+    host_sclk_id,
     image_metadata,
 )
 
@@ -47,6 +49,8 @@ def _metadata(**overrides: Any) -> dict[str, Any]:
         'cmatrix_original': _UNCORRECTED,
         'camera_frame': CASSINI_CAMERA_FRAME,
         'ck_frame_id': CASSINI_CK_FRAME_ID,
+        'ck_sclk_id': -82,
+        'spice_frame_is_frozen': False,
         'start_et': ET0,
         'stop_et': ET0 + _EXPOSURE_S,
         'camera': 'NAC',
@@ -234,6 +238,9 @@ def test_an_entry_cannot_be_both_eligible_and_not() -> None:
         cmatrix_original=_UNCORRECTED,
         camera_frame=CASSINI_CAMERA_FRAME,
         ck_frame_id=CASSINI_CK_FRAME_ID,
+        ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+        spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
+        clock_count_sclk=None,
         start_et=ET0,
         stop_et=ET0 + _EXPOSURE_S,
         midtime_et=ET0 + _EXPOSURE_S / 2.0,

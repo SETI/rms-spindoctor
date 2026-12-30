@@ -115,7 +115,6 @@ _MINUTES_AFTER_RECORD_TICKS = 5000.0
 # Locating a record in a discrete kernel means asking at a wide tolerance
 # across the segment's window.
 _FALLBACK_TOL_TICKS = 80000.0
-_LINES_PER_UNIT = 48000
 _RECORD_SEARCH_STEPS = 200
 
 # The platform-to-camera rotation is a constant the frame kernel defines, read
@@ -186,7 +185,9 @@ def cassini_index(cassini_pool: None) -> CkIndex:
     Returns:
         The index.
     """
-    return build_ck_index([_CASSINI_ROOT / name for name in _CASSINI_CK_DIRS])
+    return build_ck_index(
+        [_CASSINI_ROOT / name for name in _CASSINI_CK_DIRS], frozen_objects=frozenset()
+    )
 
 
 @pytest.fixture
@@ -199,7 +200,7 @@ def voyager_index(voyager_pool: None) -> CkIndex:
     Returns:
         The index.
     """
-    return build_ck_index([_VOYAGER_ROOT / 'CK'])
+    return build_ck_index([_VOYAGER_ROOT / 'CK'], frozen_objects=frozenset({_VOYAGER_CK_FRAME_ID}))
 
 
 def _attitude_from(path: Path, camera_frame: str, et: float) -> NDArrayFloatType:
@@ -264,6 +265,8 @@ def _cassini_entry(
                 'cmatrix_original': flat,
                 'camera_frame': camera_frame,
                 'ck_frame_id': _CASSINI_CK_FRAME_ID,
+                'ck_sclk_id': _CASSINI_SCLK_ID,
+                'spice_frame_is_frozen': False,
             },
             'times': {
                 'start_et': start_et,
@@ -488,21 +491,6 @@ def _voyager_record(voyager_pool: None) -> tuple[float, NDArrayFloatType]:
         cspyce.unload(str(path))
 
 
-def _count_units(tick: float) -> float:
-    """Return the Voyager clock count of a tick, in leading units.
-
-    Parameters:
-        tick: The encoded clock tick.
-
-    Returns:
-        The count as the metadata records it.
-    """
-    (leading, frame, line) = (
-        int(field) for field in str(cspyce.scdecd(_VOYAGER_SCLK_ID, tick)).split('/')[1].split(':')
-    )
-    return (leading * _LINES_PER_UNIT + frame * 800 + line - 1) / _LINES_PER_UNIT
-
-
 def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType, tick: float) -> ImageEntry:
     """Build a Voyager image's entry recording a frozen attitude.
 
@@ -520,7 +508,6 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType, tick: float) -
         'observation': {
             'image_name': 'C1205021_CALIB.IMG',
             'camera': 'NAC',
-            'end_time_sclk': _count_units(tick),
         },
         'navigation_result': {
             'pointing': {
@@ -528,6 +515,9 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType, tick: float) -
                 'cmatrix_original': flat,
                 'camera_frame': _VOYAGER_CAMERA_FRAME,
                 'ck_frame_id': _VOYAGER_CK_FRAME_ID,
+                'ck_sclk_id': _VOYAGER_SCLK_ID,
+                'spice_frame_is_frozen': True,
+                'clock_count_sclk': str(cspyce.scdecd(_VOYAGER_SCLK_ID, tick)),
             },
             'times': {
                 'start_et': midtime_et - _EXPOSURE_S / 2.0,

@@ -35,7 +35,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
 from spindoctor.cli.ck.assignment import assign_images
 from spindoctor.cli.ck.images import OmissionReason
 from spindoctor.cli.ck.index import build_ck_index
-from spindoctor.cli.ck.voyager import PLATFORM_LOOKUP_TOL_TICKS
+from spindoctor.cli.ck.segment import PLATFORM_LOOKUP_TOL_TICKS
 
 # A record this many ticks from the image's count is inside the host's tolerance,
 # and this many is beyond it.
@@ -68,7 +68,7 @@ def test_a_baseline_holding_a_record_at_the_images_count_reproduces(
     """A record minutes after the exposure, at the image's count, pairs the kernel."""
     root = tmp_path / 'CK'
     write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[own_record_et()])
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=own_record_et())], index)
     assert assignments[0].baseline is not None
     assert assignments[0].baseline.basename == VOYAGER_KERNEL_NAME
@@ -86,7 +86,7 @@ def test_a_record_at_the_midtime_does_not_stand_in_for_the_one_at_the_count(
     write_discrete_candidate(
         root, VOYAGER_KERNEL_NAME, record_ets=[_midtime_record_et(), own_record_et()]
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=own_record_et())], index)
     assert assignments[0].baseline is not None
 
@@ -97,7 +97,7 @@ def test_a_baseline_without_a_record_at_the_count_does_not_reproduce(
     """A kernel holding only the midtime's record has nothing at the image's count."""
     root = tmp_path / 'CK'
     write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[_midtime_record_et()])
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=_midtime_record_et())], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
 
@@ -115,7 +115,7 @@ def test_a_baseline_holding_another_attitude_does_not_reproduce(
         attitude=turned(WRONG_RAD),
         start_et=own_record_et() - 1.0,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=own_record_et())], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
 
@@ -127,7 +127,7 @@ def test_a_record_within_the_hosts_tolerance_of_the_count_reproduces(
     record_et = _record_after(_INSIDE_TICKS)
     root = tmp_path / 'CK'
     write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[record_et])
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=record_et)], index)
     assert assignments[0].baseline is not None
 
@@ -139,21 +139,21 @@ def test_a_record_beyond_the_hosts_tolerance_of_the_count_does_not_reproduce(
     record_et = _record_after(_BEYOND_TICKS)
     root = tmp_path / 'CK'
     write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[record_et])
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([voyager_entry(recorded_et=record_et)], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
 
 
-def test_a_frozen_image_with_no_stop_count_is_refused(pool: KernelPool, tmp_path: Path) -> None:
+def test_a_frozen_image_with_no_clock_count_is_refused(pool: KernelPool, tmp_path: Path) -> None:
     """The record of an image is found by its count, so an image without one stops the run."""
     root = tmp_path / 'CK'
     write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[own_record_et()])
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     entry = image_entry(
         cmatrix_original=voyager_recorded(own_record_et()),
         kernels=(VOYAGER_KERNEL_NAME,),
         ck_frame_id=VOYAGER_CK_FRAME_ID,
         camera_frame=VOYAGER_CAMERA_FRAME,
     )
-    with pytest.raises(ValueError, match='records no spacecraft clock stop count'):
+    with pytest.raises(ValueError, match='does not record a clock count'):
         assign_images([entry], index)

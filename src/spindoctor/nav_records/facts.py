@@ -279,6 +279,21 @@ def _int_or_none(value: Any) -> int | None:
     return None
 
 
+def _bool_or_none(value: Any) -> bool | None:
+    """Return a JSON value as a flag, or None.
+
+    Parameters:
+        value: The value as it was parsed.
+
+    Returns:
+        The flag when the value is a boolean, and None otherwise.  A number is not
+        coerced into one, since a flag recorded as 1 is a malformed document.
+    """
+    if isinstance(value, bool):
+        return value
+    return None
+
+
 _MAX_SIGNED_64_BIT = 2**63 - 1
 """Largest value the index's byte-count columns can hold.
 
@@ -770,6 +785,9 @@ def facts_from_document(metadata: dict[str, Any], source: DocumentOrigin) -> Ima
         'camera_frame': _str_or_none(pointing.get('camera_frame')),
         'camera_frame_id': _int_or_none(pointing.get('camera_frame_id')),
         'ck_frame_id': _int_or_none(pointing.get('ck_frame_id')),
+        'ck_sclk_id': _int_or_none(pointing.get('ck_sclk_id')),
+        'spice_frame_is_frozen': _bool_or_none(pointing.get('spice_frame_is_frozen')),
+        'clock_count_sclk': _str_or_none(pointing.get('clock_count_sclk')),
         'cmatrix': _cmatrix_or_none(pointing.get('cmatrix')),
         'cmatrix_original': _cmatrix_or_none(pointing.get('cmatrix_original')),
         'source_file': source.source_file,

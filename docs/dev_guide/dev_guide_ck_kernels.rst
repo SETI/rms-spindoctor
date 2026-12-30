@@ -32,15 +32,15 @@ mechanism is :func:`~spindoctor.support.cmatrix.apply_cmatrix_to_obs` (see
 so the pipeline's own downstream products are built on the same attitude a
 kernel consumer sees.
 
-Both halves need to know which spacecraft clock each C-kernel object's time
-tags are encoded against. The attitude computation reads it from the
+Both halves need to know the spacecraft clock used to encode each C-kernel
+object's time tags. The attitude computation reads it from the
 observation, where each host gives the CK object and its clock as the
 ``ck_object_id`` and ``ck_sclk_id`` subfields, and whether it froze the camera
-frame from one pointing lookup as ``spice_frame_is_frozen``. The writer works
-from navigation records and kernel files rather than observations, and takes
-the clock from :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID` in
-:mod:`spindoctor.spice_ids`, a constants module importing only the standard
-library. Both check the clock against what ``ckmeta`` resolves.
+frame from one pointing lookup as ``spice_frame_is_frozen``. The writer does not
+read an observation. Each image's ``pointing`` block records the three values
+instead, as ``ck_frame_id``, ``ck_sclk_id``, and ``spice_frame_is_frozen``, and
+the writer refuses a metadata document that lacks one. Both halves check the
+clock against what ``ckmeta`` resolves.
 
 Frames, and the trap this section exists to avoid
 =================================================
@@ -242,28 +242,30 @@ non-involutory ``R`` is what the test suite uses to hold ``R^T M R`` apart from
 
 Voyager takes a different path through the same function. The Voyager host
 builds the observation frame as
-``P . ckgp(ck_id, ticks(clock_stop_count), 20, 'J2000')`` with
+``P . ckgp(ck_id, ticks, 20, 'J2000')`` with
 ``P = pxform('VGn_SCAN_PLATFORM', camera_frame, 0)``: one lookup at the image's
-own clock stop count, the FDS count in its name, within 20 ticks (1.2 s) --
+own clock count, which the host publishes as ``clock_count_sclk``, within 20
+ticks (1.2 s) --
 frozen, time-independent, and tolerance-snapped, so a ``pxform`` at the midtime
 does not reproduce it. For Voyager the observation frame attitude already is the
 SPICE camera attitude that was navigated: ``cmatrix_original = C_oops``, ``R`` is
 the identity by construction, and the writer has to reproduce the baseline with
 the same snapped lookup.
 
-The reproduction step makes that lookup. It reads the image's published
-spacecraft clock stop count from the metadata document's ``end_time_sclk``, in
-the clock's leading units, spells it as ``hhhhh:mm:lll``, and encodes it in the
-clock partition that lies nearest the exposure, since the clock repeats its
-counts in each partition. It then asks ``ckgp(ck_id, tick, 20, 'J2000')`` and
-composes the result with the fixed platform-to-camera rotation, so the attitude
-it reads is the one the host built the observation from. A candidate matches when
-that attitude is within 1e-9 rad of the recorded one. The count-to-tick work is
-in ``cli/ck/voyager.py``, which holds what is particular to the Voyager clock and
-the host's 20-tick tolerance. An image whose record carries no stop count stops
-the run, because its record cannot be found without one. The candidate filter
-still measures coverage from the midtime, widened by 80000 ticks for a
-frozen-attitude object, because the count can lie minutes after the exposure.
+The reproduction step makes that lookup. The host publishes the count it looks
+up as the observation subfield ``clock_count_sclk``, the text SPICE's ``scdecd``
+gives for its ticks with the partition included, and navigation records it in the
+metadata document's pointing block beside ``ck_sclk_id`` and
+``spice_frame_is_frozen``, null where the host gives none. The writer encodes it
+with ``scencd(ck_sclk_id, clock_count_sclk)``, which gives the ticks the host
+used, and asks ``ckgp(ck_id, tick, 20, 'J2000')``. It composes the result with the
+fixed platform-to-camera rotation, so the attitude it reads is the one the host
+built the observation from. A candidate matches when that attitude is within 1e-9
+rad of the recorded one. The host never marks an image frozen without a count, so
+a document marked frozen that records none stops the run with a ``ValueError``
+naming the image. The candidate filter still measures coverage from the midtime,
+widened by 80000 ticks for a frozen-attitude object, because the count can lie
+minutes after the exposure.
 
 The result is checked before it is recorded: ``|det(C) - 1| < 1e-9``,
 ``max|C C^T - I| < 1e-9``, and every element finite, all three raising on
@@ -655,7 +657,7 @@ Voyager is the exception. Its navigated attitude came from a frozen,
 tolerance-snapped lookup rather than a time-varying frame chain, so its segment
 carries the single corrected attitude, constant across the window; writing
 time-varying pointing there would disagree with what was navigated. The host
-reads that attitude at the image's own clock stop count, which can lie minutes
+reads that attitude at the image's own clock count, which can lie minutes
 after the exposure, so the segment also carries a record at that tick. The record
 starts an interpolation interval of its own (``CkSegment.interval_starts``)
 unless the count falls within the exposure, so SPICE answers the minutes between
@@ -664,7 +666,7 @@ another image's original record in that gap stays visible.
 
 Records go at the exposure start, midtime and stop, plus a one-second cadence
 once the window reaches ten seconds, each encoded with ``sce2c``, and for a
-frozen-attitude object the record at the image's clock stop count. Both the
+frozen-attitude object the record at the image's clock count. Both the
 decision to add interior records and their count are taken from the same
 quantity, the span from start to stop, so the two cannot answer for different
 exposures; the count is capped, because the arithmetic that expands a span has
@@ -830,13 +832,12 @@ Invariants
   any C-kernel furnished (``ktotal('CK')``), since a stray one answers the same
   lookups as the candidate under test; the segment builder requires the
   supporting kernels and the one baseline to be furnished before it is called.
-* **The spacecraft clock table is the resolver; ckmeta is the cross-check.**
-  ``ckmeta`` computes rather than validates -- it answers -999 for the
-  nonexistent object -999999 and raises for neither -- so both call sites return
-  the value recorded in :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`, or for
-  the attitude computation the value given by the host, even though the check has
-  just proved the two equal. Weakening the check later
-  cannot quietly promote ``ckmeta`` back to being the source.
+* **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
+  ``ckmeta`` computes rather than validates: it answers -999 for the
+  nonexistent object -999999 and does not raise an error. So both call sites return
+  the clock recorded from the host, read from the metadata document's
+  ``ck_sclk_id``, even though the check has just proved the two equal. Weakening the
+  check later then cannot make ``ckmeta`` the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /
   ``use_flags()`` is shared with ``oops``; the writer assumes the exceptions
   regime, which is the package default, and never flips it.
@@ -891,10 +892,11 @@ and the first two are the ones most easily missed.
    (``spice_to_frame``). Without the CK object, no image of that instrument
    records a corrected attitude, and the orchestrator warns to both logs when
    one reaches navigation.
-2. **A row in** :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID` pairing that CK
-   object with its spacecraft clock. The clock is not derivable from the object
-   by arithmetic: ``-31100 // 1000`` is -32 in Python, which is the other
-   Voyager.
+2. **The same facts in each metadata document.** The orchestrator records the CK
+   object, clock, and frozen flag from the host in the ``pointing`` block and the
+   results index, and the writer takes them from the metadata document. The clock is
+   not derivable from the object by arithmetic: ``-31100 // 1000`` is -32 in
+   Python, which is the other Voyager.
 3. **An entry in the driver's mission list** (``MISSIONS`` in
    ``src/spindoctor/cli/sd_create_ck.py``), spelled there rather than read from
    the observation registry, which would drag every host class into a program
@@ -904,11 +906,12 @@ and the first two are the ones most easily missed.
    cannot make, and the flip is the dominant risk in this subsystem.
 
 An instrument whose observation frame is frozen from a tolerance-snapped lookup,
-as Voyager's is, needs more: its CK object joins the frozen-attitude set, which
-makes its segments carry one constant attitude, a zero rate, and a record at the
-image's own clock stop count, widens its coverage in the index by the snapped
-lookup's tolerance, and routes its reproduction through the same lookup at that
-count rather than through ``pxform``.
+as Voyager's is, needs more. Its host sets ``spice_frame_is_frozen`` and
+``clock_count_sclk``, so its CK object joins the frozen set read from the records.
+Its segments then carry one constant attitude, a zero rate, and a record at the
+clock count where the host looked up its pointing record. Its coverage in the index
+is widened by the snapped lookup's tolerance, and its reproduction goes through the
+same lookup at that count instead of ``pxform``.
 
 Testing
 =======
@@ -943,7 +946,7 @@ gives precedence to the C-kernel furnished last. And a host that freezes its
 observation frame during ``from_file`` -- Voyager -- cannot see a kernel
 furnished after that call at all, so for those hosts the image is loaded a
 second time with the correction already furnished. A Voyager image also reads
-its platform record at its own clock stop count, so the segment holds a record
+its platform record at its own clock count, so the segment holds a record
 there.
 
 A convention error and a technique's imprecision look different in the result,
@@ -957,7 +960,7 @@ floating point.
 API reference
 =============
 
-:mod:`spindoctor.support.cmatrix` and :mod:`spindoctor.spice_ids` appear under
+:mod:`spindoctor.support.cmatrix` appears under
 :doc:`/api_reference`. The :mod:`spindoctor.cli.ck` package does not: it is part
 of the command-line tree rather than the importable library API, it carries no
 stability promise, and nothing outside ``spindoctor.cli`` imports it. Every

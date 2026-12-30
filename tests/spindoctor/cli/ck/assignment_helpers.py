@@ -23,7 +23,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     axis_rotation,
     baseline_attitude,
     image_metadata,
-    voyager_count_units,
+    voyager_count_text,
     write_baseline_ck,
     write_type1_ck,
 )
@@ -259,7 +259,7 @@ def voyager_entry(
 
     Parameters:
         recorded_et: The epoch of the record whose attitude the image recorded.
-        count_et: The epoch of the image's published stop count; the image's own
+        count_et: The epoch of the image's recorded clock count; the image's own
             record epoch when None.
         overrides: Further keyword arguments for the metadata builder.
 
@@ -273,6 +273,6 @@ def voyager_entry(
         ck_frame_id=VOYAGER_CK_FRAME_ID,
         camera_frame=VOYAGER_CAMERA_FRAME,
         start_et=VOYAGER_START_ET,
-        published_stop_sclk=voyager_count_units(own_record_et() if count_et is None else count_et),
+        clock_count_sclk=voyager_count_text(own_record_et() if count_et is None else count_et),
         **overrides,
     )

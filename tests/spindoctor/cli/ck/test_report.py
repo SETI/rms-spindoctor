@@ -59,6 +59,8 @@ def _metadata(**overrides: Any) -> dict[str, Any]:
         'cmatrix_original': _UNCORRECTED,
         'camera_frame': CASSINI_CAMERA_FRAME,
         'ck_frame_id': CASSINI_CK_FRAME_ID,
+        'ck_sclk_id': -82,
+        'spice_frame_is_frozen': False,
         'start_et': ET0,
         'stop_et': ET0 + 2.0,
         'sclk_midtime': _SCLK,

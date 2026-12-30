@@ -58,6 +58,7 @@ from filecache import FCPath
 from spindoctor.cli.ck.assignment import assign_images, output_basename
 from spindoctor.cli.ck.images import ImageEntry
 from spindoctor.cli.ck.index import build_ck_index
+from spindoctor.cli.ck.inputs import frozen_objects
 from spindoctor.cli.ck.pointing import ImagePointing
 from spindoctor.cli.ck.segment import (
     CkSegment,
@@ -76,7 +77,6 @@ from spindoctor.obs import (
     ObsSnapshotInst,
     ObsVoyagerISS,
 )
-from spindoctor.spice_ids import FROZEN_ATTITUDE_CK_IDS
 from spindoctor.support.types import NDArrayFloatType
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sidecar import LibraryRoot, Sidecar, load_sidecar
@@ -395,9 +395,9 @@ def camera_attitude_from_pool(pointing: ImagePointing, et: float) -> NDArrayFloa
         OSError: if the pool holds no pointing there.
         RuntimeError: if the frame chain cannot be evaluated there.
     """
-    if pointing.ck_frame_id not in FROZEN_ATTITUDE_CK_IDS:
+    if not pointing.spice_frame_is_frozen:
         return np.asarray(cspyce.pxform('J2000', pointing.camera_frame, et), dtype=np.float64)
-    sclk_id = resolve_sclk_id(pointing.ck_frame_id)
+    sclk_id = resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
     j2000_to_object, _clkout = cspyce.ckgp(
         pointing.ck_frame_id,
         float(cspyce.sce2t(sclk_id, et)),
@@ -447,7 +447,7 @@ def _claimed_camera_attitudes(
     Raises:
         ValueError: if the segment carries no record at one of the epochs.
     """
-    sclk_id = resolve_sclk_id(pointing.ck_frame_id)
+    sclk_id = resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
     epochs = (pointing.start_et, pointing.midtime_et, pointing.stop_et)
     claimed: dict[str, dict[str, Any]] = {}
     for label, et in zip(RECORD_LABELS, epochs, strict=True):
@@ -509,7 +509,9 @@ def step_generate(image_id: str, work: Path) -> None:
             f'{image_id} carries no corrected attitude to write: '
             f'{entry.ineligibility_reason.value if entry.ineligibility_reason else "unknown"}'
         )
-    assignment = assign_images([entry], build_ck_index(roots))[0]
+    assignment = assign_images(
+        [entry], build_ck_index(roots, frozen_objects=frozen_objects([entry]))
+    )[0]
     if assignment.baseline is None:
         raise ValueError(f'{image_id} has no reproducing baseline among {roots}')
     local = str(cast(Path, assignment.baseline.path.retrieve()))
@@ -562,7 +564,7 @@ def step_renavigate(image_id: str, work: Path) -> None:
     url = holdings_url(sidecar)
     obs = cast(ObsSnapshotInst, obs_class.from_file(url))
     cspyce.furnsh(generated['output_path'])
-    if pointing.ck_frame_id in FROZEN_ATTITUDE_CK_IDS:
+    if pointing.spice_frame_is_frozen:
         # This host built its observation frame out of a pointing lookup while
         # from_file ran, so the frame it returned cannot see a kernel furnished
         # afterwards.  Loading again with the correction in the pool is what

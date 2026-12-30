@@ -19,7 +19,7 @@ baseline that no longer exists is worse than no segment.
 How the attitude is asked for follows how it was navigated.  Most instruments
 evaluate a frame chain at the exposure midtime, which ``pxform`` reproduces.
 Voyager does not: its observation frame is frozen from a single pointing lookup
-at the image's own spacecraft clock stop count, within a few ticks, so reproducing
+at the image's own clock count, within a few ticks, so reproducing
 it means making the same lookup and composing the same fixed platform-to-camera
 rotation on top.  That count can fall minutes after the exposure, so it is not a
 time the exposure epochs give.
@@ -52,9 +52,12 @@ from spindoctor.cli.ck.index import (
 )
 from spindoctor.cli.ck.pointing import ImagePointing
 from spindoctor.cli.ck.pool import furnished
-from spindoctor.cli.ck.segment import BASE_FRAME, resolve_sclk_id
-from spindoctor.cli.ck.voyager import PLATFORM_LOOKUP_TOL_TICKS, clock_stop_tick
-from spindoctor.spice_ids import FROZEN_ATTITUDE_CK_IDS
+from spindoctor.cli.ck.segment import (
+    BASE_FRAME,
+    PLATFORM_LOOKUP_TOL_TICKS,
+    record_tick,
+    resolve_sclk_id,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 # A candidate reproduces a recorded attitude when the rotation between the two
@@ -262,8 +265,8 @@ def reproduces_baseline(pointing: ImagePointing) -> bool:
         which is what a candidate covering the wrong epochs does.
 
     Raises:
-        ValueError: if the CK object is not one this writer knows, or if the
-            spacecraft clock resolved for it is not the expected one.
+        ValueError: if the spacecraft clock resolved for the CK object is not the
+            recorded one.
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels, which is a missing frame kernel rather than a
             candidate that does not reproduce.
@@ -285,7 +288,7 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
     Most instruments evaluate a frame chain at the exposure midtime, which is
     one way and therefore at most one attitude.  A frozen-attitude object's
     observation frame is built from one pointing lookup at the image's own
-    spacecraft clock stop count, within the tolerance the host uses, composed
+    clock count, within the tolerance the host uses, composed
     with the fixed rotation from the object's frame to the camera frame.
 
     Parameters:
@@ -295,16 +298,15 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
         The attitudes, at most one.
 
     Raises:
-        ValueError: if the CK object is not one this writer knows, if the
-            spacecraft clock resolved for it is not the expected one, or if a
-            frozen-attitude object's record carries no usable stop count.
+        ValueError: if the spacecraft clock resolved for the CK object is not the
+            recorded one, or if a frozen image's record carries no clock count.
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels.
     """
-    if pointing.ck_frame_id not in FROZEN_ATTITUDE_CK_IDS:
+    if not pointing.spice_frame_is_frozen:
         chained = _evaluated_attitude(pointing.camera_frame, pointing.midtime_et)
         return () if chained is None else (chained,)
-    tick = clock_stop_tick(pointing, resolve_sclk_id(pointing.ck_frame_id))
+    tick = record_tick(pointing, resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id))
     snapped = _snapped_attitude(pointing, tick, PLATFORM_LOOKUP_TOL_TICKS)
     return () if snapped is None else (snapped,)
 

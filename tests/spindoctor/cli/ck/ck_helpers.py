@@ -39,9 +39,6 @@ VOYAGER_CAMERA_FRAME = 'SD_TEST_VGCAM'
 ET0 = 5.0e8
 TICKS_PER_SECOND = 256.0
 
-# The lines of 60 ms in one leading unit of a Voyager count: 60 frames of 800.
-_LINES_PER_UNIT = 48000
-
 # The baseline attitude turns at a constant rate about a fixed axis, which
 # makes SPICE's spherical interpolation exact at every epoch between records
 # and lets a test assert against the analytic attitude rather than against
@@ -212,22 +209,20 @@ def write_support_kernels(root: Path) -> tuple[Path, ...]:
     return tuple(written)
 
 
-def voyager_count_units(et: float) -> float:
-    """Return the FDS count of an epoch on the test Voyager clock, in leading units.
+def voyager_count_text(et: float) -> str:
+    """Return the clock count of an epoch on the test Voyager clock, as the host gives it.
 
-    This is the count the metadata records for an image whose own platform
-    record lies at that epoch: the leading field plus the frame and line fields
-    as a fraction of one.  The test clock has one partition that starts at the
-    count zero, so a tick is a line of the count.  The support kernels must be
-    furnished.
+    This is the ``clock_count_sclk`` the host records for an image whose own platform
+    record lies at that epoch: SPICE's text for the whole tick nearest the epoch,
+    partition included.  The support kernels must be furnished.
 
     Parameters:
         et: TDB seconds past J2000.
 
     Returns:
-        The count in leading units, to the nearest line.
+        The count as ``scdecd`` writes it.
     """
-    return round(float(cspyce.sce2c(-31, et))) / _LINES_PER_UNIT
+    return str(cspyce.scdecd(-31, float(round(float(cspyce.sce2c(-31, et))))))
 
 
 def axis_rotation(axis: NDArrayFloatType, angle_rad: float) -> NDArrayFloatType:
@@ -439,6 +434,42 @@ def write_baseline_ck(
     )
 
 
+# What each host publishes for its CK object: the spacecraft clock used to encode the
+# object's time tags, and whether the host freezes the observation frame.  A metadata
+# document records them because the writer never loads an observation to ask the host.
+HOST_CK_FACTS: dict[int, tuple[int, bool]] = {
+    -82000: (-82, False),
+    -77001: (-77, False),
+    -98000: (-98, False),
+    -31100: (-31, True),
+    -32100: (-32, True),
+}
+
+
+def host_sclk_id(ck_frame_id: int) -> int:
+    """Return the host-provided spacecraft clock for a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        The clock id, or 0 for an object without a host entry.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[0]
+
+
+def host_frozen(ck_frame_id: int) -> bool:
+    """Return whether a host freezes the frame of a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        True for a Voyager scan platform, False for any other object.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[1]
+
+
 def image_metadata(
     *,
     image_name: str,
@@ -448,6 +479,8 @@ def image_metadata(
     ck_frame_id: int,
     start_et: float,
     stop_et: float,
+    ck_sclk_id: int | None = None,
+    spice_frame_is_frozen: bool | None = None,
     midtime_et: float | None = None,
     exposure_s: float | None = None,
     status: str = 'success',
@@ -462,7 +495,7 @@ def image_metadata(
     confidence: float | None = None,
     confidence_rank: str | None = None,
     status_reason: str | None = None,
-    published_stop_sclk: float | None = None,
+    clock_count_sclk: str | None = None,
 ) -> dict[str, Any]:
     """Build a per-image metadata document shaped like the pipeline's own.
 
@@ -478,6 +511,9 @@ def image_metadata(
         ck_frame_id: SPICE id of the object a corrected kernel targets.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
+        ck_sclk_id: The recorded spacecraft clock; the host's for the object when None.
+        spice_frame_is_frozen: The recorded frozen flag; the host's for the object when
+            None.
         midtime_et: Exposure midtime; the arithmetic midpoint when None.
         exposure_s: Exposure duration; ``stop_et - start_et`` when None.
         status: The navigation status.
@@ -501,8 +537,8 @@ def image_metadata(
         confidence_rank: The recorded rank; the field is omitted when None.
         status_reason: The recorded status reason; the field is omitted when
             None.
-        published_stop_sclk: The spacecraft clock stop count the observation
-            publishes; the field is omitted when None.
+        clock_count_sclk: The recorded clock count of the host's pointing record, as
+            SPICE's text; recorded as null when None.
 
     Returns:
         The metadata dict.
@@ -515,6 +551,11 @@ def image_metadata(
     ]
     pointing['camera_frame'] = camera_frame
     pointing['ck_frame_id'] = ck_frame_id
+    pointing['ck_sclk_id'] = host_sclk_id(ck_frame_id) if ck_sclk_id is None else ck_sclk_id
+    pointing['spice_frame_is_frozen'] = (
+        host_frozen(ck_frame_id) if spice_frame_is_frozen is None else spice_frame_is_frozen
+    )
+    pointing['clock_count_sclk'] = clock_count_sclk
     midtime = (start_et + stop_et) / 2.0 if midtime_et is None else midtime_et
     times: dict[str, Any] = {
         'start_et': start_et,
@@ -542,8 +583,6 @@ def image_metadata(
         observation['camera'] = camera
     if shutter_mode is not None:
         observation['shutter_mode'] = shutter_mode
-    if published_stop_sclk is not None:
-        observation['end_time_sclk'] = published_stop_sclk
     metadata: dict[str, Any] = {
         'status': status,
         'observation': observation,
