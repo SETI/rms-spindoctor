@@ -507,8 +507,9 @@ def _frame_samples_real(
             record.limb_emitted = body.limb_emitted
             record.body_name = body.name
         selection = None if body is None else bodies.limb_selection(body.name)
-        # A clipped disc is left out of the limb statistics.  Its matched frame is left out
-        # too, because the matched frame's widths are taken only near the real widths.
+        # A clipped disc is left out of the limb statistics.  Its matched frame's limb is left
+        # out too, because the matched frame's widths are taken only near the directions of
+        # the real widths.
         limb_model = None if body is None else body.limb_model
         if selection is not None:
             record.light_deg = selection.orientation.light_deg

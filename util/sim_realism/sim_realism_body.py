@@ -8,15 +8,16 @@ more facts about that body from the real frame.
 flat level over its brightest part, so its I/F is the clip level and its limb rises to a
 plateau.  :func:`disc_is_clipped` calls a disc clipped when at least 1% of its interior
 pixels not hidden by anything else read the full scale.  On the 25 Cassini cohort frames
-that render a body (24 NAC and 1 WAC) the clipped discs have 50% to 93% of their interior
-pixels at the full scale and the rest have at most 0.0011%, so the choice of 1% does not
-decide any frame.  A clipped disc is left out
-of the limb statistics (the rise widths, the limb profile, and the gradient peak), because
-its rise width measures the saturation (:attr:`RealBody.limb_model`).  Which pixels read
-the full scale comes from the raw product: on a raw-DN cohort it is the frame itself, and
-on a calibrated cohort it is the raw product a mission's frame reader opens beside the
-calibrated one (:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A
-calibrated cohort whose mission has no such reader is taken as unclipped.
+whose matched frame renders a body (24 NAC and 1 WAC), the clipped discs have 50% to 93%
+of their interior pixels at the full scale and the rest have at most 0.0011%, so the
+choice of 1% does not decide any frame.  A clipped disc's rise width measures where the
+detector saturated, and not how sharply the body ends, so a clipped disc is left out of
+the limb statistics: the rise widths, the limb profile, and the gradient peak
+(:attr:`RealBody.limb_model`).  Which pixels read the full scale comes from the raw
+product: on a raw-DN cohort it is the frame itself, and on a calibrated cohort it is the
+raw product a mission's frame reader opens beside the calibrated one
+(:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A calibrated cohort whose
+mission has no such reader is taken as unclipped.
 
 **Its normal albedo.**  A simulated body is white unless its scene gives it a normal
 albedo.  A white body in a matched frame, exposed as long as the real frame, can
@@ -138,7 +139,8 @@ class RealBody:
 
         The limb statistics are the rise widths and the limb profile of figure of merit 3,
         and the gradient peak.  A clipped disc's limb rises to a plateau at the clip level,
-        so its rise width measures the saturation.
+        so its rise width measures where the detector saturated, and not how sharply the
+        body ends.
 
         Returns:
             ``'body:<name>'``, or None when the disc is clipped.
