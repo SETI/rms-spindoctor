@@ -535,6 +535,29 @@ def published_times(exposure: AttitudeBaseline) -> dict[str, Any]:
     }
 
 
+def published_clock(
+    exposure: AttitudeBaseline, start_count: str, stop_count: str
+) -> dict[str, Any]:
+    """Return the clock facts a spacecraft host publishes for one exposure.
+
+    Parameters:
+        exposure: The recorded exposure, whose clock strings are the host's readings at the
+            exposure's start, midtime and end.
+        start_count: The label's ``SPACECRAFT_CLOCK_START_COUNT``.
+        stop_count: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``.
+
+    Returns:
+        The five clock fields, in the hosts' own order.
+    """
+    return {
+        'exposure_start_sclk': exposure.sclk_start,
+        'exposure_midtime_sclk': exposure.sclk_midtime,
+        'exposure_end_sclk': exposure.sclk_stop,
+        'spacecraft_clock_start_count': start_count,
+        'spacecraft_clock_stop_count': stop_count,
+    }
+
+
 def pinned_timing(start: datetime, elapsed_s: float, peak_memory_bytes: int) -> dict[str, Any]:
     """Build the timing block with every machine-taken value pinned.
 

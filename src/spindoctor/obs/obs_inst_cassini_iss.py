@@ -1,7 +1,6 @@
 import math
 import re
 from collections.abc import Mapping
-from fractions import Fraction
 from typing import Any
 
 import host_cassini
@@ -10,16 +9,11 @@ from filecache import FCPath
 from oops.host import is_pds3_null
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
+from .obs_inst import host_clock_facts
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
-
-# SCLK01_MODULI_82 and SCLK01_OFFSETS_82 of the Cassini spacecraft clock kernel,
-# $OOPS_RESOURCES/SPICE/Cassini/SCLK/cas00172.tsc: whole seconds, then 1/256-second ticks.
-_SCLK_MODULI = (4294967296, 256)
-_SCLK_OFFSETS = (0, 0)
 
 _GAIN_STATES = ('215', '95', '29', '12')
 """The gain states as the ``star_photometry`` tables spell them, indexed by the host's gain
@@ -28,9 +22,6 @@ mode (0 to 3): the nominal electrons per DN the label's ``GAIN_MODE_ID`` gives."
 _READOUT_MODES = frozenset({'FULL', 'SUM2', 'SUM4'})
 """The readout modes the label's ``INSTRUMENT_MODE_ID`` gives: a full frame, or one summed
 2x2 or 4x4 on the chip."""
-
-_SCLK_TICK_DIGITS = 3
-"""Digits in the tick field of a spacecraft clock count as an image label writes it."""
 
 _METADATA_PREFIX = 'cassini:'
 """The namespace prefix every published attribute carries."""
@@ -256,49 +247,6 @@ def _label_metadata(
             value = _element(_document_value(label, keyword), element)
         metadata[f'{_METADATA_PREFIX}{attribute}'] = value
     return metadata
-
-
-def _sclk_count(count: str) -> Fraction:
-    """Return a Cassini spacecraft clock count as seconds, with its ticks as a fraction.
-
-    A count is ``SECONDS.TICKS``: whole seconds, then the 1/256-second ticks past them,
-    written as three digits, so ``1459229915.075`` is ``1459229915 + 75 / 256``, or
-    ``1459229915.29296875``.  A tick field with fewer digits has lost its trailing zeros,
-    as an index table's copy of a count can, and is padded back on the right:
-    ``1347929382.11`` is ``1347929382.110``.
-
-    Parameters:
-        count: The count as text.
-
-    Returns:
-        The count in seconds of the clock, exactly.
-    """
-    seconds, _, ticks = count.strip().partition('.')
-    return fractional_count(
-        (int(seconds), int(ticks.ljust(_SCLK_TICK_DIGITS, '0'))), _SCLK_MODULI, _SCLK_OFFSETS
-    )
-
-
-def _published_sclk(start: str | None, stop: str | None) -> dict[str, float | None]:
-    """Return the spacecraft clock counts Cassini ISS publishes for one exposure.
-
-    A Cassini ISS label's two counts mark the start and the end of the exposure, so the
-    count halfway between them is its middle.
-
-    Parameters:
-        start: The label's ``SPACECRAFT_CLOCK_START_COUNT``, or None when it carries none.
-        stop: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``, or None when it carries none.
-
-    Returns:
-        ``start_time_sclk`` and ``end_time_sclk``, the two counts in seconds of the
-        clock, and ``midtime_sclk``, their exact mean; a count the label does not carry
-        is None, and so is the mean when either count is.
-    """
-    return exposure_counts(
-        None if start is None else _sclk_count(start),
-        None if stop is None else _sclk_count(stop),
-        bracketed=True,
-    )
 
 
 class ObsCassiniISS(ObsSnapshotInst, HostLabel):
@@ -662,10 +610,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             'start_time_et': self.time[0],
             'midtime_et': self.midtime,
             'end_time_et': self.time[1],
-            **_published_sclk(
-                self.subfields.get('spacecraft_clock_start_count'),
-                self.subfields.get('spacecraft_clock_stop_count'),
-            ),
+            **host_clock_facts(self.subfields),
             'image_shape_xy': self.data_shape_uv,
             'camera': self.camera,
             'exposure_time': self.texp,

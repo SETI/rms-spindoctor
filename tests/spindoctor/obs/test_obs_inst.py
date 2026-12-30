@@ -6,7 +6,7 @@ import pytest
 from starcat import Star
 from tests.packaged_sections import raw_camera
 
-from spindoctor.obs.obs_inst import ObsInst
+from spindoctor.obs.obs_inst import HOST_CLOCK_FIELDS, ObsInst, host_clock_facts
 
 
 class _ConcreteObsInst(ObsInst):
@@ -54,3 +54,25 @@ def test_star_psf_size_follows_the_magnitude_bins(vmag: float, size: tuple[int, 
 def test_shutter_mode_defaults_to_none() -> None:
     """An instrument whose host exposes no shutter mode reports None."""
     assert _ConcreteObsInst().shutter_mode is None
+
+
+def test_the_clock_facts_are_the_hosts_values_as_text() -> None:
+    """The five clock facts are the host's subfields, unchanged, under the host's names."""
+    subfields = {
+        'exposure_start_sclk': '1/1635282917.129',
+        'exposure_midtime_sclk': '1/1635282917.157',
+        'exposure_end_sclk': '1/1635282917.186',
+        'spacecraft_clock_start_count': '1635282917.063',
+        'spacecraft_clock_stop_count': '1635282917.118',
+        'filter1': 'CL1',
+    }
+    assert host_clock_facts(subfields) == {name: subfields[name] for name in HOST_CLOCK_FIELDS}
+
+
+def test_a_clock_fact_the_host_gives_none_of_is_null() -> None:
+    """A subfield the host leaves out is recorded as null, and the others are kept."""
+    facts = host_clock_facts({'exposure_start_sclk': '1/00597509:09:7:2'})
+    assert facts['exposure_start_sclk'] == '1/00597509:09:7:2'
+    assert facts['exposure_midtime_sclk'] is None
+    assert facts['spacecraft_clock_stop_count'] is None
+    assert list(facts) == list(HOST_CLOCK_FIELDS)

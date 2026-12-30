@@ -11,11 +11,11 @@ from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_plane
 from tests.spindoctor.inst.conftest import (
     VicarLabelStandIn,
     bare_observation,
-    published_clock_counts,
 )
 
 import spindoctor.obs.obs_inst_voyager_iss as obstvgiss
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.obs.obs_inst import HOST_CLOCK_FIELDS
 from spindoctor.obs.obs_inst_voyager_iss import ObsVoyagerISS, _if_data
 
 # The marker is applied per test rather than module-wide: the tests of the I/F
@@ -174,43 +174,6 @@ def test_voyager_iss_reports_spacecraft_digit() -> None:
     assert obs.spacecraft_digit == '2'
 
 
-def test_the_published_counts_are_fractional_leading_units_with_no_midtime() -> None:
-    """The host's counts are published in the clock's leading units, with no midtime.
-
-    C1480500_GEOMED's label counts, 14804:59:784 and 14805:00:001, cross a leading
-    unit.  A frame is 1/60 of a leading unit, and a line, counted from 1, is 1/800 of a
-    frame.  The stop count is the readout frame's, so the two do not bracket the
-    exposure.
-    """
-    obs = bare_observation(
-        ObsVoyagerISS,
-        {},
-        spacecraft=1,
-        detector='WAC',
-        subfields={
-            'filter': 'CLEAR',
-            'spacecraft_clock_start_count': '14804:59:784',
-            'spacecraft_clock_stop_count': '14805:00:001',
-        },
-    )
-    start, midtime, end = published_clock_counts(obs)
-    assert start == pytest.approx(14804 + 59 / 60 + (784 - 1) / (60 * 800), abs=1e-9)
-    assert midtime is None
-    assert end == pytest.approx(14805.0, abs=1e-9)
-
-
-def test_an_image_read_without_its_label_publishes_no_start_count() -> None:
-    """The VICAR header gives only the stop count, so without the label there is no start."""
-    obs = bare_observation(
-        ObsVoyagerISS,
-        {},
-        spacecraft=1,
-        detector='WAC',
-        subfields={'filter': 'CLEAR', 'spacecraft_clock_stop_count': '14805:00:001'},
-    )
-    assert published_clock_counts(obs) == [None, None, pytest.approx(14805.0, abs=1e-9)]
-
-
 def test_an_image_with_no_filter_publishes_no_filters() -> None:
     """When no label gives the filter, no filter is published."""
     obs = bare_observation(ObsVoyagerISS, {}, spacecraft=2, detector='NAC', subfields={})
@@ -218,21 +181,21 @@ def test_an_image_with_no_filter_publishes_no_filters() -> None:
 
 
 @REQUIRES_EXTERNAL_DATA
-def test_voyager_iss_metadata_clock_counts_are_the_pds3_labels() -> None:
-    """The published clock counts are those of the PDS3 label beside the image.
+def test_voyager_iss_metadata_records_the_hosts_clock_facts() -> None:
+    """The clock facts are the host's: its readings at the exposure and the label's counts.
 
-    The IO test image's PDS3 label gives 20621:32:798 and 20621:33:001.  The VICAR
-    header gives the stop count alone, so the start count comes from the host's read of
-    the label.
+    The IO test image's PDS3 label gives 20621:32:798 and 20621:33:001, the second of
+    which is the readout frame's and does not bracket the exposure.
     """
     obs = obstvgiss.ObsVoyagerISS.from_file(URL_VOYAGER_ISS_IO_01)
     meta = obs.get_public_metadata()
-    counts = [meta[key] for key in ('start_time_sclk', 'midtime_sclk', 'end_time_sclk')]
-    assert counts == [
-        pytest.approx(20621 + 32 / 60 + (798 - 1) / (60 * 800), abs=1e-9),
-        None,
-        pytest.approx(20621 + 33 / 60, abs=1e-9),
-    ]
+    assert {key: meta[key] for key in HOST_CLOCK_FIELDS} == {
+        'exposure_start_sclk': '2/20621:32:798',
+        'exposure_midtime_sclk': '2/20621:32:799',
+        'exposure_end_sclk': '2/20621:32:800',
+        'spacecraft_clock_start_count': '20621:32:798',
+        'spacecraft_clock_stop_count': '20621:33:001',
+    }
 
 
 def test_the_reader_scales_the_hosts_image_by_its_factor(

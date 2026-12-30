@@ -1,5 +1,4 @@
 import math
-from fractions import Fraction
 from typing import Any, Literal
 
 import host_new_horizons
@@ -7,10 +6,10 @@ import numpy as np
 from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
+from .obs_inst import host_clock_facts
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
 _STAR_PHOTOMETRY = 'newhorizons_lorri.star_photometry'
@@ -26,50 +25,6 @@ _HOUSEKEEPING_WINDOW = (0, 0, 1, 34)
 """The window ``(first row, first column, rows, columns)`` that holds the 34-pixel
 housekeeping header at the start of row 0, which every frame lists beside its science
 windows and which is not image data."""
-
-# SCLK01_MODULI_98 and SCLK01_OFFSETS_98 of the New Horizons spacecraft clock kernel,
-# $OOPS_RESOURCES/SPICE/New-Horizons/SCLK/new_horizons_2132.tsc: whole seconds, then
-# 1/50000-second ticks.
-_SCLK_MODULI = (4294967296, 50000)
-_SCLK_OFFSETS = (0, 0)
-
-
-def _sclk_count(count: str) -> Fraction:
-    """Return a New Horizons clock count as seconds, with its ticks as a fraction.
-
-    A count is ``SECONDS:TICKS``: whole seconds, then the 1/50000-second ticks past them,
-    so ``0031650238:48850`` is ``31650238 + 48850 / 50000``, or ``31650238.977``.
-
-    Parameters:
-        count: The count as text.
-
-    Returns:
-        The count in seconds of the clock, exactly.
-    """
-    seconds, _, ticks = count.strip().partition(':')
-    return fractional_count((int(seconds), int(ticks)), _SCLK_MODULI, _SCLK_OFFSETS)
-
-
-def _published_sclk(start: str | None, stop: str | None) -> dict[str, float | None]:
-    """Return the spacecraft clock counts New Horizons LORRI publishes for one exposure.
-
-    A LORRI label's two counts mark the start and the end of the exposure, so the count
-    halfway between them is its middle.
-
-    Parameters:
-        start: The label's ``SPACECRAFT_CLOCK_START_COUNT``, or None when it carries none.
-        stop: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``, or None when it carries none.
-
-    Returns:
-        ``start_time_sclk`` and ``end_time_sclk``, the two counts in seconds of the
-        clock, and ``midtime_sclk``, their exact mean; a count the label does not carry
-        is None, and so is the mean when either count is.
-    """
-    return exposure_counts(
-        None if start is None else _sclk_count(start),
-        None if stop is None else _sclk_count(stop),
-        bracketed=True,
-    )
 
 
 class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
@@ -298,10 +253,7 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
             'start_time_et': self.time[0],
             'midtime_et': self.midtime,
             'end_time_et': self.time[1],
-            **_published_sclk(
-                self.subfields.get('spacecraft_clock_start_count'),
-                self.subfields.get('spacecraft_clock_stop_count'),
-            ),
+            **host_clock_facts(self.subfields),
             'image_shape_xy': self.data_shape_uv,
             'camera': self.camera,
             'exposure_time': self.texp,
