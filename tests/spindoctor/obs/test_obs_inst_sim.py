@@ -910,8 +910,8 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
 def _off_axis_ring_planet_scene() -> dict[str, Any]:
     """An oblate ring planet 80 px off the axis in both directions, at focal length 200.
 
-    The planet's radii are (40, 80, 80) px, and the ring opening is 20 degrees, both drawn
-    in perspective.
+    The planet's radii are (40, 80, 80) px and the ring opening is 20 degrees.  The planet
+    and the rings are drawn in perspective.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     size = int(scene['size_v'])
@@ -942,18 +942,26 @@ def _angle_deg(first: NDArrayFloatType, second: NDArrayFloatType) -> float:
     return math.degrees(math.acos(min(1.0, max(-1.0, cosine))))
 
 
-def test_an_off_axis_ring_planet_is_drawn_and_registered_about_the_ring_pole() -> None:
+@pytest.mark.parametrize('navigator_name', [None, 'KRONOS'], ids=['named', 'renamed'])
+def test_an_off_axis_ring_planet_is_drawn_and_registered_about_the_ring_pole(
+    navigator_name: str | None,
+) -> None:
     """A ring planet 80 px off the axis in both directions at focal length 200 has one pole.
 
     The drawn planet's pole is the drawn ring plane's normal, and the oops planet and ring
-    plane have that pole too, each within 0.01 degrees.
+    plane have that pole too, each within 0.01 degrees.  A planet given to the navigator
+    under another name, with every ring feature withheld, keeps that pole.
     """
     scene = _off_axis_ring_planet_scene()
+    if navigator_name is not None:
+        scene['bodies'][0]['nav_override'] = {'name': navigator_name}
+        for feature in scene['ring_system']['features']:
+            feature['navigable'] = False
     typed = parse_scene(scene)
     nav_params = build_nav_params(typed)
     size_v, size_u = int(scene['size_v']), int(scene['size_u'])
     geometry = obs_inst_sim.build_oops_geometry(nav_params, size_v, size_u)
-    prefix = geometry.names['SATURN'].body.split('_')[0]
+    prefix = geometry.names[navigator_name or 'SATURN'].body.split('_')[0]
     oops_planet = np.asarray(Frame.as_frame(f'{prefix}_FRAME0').transform_at_time(0.0).matrix.vals)[
         2
     ]
@@ -988,7 +996,7 @@ def test_an_off_axis_ring_planet_is_drawn_and_registered_about_the_ring_pole() -
 def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
     """An oblate ring planet 80 px off the axis in both directions has one limb in oops and drawn.
 
-    The oops body takes the turn that the renderer's view gives the planet.  The two
+    The oops body takes the same turn as the planet drawn by the renderer.  The two
     silhouettes differ only by the pixels on the limb.
     """
     scene = _off_axis_ring_planet_scene()

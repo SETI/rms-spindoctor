@@ -206,14 +206,16 @@ def _in_ring_view(
 ) -> IdealizedBody:
     """A body as it is drawn: the ring system's planet in the frame of the rings' view.
 
-    The planet stands at the ring center.  Its in-plane rotation, increased by the turn
-    between its own frame and the frame of the ring system's pinhole view
-    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`), puts its pole on
-    the ring pole, as the renderer draws it.
+    The planet stands at the ring center.  Its observer frame and the frame of the ring
+    system's pinhole view differ by a turn about the line of sight
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  Adding the turn
+    to its in-plane rotation puts its pole on the ring pole, as the renderer draws it.  The
+    navigator's ring system refers to its planet by the planet's navigator-side name, so a
+    planet renamed by its ``nav_override`` is turned too.
 
     Parameters:
         body: The body, in the navigator's view.
-        name: The body's name.
+        name: The body's navigator-side name.
         scene: The navigator's view of the scene.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
