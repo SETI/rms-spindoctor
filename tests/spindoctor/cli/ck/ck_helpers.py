@@ -414,6 +414,42 @@ def write_baseline_ck(
     )
 
 
+# What each host publishes for its CK object: the spacecraft clock the object's time tags
+# are encoded against and whether the host freezes the observation frame.  A document
+# records them because the writer never loads an observation to ask the host.
+HOST_CK_FACTS: dict[int, tuple[int, bool]] = {
+    -82000: (-82, False),
+    -77001: (-77, False),
+    -98000: (-98, False),
+    -31100: (-31, True),
+    -32100: (-32, True),
+}
+
+
+def host_sclk_id(ck_frame_id: int) -> int:
+    """Return the spacecraft clock a host publishes for a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        The clock id, or 0 for an object no host publishes.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[0]
+
+
+def host_frozen(ck_frame_id: int) -> bool:
+    """Return whether a host freezes the frame of a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        True for a Voyager scan platform, False for any other object.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[1]
+
+
 def image_metadata(
     *,
     image_name: str,
@@ -423,6 +459,8 @@ def image_metadata(
     ck_frame_id: int,
     start_et: float,
     stop_et: float,
+    ck_sclk_id: int | None = None,
+    spice_frame_is_frozen: bool | None = None,
     midtime_et: float | None = None,
     exposure_s: float | None = None,
     status: str = 'success',
@@ -452,6 +490,9 @@ def image_metadata(
         ck_frame_id: SPICE id of the object a corrected kernel targets.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
+        ck_sclk_id: The recorded spacecraft clock; the host's for the object when None.
+        spice_frame_is_frozen: The recorded frozen flag; the host's for the object when
+            None.
         midtime_et: Exposure midtime; the arithmetic midpoint when None.
         exposure_s: Exposure duration; ``stop_et - start_et`` when None.
         status: The navigation status.
@@ -487,6 +528,10 @@ def image_metadata(
     ]
     pointing['camera_frame'] = camera_frame
     pointing['ck_frame_id'] = ck_frame_id
+    pointing['ck_sclk_id'] = host_sclk_id(ck_frame_id) if ck_sclk_id is None else ck_sclk_id
+    pointing['spice_frame_is_frozen'] = (
+        host_frozen(ck_frame_id) if spice_frame_is_frozen is None else spice_frame_is_frozen
+    )
     midtime = (start_et + stop_et) / 2.0 if midtime_et is None else midtime_et
     times: dict[str, Any] = {
         'start_et': start_et,

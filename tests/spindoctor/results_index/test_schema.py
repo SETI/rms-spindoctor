@@ -89,6 +89,8 @@ IMAGES_COLUMNS: tuple[tuple[str, ColumnType, bool], ...] = (
     ('camera_frame', sqlalchemy.Text, True),
     ('camera_frame_id', sqlalchemy.Integer, True),
     ('ck_frame_id', sqlalchemy.Integer, True),
+    ('ck_sclk_id', sqlalchemy.Integer, True),
+    ('spice_frame_is_frozen', sqlalchemy.Boolean, True),
     ('cmatrix', sqlalchemy.JSON, True),
     ('cmatrix_original', sqlalchemy.JSON, True),
     ('source_file', sqlalchemy.Text, True),
@@ -196,7 +198,7 @@ DIALECT_CASES = [
 ]
 """The two backends a declaration is pinned against."""
 
-COLUMN_SET_VERSION = 1
+COLUMN_SET_VERSION = 2
 """The schema version the column sets above are stamped with.
 
 Written down here beside the columns and compared against

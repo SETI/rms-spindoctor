@@ -189,6 +189,8 @@ def _pointing(
     camera_frame: str,
     camera_frame_id: int,
     ck_frame_id: int,
+    ck_sclk_id: int,
+    spice_frame_is_frozen: bool,
     oops_from_spice: NDArrayFloatType,
     midtime_et: float,
     exposure_s: float,
@@ -202,6 +204,8 @@ def _pointing(
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of that frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: SPICE id of the spacecraft clock that object is tagged against.
+        spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: Constant rotation between the two frame conventions.
         midtime_et: Exposure midtime, which is also the image's epoch.
         exposure_s: Exposure duration in seconds.
@@ -220,6 +224,8 @@ def _pointing(
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=ck_frame_id,
+        ck_sclk_id=ck_sclk_id,
+        spice_frame_is_frozen=spice_frame_is_frozen,
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime_et,
@@ -341,6 +347,8 @@ class Host:
         camera_frames: The SPICE name and id of each camera's frame, keyed by the
             camera.
         ck_frame_id: The SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: The SPICE id of the spacecraft clock that object is tagged against.
+        spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: The constant rotation between the oops and SPICE camera
             frames.
         exposure_s: The exposure the host's images were taken with, in seconds.
@@ -350,6 +358,8 @@ class Host:
 
     camera_frames: Mapping[str, tuple[str, int]]
     ck_frame_id: int
+    ck_sclk_id: int
+    spice_frame_is_frozen: bool
     oops_from_spice: NDArrayFloatType
     exposure_s: float
     tick_s: float
@@ -590,6 +600,8 @@ def with_pointing(
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=host.ck_frame_id,
+        ck_sclk_id=host.ck_sclk_id,
+        spice_frame_is_frozen=host.spice_frame_is_frozen,
         oops_from_spice=host.oops_from_spice,
         midtime_et=midtime_et,
         exposure_s=host.exposure_s,

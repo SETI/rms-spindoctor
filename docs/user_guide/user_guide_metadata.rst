@@ -988,6 +988,16 @@ that bound.
      - integer
      - SPICE id of the object a corrected C-kernel targets (the
        spacecraft bus or scan platform the mission's kernels describe).
+   * - ``ck_sclk_id``
+     - integer
+     - SPICE id of the spacecraft clock that object's time tags are encoded
+       against, as the camera's host reports it.
+   * - ``spice_frame_is_frozen``
+     - boolean
+     - ``true`` when the host fixes the image's frame from a single pointing
+       lookup, so the object's attitude is the same throughout the exposure.
+       ``false`` for every instrument that evaluates the frame over the
+       exposure.
 
 The times block
 ---------------
@@ -1380,7 +1390,9 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           ],
           "camera_frame": "CASSINI_ISS_NAC",
           "camera_frame_id": -82360,
-          "ck_frame_id": -82000
+          "ck_frame_id": -82000,
+          "ck_sclk_id": -82,
+          "spice_frame_is_frozen": false
         },
         "times": {
           "start_et": 309861208.2064568,
@@ -1513,7 +1525,9 @@ block follow the same form as the success example and are shortened here.
           ],
           "camera_frame": "GLL_SCAN_PLATFORM",
           "camera_frame_id": -77001,
-          "ck_frame_id": -77001
+          "ck_frame_id": -77001,
+          "ck_sclk_id": -77,
+          "spice_frame_is_frozen": false
         },
         "times": {
           "start_et": -286810315.74894506,

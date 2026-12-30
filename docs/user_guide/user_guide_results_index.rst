@@ -1234,6 +1234,14 @@ pair with ``ON DELETE CASCADE``.
      - SPICE frame identifiers of the camera and of the C-kernel a corrected
        attitude targets. Unlike the name above, both are read back by every
        consumer that rebuilds a pointing block.
+   * - ``ck_sclk_id``
+     - INTEGER
+     - SPICE id of the spacecraft clock the C-kernel object's time tags are
+       encoded against, from ``navigation_result.pointing.ck_sclk_id``.
+   * - ``spice_frame_is_frozen``
+     - BOOLEAN
+     - Whether the host fixed the image's frame from a single pointing lookup, from
+       ``navigation_result.pointing.spice_frame_is_frozen``.
    * - ``cmatrix``, ``cmatrix_original``
      - JSON
      - Corrected and as-flown camera attitude, nine floats row-major.

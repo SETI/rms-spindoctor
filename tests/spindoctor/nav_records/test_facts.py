@@ -675,3 +675,19 @@ def test_a_fault_in_the_reader_is_not_turned_into_a_refusal(
     monkeypatch.setattr(facts_module, '_str_or_none', exploding)
     with pytest.raises(_NobodyEnumeratedThisError, match='a fault in this code'):
         facts_from_document(metadata_document(), SOURCE)
+
+
+def test_the_hosts_clock_and_frozen_flag_are_stored_as_recorded() -> None:
+    """The kernel writer reads both from the row instead of loading an observation."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_sclk_id': -31, 'spice_frame_is_frozen': True}
+    rows = facts_from_document(document, SOURCE)
+    assert (rows.image['ck_sclk_id'], rows.image['spice_frame_is_frozen']) == (-31, True)
+
+
+def test_a_frozen_flag_that_is_not_a_boolean_is_stored_as_nothing() -> None:
+    """A flag recorded as the number 1 is not one, and is not converted into one."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'spice_frame_is_frozen': 1}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['spice_frame_is_frozen'] is None

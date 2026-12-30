@@ -53,6 +53,11 @@ class ImagePointing:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets --
             the bus or scan platform the existing kernels describe, not the
             camera.
+        ck_sclk_id: SPICE id of the spacecraft clock that object's time tags are
+            encoded against, as the host gave it when the image navigated.
+        spice_frame_is_frozen: Whether the host froze the image's frame from one
+            pointing lookup, so the object's attitude is constant across the
+            exposure.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.
@@ -78,6 +83,8 @@ class ImagePointing:
     cmatrix_original: NDArrayFloatType
     camera_frame: str
     ck_frame_id: int
+    ck_sclk_id: int
+    spice_frame_is_frozen: bool
     start_et: float
     stop_et: float
     midtime_et: float
@@ -133,7 +140,8 @@ class ImagePointing:
         The metadata is the per-image ``_metadata.json`` dict the navigation
         pipeline writes.  The fields read are ``observation.image_name``, the
         ``navigation_result.pointing`` block (``cmatrix``,
-        ``cmatrix_original``, ``camera_frame``, ``ck_frame_id``) and the
+        ``cmatrix_original``, ``camera_frame``, ``ck_frame_id``, ``ck_sclk_id``,
+        ``spice_frame_is_frozen``) and the
         ``navigation_result.times`` block (``start_et``, ``stop_et``,
         ``midtime_et``, ``exposure_s``).  Nothing else is consulted, and no
         eligibility rule is applied here: an image whose pointing this
@@ -156,7 +164,8 @@ class ImagePointing:
             TypeError: if a field is present but holds a value of the wrong
                 kind: anything but text where ``image_name`` or
                 ``camera_frame`` belongs, anything but a whole number where
-                ``ck_frame_id`` belongs, or anything but a number where an
+                ``ck_frame_id`` or ``ck_sclk_id`` belongs, anything but a boolean where
+                ``spice_frame_is_frozen`` belongs, or anything but a number where an
                 epoch belongs.  That is a malformed document rather than an
                 image without a solution, so it fails loudly instead of being
                 reported as an omission.  Nothing is coerced: ``str(None)`` is
@@ -176,6 +185,8 @@ class ImagePointing:
             ),
             camera_frame=read_text(pointing, 'camera_frame', 'pointing'),
             ck_frame_id=read_int(pointing, 'ck_frame_id', 'pointing'),
+            ck_sclk_id=read_int(pointing, 'ck_sclk_id', 'pointing'),
+            spice_frame_is_frozen=read_bool(pointing, 'spice_frame_is_frozen', 'pointing'),
             start_et=read_number(times, 'start_et', 'times'),
             stop_et=read_number(times, 'stop_et', 'times'),
             midtime_et=read_number(times, 'midtime_et', 'times'),
@@ -314,6 +325,32 @@ def read_int(section: dict[str, Any], key: str, where: str) -> int:
     # Narrowed to int above; restated so the annotation is checkable rather
     # than inferred from a dict of Any.
     return int(value)
+
+
+def read_bool(section: dict[str, Any], key: str, where: str) -> bool:
+    """Return one required metadata value that must already be a boolean.
+
+    Nothing is coerced: ``bool('false')`` and ``bool(0)`` would turn a malformed
+    value into an answer the metadata never gave.
+
+    Parameters:
+        section: The dict to read.
+        key: The key that must be present.
+        where: Name of the section, used in the exception message.
+
+    Returns:
+        The value stored under ``key``.
+
+    Raises:
+        ValueError: if ``key`` is absent.
+        TypeError: if the value present is not a boolean.
+    """
+    value = read_field(section, key, where)
+    if not isinstance(value, bool):
+        raise TypeError(
+            f'{where} field {key!r} is {type(value).__name__}, not a boolean: {value!r}'
+        )
+    return value
 
 
 def read_number(section: dict[str, Any], key: str, where: str) -> float:

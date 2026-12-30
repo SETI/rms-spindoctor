@@ -68,7 +68,6 @@ import cspyce
 import numpy as np
 
 from spindoctor.cli.ck.pointing import ImagePointing
-from spindoctor.spice_ids import CK_OBJECT_SCLK_ID, FROZEN_ATTITUDE_CK_IDS
 from spindoctor.support.types import NDArrayFloatType
 
 # Every segment is written relative to J2000, which is what the recorded
@@ -255,48 +254,42 @@ def _reject_non_finite(values: NDArrayFloatType, label: str) -> None:
     raise ValueError(f'{label} holds a non-finite value at index {index}: {float(values[index])!r}')
 
 
-def resolve_sclk_id(ck_frame_id: int) -> int:
+def resolve_sclk_id(ck_frame_id: int, recorded_sclk_id: int) -> int:
     """Return the spacecraft clock a CK object's time tags are encoded against.
 
-    The id comes from the recorded CK-object-to-clock mapping, and
-    ``cspyce.ckmeta`` is then required to agree with it.  It is deliberately
-    that way round rather than the reverse, because ``ckmeta`` computes rather
-    than validates: it answers for objects that do not exist, so taking its
-    word would turn an unnoticed wrong CK id into a wrong clock, a successful
-    encoding, and silently wrong time tags.  The returned value is the
+    The id is the one the host gave the image when it navigated, recorded in the
+    metadata document, and ``cspyce.ckmeta`` is then required to agree with it.  It
+    is deliberately that way round rather than the reverse, because ``ckmeta``
+    computes rather than validates: it answers for objects that do not exist, so
+    taking its word would turn an unnoticed wrong CK id into a wrong clock, a
+    successful encoding, and silently wrong time tags.  The returned value is the
     recorded one even though the check has just proved the two equal, so that
     weakening the check later cannot quietly make ``ckmeta`` the source.  The
-    recorded clocks are the ones the attitude computation checks against too,
-    so the two cannot drift apart.
+    attitude computation makes the same check before it records the clock.
 
     Parameters:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
+        recorded_sclk_id: The spacecraft clock id the metadata document recorded for
+            that object.
 
     Returns:
         The spacecraft clock id, for example -82 for the Cassini bus (-82000).
 
     Raises:
-        ValueError: if the object is not one this writer knows, or if the id
-            ``ckmeta`` resolves is not the one expected for it.
+        ValueError: if the id ``ckmeta`` resolves is not the recorded one.
     """
-    if ck_frame_id not in CK_OBJECT_SCLK_ID:
-        raise ValueError(
-            f'CK object {ck_frame_id} is not one this writer knows; expected one of '
-            f'{sorted(CK_OBJECT_SCLK_ID)}'
-        )
-    expected = CK_OBJECT_SCLK_ID[ck_frame_id]
     sclk_id = int(cspyce.ckmeta(ck_frame_id, 'SCLK'))
-    if sclk_id != expected:
+    if sclk_id != recorded_sclk_id:
         raise ValueError(
-            f'CK object {ck_frame_id} resolves to spacecraft clock {sclk_id}, not the expected '
-            f'{expected}'
+            f'CK object {ck_frame_id} resolves to spacecraft clock {sclk_id}, not the recorded '
+            f'{recorded_sclk_id}'
         )
     # The recorded id is returned, not the one ``ckmeta`` computed, even though
     # the check above has just proved them equal.  ``ckmeta`` answers for
     # objects that do not exist, so it is a cross-check here and never the
     # source: if this check is ever weakened, the time tags still come from the
-    # recorded table rather than from whatever ``ckmeta`` returned.
-    return expected
+    # recorded id rather than from whatever ``ckmeta`` returned.
+    return recorded_sclk_id
 
 
 def build_segment(pointing: ImagePointing) -> CkSegment:
@@ -326,8 +319,8 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
         object, whose attitude is constant.
 
     Raises:
-        ValueError: if the CK object is not one this writer knows, if the
-            resolved spacecraft clock is not the expected one, if the image
+        ValueError: if the spacecraft clock resolved for the CK object is not the
+            recorded one, if the image
             name does not fit a SPICE segment identifier, if the baseline
             supplies angular velocity at only some of the record epochs, if a
             record epoch lies outside the furnished spacecraft clock's
@@ -341,12 +334,12 @@ def build_segment(pointing: ImagePointing) -> CkSegment:
             name, or the recorded camera frame is not a frame SPICE knows.
     """
     segid = _segment_id(pointing.image_name)
-    sclk_id = resolve_sclk_id(pointing.ck_frame_id)
+    sclk_id = resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
     ticks = _record_ticks(pointing, sclk_id)
     corrected_midtime = _corrected_attitude_at_midtime(pointing)
     attitudes: list[NDArrayFloatType]
     avvs: NDArrayFloatType
-    if pointing.ck_frame_id in FROZEN_ATTITUDE_CK_IDS:
+    if pointing.spice_frame_is_frozen:
         # The navigated model assumed one snapped attitude across the whole
         # exposure, so the segment says exactly that, and its angular velocity
         # is zero because that is what a constant attitude's angular velocity

@@ -157,6 +157,8 @@ RECORD_FIELDS: tuple[RecordField, ...] = (
     RecordField(('camera_frame',), _POINTING, 'camera_frame'),
     RecordField(('camera_frame_id',), _POINTING, 'camera_frame_id'),
     RecordField(('ck_frame_id',), _POINTING, 'ck_frame_id'),
+    RecordField(('ck_sclk_id',), _POINTING, 'ck_sclk_id'),
+    RecordField(('spice_frame_is_frozen',), _POINTING, 'spice_frame_is_frozen'),
     RecordField(('cmatrix',), _POINTING, 'cmatrix'),
     RecordField(('cmatrix_original',), _POINTING, 'cmatrix_original'),
     RecordField(('run_start',), _TIMING, 'start_iso8601'),

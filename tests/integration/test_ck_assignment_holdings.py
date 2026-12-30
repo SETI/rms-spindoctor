@@ -184,7 +184,9 @@ def cassini_index(cassini_pool: None) -> CkIndex:
     Returns:
         The index.
     """
-    return build_ck_index([_CASSINI_ROOT / name for name in _CASSINI_CK_DIRS])
+    return build_ck_index(
+        [_CASSINI_ROOT / name for name in _CASSINI_CK_DIRS], frozen_objects=frozenset()
+    )
 
 
 @pytest.fixture
@@ -197,7 +199,7 @@ def voyager_index(voyager_pool: None) -> CkIndex:
     Returns:
         The index.
     """
-    return build_ck_index([_VOYAGER_ROOT / 'CK'])
+    return build_ck_index([_VOYAGER_ROOT / 'CK'], frozen_objects=frozenset({_VOYAGER_CK_FRAME_ID}))
 
 
 def _attitude_from(path: Path, camera_frame: str, et: float) -> NDArrayFloatType:
@@ -262,6 +264,8 @@ def _cassini_entry(
                 'cmatrix_original': flat,
                 'camera_frame': camera_frame,
                 'ck_frame_id': _CASSINI_CK_FRAME_ID,
+                'ck_sclk_id': -82,
+                'spice_frame_is_frozen': False,
             },
             'times': {
                 'start_et': start_et,
@@ -506,6 +510,8 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType) -> ImageEntry:
                 'cmatrix_original': flat,
                 'camera_frame': _VOYAGER_CAMERA_FRAME,
                 'ck_frame_id': _VOYAGER_CK_FRAME_ID,
+                'ck_sclk_id': -31,
+                'spice_frame_is_frozen': True,
             },
             'times': {
                 'start_et': midtime_et - _EXPOSURE_S / 2.0,

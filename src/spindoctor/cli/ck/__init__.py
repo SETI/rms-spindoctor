@@ -9,10 +9,10 @@ offset by hand.
 The package consumes the recorded C-matrix and performs no offset-to-rotation
 conversion of its own.  It writes kernels through ``cspyce``.
 
-The table of which spacecraft clock each CK object's time tags are encoded
-against lives in ``spindoctor.spice_ids``, a constants module importing only the
-standard library.  That table is the check against ``ckmeta`` computing a clock
-id rather than validating one.
+Which spacecraft clock each CK object's time tags are encoded against, and which
+objects have a frozen attitude, are the host's own facts, recorded in each
+image's metadata document when it navigated.  The recorded clock is the check
+against ``ckmeta`` computing a clock id rather than validating one.
 
 This package is part of the ``spindoctor.cli`` tree, which holds the command
 line programs and the helpers only they use; the importable library API is the
@@ -73,6 +73,7 @@ from spindoctor.cli.ck.index import (
 )
 from spindoctor.cli.ck.inputs import (
     clock_kernels,
+    frozen_objects,
     furnish_frame_kernels,
     furnish_supporting_kernels,
     kernel_paths,
@@ -139,6 +140,7 @@ __all__ = [
     'clock_kernels',
     'first_data_record',
     'frames_defined_by',
+    'frozen_objects',
     'furnish_frame_kernels',
     'furnish_supporting_kernels',
     'furnished',

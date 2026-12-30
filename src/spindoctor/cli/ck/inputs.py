@@ -59,6 +59,8 @@ RECORD_COLUMNS = (
     IMAGES.c.camera_frame,
     IMAGES.c.camera_frame_id,
     IMAGES.c.ck_frame_id,
+    IMAGES.c.ck_sclk_id,
+    IMAGES.c.spice_frame_is_frozen,
     IMAGES.c.cmatrix,
     IMAGES.c.cmatrix_original,
 )
@@ -361,9 +363,45 @@ def clock_kernels(
     }
     needed = sorted(
         {
-            resolve_sclk_id(entry.pointing.ck_frame_id)
+            resolve_sclk_id(entry.pointing.ck_frame_id, entry.pointing.ck_sclk_id)
             for entry in entries
             if entry.pointing is not None
         }
     )
     return {sclk_id: select_sclk_kernel(candidates, sclk_id) for sclk_id in needed}
+
+
+def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
+    """Return the CK objects the run's images record as having a frozen attitude.
+
+    The kernel index widens the coverage of these objects by the snapped lookup's
+    tolerance as it reads each kernel, so it needs the set before it opens one.  The
+    run's navigation records are read first and carry the host's own answer, so the
+    set is taken from them and no observation is loaded.
+
+    Parameters:
+        entries: The images the run considered.  Those carrying no pointing name no
+            object.
+
+    Returns:
+        The objects at least one image records as frozen.
+
+    Raises:
+        ValueError: if two images disagree about whether one object is frozen.  The
+            host decides that from the object alone, so a disagreement means the
+            records were written by different versions of it, and one index cannot
+            serve both.
+    """
+    answers: dict[int, set[bool]] = {}
+    for entry in entries:
+        if entry.pointing is not None:
+            answers.setdefault(entry.pointing.ck_frame_id, set()).add(
+                entry.pointing.spice_frame_is_frozen
+            )
+    disputed = sorted(ck_frame_id for ck_frame_id, seen in answers.items() if len(seen) > 1)
+    if len(disputed) > 0:
+        raise ValueError(
+            f'the navigation records disagree about whether CK object(s) {disputed} have a '
+            f'frozen attitude'
+        )
+    return frozenset(ck_frame_id for ck_frame_id, seen in answers.items() if True in seen)

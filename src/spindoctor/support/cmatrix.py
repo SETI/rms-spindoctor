@@ -181,6 +181,10 @@ class AttitudeBaseline:
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of the camera frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: SPICE id of the spacecraft clock that object's time tags are
+            encoded against.
+        spice_frame_is_frozen: Whether the host froze the observation frame from
+            one pointing lookup, so the attitude is constant across the exposure.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.
@@ -195,6 +199,8 @@ class AttitudeBaseline:
     camera_frame: str
     camera_frame_id: int
     ck_frame_id: int
+    ck_sclk_id: int
+    spice_frame_is_frozen: bool
     start_et: float
     stop_et: float
     midtime_et: float
@@ -896,6 +902,8 @@ def _attitude_baseline(obs: ObsSnapshotInst, identity: _FrameIdentity) -> Attitu
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=identity.ck_frame_id,
+        ck_sclk_id=sclk_id,
+        spice_frame_is_frozen=identity.frozen_oops_attitude,
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime_et,

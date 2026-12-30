@@ -255,6 +255,8 @@ def _curate_pointing(solution: PointingSolution) -> dict[str, Any]:
     out['camera_frame'] = baseline.camera_frame
     out['camera_frame_id'] = baseline.camera_frame_id
     out['ck_frame_id'] = baseline.ck_frame_id
+    out['ck_sclk_id'] = baseline.ck_sclk_id
+    out['spice_frame_is_frozen'] = baseline.spice_frame_is_frozen
     return out
 
 

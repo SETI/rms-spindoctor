@@ -55,7 +55,6 @@ from spindoctor.cli.ck.index import (
 from spindoctor.cli.ck.pointing import ImagePointing
 from spindoctor.cli.ck.pool import furnished
 from spindoctor.cli.ck.segment import BASE_FRAME, resolve_sclk_id
-from spindoctor.spice_ids import FROZEN_ATTITUDE_CK_IDS
 from spindoctor.support.types import NDArrayFloatType
 
 # A candidate reproduces a recorded attitude when the rotation between the two
@@ -272,8 +271,8 @@ def reproduces_baseline(pointing: ImagePointing) -> bool:
         which is what a candidate covering the wrong epochs does.
 
     Raises:
-        ValueError: if the CK object is not one this writer knows, or if the
-            spacecraft clock resolved for it is not the expected one.
+        ValueError: if the spacecraft clock resolved for the CK object is not the
+            recorded one.
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels, which is a missing frame kernel rather than a
             candidate that does not reproduce.
@@ -316,10 +315,10 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels.
     """
-    if pointing.ck_frame_id not in FROZEN_ATTITUDE_CK_IDS:
+    if not pointing.spice_frame_is_frozen:
         chained = _evaluated_attitude(pointing.camera_frame, pointing.midtime_et)
         return () if chained is None else (chained,)
-    sclk_id = resolve_sclk_id(pointing.ck_frame_id)
+    sclk_id = resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
     # The Voyager host looks the record up once, at the image's clock stop count within
     # 20 ticks, so these midtime lookups miss wherever no record near the midtime has the
     # attitude at the clock count, and the image is omitted (#1085).

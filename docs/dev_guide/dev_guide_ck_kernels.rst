@@ -37,10 +37,11 @@ tags are encoded against. The attitude computation reads it from the
 observation, where each host gives the CK object and its clock as the
 ``ck_object_id`` and ``ck_sclk_id`` subfields, and whether it froze the camera
 frame from one pointing lookup as ``spice_frame_is_frozen``. The writer works
-from navigation records and kernel files rather than observations, and takes
-the clock from :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID` in
-:mod:`spindoctor.spice_ids`, a constants module importing only the standard
-library. Both check the clock against what ``ckmeta`` resolves.
+from navigation records and kernel files rather than observations, so each
+image's ``pointing`` block records the three values (``ck_frame_id``,
+``ck_sclk_id`` and ``spice_frame_is_frozen``) and the writer reads them from
+there. A document that lacks one is refused. Both halves check the clock against
+what ``ckmeta`` resolves.
 
 Frames, and the trap this section exists to avoid
 =================================================
@@ -822,12 +823,11 @@ Invariants
   any C-kernel furnished (``ktotal('CK')``), since a stray one answers the same
   lookups as the candidate under test; the segment builder requires the
   supporting kernels and the one baseline to be furnished before it is called.
-* **The spacecraft clock table is the resolver; ckmeta is the cross-check.**
+* **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
   ``ckmeta`` computes rather than validates -- it answers -999 for the
   nonexistent object -999999 and raises for neither -- so both call sites return
-  the value recorded in :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`, or for
-  the attitude computation the value given by the host, even though the check has
-  just proved the two equal. Weakening the check later
+  the value the host gave, which the writer reads from the document's
+  ``ck_sclk_id``, even though the check has just proved the two equal. Weakening the check later
   cannot quietly promote ``ckmeta`` back to being the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /
   ``use_flags()`` is shared with ``oops``; the writer assumes the exceptions
@@ -883,10 +883,11 @@ and the first two are the ones most easily missed.
    (``spice_to_frame``). Without the CK object, no image of that instrument
    records a corrected attitude, and the orchestrator warns to both logs when
    one reaches navigation.
-2. **A row in** :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID` pairing that CK
-   object with its spacecraft clock. The clock is not derivable from the object
-   by arithmetic: ``-31100 // 1000`` is -32 in Python, which is the other
-   Voyager.
+2. **The same facts in each document.** The orchestrator records the host's
+   CK object, clock, and frozen flag in the ``pointing`` block and the results
+   index, so the writer takes them from the document with no entry of its own. The clock is
+   not derivable from the object by arithmetic: ``-31100 // 1000`` is -32 in
+   Python, which is the other Voyager.
 3. **An entry in the driver's mission list** (``MISSIONS`` in
    ``src/spindoctor/cli/sd_create_ck.py``), spelled there rather than read from
    the observation registry, which would drag every host class into a program
@@ -896,8 +897,8 @@ and the first two are the ones most easily missed.
    cannot make, and the flip is the dominant risk in this subsystem.
 
 An instrument whose observation frame is frozen from a tolerance-snapped lookup,
-as Voyager's is, needs more: its CK object joins the frozen-attitude set, which
-makes its segments carry one constant attitude and a zero rate, widens its
+as Voyager's is, needs more: its host sets ``spice_frame_is_frozen``, so its CK
+object joins the frozen set the writer derives from the records, which makes its segments carry one constant attitude and a zero rate, widens its
 coverage in the index by the snapped lookup's tolerance, and routes its
 reproduction through the same snapped lookup rather than through ``pxform``.
 
@@ -946,7 +947,7 @@ floating point.
 API reference
 =============
 
-:mod:`spindoctor.support.cmatrix` and :mod:`spindoctor.spice_ids` appear under
+:mod:`spindoctor.support.cmatrix` appears under
 :doc:`/api_reference`. The :mod:`spindoctor.cli.ck` package does not: it is part
 of the command-line tree rather than the importable library API, it carries no
 stability promise, and nothing outside ``spindoctor.cli`` imports it. Every
