@@ -1836,10 +1836,13 @@ cannot close, it is recorded here rather than force-fitted:
    Rendering the haze in wavelength bins that each hold close to an equal share of the
    solar-weighted light, and summing their light, raises the simulated difference only
    to 8.3 km.  The sum changes little because the clear passband carries little of its
-   light below 430 nm, where the haze is deepest.  The rest of the difference points to
-   the haze model.  From a red to a violet filter the real limb rises more than the
-   published optical-depth law predicts, so the real haze deepens toward short
-   wavelengths more steeply than the law.  A steeper law has to come from a published
+   light below 430 nm, where the haze is deepest.  One possible explanation of the rest
+   is a real haze that deepens toward short wavelengths more steeply than the published
+   optical-depth law.  From a red to a violet filter the real limb rises 79 km, and the
+   law raises a surface of fixed optical depth by about 46 km.  The two half maxima are
+   taken against peaks of different brightness, and they depend on the haze's
+   scattering in each filter as well as on its optical depth, so these frames fall short
+   of measuring the law's steepness.  A steeper law has to come from a published
    measurement.  The simulator does not fit one to these frames, since that would tune
    it to the frames that check it.  The simulator keeps the averaged haze.  The Cassini
    ISS chapter gives the measurements and the tool that makes them (see

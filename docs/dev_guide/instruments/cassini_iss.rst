@@ -2092,12 +2092,13 @@ clear filters, and 6% brighter in ``BL1``, and the sunward peak runs 7 to 19% fa
 except in ``BL1``, where it is 17% brighter. At 149 and 167 deg the ring of light is 1.25
 and 1.11 times fainter than on the real frames and its peak sits up to 51 km lower. At 149
 deg the simulated anti-sunward side reaches only 0.0001, where the real frame shows 0.028,
-and at 167 deg the simulated anti-sunward side is 11% brighter than the real one. The
-light the haze scatters more than once accounts for much of the disc and the ring at these
-phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same layer
-in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The renderer
-also leaves out that the haze's single-scattering albedo rises below 144 km (Tomasko et
-al. 2008), and the methane absorbed in those passbands is not drawn either.
+and at 167 deg the simulated anti-sunward side is 11% brighter than the real one. Light
+scattered more than once by the haze accounts for much of the disc and the ring at these
+phases; the simulator's plane-parallel solver for it agrees with a Monte Carlo simulation
+of the same layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not
+settled. The renderer also leaves out that the haze's single-scattering albedo rises below
+144 km (Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
+either.
 
 .. _coiss-titan-limb:
 
@@ -2147,23 +2148,30 @@ at 81.1 and 107.1 deg, summing over eight bins moves the altitude by less than 0
 
 The sum and the average differ little because the clear passband carries little light
 where the haze is deepest. The wide angle camera's ``CL1+CL2`` passband carries 1.1% of
-its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. Far
-out on the limb, where the haze is thin, the altitude at which the light falls to a given
-level goes as the scale height times the logarithm of the optical depth. For the summed
-haze that optical depth is the passband's mean. For the averaged haze it is the geometric
-mean, because the simulator averages the optical depth in its logarithm. Over the
-``CL1+CL2`` passband the two altitudes differ by 3.5 km on the wide angle camera and by
-7.1 km on the narrow angle camera.
+its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. An
+estimate from the optical depth alone gives the size of the effect. Far out on the limb,
+where the haze is thin, the altitude at which the optical depth falls to a given value
+goes as the scale height times the logarithm of the optical depth. For the summed haze
+that optical depth is the passband's mean. For the averaged haze it is the geometric mean,
+because the simulator averages the optical depth in its logarithm. Over the ``CL1+CL2``
+passband the two altitudes differ by 3.5 km on the wide angle camera and by 7.1 km on the
+narrow angle camera. The estimate leaves out the haze's albedo and phase function, which
+also vary across the passband and set the thin limb's brightness along with the optical
+depth, so the rendered sum and average can differ by more or less than it.
 
-The real haze deepens toward short wavelengths more steeply than the published
-optical-depth law. At 60.6 deg the real ``VIO`` limb sits 79 km above the real ``RED``
-limb (334 against 255 km in the table above). The published law, with its exponent of
--2.339 and the 45 km scale height, raises the limb by about 46 km from 650 to 420 nm. The
-simulator evaluates this law at every wavelength of a passband. Its table of the haze's
-albedo and phase function covers the Huygens wavelengths from 430 to 1078 nm, and below
-430 nm it takes the values at 430 nm. A steeper law needs a published measurement. The
-simulator does not fit one to these frames, since that would tune it to the frames that
-check it.
+One possible explanation of the larger real difference between the clear and red limbs is
+a haze that deepens toward short wavelengths more steeply than the published optical-depth
+law. At 60.6 deg the real ``VIO`` limb sits 79 km above the real ``RED`` limb (334 against
+255 km in the table above). The published law, with its exponent of -2.339 and the 45 km
+scale height, raises a surface of fixed optical depth by about 46 km from 650 to 420 nm.
+The two numbers measure different things, so these frames fall short of measuring the
+law's steepness. Each half maximum is taken against its own frame's peak, and it depends
+on the haze's albedo and phase function in that filter as well as on its optical depth.
+The ``VIO`` frame has no simulated twin to separate them. The simulator evaluates the
+published law at every wavelength of a passband. Its table of the haze's albedo and phase
+function covers the Huygens wavelengths from 430 to 1078 nm, and below 430 nm it takes the
+values at 430 nm. A steeper law needs a published measurement. The simulator does not fit
+one to these frames, since that would tune it to the frames that check it.
 
 .. These measurements are from issue #1220. A published haze law below 430 nm belongs
    with issue #1219.
