@@ -7686,11 +7686,12 @@ instrument, on seven figures of merit:
    it.
 
    A camera whose entry draws a large-scale sky pattern gives each matched frame a
-   surface of its own.  The real frames of one sequence share their sky, so a camera's
-   real sky levels can rest on fewer independent skies than the number of frames.  The
-   uniform patches, from which the darkest quarter is taken, also cover more of a frame
-   than the dark patches on which a pattern is measured.  A drawn pattern therefore puts
-   the darkest quarter deeper on the uniform patches than on the dark patches.  The
+   surface of its own.  The real frames of one sequence, a run of frames of one camera
+   taken close together in time, share their sky.  A camera's real sky levels can
+   therefore rest on fewer independent skies than the number of frames.  The uniform
+   patches, from which the darkest quarter is taken, can also cover more of a frame than
+   the patches on which the instrument page measures the pattern.  A drawn pattern then
+   puts the darkest quarter deeper on the uniform patches than on the measured ones.  The
    instrument page of a camera that draws a pattern (:doc:`instruments/instruments`)
    gives the measurement for that camera.
 

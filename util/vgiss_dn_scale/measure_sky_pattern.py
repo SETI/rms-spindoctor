@@ -51,23 +51,23 @@ Frames.  Each fitted frame is listed with its target and time from ``sky_frames.
 patch count, its coefficient of ``v``, and its darkest-quarter offset.  Two summaries use
 the list.
 
-* Close pairs: over the pairs of frames of one camera taken at most ``CLOSE_SEC`` apart,
-  the quartiles of the difference of their coefficients of ``v``, without sign, and the
-  median difference over the other pairs of one camera.
+* Close pairs: over the pairs of frames of one camera taken at most 90 minutes apart
+  (``CLOSE_SEC``), the quartiles of the difference of their coefficients of ``v``, without
+  sign, and the median difference over the other pairs of one camera.
 * Moon frames: a frame whose target is a planet (``PLANETS``) or ends in ``RINGS`` is a
-  planet frame, and every other frame is a moon frame.  For each camera, the count and
-  the median darkest-quarter offset of each group, and a one-sided permutation test of
-  whether the moon frames' darkest quarter is shallower.  Frames of one sequence share
-  their sky, so the test runs on clusters.  A sequence is a chain of frames of one camera
-  each taken at most ``CLOSE_SEC`` after the one before.  Its moon frames form one cluster
-  and its planet frames another, and a cluster's offset is the median of its frames'.
-  The statistic is the mean rank of the moon clusters' offsets less that of the planet
-  clusters', with ranks over the camera's clusters divided by their count plus 1.
-  ``PERMUTATIONS`` shuffles of the cluster labels within each camera
-  (``PERMUTATION_SEED``) give each camera's p, and the sum of the cameras' statistics
-  gives the pooled p.  A shuffle keeps each sequence whole: the two clusters of a
-  sequence that holds both swap their labels with probability one half, and the labels
-  of the other clusters are permuted among themselves.
+  planet frame, and every other frame is a moon frame.  For each camera, the count and the
+  median darkest-quarter offset of each group, and a one-sided permutation test of whether
+  the moon frames' darkest quarter is shallower.  Frames of one sequence share their sky,
+  so the test runs on clusters.  A sequence is a chain of frames of one camera each taken
+  at most 90 minutes (``CLOSE_SEC``) after the one before.  Its moon frames form one
+  cluster and its planet frames another, and a cluster's offset is the median of its
+  frames'.  The statistic is the mean rank of the moon clusters' offsets less that of the
+  planet clusters'.  The ranks are over the camera's clusters, with each rank divided by
+  one more than the camera's number of clusters.  100,000 shuffles (``PERMUTATIONS``) of
+  the cluster labels within each camera (``PERMUTATION_SEED``) give each camera's p, and
+  the sum of the cameras' statistics gives the pooled p.  A shuffle keeps each sequence
+  whole: the two clusters of a sequence that holds both swap their labels with probability
+  one half, and the labels of the other clusters are permuted among themselves.
 
 The compared frames of the realism match are measured by ``measure_sky_pattern_matched.py``.
 
@@ -130,7 +130,9 @@ DRAW_SEED = 1
 DRAWS = 20
 
 #: The longest time, in seconds, between two frames of one camera taken close together.
-#: Over a day apart, two frames' coefficients of ``v`` differ by about as much as any two.
+#: The coefficients of ``v`` of two frames differ by a median of 0.12 DN within 90
+#: minutes, 0.33 DN from 90 minutes to a day apart, and 0.61 DN over a day apart, about as
+#: much as any two frames (0.59 DN).
 CLOSE_SEC = 5400.0
 
 #: The targets, as the PDS3 index spells them, that are planets.
@@ -427,15 +429,16 @@ def frame_table(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def close_pairs(table: list[dict[str, Any]]) -> dict[str, Any]:
-    """How alike the coefficients of ``v`` of frames taken close together are.
+    """How closely the coefficients of ``v`` agree between frames taken close together.
 
     Parameters:
         table: The entries of :func:`frame_table`.
 
     Returns:
-        The count of the pairs of one camera taken at most ``CLOSE_SEC`` apart, the
-        quartiles of their difference of the coefficient of ``v`` without sign, and the
-        count and the median difference of the other pairs of one camera, in DN.
+        The count of the pairs of one camera taken at most 90 minutes apart
+        (``CLOSE_SEC``), the quartiles of their difference of the coefficient of ``v``
+        without sign, and the count and the median difference of the other pairs of one
+        camera, in DN.
     """
     close: list[float] = []
     other: list[float] = []
@@ -535,7 +538,7 @@ def moon_clusters(entries: list[dict[str, Any]]) -> list[tuple[list[int], bool, 
 
 
 def shuffled_labels(rng: np.random.Generator, moon: np.ndarray, sequence: np.ndarray) -> np.ndarray:
-    """``PERMUTATIONS`` shuffles of one camera's cluster labels that keep each sequence whole.
+    """Shuffles of one camera's cluster labels that keep each sequence whole.
 
     The two clusters of a sequence that holds both moon and planet frames share their sky,
     so their labels are swapped with each other, with probability one half.  The labels
@@ -547,7 +550,8 @@ def shuffled_labels(rng: np.random.Generator, moon: np.ndarray, sequence: np.nda
         sequence: Each cluster's sequence index, as :func:`moon_clusters` gives it.
 
     Returns:
-        One row of labels per shuffle, one column per cluster.
+        One row of labels per shuffle, 100,000 rows (``PERMUTATIONS``), and one column per
+        cluster.
     """
     out = np.tile(moon, (PERMUTATIONS, 1))
     clusters_in_sequence = np.bincount(sequence)[sequence]
@@ -562,12 +566,12 @@ def shuffled_labels(rng: np.random.Generator, moon: np.ndarray, sequence: np.nda
 
 
 def _seconds(time_utc: str) -> float:
-    """The seconds of a UTC time of ``sky_frames.csv`` from the Unix epoch."""
+    """A UTC time from ``sky_frames.csv``, in seconds from the Unix epoch."""
     return datetime.fromisoformat(time_utc).replace(tzinfo=UTC).timestamp()
 
 
 def _rank_gap(ranks: np.ndarray, moon: np.ndarray) -> np.ndarray:
-    """The moon frames' mean rank less the planet frames', for each row of labels."""
+    """The moon clusters' mean rank less the planet clusters', for each row of labels."""
     count = moon.sum(axis=1)
     return np.asarray((moon @ ranks) / count - ((~moon) @ ranks) / (moon.shape[1] - count))
 
@@ -580,7 +584,7 @@ def sequences(frames: list[dict[str, Any]]) -> list[list[str]]:
 
     Returns:
         The frames of each sequence, in time order: a frame joins the sequence of the
-        frame before it when it is taken at most ``CLOSE_SEC`` later.
+        frame before it when it is taken at most 90 minutes (``CLOSE_SEC``) later.
     """
     out: list[list[str]] = []
     last = -math.inf

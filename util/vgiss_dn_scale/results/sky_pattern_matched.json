@@ -794,5 +794,5 @@
   ],
   "noise_offset_median_dn": -0.0283214458502421,
   "reference_max_dn": 0.013022858924908065,
-  "unit_notes": "DN are raw 8-bit DN, as in matched_sky.json. Each offset is the median of the levels at or below their 25th percentile, less the median of all the levels or, where stated, less the level or the median over the far-sky pixels."
+  "unit_notes": "DN are raw 8-bit DN, as in matched_sky.json. Each offset is the median of the levels at or below their 25th percentile, less the median of all the levels or, where stated, less the surface's level (its mean over the field) or its median over the far-sky pixels."
 }

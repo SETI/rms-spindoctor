@@ -110,7 +110,7 @@ def _matched(name: str, time_sec: float, flat: list[float], real: float) -> dict
 
 @pytest.fixture
 def few_draws(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Draw a few surfaces and sets, which zero spreads make identical."""
+    """Draw a few surfaces and sets.  With zero spreads, they are identical."""
     monkeypatch.setattr(measure_sky_pattern_matched, 'FRAME_DRAWS', 4)
     monkeypatch.setattr(measure_sky_pattern_matched, 'SETS', 4)
 

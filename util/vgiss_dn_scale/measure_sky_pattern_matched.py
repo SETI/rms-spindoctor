@@ -6,9 +6,10 @@ Usage::
 
 The realism match reads a frame's darkest quarter on its own tiles, and the pattern of
 ``measure_sky_pattern.py`` is measured on the dark patches of other frames.  This script
-takes the steps between the two on the matched frames of ``measure_matched_sky.py``.  It
-reads ``matched_sky.json`` and ``sky_pattern.json`` from ``--out-dir``, and renders each
-frame's twin as the realism match does, at the far-sky level of that ``matched_sky.json``.
+goes from one to the other a step at a time on the matched frames of
+``measure_matched_sky.py``.  It reads ``matched_sky.json`` and ``sky_pattern.json`` from
+``--out-dir``, and renders each frame's twin as the realism match does, at the far-sky
+level recorded in ``matched_sky.json``.
 Every offset is :func:`~util.vgiss_dn_scale.measure_sky_pattern.darkest_quarter_offset`,
 in DN.
 
@@ -23,8 +24,9 @@ in DN.
   the count of the uniform tiles from which the realism match takes it.
 * Per frame, on the twin: the status of the realism match's sky pair (``pair_status``),
   the twin's darkest quarter less the far-sky level (``twin_dn``), its uniform tiles
-  (``tiles``), and the offset of the twin's dark patches read on the raw grid through the
-  camera's map less that on their GEOMED footprints (``twin_resample_dn``).
+  (``tiles``), and the difference between the offset of the twin's dark patches read on
+  the raw grid through the camera's map and their offset on their GEOMED footprints
+  (``twin_resample_dn``).
   ``noise_offset_dn`` is the realism match's darkest quarter of the twin rendered without
   the pattern, less the far-sky level, and ``ceiling_dn`` the dark-sky ceiling less the
   far-sky level.
@@ -34,32 +36,34 @@ in DN.
   ``outlier_rejection_max_dn`` from ``dark_patches_dn`` to ``calib_untrimmed_dn``,
   ``geomed_footprints_max_dn`` from there to ``geomed_footprints_dn``, and
   ``geomed_tiles_max_dn`` from there to ``geomed_tiles_dn``.
-* Per camera, over the frames whose pair is compared (the compared frames): ``FRAME_DRAWS``
-  surfaces are drawn per frame with the camera's spreads, and each is read at the
+* Per camera, over the frames whose pair is compared (the compared frames): 4000 surfaces
+  (``FRAME_DRAWS``) are drawn per frame with the camera's spreads, and each is read at the
   raw-grid positions of the frame's dark patches, of its twin's tiles, and of the real
   frame's tiles.  A frame's value is the median over the surfaces of the offset of their
-  darkest quarter from the median of the surface's values (``drawn_dark_patches_dn``,
-  ``drawn_tiles_dn``, ``drawn_real_tiles_dn``), from its level
-  (``drawn_tiles_from_level_dn``), or from its median over the real frame's far-sky pixels
-  of ``measure_matched_sky.py``, taken every ``FAR_SKY_STEP_PX`` pixels along each axis
-  (``drawn_tiles_from_far_sky_dn``).  The camera's value is the median over frames.
-* Per camera, ``SETS`` simulated sets of the compared frames.  In each set every twin
-  draws one surface, which is added to the uniform tiles of the twin rendered without
-  the pattern, and the darkest quarter is taken on the sums as the realism match takes
-  it (:func:`simulated_levels`).  ``one_draw_per_frame`` gives the percentiles of the
+  darkest quarter from a reference, and the camera's value is the median over frames.  For
+  ``drawn_dark_patches_dn``, ``drawn_tiles_dn``, and ``drawn_real_tiles_dn``, the
+  reference is the median of the surface's values at the positions read.  For
+  ``drawn_tiles_from_level_dn`` it is the surface's level, its mean over the field.  For
+  ``drawn_tiles_from_far_sky_dn`` it is the surface's median over the real frame's far-sky
+  pixels of ``measure_matched_sky.py``, taken every 16 pixels along each axis
+  (``FAR_SKY_STEP_PX``).
+* Per camera, 20000 simulated sets (``SETS``) of the compared frames.  In each set every
+  twin draws one surface, which is added to the uniform tiles of the twin rendered without
+  the pattern, and the darkest quarter is taken on the sums as the realism match takes it
+  (:func:`simulated_levels`).  ``one_draw_per_frame`` gives the percentiles of the
   camera's median offset and the fraction of them deeper than the twins' median
   (``twin_shallower_than``).  ``one_draw_per_sequence`` does the same with the twins of
-  one sequence sharing one surface, and gives the fraction of the simulated medians
-  deeper than the real median (``real_shallower_than``).  A sequence is a chain of frames
-  of one camera each taken at most ``CLOSE_SEC`` after the one before.  The frames'
+  one sequence sharing one surface, and gives the fraction of the simulated medians deeper
+  than the real median (``real_shallower_than``).  A sequence is a chain of frames of one
+  camera each taken at most 90 minutes (``CLOSE_SEC``) after the one before.  The frames'
   surfaces and the sets draw from two streams of ``MATCHED_DRAW_SEED``.
 
 The summary's ``reference_max_dn`` is the largest difference over the cameras between
 ``drawn_tiles_from_level_dn`` and ``drawn_tiles_from_far_sky_dn``.
 
-The twin rendered without the pattern replaces the renderer's pattern step for the length
-of the render.  A scene can turn the pattern off only with the rest of the camera's
-noise, whose offset this twin measures.
+For the twin without the pattern, the script replaces the renderer's pattern step for the
+length of the render.  A scene can turn the pattern off only together with the rest of the
+camera's noise, and that noise's offset is what this twin measures.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
 ``sky_pattern_matched.json``.
@@ -145,7 +149,7 @@ RAW_PX = 800
 GEOMED_PX = 1000
 
 #: The step, in GEOMED pixels along each axis, between the far-sky pixels at which a drawn
-#: surface's median is taken.  A coefficient of ``v`` of 0.58 DN, the largest spread of a
+#: surface's median is taken.  A coefficient of ``v`` of 0.60 DN, the largest spread of a
 #: Voyager camera, changes a surface by 0.02 DN over a step.
 FAR_SKY_STEP_PX = 16
 
@@ -233,7 +237,8 @@ def render_twin(record: FrameRecord, *, pattern: bool) -> tuple[np.ndarray, Fram
         The twin in I/F, and its samples as the realism match extracts them.
     """
     clear_render_caches()
-    # The pattern is the renderer's own step, so the twin without it replaces that step.
+    # The pattern is the renderer's own step, so for the twin without it the script
+    # replaces that step.
     leave_out = mock.patch.object(chain, 'add_sky_pattern', _no_pattern)
     with contextlib.nullcontext() if pattern else leave_out:
         obs, _ = _sim_obs_for_record(record)
@@ -346,9 +351,10 @@ def simulated_levels(
     """A twin's darkest quarter, as the realism match takes it, under drawn surfaces.
 
     Each surface is added to the levels of the twin rendered without the pattern, and the
-    darkest quarter is taken on the sums: the tiles at or below their 25th percentile, of
-    which those at or below the dark-sky ceiling are kept, and the median of the kept tiles,
-    or of all the darkest quarter when none is kept.
+    darkest quarter is taken on the sums.  The darkest quarter is the tiles at or below
+    their 25th percentile.  Of those, the tiles at or below the dark-sky ceiling are kept.
+    The result is the median of the kept tiles, or the median of the whole darkest quarter
+    when no tile is kept.
 
     Parameters:
         tile_dn: The level of each uniform tile of the twin rendered without the pattern,
@@ -516,7 +522,8 @@ def run_matched(out_dir: Path, workers: int) -> None:
         'unit_notes': (
             'DN are raw 8-bit DN, as in matched_sky.json. Each offset is the median of the '
             'levels at or below their 25th percentile, less the median of all the levels or, '
-            'where stated, less the level or the median over the far-sky pixels.'
+            "where stated, less the surface's level (its mean over the field) or its median "
+            'over the far-sky pixels.'
         ),
         'cameras': cameras,
         'compared_frames': len(compared),
