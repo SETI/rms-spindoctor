@@ -1007,7 +1007,11 @@ because their crescent is too thin, saturates, or lost its limb fit.
 Voyager ISS frames, and Jupiter's row also carries curves measured by the same method on
 New Horizons LORRI and Cassini ISS frames. The frames of each camera and filter, or of one
 filter on every camera of a mission that carries it, are measured together, and they give
-a curve when enough of them meet the limits below. Each instrument chapter gives the
+a curve when enough of them meet the limits below. Jupiter's Cassini ISS ``CL1+GRN`` curve
+is fitted to the measured frames of both cameras, whose passbands lie 1 nm apart. The
+frames of each camera are chosen and ranked on their own, and the frames of equal rank in
+a bin are taken in the order of the bins in which they were ranked, then of their
+identifiers. Each instrument chapter gives the
 calibration, the frames, the wavelengths, and the measured curves: :ref:`Voyager ISS
 <vgiss-giant-planet-photometry>`, :ref:`New Horizons LORRI <nhlorri-jupiter-curve>`, and
 :ref:`Cassini ISS <coiss-jupiter-frames>`.
@@ -1090,7 +1094,8 @@ reason, the median free exponent of its frames, and the limit failed by each fra
 exponent. When no frame of a group gives a free exponent, its entry gives the limit failed
 by each frame at the starting exponent of 0.85. An entry is keyed by planet and filter:
 the Voyager ISS filter, ``PANCHROMATIC`` for LORRI, or the Cassini ISS camera and
-combination, such as ``ISSNA CL1+GRN``.
+combination, such as ``ISSNA BL1+CL2``. Jupiter's ``CL1+GRN`` curve is fitted to the
+frames of both Cassini ISS cameras, and its key is ``ISSNA+ISSWA CL1+GRN``.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the

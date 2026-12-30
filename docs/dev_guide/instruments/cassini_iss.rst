@@ -1630,7 +1630,7 @@ combination.
 
 .. _coiss-jupiter-frames:
 
-**Jupiter frames.** Jupiter's row in the albedo table carries six curves measured on
+**Jupiter frames.** Jupiter's row in the albedo table carries five curves measured on
 Cassini frames of the 2000 flyby (see :ref:`the configuration guide
 <config-body-jupiter-curves>`). The Jupiter summary tables of COISS_1001 to COISS_1007
 list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11. The frame selection
@@ -1643,31 +1643,33 @@ the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read with a
 of its target, and none failed.
 
 Each camera and filter combination is a group of its own, because the passbands of the two
-cameras differ. The measurement reads the calibrated product, which the archive holds in
-its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
-file name. The calibrated product is in I/F, made by CISSCAL, and stores 0 at a missing
-pixel. Saturated pixels are found in the raw product, and each is grown into the four
-pixels beside it. A 12-bit frame (``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored,
-and a frame of 8-bit values (``TABLE``) is first decoded to 12-bit DN through the camera's
-inverse lookup table. A pixel is saturated at or above the level given by the raw camera
-block for the frame's gain state (above). The frames measured are at 12 and 29 e-/DN,
-where that level is 4095 DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so
-a bright pixel wraps around to a low value, and the frame selection leaves the frame out.
-The nine broadband groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and
-``CL1+CL2`` of the narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``,
-``CL1+CL2``, and ``CL1+VIO`` of the wide-angle camera. The narrow-band, methane,
-polarizing, and infrared combinations are not measured.
+cameras differ. The ``CL1+GRN`` passbands of the two cameras lie 1 nm apart, so the curve
+of that combination is fitted to the measured frames of both groups. The measurement reads
+the calibrated product, which the archive holds in its ``calibrated`` tree under the path
+of the raw product with ``_CALIB`` added to the file name. The calibrated product is in
+I/F, made by CISSCAL, and stores 0 at a missing pixel. Saturated pixels are found in the
+raw product, and each is grown into the four pixels beside it. A 12-bit frame
+(``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored, and a frame of 8-bit values
+(``TABLE``) is first decoded to 12-bit DN through the camera's inverse lookup table. A
+pixel is saturated at or above the level given by the raw camera block for the frame's
+gain state (above). The frames measured are at 12 and 29 e-/DN, where that level is 4095
+DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so a bright pixel wraps
+around to a low value, and the frame selection leaves the frame out. The nine broadband
+groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the
+narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and
+``CL1+VIO`` of the wide-angle camera. The narrow-band, methane, polarizing, and infrared
+combinations are not measured.
 
 All 838 frames measured were read, and 323 of them failed the limb fit. In the four
-wide-angle groups that give a curve, 358 frames kept fewer than 1,500 sampled pixels at
-the curve's exponent. In the 131 frames that meet the frame limits, a frame's phase
-differs from the summary table's phase at the planet's center by -0.02 to 0.26 degrees
-(median 0.13). In the 101 frames of the curves, the limb margin is 3.0 pixels. Six groups
-give a curve: the narrow-angle ``BL1+CL2`` and ``CL1+GRN``, and the wide-angle
-``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and ``CL1+VIO``. The other three have no curve,
-because no frame of theirs below 120 degrees gives a free exponent. Every frame is first
-fitted at a starting exponent of 0.85, and this list gives the result of that fit. The
-phases in the list are those of the summary tables.
+wide-angle groups whose frames enter a curve, 359 frames kept fewer than 1,500 sampled
+pixels at the curve's exponent. In the 130 frames that meet the frame limits, a frame's
+phase differs from the summary table's phase at the planet's center by -0.02 to 0.26
+degrees (median 0.13). In the 101 frames of the curves, the limb margin is 3.0 pixels.
+Five curves are measured: the narrow-angle ``BL1+CL2``, the wide-angle ``CL1+BL1``,
+``CL1+RED``, and ``CL1+VIO``, and ``CL1+GRN`` on the frames of both cameras. The other
+three groups have no curve, because no frame of theirs below 120 degrees gives a free
+exponent. Every frame is first fitted at a starting exponent of 0.85, and this list gives
+the result of that fit. The phases in the list are those of the summary tables.
 
 - narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
   these, 41 failed the limb fit, 3 kept fewer than 1,500 sampled pixels, and 5 met the
@@ -1677,7 +1679,7 @@ phases in the list are those of the summary tables.
 - wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which failed the limb
   fit.
 
-The six curves are listed below. The bins column gives the number of phase bins and the
+The five curves are listed below. The bins column gives the number of phase bins and the
 phases they span. The configuration guide gives the rule that chooses a curve's run of
 bins and leaves the other runs out (see :ref:`the configuration guide
 <config-body-jupiter-curves>`).
@@ -1698,12 +1700,6 @@ bins and leaves the other runs out (see :ref:`the configuration guide
      - 34
      - 53.4 to 139.1
      - 8.9 to 20.3 (2 bins)
-   * - narrow-angle ``CL1+GRN``
-     - 1.09
-     - 3, 105 to 142.5 degrees
-     - 13
-     - 119.7 to 139.0
-     - 17.5 to 20.3 (1 bin), 53.4 to 53.8 (1 bin)
    * - wide-angle ``CL1+VIO``
      - 0.99
      - 2, 60 to 90 degrees
@@ -1716,12 +1712,12 @@ bins and leaves the other runs out (see :ref:`the configuration guide
      - 19
      - 53.2 to 90.6
      - none
-   * - wide-angle ``CL1+GRN``
-     - 1.06
-     - 4, 45 to 105 degrees
-     - 19
-     - 53.2 to 91.1
-     - none
+   * - ``CL1+GRN``, both cameras
+     - 1.07
+     - 7, 45 to 142.5 degrees
+     - 32
+     - 53.4 to 139.0
+     - 17.5 to 20.3 (1 bin)
    * - wide-angle ``CL1+RED``
      - 1.12
      - 2, 60 to 90 degrees
@@ -1730,16 +1726,18 @@ bins and leaves the other runs out (see :ref:`the configuration guide
      - none
 
 The curves cover 53.2 to 139.1 degrees of phase. The narrow-angle ``BL1+CL2`` curve is the
-longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle ``CL1+GRN`` curve holds only
-its high-phase run, 119.7 to 139.0 degrees. The wide-angle curves end at 91.1 degrees or
-below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
+longest, 53.4 to 139.1 degrees in 7 bins. The ``CL1+GRN`` curve covers 53.4 to 139.0
+degrees in 7 bins. The narrow-angle camera took 17 of its 32 frames: all 13 above 105
+degrees, and 4 of the 19 below. The wide-angle ``CL1+BL1`` curve ends at 90.6 degrees, and
+the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
 
-Each curve's wavelength is the effective wavelength of its camera's combination from the
-passband table (see :ref:`the table above <coiss-effective-wavelengths>`). A scene of
-Jupiter takes the two curves of the row that bracket its combination's effective
-wavelength, interpolated linearly in wavelength. A scene through one of the six
-combinations of the curves takes that combination's curve alone. Other combinations take
-two curves:
+Each curve's wavelength is the effective wavelength of its first camera's combination
+from the passband table (see :ref:`the table above <coiss-effective-wavelengths>`). The
+``CL1+GRN`` curve lists the narrow-angle camera first, because it took most of the frames,
+so the curve lies at 569.24 nm. A scene of Jupiter takes the two curves of the row that
+bracket its combination's effective wavelength, interpolated linearly in wavelength. A
+scene through the combination of a curve, on the curve's first camera, takes that curve
+alone. Other combinations take two curves:
 
 .. list-table::
    :header-rows: 1
@@ -1751,6 +1749,10 @@ two curves:
      - 441.0
      - 0.41 of the wide-angle ``CL1+VIO`` curve (419.80 nm) and 0.59 of the narrow-angle
        ``BL1+CL2`` curve (455.47 nm)
+   * - wide-angle ``CL1+GRN``
+     - 568.21
+     - 0.01 of the Voyager ``BLUE`` curve (480 nm) and 0.99 of the ``CL1+GRN`` curve
+       (569.24 nm)
    * - narrow-angle ``RED+GRN``
      - 601.0
      - 0.29 of the Voyager ``GREEN`` curve (585 nm) and 0.71 of the New Horizons LORRI

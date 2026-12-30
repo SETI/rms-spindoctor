@@ -46,7 +46,9 @@ reason and is not counted.
 ``util/sim_realism/realism_results/planet_curves.json`` holds one
 :func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
 planet and filter (the Voyager ISS filters, ``PANCHROMATIC`` for LORRI, and the Cassini ISS
-camera and filter combination, such as ``ISSNA CL1+GRN``).  Each record lists the frames
+camera and filter combination, such as ``ISSNA BL1+CL2``).  The ``CL1+GRN`` curve of
+Jupiter is fitted to the measured frames of both Cassini ISS cameras, each ranked within
+its own camera, and its key is ``ISSNA+ISSWA CL1+GRN``.  Each record lists the frames
 attempted and the frames measured.  For a curve, it lists the frame identifiers, from
 which the committed coefficients can be rebuilt.  For a group without a curve, it gives
 the reason.

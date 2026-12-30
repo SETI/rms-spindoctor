@@ -1788,9 +1788,9 @@ cannot close, it is recorded here rather than force-fitted:
 
    *No Jupiter curve below 400 nm.*  Jupiter's shortest-wavelength curve is the Voyager
    ISS ``VIOLET`` curve, at 400 nm. The ultraviolet filters, 266 to 345 nm, take that
-   curve, which gives 0.435 at 5 degrees and 0.548 at 120 degrees. Jupiter's coefficient
-   rises with wavelength through the blue: at 5 degrees its curves give 0.435 at 400 nm,
-   0.534 at 419.8 nm, and 0.695 at 480 nm. An ultraviolet frame of Jupiter therefore
+   curve, which gives 0.429 at 5 degrees and 0.548 at 120 degrees. Jupiter's coefficient
+   rises with wavelength through the blue: at 5 degrees its curves give 0.429 at 400 nm,
+   0.534 at 419.8 nm, and 0.699 at 480 nm. An ultraviolet frame of Jupiter therefore
    comes out too bright. Saturn's shortest-wavelength curve is at 462.9 nm, and a scene
    of Saturn through a filter from 266 to 460 nm takes it.
 
@@ -1807,11 +1807,11 @@ cannot close, it is recorded here rather than force-fitted:
         - Fall at the longer wavelength
       * - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm; Cassini ISS wide-angle
           ``CL1+BL1``, 462.9 nm
-        - 2.9% at 5 degrees (0.646 and 0.627), 1.1% to 3.1% from 30 to 90 degrees, and
-          10.5% at 120 degrees (0.9045 and 0.8093); at 140 degrees the second is 10.9%
+        - 2.9% at 5 degrees (0.646 and 0.628), 1.1% to 3.1% from 30 to 90 degrees, and
+          11.6% at 120 degrees (0.9045 and 0.7994); at 140 degrees the second is 9.8%
           higher
-      * - Cassini ISS narrow-angle ``CL1+GRN``, 569.2 nm; Voyager ISS ``GREEN``, 585 nm
-        - 9.7% to 10.9% at every phase (0.878 and 0.793 at 5 degrees)
+      * - Cassini ISS ``CL1+GRN``, 569.2 nm; Voyager ISS ``GREEN``, 585 nm
+        - 4.1% to 8.2% at every phase (0.827 and 0.793 at 5 degrees)
       * - New Horizons LORRI, 607.6 nm; Voyager ISS ``ORANGE``, 615 nm
         - 6.0% to 8.8% at every phase (0.853 and 0.799 at 5 degrees)
 
@@ -1819,14 +1819,17 @@ cannot close, it is recorded here rather than force-fitted:
    follows the same phase profile, whatever its wavelength. Measured curves change with
    phase in different ways. Between the bins centered at 127.5 and 138.75 degrees,
    Jupiter's 455.5 nm curve rises 9% (1.124 to 1.230) and its 480 nm curve rises 81%
-   (0.896 to 1.620). Jupiter's continuum profile rises 63% there. The 462.9 nm curve,
-   measured only up to 90.6 degrees, therefore rises 63% between those two phases.
+   (0.896 to 1.620). Jupiter's continuum profile rises 61% there. The 462.9 nm curve,
+   measured only up to 90.6 degrees, therefore rises 61% between those two phases.
 
    *Curves from different years and cameras.*  Jupiter's curves come from Voyager ISS
    frames of 1979, Cassini ISS frames of 2000, and New Horizons LORRI frames of 2007.
    Each of the reversals above lies between curves of two different cameras. The
-   Cassini wide-angle and narrow-angle ``CL1+GRN`` curves lie 1 nm apart, at 568.2 and
-   569.2 nm, and differ by 6.2% to 7.4% (0.817 and 0.878 at 5 degrees).
+   Cassini ``CL1+GRN`` curve is fitted to frames of both cameras, whose passbands lie
+   1 nm apart, at 568.2 and 569.2 nm. Wide-angle frames hold 15 of the 19 frames of its
+   bins below 105 degrees, and narrow-angle frames hold all 13 above. A calibration
+   difference between the cameras would therefore appear in the curve as a change with
+   phase.
 
    *One phase bin on Uranus and Neptune.*  Each curve of Uranus and of Neptune is one
    phase bin, so its coefficient is a constant. The curves of Uranus cover 13.7 to 19.1

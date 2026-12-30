@@ -3766,13 +3766,13 @@ effective wavelength takes the row's default curve, which for Saturn is the CL1+
 and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
 
 The curves are interpolated because a planet's coefficient changes with wavelength
-between them. At 5 degrees of phase Jupiter's curves give 0.435 at 400 nm, 0.534 at
-419.8 nm, 0.646 at 455.5 nm, 0.627 at 462.9 nm, and 0.695 at 480 nm. The coefficient
+between them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at
+419.8 nm, 0.646 at 455.5 nm, 0.628 at 462.9 nm, and 0.699 at 480 nm. The coefficient
 rises through the blue, as Jupiter's spectrum does. If a scene took only the nearest
 curve, its coefficient would jump from one curve's value to the next halfway between
 their wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would
 take the whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the
-455.5 nm curve, which give 0.600 at 5 degrees.
+455.5 nm curve, which give 0.601 at 5 degrees.
 
 A methane-band filter on a body without a methane-band curve takes the continuum curves in
 the same way. The filters of a methane band lie within a few nm of each other, and the

@@ -823,8 +823,8 @@ interpolated linearly in wavelength:
        ``CL1+VIO`` curve (419.80 nm)
    * - ``GREEN``
      - 559
-     - 0.10 of the Voyager ``BLUE`` curve (480 nm) and 0.90 of the Cassini wide-angle
-       ``CL1+GRN`` curve (568.21 nm)
+     - 0.11 of the Voyager ``BLUE`` curve (480 nm) and 0.89 of the Cassini ``CL1+GRN``
+       curve (569.24 nm)
 
 Through ``RED`` (671 nm), ``IR-7560`` (756 nm), and ``IR-9680`` (986 nm), the scene takes
 the curve at 647.24 nm, measured on Cassini wide-angle ``CL1+RED`` frames, the
