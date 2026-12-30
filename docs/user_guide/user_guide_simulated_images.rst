@@ -99,11 +99,36 @@ drawn with the default brightness, and an irregular moon, which is drawn as the 
 of its radii. The navigator also predicts an irregular moon as an ellipsoid, so the twin of
 such a moon leaves out the error that the moon's real shape causes in navigation.
 
-The twin does not draw rings, so the twin of a frame with rings in view shows the planet and
-its moons with the rings missing, and the run log says that the rings are in view. The
-sunlight on each body comes from one direction for the whole frame, so a shadow that one
-body casts on another, the shadow of the planet on a moon, and the planet's light on a
-moon's night side are left out.
+The twin of a frame that shows Saturn's main rings draws them. Their gaps, ringlets, and
+edges come from the navigator's ring catalog. The optical depth and brightness of the
+rings between those features come from a table derived from Voyager images of the rings'
+lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
+Division, and the A ring) is drawn at the table's brightness times a brightness factor
+measured for it on the real frame. The measurement reads only the region's pixels that
+hold data and are clear of the planet, the moons, the stars, cosmic-ray hits, the
+catalog's gaps and ringlets, and the region's edges. It also leaves out each pixel
+saturated by the camera, and the region's faintest parts, such as the planet's shadow on
+the rings. A region goes unmeasured when too few of its pixels are left, or when its
+measured factor is not positive. A ring seen only in front of the planet is therefore
+unmeasured. Every region goes unmeasured when the camera kept only the low bits of each
+pixel's value, because a bright pixel then cannot be told from a dim one. An unmeasured
+region takes the median of the factors measured for the frame's other regions, and the run
+log gives the reason. When the frame has no measured region, every region takes the
+table's brightness.
+
+The twin of a close-up of Saturn draws the rings' shadow on the planet when no ring is in
+view. The rings themselves lie outside the frame. They are drawn at the table's brightness
+only to cast that shadow.
+
+The twin leaves out Saturn's rings inside 74,000 km, where the table starts, and outside
+the A ring. These hold most of the D ring and all of the F, G, and E rings. The twin also
+leaves out the rings of Jupiter, Uranus, and Neptune. The run log has a line when the view
+includes radii outside the main rings, between the inner edge of the D ring and the outer
+limit of the F ring. It has another line for the rings of another planet in view.
+
+The sunlight on each body comes from one direction for the whole frame. The twin therefore
+leaves out a shadow cast by one body on another, the shadow of the planet on a moon, and
+the planet's light on a moon's night side.
 
 The scene editor
 ================
@@ -288,7 +313,9 @@ Each ring feature has a tab of its own, with four pages:
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
 structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
-or their planet on the picture moves both together.
+or their planet on the picture moves both together. When the rings are drawn as a camera
+at the scene's range sees them (see :ref:`user-sim-rings-in-a-scene`), the planet is
+always drawn with its pole on the ring pole, wherever the drag leaves it.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
@@ -769,6 +796,8 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
        semi_b_km: 4.0
        range_km: 1000000.0
        navigable: false
+
+.. _user-sim-rings-in-a-scene:
 
 Rings in a scene
 ================

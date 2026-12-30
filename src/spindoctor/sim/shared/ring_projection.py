@@ -59,6 +59,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
@@ -68,6 +69,7 @@ __all__ = [
     'ring_camera_axes',
     'ring_los_depth',
     'ring_plane_from_sky',
+    'ring_planet_rotation_z_deg',
     'ring_radial_scale',
     'ring_sight_rays',
     'ring_sky_from_plane',
@@ -448,11 +450,13 @@ def ring_view_axes(
     """The ring-plane frame's axes in the frame seen along the line of sight to the center.
 
     That frame is ``(p, q, w)``: ``p`` along ``+u`` and ``q`` along ``-v`` (up the image)
-    as they appear at the ring center, and ``w`` toward the observer.  It is the frame in
-    which the opening angle and node angle are defined, so the angle between the Sun and
-    the observer at the ring center, the phase angle, is measured in it.  A perspective
-    view shares it with the orthographic one: the ring center's offset from the optical
-    axis does not turn it.
+    as they appear at the ring center, and ``w`` toward the observer.  The opening angle and
+    the node angle are defined in this frame.  An orthographic view places its rings and its
+    Sun in this frame.  Its phase angle is therefore the phase angle at the ring center.  A
+    perspective view places them in the camera axes of its sight rays
+    (:func:`ring_camera_axes`).  Those axes turn with the ring center's offset from the
+    optical axis.  The phase angle of a perspective view is the phase angle at a point on
+    the optical axis.
 
     Parameters:
         projection: The view, of which only the opening angle and the node angle are read.
@@ -506,6 +510,41 @@ def ring_camera_axes(
         (camera.axis_u[1], camera.axis_v[1], camera.axis_k[1]),
         (camera.axis_u[2], camera.axis_v[2], camera.axis_k[2]),
     )
+
+
+def ring_planet_rotation_z_deg(projection: RingProjection) -> float:
+    """The ``rotation_z`` that puts a planet's pole on the ring pole, in degrees.
+
+    The planet's sub-observer latitude is taken to equal the ring plane's opening angle.
+    In an orthographic view, and for a ring center on the optical axis, the rotation is
+    180 degrees minus the node angle.  A perspective view of a center off the axis needs
+    another rotation.  There the ring renderer lifts the line of nodes onto the plane
+    perpendicular to the line of sight to the ring center.  The planet's up direction is
+    perpendicular to both that line of nodes and the line of sight.  The body renderer
+    carries ``rotation_z`` from the optical axis to the line of sight by the shortest turn
+    (:func:`~spindoctor.sim.shared.body_view.view_axes`).  This function undoes that turn
+    for the up direction.
+
+    Parameters:
+        projection: The view in which the rings are drawn.
+
+    Returns:
+        The rotation, in degrees in [0, 360).
+    """
+    if not projection.perspective:
+        return (180.0 - projection.node_deg) % 360.0
+    assert projection.distance is not None
+    turn = sight_turn(projection.axis_du, projection.axis_dv, projection.distance)
+    node = ring_camera_axes(projection)[0]
+    sight = (turn[0, 2], turn[1, 2], turn[2, 2])
+    up = (
+        node[1] * sight[2] - node[2] * sight[1],
+        node[2] * sight[0] - node[0] * sight[2],
+        node[0] * sight[1] - node[1] * sight[0],
+    )
+    along_u = sum(up[i] * turn[i, 0] for i in range(3))
+    along_v = sum(up[i] * turn[i, 1] for i in range(3))
+    return math.degrees(math.atan2(-float(along_u), float(along_v))) % 360.0
 
 
 def ring_sight_rays(

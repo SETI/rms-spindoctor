@@ -114,8 +114,16 @@ def test_a_twin_is_written_to_a_file_named_for_the_image(
     }
     seen: dict[str, Any] = {}
 
-    def build(obs: object, real_frame: RealFrame, *, config: object, planted_offset_vu: Any) -> Any:
+    def build(
+        obs: object,
+        real_frame: RealFrame,
+        *,
+        config: object,
+        planted_offset_vu: Any,
+        planted_offset_known: bool,
+    ) -> Any:
         seen['offset'] = planted_offset_vu
+        seen['known'] = planted_offset_known
         return TwinScene(scene=scene, undrawn=['TITAN', 'rings'], notes=[])
 
     monkeypatch.setattr(sd_create_sim_twin, 'read_image_file', lambda *args, **kwargs: object())
@@ -131,6 +139,7 @@ def test_a_twin_is_written_to_a_file_named_for_the_image(
     assert path == tmp_path / 'N1634226853.yaml'
     assert load_sim_scene(path)['real_frame'] == {'dataset': 'coiss_saturn', 'image': 'N1634226853'}
     assert seen['offset'] == (1.0, 2.0)
+    assert seen['known'] is True
     assert 'in view and not drawn by the twin: TITAN, rings' in capsys.readouterr().out
 
 
@@ -148,8 +157,16 @@ def test_a_missing_navigation_record_gives_a_zero_offset_twin_under_strict_scope
     }
     seen: dict[str, Any] = {}
 
-    def build(obs: object, real_frame: RealFrame, *, config: object, planted_offset_vu: Any) -> Any:
+    def build(
+        obs: object,
+        real_frame: RealFrame,
+        *,
+        config: object,
+        planted_offset_vu: Any,
+        planted_offset_known: bool,
+    ) -> Any:
         seen['offset'] = planted_offset_vu
+        seen['known'] = planted_offset_known
         return TwinScene(scene=scene, undrawn=[], notes=[])
 
     monkeypatch.setattr(sd_create_sim_twin, 'read_image_file', lambda *args, **kwargs: object())
@@ -163,6 +180,7 @@ def test_a_missing_navigation_record_gives_a_zero_offset_twin_under_strict_scope
     )
     assert path.exists()
     assert seen['offset'] == (0.0, 0.0)
+    assert seen['known'] is False
 
 
 def test_an_image_its_dataset_gave_no_name_is_refused(tmp_path: Path) -> None:

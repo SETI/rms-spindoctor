@@ -90,7 +90,7 @@ from spindoctor.sim.scene.idealized import (
     frame_rad_per_px,
     ring_km_per_pixel,
 )
-from spindoctor.sim.scene.truth import Scene, scene_binning, scene_readout
+from spindoctor.sim.scene.truth import Scene, drawn_body, scene_binning, scene_readout
 from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
@@ -465,7 +465,8 @@ def place_scene_body(
 ) -> PlacedBody:
     """Place one scene body on the render grid.
 
-    The body is resolved into its typed form with its default range, and the pointing error
+    The body is taken as it is drawn (:func:`~spindoctor.sim.scene.truth.drawn_body`) and
+    resolved into its typed form with its default range, and the pointing error
     places its center (see :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll
     also turns the body about its own center by the same angle (its orientation, the
     direction its light comes from, and everything placed on it), so the rolled body is the
@@ -483,7 +484,7 @@ def place_scene_body(
     Returns:
         The placed body.
     """
-    scene_body = (scene.bodies or ())[body_number]
+    scene_body = drawn_body(scene, body_number)
     readout = scene_readout(scene)
     km_per_pixel = body_km_per_pixel(scene, body_number, readout)
     body = resolve_scene_body(
@@ -560,16 +561,20 @@ def _place_ring_system(
 ) -> RingSystemMaps | None:
     """Place the ring system on the render grid and render its per-pixel maps.
 
-    The pointing error places the system's center as it places a body's, the
+    The pointing error places the system's center as it places a body's, with the
     parallax taken at the system's range (see
-    :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
-    angle, which turns the whole projected pattern.  A perspective view looks at the
-    ring center along the line of sight through its stated position turned by the
-    roll, which turns the frame about the optical axis; the planted offset and the
-    parallax move the drawn system as they move every other object, so the system
-    predicted by the navigator and the one drawn differ by the planted pointing alone.
-    The scene's Sun lights the system, turned by the roll as a body's light is, and the
-    system's planet casts its shadow on it, along the lines of sight the view draws.
+    :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll adds to the node angle,
+    which turns the whole projected pattern.  A
+    perspective view looks at the ring center along the line of sight through its stated
+    position turned by the roll, which turns the frame about the optical axis.  The
+    planted offset and the parallax move the drawn system as they move every other object.
+    The system predicted by the navigator and the one drawn therefore differ by the
+    planted pointing alone.  The scene's Sun lights the system, and the roll turns the
+    Sun's direction as it turns a body's light.  The system's planet casts its shadow on
+    the rings, along the line of sight through each pixel.  A perspective drawing reads
+    the Sun's stated angles in the camera frame, and an orthographic one in the frame seen
+    along the line of sight to the ring center
+    (:func:`~spindoctor.sim.render.rings.shadows.ring_frame`).
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -654,7 +659,8 @@ def _ring_planet(
 
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_km`` and its
-    equatorial semi-axis ``semi_b_km`` give it whole.
+    equatorial semi-axis ``semi_b_km`` give it whole.  Its rotation is the drawn one
+    (:func:`~spindoctor.sim.scene.truth.drawn_body`).
 
     Parameters:
         scene: The scene.
@@ -682,7 +688,8 @@ def _ring_planet(
                 name=name,
                 shape=shape,
                 view=placed.body.view,
-                rotation_z_deg=float(declared_value(body, 'rotation_z')) - roll_deg,
+                rotation_z_deg=float(declared_value(drawn_body(scene, index), 'rotation_z'))
+                - roll_deg,
                 sub_observer_lat_deg=float(declared_value(body, 'sub_observer_lat_deg')),
             )
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')

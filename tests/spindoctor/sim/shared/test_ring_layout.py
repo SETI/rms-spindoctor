@@ -49,6 +49,32 @@ def test_a_width_in_km_is_divided_by_the_scale() -> None:
     assert ring_feature_layout(system.features[0], scale=3.0, km_per_pixel=2.0).width == 7.5
 
 
+def test_a_tables_steps_are_its_short_jumps_and_its_ends_above_zero() -> None:
+    """A table lists the samples of a 1 m jump and its end above zero, and skips its bends.
+
+    The 4 km stretch is a bend, the end at level 0 meets the zero outside the table, and
+    the 1 m stretch whose level holds steady is a flat part of the profile.
+    """
+    feature = typed_ring_feature(
+        {
+            'kind': 'envelope',
+            'tau': 1.0,
+            'orbit': {'a_km': 100.0},
+            'profile': [
+                {'offset_km': -2.0, 'level': 0.5},
+                {'offset_km': 2.0, 'level': 1.0},
+                {'offset_km': 2.001, 'level': 1.0},
+                {'offset_km': 3.0, 'level': 1.0},
+                {'offset_km': 3.001, 'level': 0.2},
+                {'offset_km': 7.0, 'level': 0.0},
+            ],
+        }
+    )
+    envelope = ring_feature_layout(feature, scale=2.0, km_per_pixel=1.0).envelope
+    assert envelope is not None
+    assert envelope.steps == pytest.approx((-4.0, 6.0, 6.002))
+
+
 def test_both_sides_read_the_same_layout() -> None:
     """The navigator's view of a feature has the same layout as the rendered feature."""
     feature = {

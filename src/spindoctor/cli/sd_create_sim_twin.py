@@ -170,7 +170,16 @@ def write_twin(
         if reason is not None:
             MAIN_LOGGER.warning('%s: planting a zero offset: %s', image_name, reason)
         obs = read_image_file(image_file, dataset_name=dataset_name, config=config)
-        twin = build_twin_scene(obs, real_frame, config=config, planted_offset_vu=offset)
+        twin = build_twin_scene(
+            obs,
+            real_frame,
+            config=config,
+            planted_offset_vu=offset,
+            # Without a usable navigation record, the real frame's pointing error is
+            # unknown, and the ring brightness fit keeps wider margins around rings and
+            # bodies.
+            planted_offset_known=pointing_source is not None and reason is None,
+        )
         for note in twin.notes:
             MAIN_LOGGER.warning('%s: %s', image_name, note)
         if twin.undrawn:

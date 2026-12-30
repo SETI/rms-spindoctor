@@ -21,7 +21,9 @@ from tests.spindoctor.sim.scenes import (
 )
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.radiance import compose as compose_module
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -175,3 +177,28 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     layers = frame.layers
     assert layers is not None
     np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
+
+
+def test_a_perspective_ring_system_takes_the_stated_sun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A perspective view reads the Sun in the camera frame, so it gets the stated angles."""
+    seen: list[dict[str, Any]] = []
+
+    def spy(*args: Any, **keys: Any) -> Any:
+        """Record the Sun angles passed to the ring renderer."""
+        seen.append(keys)
+        return render_ring_system(*args, **keys)
+
+    monkeypatch.setattr(compose_module, 'render_ring_system', spy)
+    sun = {'illumination_angle': 30.0, 'phase_angle': 50.0}
+    ring_system = _ring_system()
+    ring_system['geometry']['center_v'] = 4.0
+    ring_system['geometry']['center_u'] = 60.0
+    _compose(
+        ring_system=ring_system, sun=sun, instrument='coiss_wac', camera_projection='perspective'
+    )
+    assert len(seen) == 1
+    assert seen[0]['projection'].perspective
+    assert seen[0]['illumination_angle_deg'] == pytest.approx(30.0)
+    assert seen[0]['phase_angle_deg'] == pytest.approx(50.0)

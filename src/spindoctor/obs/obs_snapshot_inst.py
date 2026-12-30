@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+import numpy as np
 from filecache import FCPath
 from oops.body import Body
 from oops.frame import Frame
@@ -13,7 +14,7 @@ from starcat import StarCatalog
 from spindoctor.config import Config
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.support import star_catalogs
-from spindoctor.support.types import PathLike
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
@@ -154,6 +155,38 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     # sets it; a manual-navigation library entry is operator truth for the real pixels,
     # which a twin does not hold.
     is_sim_twin: bool = False
+
+    def clipped_pixels(self) -> NDArrayBoolType | None:
+        """The pixels clipped by the camera, when a product other than this one records them.
+
+        A calibrated product rescales every pixel, so its clipped pixels do not share one
+        level.  The raw product it came from records them at the camera's saturation
+        level.
+
+        Returns:
+            A mask in the frame's shape, or None when no other product records the
+            clipping.  This default returns None.  An instrument whose calibrated products
+            have raw counterparts overrides it.
+        """
+        return None
+
+    def linear_data(self) -> NDArrayFloatType:
+        """The frame's pixels on a scale linear in the light received by the camera.
+
+        A camera can downlink its DN through a table that compresses them, or keep only
+        some of their bits.  A measurement that compares the frame with a model in the
+        camera's own DN, such as a twin's ring brightness, reads the pixels through this.
+
+        Returns:
+            The pixels.  This default returns the frame's pixels as they are.  An
+            instrument whose products can hold encoded DN overrides it.
+
+        Raises:
+            ValueError: If the product's pixels cannot be put on a linear scale.  The
+                message gives the reason.
+        """
+        data: NDArrayFloatType = np.asarray(self.data, dtype=np.float64)
+        return data
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The filter and gain state that a simulated twin of this frame states.

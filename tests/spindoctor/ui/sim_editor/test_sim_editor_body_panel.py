@@ -20,6 +20,7 @@ except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from tests.spindoctor.sim.scenes import apparent_body, disc_body, frame_scene, lit_body
+from tests.spindoctor.sim.test_twin_ring_plane import off_frame_planet_scene
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
@@ -30,6 +31,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
@@ -220,6 +222,26 @@ def test_a_key_the_body_does_not_use_is_grayed_out(
     """A key unused by the body's shape, law, or named haze is grayed out."""
     panel = _loaded(model, {'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0, **body})
     assert panel.rows()[path].unavailable is not None
+
+
+def test_a_perspective_ring_planet_shows_its_drawn_rotation(model: Any) -> None:
+    """The ring planet of a perspective scene shows the rotation used to draw it, and its
+    own ``rotation_z`` row is grayed out."""
+    scene = off_frame_planet_scene()
+    model.apply_scene(scene)
+    drawn = drawn_body(parse_scene(scene), 0).rotation_z
+    assert body_effective_values(scene, 0)['rotation_z'] == pytest.approx(drawn)
+    assert model.object_tabs.body_panels[0].rows()['rotation_z'].unavailable is not None
+
+
+def test_a_perspective_ring_planets_override_shows_its_drawn_rotation() -> None:
+    """A ring planet's stated ``rotation_z`` is ignored in a perspective scene, so the
+    navigator override's displayed rotation is the drawn one."""
+    scene = off_frame_planet_scene()
+    scene['bodies'][0]['rotation_z'] = 30.0
+    drawn = drawn_body(parse_scene(scene), 0).rotation_z
+    override = body_effective_values(scene, 0)['nav_override']
+    assert override['rotation_z'] == pytest.approx(drawn)
 
 
 def test_a_retained_empty_block_can_be_removed_while_unused(model: Any) -> None:

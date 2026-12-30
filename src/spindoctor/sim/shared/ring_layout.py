@@ -47,6 +47,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 
 __all__ = [
     'ENVELOPE_GAUSSIAN_SIGMAS',
+    'ENVELOPE_STEP_KM',
     'RING_LAYOUT_KINDS',
     'WAVE_UNDERFLOW_DAMPINGS',
     'RingEdgeLayout',
@@ -75,6 +76,15 @@ ENVELOPE_GAUSSIAN_SIGMAS: float = 8.0
 
 The profile is cut there, where it has fallen to 1.3e-14 of its peak, so that the
 radial bound the renderer uses stays exact and the cut is far below any rendered value.
+"""
+
+ENVELOPE_STEP_KM: float = 0.01
+"""The longest stretch of a tabulated envelope, in km, that the renderer treats as a step.
+
+Where two adjacent samples of a table lie at most this far apart and differ in level, the
+profile jumps between them.  At 10 m the jump is far narrower than a pixel of any camera,
+so the renderer cuts a pixel's footprint at both samples instead of reading the table at
+the pixel center.
 """
 
 #: The form of a feature's optical-depth profile across radius: ``band`` is constant
@@ -150,11 +160,17 @@ class RingEnvelope:
             the caller's radial unit; empty for a Gaussian.
         levels: A table's relative optical depths, scaled so the largest is 1; empty for a
             Gaussian.
+        steps: The offsets where a table's optical depth jumps, in increasing order and
+            in the caller's radial unit.  They are the two samples of each stretch of at
+            most :data:`ENVELOPE_STEP_KM` across which the level changes, and each end of
+            the table whose level is above zero, where the profile drops to zero.  Empty
+            for a Gaussian, which is smooth.
     """
 
     sigma: float | None
     offsets: tuple[float, ...] = ()
     levels: tuple[float, ...] = ()
+    steps: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -175,7 +191,8 @@ class RingFeatureLayout:
         breakpoints: The radii where the optical depth steps or bends, at which the
             image side cuts a pixel's footprint.  A wave's profile is smooth outward of
             its launch, and the image side cuts the pixels near its launch into fine
-            cells instead, so a wave lists none.
+            cells instead, so a wave's list is empty.  An envelope's list is empty too,
+            and a table's jumps are its envelope's ``steps``.
         edges: The boundaries that the navigator fits.
         inward_reach: How far inward of the orbit's smallest radius the optical depth
             can be nonzero; infinite for an edge that fills inward.
@@ -335,7 +352,8 @@ def _envelope_layout(
     """Return a smooth envelope's layout: a Gaussian or tabulated shape about the orbit.
 
     The layout has no edges, so a fit has none to lock onto, even where a tabulated
-    profile starts or ends at a nonzero level and the render is sharp there.
+    profile starts or ends at a nonzero level and the render is sharp there.  A table's
+    jumps are listed as its envelope's ``steps``, where the image side cuts footprints.
     """
     tau = float(feature.tau)
     if feature.profile is None:
@@ -345,10 +363,19 @@ def _envelope_layout(
         inward = outward = ENVELOPE_GAUSSIAN_SIGMAS * sigma
     else:
         peak = max(point.level for point in feature.profile)
+        offsets = tuple(point.offset_km / km_per_pixel * scale for point in feature.profile)
+        levels = tuple(point.level / peak for point in feature.profile)
+        step = ENVELOPE_STEP_KM / km_per_pixel * scale
+        steps = {
+            offset
+            for i in range(len(offsets) - 1)
+            if offsets[i + 1] - offsets[i] <= step and levels[i + 1] != levels[i]
+            for offset in (offsets[i], offsets[i + 1])
+        }
+        # The profile is zero outside the table, so an end above zero is a jump too.
+        steps.update(offsets[end] for end in (0, -1) if levels[end] > 0.0)
         envelope = RingEnvelope(
-            sigma=None,
-            offsets=tuple(point.offset_km / km_per_pixel * scale for point in feature.profile),
-            levels=tuple(point.level / peak for point in feature.profile),
+            sigma=None, offsets=offsets, levels=levels, steps=tuple(sorted(steps))
         )
         inward = max(0.0, -envelope.offsets[0])
         outward = max(0.0, envelope.offsets[-1])

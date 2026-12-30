@@ -487,9 +487,39 @@ def test_tabulated_envelope_is_zero_outside_its_samples() -> None:
     profile = [{'offset_km': -4.0, 'level': 1.0}, {'offset_km': 4.0, 'level': 1.0}]
     tau_map = _tau_map([_envelope_feature(profile=profile)])
     assert _probe(tau_map, 15) == 0.0
-    assert _probe(tau_map, 16) == pytest.approx(2.0, rel=1e-9)
-    assert _probe(tau_map, 24) == pytest.approx(2.0, rel=1e-9)
+    assert _probe(tau_map, 17) == pytest.approx(2.0, rel=1e-9)
+    assert _probe(tau_map, 23) == pytest.approx(2.0, rel=1e-9)
     assert _probe(tau_map, 25) == 0.0
+
+
+def test_a_table_end_above_zero_through_a_pixel_covers_the_pixel_inside_the_table() -> None:
+    """A table that ends at a level above zero on a pixel center covers half that pixel.
+
+    Face-on the transmission is the mean over the footprint: half at ``exp(-2)`` and half
+    clear.
+    """
+    profile = [{'offset_km': -4.0, 'level': 1.0}, {'offset_km': 4.0, 'level': 1.0}]
+    tau_map = _tau_map([_envelope_feature(profile=profile)])
+    expected = -math.log(0.5 * math.exp(-2.0) + 0.5)
+    assert _probe(tau_map, 16) == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_jump_inside_a_table_mixes_its_pixel_by_coverage() -> None:
+    """A step 1 m wide a quarter pixel outward of a pixel center mixes the pixel 3 to 1.
+
+    The pixel at 20 px is cut at both samples of the step: three quarters of it lie at the
+    full ``tau``, the step's 0.001 px carries the mean of its two levels, and the rest is
+    clear.
+    """
+    profile = [
+        {'offset_km': -4.0, 'level': 1.0},
+        {'offset_km': 0.25, 'level': 1.0},
+        {'offset_km': 0.251, 'level': 0.0},
+        {'offset_km': 4.0, 'level': 0.0},
+    ]
+    tau_map = _tau_map([_envelope_feature(profile=profile)])
+    transmission = 0.75 * math.exp(-2.0) + 0.001 * math.exp(-1.0) + 0.249
+    assert _probe(tau_map, 20) == pytest.approx(-math.log(transmission), rel=1e-9)
 
 
 def _envelope_scene(profile: list[dict[str, float]]) -> dict[str, Any]:

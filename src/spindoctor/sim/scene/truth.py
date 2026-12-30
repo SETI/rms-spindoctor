@@ -16,7 +16,7 @@ scene's mapping, which stays the scene's saved form.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator
@@ -46,6 +46,7 @@ from spindoctor.sim.scene.idealized import (
     FrameReadout,
     IdealizedScene,
     IdealizedStar,
+    frame_rad_per_px,
     ring_km_per_pixel,
 )
 from spindoctor.sim.scene.ring_drawn import check_drawn_orbits
@@ -55,6 +56,7 @@ from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
 from spindoctor.sim.scene.truth_ring import RingSystem, drawn_ring_system
 from spindoctor.sim.scene.truth_sky import SkyCounts
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
@@ -75,6 +77,7 @@ __all__ = [
     'SpkError',
     'Star',
     'StarCompanion',
+    'drawn_body',
     'scene_binning',
     'scene_readout',
 ]
@@ -971,11 +974,15 @@ def _check_ring_planet(scene: Scene) -> None:
     """Refuse a ring system without a planet, and a planet that does not sit where it puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
-    ring frame, around the ring system's center, so the ring system's planet is
-    an ellipsoid body at that center and range, with its pole on the ring pole (its
-    sub-observer latitude the opening angle toward the observer, and its in-plane
-    rotation 180 degrees minus the node angle), an equator that is a circle
-    (``semi_c_km`` equal to ``semi_b_km``).
+    ring frame, around the ring system's center.  The ring system's planet is therefore an
+    ellipsoid body at that center and range, with a circular equator (``semi_c_km`` equal
+    to ``semi_b_km``) and its pole on the ring pole.  Two keys put the pole there.  The
+    sub-observer latitude equals the opening angle toward the observer.  The in-plane
+    rotation ``rotation_z`` is 180 degrees minus the node angle, unless the scene's
+    ``camera_projection`` is ``perspective``.  A perspective drawing of a center off the
+    axis turns the pole by an amount that depends on the center, the plate scale, and the
+    binning, so there the rotation is derived from the ring geometry where the planet is
+    drawn (:func:`drawn_body`), and the planet's own ``rotation_z`` is not read.
 
     Parameters:
         scene: The scene.
@@ -1076,6 +1083,8 @@ def _check_ring_planet(scene: Scene) -> None:
             f'is 0; got {body.sub_observer_lon_deg!r}',
             ('bodies', index, 'semi_b_km'),
         )
+    if value_or(scene.camera_projection, 'auto') == 'perspective':
+        return
     rotation = float(value_or(body.rotation_z, 0.0))
     wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0
     if _angle_gap_deg(rotation, wanted) > _PLANET_TOLERANCE:
@@ -1085,6 +1094,45 @@ def _check_ring_planet(scene: Scene) -> None:
             f'{wanted!r} (modulo 360); got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
         )
+
+
+def drawn_body(scene: Scene, index: int) -> Body:
+    """A scene body in the pose used to draw it and to give it to the navigator.
+
+    The ring planet of a scene whose ``camera_projection`` is ``perspective`` takes the
+    ``rotation_z`` that puts its pole on the ring pole in a perspective drawing of the ring
+    system's center
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).  That
+    rotation follows from the opening and node angles, the center, the plate scale, and
+    the binning, so it is derived here.  A ``rotation_z`` stated for the ring planet in
+    such a scene is ignored.  Every other body is the scene's own.
+
+    Parameters:
+        scene: The scene.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        The body.
+    """
+    body = (scene.bodies or ())[index]
+    ring_system = scene.ring_system
+    if (
+        ring_system is None
+        or ring_system.planet is None
+        or value_or(scene.camera_projection, 'auto') != 'perspective'
+        or body.name_at(index).upper() != ring_system.planet.upper()
+    ):
+        return body
+    geometry = ring_system.geometry
+    center_v, center_u = geometry.center_vu((scene.size_v, scene.size_u))
+    projection = RingProjection(
+        float(geometry.opening_deg_obs),
+        float(value_or(geometry.node_deg, 0.0)),
+        distance=1.0 / frame_rad_per_px(scene, scene_readout(scene)),
+        axis_dv=center_v - scene.size_v / 2.0,
+        axis_du=center_u - scene.size_u / 2.0,
+    )
+    return replace(body, rotation_z=ring_planet_rotation_z_deg(projection))
 
 
 def scene_binning(scene: Scene) -> int:

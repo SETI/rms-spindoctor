@@ -7,6 +7,8 @@ boundary inside it.
 
 - A cell of constant optical depth is evaluated once, at its midpoint, with the point
   forms of :mod:`spindoctor.sim.render.rings.photometry`, and weighted by its length.
+  A tabulated envelope between its steps is read at the same midpoint, as an uncut
+  pixel reads it at its center.
 - In a pixel that a ramp's band overlaps, the optical depth changes linearly along each
   cell, because every place the profile steps or bends is a cell boundary.  The cell is
   evaluated at its quarter and three-quarter points, which fixes the line, and its
@@ -577,10 +579,14 @@ def _evaluate(
             time=time,
             structure=item.structure,
         )
-        # A smooth envelope is evaluated at the pixel center whether or not a boundary
+        # A Gaussian envelope is evaluated at the pixel center whether or not a boundary
         # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.  A
-        # feature's brightness is always read at the pixel center, as an uncut pixel does.
-        r_feature = r_center if item.layout.profile == 'envelope' else r_point
+        # tabulated envelope's optical depth jumps at its steps, so it is read along the
+        # footprint like the other kinds.  A feature's brightness factor, from its
+        # structure block's ``azimuthal`` entry, is read at the pixel center's radius and
+        # at each point's longitude, as for an uncut pixel.
+        envelope = item.layout.envelope
+        r_feature = r_center if envelope is not None and envelope.sigma is not None else r_point
         accumulate_feature(
             item,
             feature_tau(item.layout, r_feature[sel], bounds),

@@ -42,7 +42,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureEntry,
     IdealizedRingSystem,
 )
-from spindoctor.sim.scene.truth import Scene, Star
+from spindoctor.sim.scene.truth import Scene, Star, drawn_body
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 
@@ -272,7 +272,9 @@ def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorSce
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
-        bodies=_navigator_bodies(scene.bodies or (), config),
+        bodies=_navigator_bodies(
+            [drawn_body(scene, index) for index in range(len(scene.bodies or ()))], config
+        ),
         stars=tuple(
             _idealized_part(IdealizedStar, star)
             for star in scene.stars or ()
@@ -311,7 +313,8 @@ def _navigator_bodies(bodies: Sequence[Body], config: Config | None) -> tuple[Id
     equal to the one the renderer records.
 
     Parameters:
-        bodies: The typed bodies, in scene order.
+        bodies: The typed bodies, in scene order, as they are drawn
+            (:func:`~spindoctor.sim.scene.truth.drawn_body`).
         config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:

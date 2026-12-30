@@ -2991,6 +2991,18 @@ the Voyager 1 wide angle Callisto frame. On the two Voyager 1 wide angle frames 
 lies below the camera's entry value of 26 DN. The lower bias leaves room for more signal
 below the ceiling.
 
+.. _vgiss-ring-profiles:
+
+**Ring profiles for twins.** The twin of a ring frame draws Saturn's main rings from a
+table of optical depth and albedo (see :ref:`sim-twin-rings`). The table is derived from
+two radial profiles of the rings in volume ``VG_2810`` (Showalter and Gordon 2004):
+
+- the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``), taken 1981-08-25 at a phase
+  angle of 47, an incidence angle of 81.95, and an emission angle of 66.7 degrees;
+- the unlit-side profile of Voyager 1 (``IS1_P0001_V01_KM004``), taken 1980-11-12 at a
+  phase angle of 46.6, an incidence angle of 86.13, and an emission angle of 101.9
+  degrees.
+
 Image library and test coverage
 ===============================
 

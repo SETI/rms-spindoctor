@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9416437859497186,
+  "confidence": 0.9416394001898418,
   "confidence_rank": "high",
-  "offset_du_px": -0.6906941498683814,
-  "offset_dv_px": 1.2316955651575514,
+  "offset_du_px": -0.7011253194295455,
+  "offset_dv_px": 1.210592306337258,
   "scene_name": "planted_offset_ring",
   "status": "success"
 }
