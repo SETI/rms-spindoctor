@@ -380,8 +380,8 @@ def frozen_objects(entries: Sequence[ImageEntry]) -> frozenset[int]:
     set is taken from them and no observation is loaded.
 
     Parameters:
-        entries: The images the run considered.  Those carrying no pointing name no
-            object.
+        entries: The images that the run considered.  An entry without a pointing block
+            adds no object.
 
     Returns:
         The objects at least one image records as frozen.

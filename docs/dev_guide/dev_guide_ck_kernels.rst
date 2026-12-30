@@ -826,7 +826,7 @@ Invariants
 * **The recorded spacecraft clock is the resolver; ckmeta is the cross-check.**
   ``ckmeta`` computes rather than validates -- it answers -999 for the
   nonexistent object -999999 and raises for neither -- so both call sites return
-  the value the host gave, which the writer reads from the document's
+  the value that the host gave, which the writer reads from the document's
   ``ck_sclk_id``, even though the check has just proved the two equal. Weakening the check later
   cannot quietly promote ``ckmeta`` back to being the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /

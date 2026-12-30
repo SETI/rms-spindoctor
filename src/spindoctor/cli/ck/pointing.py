@@ -328,10 +328,10 @@ def read_int(section: dict[str, Any], key: str, where: str) -> int:
 
 
 def read_bool(section: dict[str, Any], key: str, where: str) -> bool:
-    """Return one required metadata value that must already be a boolean.
+    """Return one required metadata value, which must be a boolean.
 
-    Nothing is coerced: ``bool('false')`` and ``bool(0)`` would turn a malformed
-    value into an answer the metadata never gave.
+    The value is not coerced: ``bool('false')`` and ``bool(0)`` would turn a malformed
+    value into an answer that the metadata never gave.
 
     Parameters:
         section: The dict to read.
