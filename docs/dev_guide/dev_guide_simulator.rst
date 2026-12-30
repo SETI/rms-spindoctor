@@ -363,9 +363,9 @@ applies where. The *channel* is structural:
   it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
   without it. The name matches the one the render's truth records. A ring feature
   behaves the same way: an unnamed feature behind a withheld one is ``RING-FEATURE-2``
-  where it would be ``RING-FEATURE-1`` without it. The ring system's ``planet`` is the
-  planet's name in the view, after its ``nav_override``, and None when the planet is
-  withheld.
+  where it would be ``RING-FEATURE-1`` without it. The ring system's ``planet`` field
+  holds the planet's name in the view, which is the name given by its ``nav_override``
+  when it sets one. The field is None when the planet is withheld.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -5747,7 +5747,7 @@ infinitely far away. The frame has one center, one opening angle, and one scale.
 with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
 line of sight to the ring center passes through ``center_v`` and ``center_u``. In
 perspective, the line of nodes lies in the ring plane, perpendicular to that line of
-sight. Its image at the ring center runs along ``node_deg``. Each pixel
+sight. Its image at the ring center runs at the node angle (``node_deg``). Each pixel
 maps to the ring plane where its line of sight crosses the plane. In a perspective view,
 concentric circles project as ellipses that are not concentric. The near side of the
 ring is larger than the far side, and the radial scale changes across the frame. A pixel
@@ -5761,10 +5761,10 @@ navigator leaves inclination modes out. The camera's lens distortion is drawn by
 optics stage, apart from the projection.
 
 The ring system's planet is drawn in the frame of the ring view, so its pole is the ring
-pole wherever the ring center sits in the frame. Every other body is drawn in its own
+pole wherever the ring center sits in the image. Every other body is drawn in its own
 observer frame: the camera frame carried onto the line of sight to its center by the
-shortest turn (``sight_turn``). Off the boresight that frame and the ring view's frame
-differ by a turn about the line of sight
+shortest turn (``sight_turn``). When the ring center is off the boresight, that frame and
+the ring view's frame differ by a turn about the line of sight
 (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`). The planet drawn in
 perspective has its in-plane rotation increased by that turn. The turn counts from ``+u``
 toward ``+v``, as the in-plane rotation does. Take a ring center 80 px from the boresight
@@ -7488,8 +7488,9 @@ Which model navigates a simulated frame follows from what the scene states:
   is navigated as that ellipsoid.
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
-  navigable body that is named ``TITAN``, by its own name or after its ``nav_override``, and is
-  a polyhedral mesh is refused when the scene loads. A body marked ``navigable: false`` is skipped.
+  navigable body that is named ``TITAN``, by its own name or by the name given by its
+  ``nav_override``, and is a polyhedral mesh is refused when the scene loads. A body marked
+  ``navigable: false`` is skipped.
 - Every ring system states its ``planet``, which is a body given to the navigator (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
   refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
   oops. Its navigable features are published as the ring catalog of the planet, in km, and

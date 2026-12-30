@@ -98,7 +98,7 @@ def ring_view(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int)
         size_u: Frame width, in pixels.
 
     Returns:
-        The view from a camera at the focal length, ``1 / scale`` pixels, from the ring
+        The view from a camera ``1 / scale`` pixels (the focal length) from the ring
         center.  The ring center is offset from the optical axis by its pixel's offset from
         the frame center.
     """
@@ -146,13 +146,12 @@ def register_ring_system(
 ) -> OopsRingNames:
     """Registers the ring plane, its Sun, and the planet that carries it, in oops.
 
-    The ring plane is a ``RingPlane`` on a path at the ring center, in a frame whose
-    third axis is the pole and whose first axis is the ascending node, the axes of the ring
-    system's pinhole view (:func:`ring_view`).  The planet is the scene's ellipsoid body of
-    that name, which carries the ring plane as its ``ring_body``.  The planet's center and
-    the ring center sit at the same distance along the same line of sight, and its pole is
-    the ring pole.
-    Lengths are km: one ring-plane pixel is
+    The ring plane is a ``RingPlane`` on a path at the ring center, in a frame whose third
+    axis is the pole and whose first axis is the ascending node.  The axes are those of
+    the ring system's pinhole view (:func:`ring_view`).  The planet is the scene's
+    ellipsoid body of that name, which carries the ring plane as its ``ring_body``.  The
+    planet's center and the ring center sit at the same distance along the same line of
+    sight.  The planet's pole is the ring pole.  Lengths are km: one ring-plane pixel is
     the range times ``scale`` km at the ring center, so a backplane reads radii in km.
 
     Parameters:

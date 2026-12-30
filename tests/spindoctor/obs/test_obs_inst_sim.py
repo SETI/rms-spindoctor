@@ -908,10 +908,10 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
 
 
 def _off_axis_ring_planet_scene() -> dict[str, Any]:
-    """An oblate ring planet 80 px off the axis in both directions, at focal length 200.
+    """An oblate ring planet at the ring center, 80 px off the optical axis along v and u.
 
-    The planet's radii are (40, 80, 80) px and the ring opening is 20 degrees.  The planet
-    and the rings are drawn in perspective.
+    The focal length is 200 px.  The planet's radii are (40, 80, 80) px and the ring
+    opening is 20 degrees.  The planet and the rings are drawn in perspective.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     size = int(scene['size_v'])
@@ -946,11 +946,12 @@ def _angle_deg(first: NDArrayFloatType, second: NDArrayFloatType) -> float:
 def test_an_off_axis_ring_planet_is_drawn_and_registered_about_the_ring_pole(
     navigator_name: str | None,
 ) -> None:
-    """A ring planet 80 px off the axis in both directions at focal length 200 has one pole.
+    """An off-axis ring planet shares the ring pole in the drawing and in oops.
 
-    The drawn planet's pole is the drawn ring plane's normal, and the oops planet and ring
-    plane have that pole too, each within 0.01 degrees.  A planet given to the navigator
-    under another name, with every ring feature withheld, keeps that pole.
+    The planet sits 80 px off the optical axis along v and along u, at a focal length of
+    200 px.  The drawn planet's pole is the drawn ring plane's normal, and the oops planet
+    and ring plane have that pole too, each within 0.01 degrees.  A planet given to the
+    navigator under another name, with every ring feature withheld, keeps that pole.
     """
     scene = _off_axis_ring_planet_scene()
     if navigator_name is not None:

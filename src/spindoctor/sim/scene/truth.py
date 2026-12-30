@@ -868,8 +868,8 @@ def _check_titan_shape(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If a navigable body named TITAN, after its ``nav_override``, has
-            ``shape_model`` ``polyhedral_mesh``.
+        RuleError: If a navigable body named TITAN, by its own name or by the name given
+            by its ``nav_override``, has ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
         name = body.navigator_name(index)
@@ -900,7 +900,7 @@ def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
         planet: The ring system's planet name.
 
     Raises:
-        RuleError: If the planet is withheld from the navigator, or its name after its
+        RuleError: If the planet is withheld from the navigator, or the name given by its
             ``nav_override`` is not the ring planet's name.
     """
     at_planet = ('ring_system', 'planet')

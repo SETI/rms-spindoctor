@@ -511,16 +511,19 @@ def ring_camera_axes(
 
 
 def ring_view_twist_deg(projection: RingProjection) -> float:
-    """The turn about the line of sight between a ring view's frame and a body's.
+    """The turn that puts the ring planet's pole on the ring pole.
+
+    The planet stands at the ring center.  Adding this turn to its in-plane rotation
+    (``rotation_z``) gives it the frame of the ring view, so the planet and its rings are
+    drawn with the same tilt.
 
     A body is drawn in its own observer frame: the camera frame carried onto the line of
     sight to its center by the shortest turn (``sight_turn``).  A perspective ring view
     carries the line of nodes onto the plane perpendicular to the line of sight to the
-    ring center, so that its image at the ring center keeps the angle ``node_deg``.  Off
-    the optical axis the two frames differ by a turn about that line of sight.  The ring
-    view's frame is the body's frame turned by this angle, so the planet at the ring center
-    has the ring pole when its in-plane rotation ``rotation_z`` is increased by it.  The
-    angle counts from ``+u`` toward ``+v``, the sense in which ``rotation_z`` counts.
+    ring center, so that its image at the ring center keeps the node angle (``node_deg``).
+    When the ring center is off the optical axis, the two frames differ by this turn about
+    that line of sight.  The angle counts from ``+u`` toward ``+v``, the sense in which
+    ``rotation_z`` counts.
 
     Parameters:
         projection: The view.

@@ -854,14 +854,14 @@ class Body(IdealizedBody):
             )
 
     def navigator_name(self, index: int) -> str | None:
-        """The body's name as the navigator is given it.
+        """The body's name as given to the navigator.
 
         Parameters:
             index: The body's position in the scene's list.
 
         Returns:
-            None for a body withheld from the navigator, else its name after its
-            ``nav_override``.
+            None for a body withheld from the navigator.  For any other body, the name
+            given by its ``nav_override`` when it sets one, or else its name in the scene.
         """
         if self.navigable is False:
             return None

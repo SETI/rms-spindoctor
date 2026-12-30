@@ -218,10 +218,11 @@ def test_the_caster_looks_at_the_planet_through_the_planets_own_view() -> None:
 def test_the_caster_meets_an_oblate_planet_off_axis_where_the_body_renderer_draws_it() -> None:
     """An oblate planet far off the optical axis has the silhouette the body renderer draws.
 
-    The planet is 224 px off the axis of a 1000 px camera, with its pole tilted 20 degrees
-    toward the observer and a 45 degree node.  The body renderer draws it in the frame of
-    the rings' pinhole view from its camera: its rotation of 135 degrees is increased by
-    the turn between its own frame and that view's.  The rings are drawn orthographically.
+    The planet is 224 px off the optical axis of a camera with a focal length of 1000 px.
+    Its pole is tilted 20 degrees toward the observer, and its node angle is 45 degrees.
+    The body renderer draws it in the frame of the rings' pinhole view from its camera:
+    its rotation of 135 degrees is increased by the turn between its own frame and that
+    view's.  The rings are drawn orthographically.
     """
     size = 801
     view = BodyView(1000.0, 100.0, 200.0)
@@ -426,8 +427,11 @@ def _crossing_radius_in_camera_space(
 def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
     """The caster of a planet 30 px below and 45 px left of the optical axis at focal length 90.
 
-    The planet is drawn in perspective and the rings orthographically, as the automatic
-    projection draws a ring system without a navigable feature.
+    The planet is drawn in perspective and the rings orthographically.  The automatic
+    projection draws a ring system without a navigable feature orthographically.  It draws
+    the planet in perspective when the bound on the gap between the planet's two views,
+    times a safety factor, reaches half of a fine pixel
+    (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).
     """
     caster, _view, band = _perspective_band()
     planet, _ = _band_planet()
@@ -445,10 +449,10 @@ def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
     """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
 
     The planet's surface points are in its own view's frame, which differs from the frame
-    of the orthographic rings off the optical axis.  Each pixel's Sun ray crosses the ring
-    plane at a radius found in camera space, without a change of frame.  That radius decides
-    whether the pixel is dimmed.  Pixels clear of the band's edges are dimmed to
-    ``exp(-tau / mu0)`` or not at all.
+    of the orthographic rings when the planet is off the optical axis.  Each pixel's Sun
+    ray crosses the ring plane at a radius found in camera space, without a change of
+    frame.  That radius decides whether the pixel is dimmed.  Pixels clear of the band's
+    edges are dimmed to ``exp(-tau / mu0)`` or not at all.
     """
     caster, band = _far_off_axis_caster()
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')

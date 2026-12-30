@@ -470,8 +470,9 @@ def place_scene_body(
     also turns the body about its own center by the same angle (its orientation, the
     direction its light comes from, and everything placed on it), so the rolled body is the
     unrolled one turned with the frame, as the stars are; the body NavModel predicts the
-    unrolled geometry.  The body also keeps a scene mapping with its drawn values for the
-    truth.
+    unrolled geometry.  The ring system's planet drawn in perspective has its rotation
+    increased by the turn into the rings' view (:func:`_ring_planet_twist_deg`).  The body
+    also keeps a scene mapping with its drawn values for the truth.
 
     Parameters:
         scene: The typed scene.
@@ -566,9 +567,9 @@ def _ring_planet_twist_deg(
 ) -> float:
     """The turn that gives the ring system's planet the frame of the ring system's view.
 
-    The planet stands at the ring center, so the rings are drawn in the pinhole view from
-    its camera.  The planet's observer frame and the frame of that view differ by a turn
-    about the line of sight
+    The planet stands at the ring center, so the rings' pinhole view is the view from the
+    planet's camera.  The planet's observer frame and the frame of that view differ by a
+    turn about the line of sight
     (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  Adding the turn
     to the planet's in-plane rotation puts its pole on the ring pole.  A planet drawn
     orthographically needs only its stated rotation.

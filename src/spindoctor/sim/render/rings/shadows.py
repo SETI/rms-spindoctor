@@ -304,9 +304,10 @@ def planet_view_projection(planet: RingPlanet, *, rings: RingProjection) -> Ring
 
     The planet stands at the ring center with its pole on the ring pole.  The body
     renderer draws it in the frame of the rings' pinhole view from the planet's camera
-    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  Its view takes
-    the rings' opening and node angles, seen from that camera.  The rings themselves may
-    be drawn orthographically while the planet is drawn in perspective, or the reverse.
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`).  The planet's
+    view takes the rings' opening and node angles, seen from that camera.  The rings
+    themselves may be drawn orthographically while the planet is drawn in perspective, or
+    the reverse.
 
     Parameters:
         planet: The planet.
@@ -689,12 +690,13 @@ class RingShadowCaster:
     ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
         """Turn points from the planet's frame into the frame the rings and the Sun are in.
 
-        The planet is drawn in its own view (see :func:`planet_view_projection`), whose
-        axes differ from the rings' when one of the two is drawn in perspective and the
-        other orthographically.  Both frames lie in the same camera space at the planet's
-        center, so a point keeps its camera-space position and takes the coordinates along
-        the rings' axes.  The axes are the ones used by the two views' sight rays.  The two
-        frames are the same when the planet and the rings are drawn in one view.
+        The planet is drawn in its own view (see :func:`planet_view_projection`).  Its
+        axes differ from the rings' when one of the two is drawn in perspective, the other
+        is drawn orthographically, and the planet is off the optical axis.  Both frames
+        lie in the same camera space at the planet's center, so a point keeps its
+        camera-space position and takes the coordinates along the rings' axes.  The axes
+        are the ones used by the two views' sight rays.  The two frames are the same when
+        the planet and the rings are drawn in one view.
 
         Parameters:
             x: The points' components along the planet frame's node axis.

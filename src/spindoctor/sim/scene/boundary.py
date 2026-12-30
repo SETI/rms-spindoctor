@@ -369,9 +369,10 @@ def _navigator_ring_system(ring_system: RingSystem, bodies: Sequence[Body]) -> I
     ``orbit_error`` -- the navigator knows the error bars, never the drawn error
     values.  An unnamed feature takes its name from its position in the scene's list,
     so a feature that follows a withheld one gets the name of its scene position here,
-    as a body does.  The block's ``planet`` is the planet's navigator-side name, after its
-    ``nav_override``, so the navigator's rings circle the body drawn as their planet.  It
-    is None when the planet is withheld from the navigator.
+    as a body does.  The block's ``planet`` is the planet's name as given to the
+    navigator, which is the name given by its ``nav_override`` when it sets one.  The
+    navigator's ring system then refers to the body drawn as its planet.  The block's
+    ``planet`` is None when the planet is withheld from the navigator.
 
     Parameters:
         ring_system: The typed ``ring_system`` block (renderer input).

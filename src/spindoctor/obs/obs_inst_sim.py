@@ -271,13 +271,13 @@ def build_oops_geometry(
     radii in km stated by the view or given by the body-shape table.  A body that the
     renderer draws as a mesh is registered the same way, as the ellipsoid of those radii,
     oriented by the mesh's pose, because the navigator's view has no mesh.  A scene with a
-    ring system that
-    :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
-    at the ring system's range, along the line of sight through the ring center.  The
-    planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does.  Every body has its frame carried onto its line of sight
-    by the shortest turn, and that planet is first turned in the image into the frame of
-    the ring system's view, so its pole is the ring pole.
+    ring system that :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns
+    registers its ring plane at the ring system's range, along the line of sight through
+    the ring center.  The planet that carries the ring sits at its own range along the
+    line of sight through its pixel, as the ring center does.  Every body has its frame
+    carried onto its line of sight by the shortest turn.  Before that turn, the ring
+    planet's in-plane rotation is increased by the turn into the frame of the ring
+    system's view, so that its pole is the ring pole.
 
     Parameters:
         nav_params: The navigator's view of the scene.
