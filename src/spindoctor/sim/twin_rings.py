@@ -172,13 +172,12 @@ class SideRinglet:
 
     Parameters:
         region: The region whose brightness factor the ringlet takes.
-        orbit: The ringlet's inner orbit, in km and in the scene's longitudes.
-        outer_orbit: The ringlet's outer orbit.
+        entry: The ringlet's ``ring_system.features`` entry, without its albedo.  Its
+            orbits are in km and in the scene's longitudes.
     """
 
     region: str
-    orbit: dict[str, Any]
-    outer_orbit: dict[str, Any]
+    entry: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -748,13 +747,7 @@ def ring_features_for_view(
         notes=notes,
         windows=windows,
         sides=[
-            SideRinglet(
-                region=piece.region,
-                orbit=piece.entry['orbit'],
-                outer_orbit=piece.entry['outer_orbit'],
-            )
-            for piece in drawn
-            if piece.side
+            SideRinglet(region=piece.region, entry=piece.entry) for piece in drawn if piece.side
         ],
     )
 

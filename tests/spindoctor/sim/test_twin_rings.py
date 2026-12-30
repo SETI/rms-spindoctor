@@ -488,7 +488,9 @@ def test_the_side_ringlets_are_listed_with_their_regions() -> None:
     rings = _full_view()
     drawn = [f for f in rings.features if f['name'].endswith(('-INNER', '-OUTER'))]
     huygens = next(
-        side for side in rings.sides if side.outer_orbit == _catalog_band('HUYGENS_GAP')['orbit']
+        side
+        for side in rings.sides
+        if side.entry['outer_orbit'] == _catalog_band('HUYGENS_GAP')['orbit']
     )
     assert len(rings.sides) == len(drawn)
     assert huygens.region == 'B'

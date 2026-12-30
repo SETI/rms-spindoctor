@@ -42,9 +42,10 @@ real frame's own units.
    radii of :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS` hold it.  A pixel
    drawn by a window's side ringlet belongs to the ringlet's region
    (:attr:`~spindoctor.sim.twin_rings.RingFeatures.sides`), which can lie past the
-   region's radii, such as the B ring out to its eccentric edge at the Huygens gap.  Any
-   other pixel of a window is drawn by the band's interior or by a ringlet inside the
-   band, and it does not belong to any region.
+   region's radii, such as the B ring out to its eccentric edge at the Huygens gap.  The
+   ringlet is placed as the renderer places it, so an edge with an inclination mode lies
+   where the view shows its height.  Any other pixel of a window is drawn by the band's
+   interior or by a ringlet inside the band, and it does not belong to any region.
 5. A clean pixel belongs to the region and is finite in the real frame.  It is not a
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the real frame's clip level.
@@ -90,10 +91,13 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import render_navigated_frame
 from spindoctor.schema import parse
 from spindoctor.sim.render.detector.params import DetectorParams, calibration_map
+from spindoctor.sim.render.rings.placement import place_feature
 from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth import Scene
-from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
+from spindoctor.sim.scene.truth_ring import RingFeatureRinglet
+from spindoctor.sim.shared.ring import compute_orbit_radii
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.sim.twin_ring_plane import RingPlane, RingView
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, SideRinglet, ring_features_for_view
 from spindoctor.support.image_class import missing_data_mask
@@ -468,36 +472,52 @@ def _side_ringlet_pixels(
     longitude: NDArrayFloatType,
     side: SideRinglet,
     *,
+    height_shift: tuple[float, float],
     epoch: float,
     time: float,
 ) -> NDArrayBoolType:
     """The pixels drawn by a side ringlet: those between its two orbits.
 
+    The ringlet is placed as the renderer places it, in km
+    (:func:`~spindoctor.sim.render.rings.placement.place_feature`).  An edge with an
+    inclination mode therefore lies at the radius by which the view shows its height,
+    where the twin draws it.
+
     Parameters:
         radius: The ring-plane radius at each pixel, in km, NaN off the rings.
         longitude: The scene's longitude at each pixel, in radians.
         side: The side ringlet.
+        height_shift: The view's ``(p, q)``: the radial shift per unit of height and of
+            ``sin(lam)``, and per unit of height and of radius in km
+            (:meth:`~spindoctor.sim.shared.ring_projection.RingProjection.height_shift`).
         epoch: The scene's ring epoch, in TDB seconds.
         time: The scene's time, in TDB seconds.
 
     Returns:
         A mask in the frame's shape.
     """
-    inner, outer = (
-        ring_orbit(parse(RingFeatureOrbit, orbit, source='twin_ring_brightness'), km_per_pixel=1.0)
-        for orbit in (side.orbit, side.outer_orbit)
+    placed = place_feature(
+        parse(RingFeatureRinglet, side.entry, source='twin_ring_brightness'),
+        grid=RenderGrid((int(radius.shape[0]), int(radius.shape[1]))),
+        km_per_pixel=1.0,
+        height_to_radius=height_shift[0],
+        height_per_radius=height_shift[1],
+        margin=0.0,
     )
-    # An orbit's radius strays from its semimajor axis by its eccentric term and its
-    # modes' amplitudes at most, so only the pixels within those radii are evaluated.
-    low = inner.a - abs(inner.ae) - sum(abs(mode.amp) for mode in inner.modes)
-    high = outer.a + abs(outer.ae) + sum(abs(mode.amp) for mode in outer.modes)
+    # A ringlet is a band, so it has an outer orbit.
+    assert placed.outer_orbit is not None
+    # Outside the placed ringlet's radial band, no pixel lies between its orbits, so only
+    # the pixels within the band are evaluated.
     with np.errstate(invalid='ignore'):
-        near = np.flatnonzero((radius >= low) & (radius < high))
+        near = np.flatnonzero((radius >= placed.lo) & (radius <= placed.hi))
     near_radius = radius.ravel()[near]
     near_longitude = longitude.ravel()[near]
     between = (
-        near_radius >= compute_orbit_radii(near_longitude, inner, epoch=epoch, time=time)
-    ) & (near_radius < compute_orbit_radii(near_longitude, outer, epoch=epoch, time=time))
+        near_radius >= compute_orbit_radii(near_longitude, placed.orbit, epoch=epoch, time=time)
+    ) & (
+        near_radius
+        < compute_orbit_radii(near_longitude, placed.outer_orbit, epoch=epoch, time=time)
+    )
     drawn = np.zeros(radius.size, dtype=bool)
     drawn[near[between]] = True
     mask: NDArrayBoolType = drawn.reshape(radius.shape)
@@ -521,8 +541,8 @@ def _region_owners(
     Parameters:
         radius: The ring-plane radius at each pixel, in km, NaN off the rings.
         longitude: The scene's longitude at each pixel, in radians.
-        models: The fit's drawings, which give the windows, the side ringlets, and the
-            ring epoch.
+        models: The fit's drawings, which give the windows, the side ringlets, the view's
+            height shift, and the ring epoch.
         time: The scene's time, in TDB seconds.
 
     Returns:
@@ -539,7 +559,14 @@ def _region_owners(
             owners[~in_window & (radius >= low) & (radius < high)] = index
     regions = list(SATURN_RING_REGIONS)
     for side in models.sides:
-        drawn = _side_ringlet_pixels(radius, longitude, side, epoch=models.ring_epoch, time=time)
+        drawn = _side_ringlet_pixels(
+            radius,
+            longitude,
+            side,
+            height_shift=models.height_shift,
+            epoch=models.ring_epoch,
+            time=time,
+        )
         owners[drawn] = regions.index(side.region)
     return owners
 
@@ -555,6 +582,8 @@ class _Models:
         sky: The drawing of the camera's blank sky.
         windows: The bands' windows, ``(inner, outer)`` in km, in increasing order.
         sides: The side ringlets drawn in the rings model.
+        height_shift: The twin's ``(p, q)`` for a height above the ring plane, in km
+            (:meth:`~spindoctor.sim.shared.ring_projection.RingProjection.height_shift`).
         ring_epoch: The rings model's ring epoch, in TDB seconds.
         detector: The twin scene's resolved detector parameters.
     """
@@ -564,6 +593,7 @@ class _Models:
     sky: NDArrayFloatType
     windows: list[tuple[float, float]]
     sides: list[SideRinglet]
+    height_shift: tuple[float, float]
     ring_epoch: float
     detector: DetectorParams
 
@@ -608,6 +638,11 @@ def _draw_models(
         sky=blank_sky,
         windows=rings.windows,
         sides=rings.sides,
+        # A twin is drawn in perspective, at the distance of the ring center, which in km
+        # is the plane's range.
+        height_shift=RingProjection(
+            plane.opening_deg, plane.node_deg, distance=plane.range_km
+        ).height_shift(),
         ring_epoch=epoch,
         detector=resolve_render_settings(twin, preview=False).detector,
     )

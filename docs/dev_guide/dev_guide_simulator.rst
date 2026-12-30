@@ -6952,10 +6952,12 @@ drawn there:
   under *The optical-depth table*, hold its radius.
 - A pixel drawn by a side ringlet belongs to the side ringlet's region (see *Drawing each
   radius once* above). The side ringlet runs from its window's circle to the band's edge,
-  at the edge's radius at the pixel's longitude. Its pixels can lie past the region's
-  boundary. The Huygens gap's inner side ringlet carries the B ring out to the gap's
-  eccentric edge, so a frame that sees the B ring only beside the Huygens gap measures the
-  B ring there.
+  at the edge's radius at the pixel's longitude. The fit places the edge as the renderer
+  does, so an edge with an inclination mode lies where the view shows its height (see
+  *Inclination modes* under :ref:`sim-ring-system`). The side ringlet's pixels can lie
+  past the region's boundary. The Huygens gap's inner side ringlet carries the B ring out
+  to the gap's eccentric edge, so a frame that sees the B ring only beside the Huygens gap
+  measures the B ring there.
 - Any other pixel of a window is drawn by the band's interior or by a ringlet inside the
   band. It does not belong to any region, so the fit leaves it out.
 

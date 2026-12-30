@@ -16,10 +16,12 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.schema import parse as schema_parse
 from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
     RingBrightness,
     _outliers,
+    _side_ringlet_pixels,
     _sky_scene,
     fit_region,
     measure_ring_factors,
@@ -275,7 +277,14 @@ def _measure(
         radii=np.array([radius_start_km, radius_start_km + cols]),
         planted_offset_vu=(0.0, 0.0),
     )
-    plane = SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0, light_time_s=light_time_s)
+    plane = SimpleNamespace(
+        planet='SATURN',
+        catalog_longitude_deg=0.0,
+        light_time_s=light_time_s,
+        opening_deg=30.0,
+        node_deg=0.0,
+        range_km=1.0e6,
+    )
     return measure_ring_factors(
         view,  # type: ignore[arg-type]
         {'ring_system': {'planet': 'SATURN'}} if scene is None else scene,
@@ -373,7 +382,9 @@ def test_the_pixels_of_a_side_ringlet_count_for_its_regions_fit(
     model = _ring_frame(60.0)
     real = 0.5 * model
     real[:, :70] = 0.8 * model[:, :70]
-    side = SideRinglet(region='B', orbit={'a_km': start + 10.0}, outer_orbit={'a_km': start + 70.0})
+    side = SideRinglet(
+        region='B', entry=_side_entry({'a_km': start + 10.0}, {'a_km': start + 70.0})
+    )
     result = _measure(
         monkeypatch,
         with_rings=model,
@@ -384,6 +395,47 @@ def test_the_pixels_of_a_side_ringlet_count_for_its_regions_fit(
     )
     assert result.factors['B'] == pytest.approx(0.8, rel=1e-6)
     assert result.pixels['B'] == 64 * 94
+
+
+def _side_entry(orbit: dict[str, Any], outer_orbit: dict[str, Any]) -> dict[str, Any]:
+    """A side ringlet's scene entry between two orbits."""
+    return {
+        'kind': 'ringlet',
+        'name': 'GAP-INNER',
+        'navigable': False,
+        'tau': 0.5,
+        'orbit': orbit,
+        'outer_orbit': outer_orbit,
+    }
+
+
+def test_a_side_ringlet_reaches_its_inclined_edge_where_the_view_shows_it() -> None:
+    """An edge 5.5 km above the ring plane, seen 45 degrees above the plane, is drawn 5.5 km
+    farther out, and the side ringlet's pixels reach it there.
+
+    Each column lies 1 km farther out than the one before, and every pixel lies 90 degrees
+    from the edge's ascending node.  The ringlet runs from 10 km to the edge at 70 km plus
+    the shift, so its pixels are the 66 columns from 10 to 75.
+    """
+    start = SATURN_RING_REGIONS['B'][1] - 67.0
+    radius = np.broadcast_to(start + np.arange(100, dtype=np.float64), (4, 100))
+    longitude = np.full(radius.shape, 0.5 * np.pi)
+    tilt = {'m': 1, 'amp_km': 5.5, 'node_deg': 0.0, 'pattern_speed_deg_per_day': 0.0}
+    side = SideRinglet(
+        region='B',
+        entry=_side_entry(
+            {'a_km': start + 10.0}, {'a_km': start + 70.0, 'inclination_modes': [tilt]}
+        ),
+    )
+    drawn = _side_ringlet_pixels(
+        radius,
+        longitude,
+        side,
+        height_shift=RingProjection(45.0, 0.0, distance=1.0e12).height_shift(),
+        epoch=0.0,
+        time=0.0,
+    )
+    assert np.flatnonzero(drawn[0]).tolist() == list(range(10, 76))
 
 
 def test_the_model_floor_counts_the_regions_saturated_peak(
