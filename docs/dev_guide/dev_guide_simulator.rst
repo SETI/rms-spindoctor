@@ -8380,8 +8380,8 @@ cohort the test reads the frame itself, at the camera's saturation level.  A cli
 disc's rise width measures its saturation, so its limb is left out of the rise widths, the
 limb profile, and the gradient peak, and its matched frame's limb is left out with it.  A
 clipped disc's albedo is not measured.  Of the 25 Cassini frames whose matched frame
-renders a body (24 NAC and 1 WAC), three have one, with 51% to 93% of their disc interior
-at DN 255, while no other frame has more than 0.07% of its disc at full scale.
+renders a body (24 NAC and 1 WAC), three have one, with 50% to 93% of their disc interior
+at DN 255, while no other frame has more than 0.0011% of its disc at full scale.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The

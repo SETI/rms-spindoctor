@@ -7,9 +7,10 @@ more facts about that body from the real frame.
 **Whether its disc is clipped.**  A disc that reaches the camera's full scale reads one
 flat level over its brightest part, so its I/F is the clip level and its limb rises to a
 plateau.  :func:`disc_is_clipped` calls a disc clipped when at least 1% of its interior
-pixels not hidden by anything else read the full scale.  On the Cassini NAC cohort the
-clipped discs have 51% to 93% of their interior pixels at the full scale and the rest have
-at most 0.007%, so the choice of 1% does not decide any frame.  A clipped disc is left out
+pixels not hidden by anything else read the full scale.  On the 25 Cassini cohort frames
+that render a body (24 NAC and 1 WAC) the clipped discs have 50% to 93% of their interior
+pixels at the full scale and the rest have at most 0.0011%, so the choice of 1% does not
+decide any frame.  A clipped disc is left out
 of the limb statistics (the rise widths, the limb profile, and the gradient peak), because
 its rise width measures the saturation (:attr:`RealBody.limb_model`).  Which pixels read
 the full scale comes from the raw product: on a raw-DN cohort it is the frame itself, and
