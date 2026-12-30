@@ -1,0 +1,145 @@
+"""Tests for the Titan limb measurement in ``util/titan_haze/limb_wedge_cassini.py``.
+
+The tool lives outside the importable package, so it is loaded from its path.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import numpy as np
+import pytest
+
+from spindoctor.sim.instruments.passbands import solar_weighted_passband
+
+_TOOL_PATH = Path(__file__).resolve().parents[2] / 'util' / 'titan_haze' / 'limb_wedge_cassini.py'
+_MODULE_NAME = 'titan_haze_limb_wedge_cassini'
+
+
+def _load_tool() -> ModuleType:
+    """Load ``util/titan_haze/limb_wedge_cassini.py`` as a uniquely named module.
+
+    The module is registered before it runs, because its dataclasses look their module
+    up by name.
+    """
+    if _MODULE_NAME in sys.modules:
+        return sys.modules[_MODULE_NAME]
+    spec = importlib.util.spec_from_file_location(_MODULE_NAME, _TOOL_PATH)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[_MODULE_NAME] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+_TOOL = _load_tool()
+
+# A synthetic frame: 200 px square, Titan's center at a pixel corner in the middle, and a
+# scale that puts the solid radius at 50 px.
+_SIZE = 200
+_CENTER_VU = (100.0, 100.0)
+_KM_PER_PX = _TOOL.TITAN_MEAN_RADIUS_KM / 50.0
+
+
+def _radius_px() -> np.ndarray:
+    """The distance of each synthetic pixel's center from Titan's center, px."""
+    v, u = np.indices((_SIZE, _SIZE), dtype=np.float64)
+    radius: np.ndarray = np.hypot(v + 0.5 - _CENTER_VU[0], u + 0.5 - _CENTER_VU[1])
+    return radius
+
+
+def _view(image: np.ndarray) -> object:
+    """A synthetic frame with the Sun toward ``+u``."""
+    return _TOOL.FrameView(image=image, center_vu=_CENTER_VU, sunward_rad=0.0, km_per_px=_KM_PER_PX)
+
+
+def test_radial_profile_reads_only_its_own_side() -> None:
+    """A wedge toward ``-u`` averages only pixels on the ``-u`` side of the center."""
+    u = np.indices((_SIZE, _SIZE), dtype=np.float64)[1]
+    image = np.where(u + 0.5 < _CENTER_VU[1], 2.0, 1.0)
+    _, profile = _TOOL.radial_profile(_view(image), toward_rad=math.pi)
+    assert np.all(profile == 2.0)
+
+
+def test_radial_profile_altitudes_are_bin_centers() -> None:
+    """Each altitude is a bin's center radius at the frame's scale, less the solid radius."""
+    altitude_km, _ = _TOOL.radial_profile(_view(np.ones((_SIZE, _SIZE))), toward_rad=0.0)
+    bin_index = (altitude_km + _TOOL.TITAN_MEAN_RADIUS_KM) / (_TOOL.BIN_PX * _KM_PER_PX) - 0.5
+    assert np.allclose(bin_index, np.round(bin_index))
+
+
+def test_half_max_altitude_interpolates_outward_of_the_peak() -> None:
+    """Half of a peak of 4 falls between the bins at 30 and 40 km, which hold 3 and 1."""
+    altitude_km = np.array([0.0, 10.0, 20.0, 30.0, 40.0, 50.0])
+    profile = np.array([0.0, 2.0, 4.0, 3.0, 1.0, 0.5])
+    assert _TOOL.half_max_altitude(altitude_km, profile) == pytest.approx(35.0)
+
+
+def test_half_max_altitude_is_nan_when_the_profile_ends_first() -> None:
+    """A profile that rises to its last bin never falls to half its peak."""
+    altitude_km = np.array([0.0, 10.0, 20.0])
+    profile = np.array([1.0, 2.0, 3.0])
+    assert math.isnan(_TOOL.half_max_altitude(altitude_km, profile))
+
+
+def test_measure_limb_finds_the_half_max_of_a_ring() -> None:
+    """A Gaussian ring 10 px above the limb falls to half outward at sqrt(ln 2) widths."""
+    width_px = 4.0
+    image = np.exp(-(((_radius_px() - 60.0) / width_px) ** 2))
+    measures = _TOOL.measure_limb(_view(image))
+    expected_km = (10.0 + width_px * math.sqrt(math.log(2.0))) * _KM_PER_PX
+    assert measures.half_max_km == pytest.approx(expected_km, abs=_TOOL.BIN_PX * _KM_PER_PX)
+
+
+def test_measure_limb_takes_the_anti_sunward_peak_above_the_limb() -> None:
+    """A bright disc and a faint ring above the limb give the ring's level, 0.25."""
+    radius = _radius_px()
+    image = np.where(radius < 50.0, 1.0, 0.25 * np.exp(-(((radius - 60.0) / 4.0) ** 2)))
+    measures = _TOOL.measure_limb(_view(image))
+    assert measures.anti_sunward_peak == pytest.approx(0.25, abs=0.01)
+
+
+def test_measure_limb_disc_center_is_the_center_pixel() -> None:
+    """The disc center is the value of the pixel that holds Titan's center."""
+    image = np.zeros((_SIZE, _SIZE))
+    image[100, 100] = 0.5
+    assert _TOOL.measure_limb(_view(image)).disc_center == 0.5
+
+
+def test_calibrated_path_is_under_the_calibrated_tree() -> None:
+    """A raw image's path maps to its ``_CALIB.IMG`` product under ``calibrated``."""
+    raw = '/any/root/volumes/COISS_2xxx/COISS_2033/data/1561668355_1561837358/W1561790952_1.IMG'
+    path = _TOOL.calibrated_path(raw, '/holdings')
+    assert path.as_posix() == (
+        '/holdings/calibrated/COISS_2xxx/COISS_2033/data/1561668355_1561837358/'
+        'W1561790952_1_CALIB.IMG'
+    )
+
+
+@pytest.mark.parametrize(
+    ('filters', 'expected'),
+    [(('CL1', 'CL2'), None), (('CL1', 'RED'), 'CL1+RED')],
+    ids=['clear', 'red'],
+)
+def test_sim_filter(filters: tuple[str, ...], expected: str | None) -> None:
+    """The clear pair is the camera's clear combination, and any other pair is joined."""
+    assert _TOOL.sim_filter(filters) == expected
+
+
+def test_passband_bins_shares_sum_to_one() -> None:
+    """The bins' shares of the light add up to the whole passband."""
+    bins = _TOOL.passband_bins(solar_weighted_passband('coiss_wac', None), 16)
+    assert sum(share for share, _ in bins) == pytest.approx(1.0)
+
+
+def test_summed_twin_of_one_bin_is_the_averaged_twin() -> None:
+    """Summing over one bin renders the passband average, as the simulator does."""
+    scene = _TOOL.twin_scene('coiss_wac', 'CL1+RED', 120.0, 80.0)
+    averaged, _ = _TOOL.render_signal(scene)
+    summed, _ = _TOOL.summed_twin_signal(scene, 1)
+    assert np.allclose(summed, averaged, rtol=1e-6, atol=1e-9)

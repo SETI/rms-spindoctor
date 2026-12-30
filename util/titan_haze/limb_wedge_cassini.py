@@ -1,0 +1,562 @@
+"""Measure Titan's limb on calibrated Cassini ISS frames and on their simulated twins.
+
+Usage::
+
+    python util/titan_haze/limb_wedge_cassini.py --records <dir> [--passband-bins <n>]
+        <frame> [<frame> ...]
+
+Each ``<frame>`` is an image name such as ``W1561790952_1``.  Its navigation record,
+``<frame>_metadata.json`` in the ``--records`` directory, gives the raw image's path and the
+navigated offset.  The calibrated product beside it in the PDS3 holdings
+(``--pds3-holdings-root``, by default ``PDS3_HOLDINGS_DIR``) is read in I/F.
+
+The real frame and its twin are measured by the same code.  On each, the brightness is
+averaged in a wedge of plus or minus 10 deg about the sunward direction, in radial bins
+of 0.25 px from Titan's center, and the bin radii are turned into altitudes above the
+2575 km solid radius at the frame's scale.  The measures are:
+
+- the disc center: the I/F of the pixel that holds Titan's center;
+- the sunward peak: the brightest bin of the sunward profile, and its altitude, which is
+  negative where the peak lies on the disc;
+- the half maximum: the altitude where the sunward profile, followed outward from its
+  peak, falls to half the peak, interpolated linearly between the two bins around it;
+- the anti-sunward peak: the brightest bin above the solid limb of the same wedge turned
+  to the anti-sunward side.
+
+On the real frame, Titan's center is the center predicted by the navigator's Titan model
+moved by the frame's navigated offset, and the sunward direction is the model's symmetry
+axis, from the center toward the sub-solar point.  The twin is Titan alone, at the
+frame's scale and phase, in its filter, rendered before the optics and the detector,
+with the Sun toward ``+u``.  It is left out when the simulator does not model the haze in
+the frame's filter.
+
+With ``--passband-bins n`` the twin's haze is also rendered separately in ``n``
+wavelength bins, each holding close to an equal share of the passband's solar-weighted
+light, and their I/F is summed, each bin weighted by its share.  The simulator itself
+averages the haze over the passband, so this summed twin is a comparison only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import math
+import os
+import sys
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from filecache import FCPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
+
+from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.nav_model.titan_geometry import geometry_from_obs
+from spindoctor.obs import ObsCassiniISS
+from spindoctor.schema import parse
+from spindoctor.sim.instruments.passbands import (
+    Passband,
+    solar_weighted_passband,
+)
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.bodies.titan_haze import (
+    REFERENCE_ALTITUDE_KM,
+    SCALE_HEIGHT_KM,
+    TITAN_MEAN_RADIUS_KM,
+    effective_titan_haze,
+)
+from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.stages import downsample_to_detector, new_sim_frame
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.types import NDArrayFloatType
+
+# The wedge's half width about the sunward direction, deg, and its radial bin, px.
+WEDGE_HALF_WIDTH_DEG = 10.0
+BIN_PX = 0.25
+
+# How far above the solid radius the twin's frame reaches on each side of Titan, km.
+TWIN_REACH_KM = 1500.0
+
+# The sim instrument of each Cassini ISS camera, keyed by the camera in a navigation record.
+SIM_INSTRUMENTS = {'NAC': 'coiss_nac', 'WAC': 'coiss_wac'}
+
+# The name of the simulated body, and the Sun's direction in the twin, measured from the
+# top of the frame toward +u: 90 deg puts the Sun toward +u.
+_TWIN_BODY = 'HAZEMOON'
+_TWIN_ILLUMINATION_DEG = 90.0
+_TWIN_SEED = 7
+
+
+@dataclass(frozen=True)
+class LimbMeasures:
+    """The limb measures of one frame, in I/F and km.
+
+    Parameters:
+        disc_center: The I/F of the pixel that holds Titan's center.
+        sunward_peak: The I/F of the brightest bin of the sunward profile.
+        peak_altitude_km: The altitude of that bin's center above the solid radius; it is
+            negative when the peak lies on the disc.
+        half_max_km: The altitude outward of the peak where the sunward profile falls to
+            half the peak; NaN when the profile ends first.
+        anti_sunward_peak: The I/F of the brightest bin above the solid radius of the
+            anti-sunward profile.
+    """
+
+    disc_center: float
+    sunward_peak: float
+    peak_altitude_km: float
+    half_max_km: float
+    anti_sunward_peak: float
+
+
+@dataclass(frozen=True)
+class FrameView:
+    """A frame's I/F image and where Titan sits in it.
+
+    Parameters:
+        image: The I/F image, rows by columns; NaN pixels are left out of the profiles.
+        center_vu: Titan's center, ``(v, u)`` in pixel corner coordinates.
+        sunward_rad: The sunward direction in the image, measured from ``+u`` toward
+            ``+v``, in radians.
+        km_per_px: The image scale at Titan's center, km per pixel.
+    """
+
+    image: NDArrayFloatType
+    center_vu: tuple[float, float]
+    sunward_rad: float
+    km_per_px: float
+
+
+@dataclass(frozen=True)
+class RealFrame:
+    """A calibrated frame read for measurement, with what its twin needs.
+
+    Parameters:
+        view: The frame's image and Titan's place in it.
+        camera: The Cassini ISS camera, ``'NAC'`` or ``'WAC'``.
+        filters: The frame's two filter names.
+        phase_deg: The phase angle at Titan's center, deg.
+    """
+
+    view: FrameView
+    camera: str
+    filters: tuple[str, ...]
+    phase_deg: float
+
+
+def radial_profile(
+    view: FrameView, *, toward_rad: float, half_width_deg: float = WEDGE_HALF_WIDTH_DEG
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The mean I/F in radial bins of a wedge about one direction from Titan's center.
+
+    A pixel is in the wedge when the direction from Titan's center to the pixel's center
+    lies within ``half_width_deg`` of ``toward_rad``.  Pixels are binned by that
+    distance, in bins of :data:`BIN_PX`, and empty bins are left out.
+
+    Parameters:
+        view: The image and Titan's place in it.
+        toward_rad: The wedge's direction, measured from ``+u`` toward ``+v``, in radians.
+        half_width_deg: The wedge's half width, deg.
+
+    Returns:
+        The altitude of each bin's center above the solid radius in km, rising outward,
+        and the mean I/F of the bin.
+    """
+    v, u = np.indices(view.image.shape, dtype=np.float64)
+    dv = v + PIXEL_CENTER_TO_CORNER_PX - view.center_vu[0]
+    du = u + PIXEL_CENTER_TO_CORNER_PX - view.center_vu[1]
+    angle_deg = np.degrees(np.arctan2(dv, du))
+    off_axis_deg = (angle_deg - math.degrees(toward_rad) + 180.0) % 360.0 - 180.0
+    selected = (np.abs(off_axis_deg) <= half_width_deg) & np.isfinite(view.image)
+    bins = np.floor(np.hypot(dv, du)[selected] / BIN_PX).astype(np.int64)
+    sums = np.bincount(bins, weights=view.image[selected])
+    counts = np.bincount(bins)
+    filled = counts > 0
+    radius_px = (np.arange(len(sums))[filled] + 0.5) * BIN_PX
+    altitude_km: NDArrayFloatType = radius_px * view.km_per_px - TITAN_MEAN_RADIUS_KM
+    mean: NDArrayFloatType = sums[filled] / counts[filled]
+    return altitude_km, mean
+
+
+def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) -> float:
+    """The altitude outward of a profile's peak where it falls to half the peak.
+
+    The first bin outward of the peak below half the peak and the bin inside it are
+    interpolated linearly.
+
+    Parameters:
+        altitude_km: The bins' altitudes, rising outward.
+        profile: The bins' mean I/F.
+
+    Returns:
+        The altitude in km, or NaN when the profile ends before it falls to half its peak.
+    """
+    peak_index = int(np.argmax(profile))
+    level = 0.5 * float(profile[peak_index])
+    below = np.nonzero(profile[peak_index:] < level)[0]
+    if len(below) == 0:
+        return math.nan
+    j = peak_index + int(below[0])
+    a0, a1 = float(altitude_km[j - 1]), float(altitude_km[j])
+    p0, p1 = float(profile[j - 1]), float(profile[j])
+    return a0 + (level - p0) * (a1 - a0) / (p1 - p0)
+
+
+def measure_limb(view: FrameView) -> LimbMeasures:
+    """Measure the limb of one frame.
+
+    Parameters:
+        view: The image and Titan's place in it.
+
+    Returns:
+        The frame's limb measures.
+    """
+    altitude_km, profile = radial_profile(view, toward_rad=view.sunward_rad)
+    peak_index = int(np.argmax(profile))
+    anti_altitude_km, anti_profile = radial_profile(view, toward_rad=view.sunward_rad + math.pi)
+    row = math.floor(view.center_vu[0])
+    column = math.floor(view.center_vu[1])
+    return LimbMeasures(
+        disc_center=float(view.image[row, column]),
+        sunward_peak=float(profile[peak_index]),
+        peak_altitude_km=float(altitude_km[peak_index]),
+        half_max_km=half_max_altitude(altitude_km, profile),
+        anti_sunward_peak=float(anti_profile[anti_altitude_km > 0.0].max()),
+    )
+
+
+def calibrated_path(raw_image_path: str, holdings_root: str | Path | FCPath) -> FCPath:
+    """The calibrated product of a raw Cassini ISS image in the PDS3 holdings.
+
+    Parameters:
+        raw_image_path: The raw image's path, with a ``volumes`` directory followed by the
+            volume set, the volume, and the image's path within the volume.
+        holdings_root: The root of the PDS3 holdings.
+
+    Returns:
+        The path of the ``_CALIB.IMG`` product under the holdings' ``calibrated`` tree.
+
+    Raises:
+        ValueError: If the path does not have a ``volumes`` directory.
+    """
+    parts = raw_image_path.split('/')
+    within = parts[parts.index('volumes') + 1 :]
+    within[-1] = within[-1].replace('.IMG', '_CALIB.IMG')
+    return FCPath(holdings_root).joinpath('calibrated', *within)
+
+
+def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> RealFrame:
+    """Read a frame's calibrated product and place Titan in it at the navigated pointing.
+
+    Parameters:
+        record_path: The frame's navigation record (``<frame>_metadata.json``).
+        holdings_root: The root of the PDS3 holdings.
+
+    Returns:
+        The frame, with Titan's center at the model's predicted center moved by the
+        record's offset, and the model's symmetry axis as the sunward direction.
+    """
+    record = json.loads(record_path.read_text())
+    offset_v, offset_u = (float(x) for x in record['offset'])
+    observation = record['observation']
+    obs = ObsCassiniISS.from_file(calibrated_path(observation['image_path'], holdings_root))
+    geometry = geometry_from_obs(obs, DEFAULT_CONFIG)
+    margin_v, margin_u = geometry.extfov_margin_vu
+    center_vu = (
+        geometry.predicted_center_vu[0] + PIXEL_CENTER_TO_CORNER_PX - margin_v + offset_v,
+        geometry.predicted_center_vu[1] + PIXEL_CENTER_TO_CORNER_PX - margin_u + offset_u,
+    )
+    view = FrameView(
+        image=np.asarray(obs.data, dtype=np.float64),
+        center_vu=center_vu,
+        sunward_rad=geometry.theta_rad,
+        km_per_px=geometry.km_per_px,
+    )
+    return RealFrame(
+        view=view,
+        camera=str(observation['camera']),
+        filters=geometry.filters,
+        phase_deg=geometry.phase_deg,
+    )
+
+
+def sim_filter(filters: tuple[str, ...]) -> str | None:
+    """The twin's ``detector.filter`` for a frame's two filters.
+
+    Parameters:
+        filters: The frame's filter names, such as ``('CL1', 'RED')``.
+
+    Returns:
+        The combination, such as ``'CL1+RED'``, or None for ``CL1`` with ``CL2``, which
+        the simulator takes as the camera's clear combination.
+    """
+    if filters == ('CL1', 'CL2'):
+        return None
+    return '+'.join(filters)
+
+
+def twin_scene(
+    instrument: str, filter_name: str | None, phase_deg: float, km_per_px: float
+) -> dict[str, Any]:
+    """The scene of a frame's twin: Titan alone, at the frame's scale and phase.
+
+    Titan sits at the center of a square frame that reaches :data:`TWIN_REACH_KM` above
+    the solid radius on each side, at a range that gives ``km_per_px`` on the sim camera.
+
+    Parameters:
+        instrument: The sim instrument.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+        phase_deg: The phase angle, deg.
+        km_per_px: The image scale at Titan's center, km per pixel.
+
+    Returns:
+        The scene as a mapping.
+    """
+    size = 2 * math.ceil((TITAN_MEAN_RADIUS_KM + TWIN_REACH_KM) / km_per_px)
+    scene: dict[str, Any] = {
+        'schema_version': 2,
+        'scene_name': 'titan_limb_twin',
+        'instrument': instrument,
+        'size_v': size,
+        'size_u': size,
+        'random_seed': _TWIN_SEED,
+        'bodies': [
+            {
+                'name': _TWIN_BODY,
+                'shape_model': 'ellipsoid',
+                'center_v': size / 2,
+                'center_u': size / 2,
+                'range_km': km_per_px / resolve_frame_rad_per_px(instrument, 1),
+                'semi_a_km': TITAN_MEAN_RADIUS_KM,
+                'semi_b_km': TITAN_MEAN_RADIUS_KM,
+                'semi_c_km': TITAN_MEAN_RADIUS_KM,
+                'atmosphere': {'haze_model': 'titan'},
+            }
+        ],
+        'sun': {'illumination_angle': _TWIN_ILLUMINATION_DEG, 'phase_angle': phase_deg},
+        'offset_v': 0.0,
+        'offset_u': 0.0,
+        'offset_rotation_deg': 0.0,
+    }
+    if filter_name is not None:
+        scene['detector'] = {'filter': filter_name}
+    return scene
+
+
+def render_signal(scene: dict[str, Any]) -> tuple[NDArrayFloatType, tuple[float, float]]:
+    """Render a scene's I/F before the optics and the detector.
+
+    Parameters:
+        scene: The scene as a mapping.
+
+    Returns:
+        The I/F image and the twin body's center, ``(v, u)`` in pixel corner coordinates.
+
+    Raises:
+        SimSceneValidationError: If the scene is refused, as it is for a filter in which
+            the simulator does not model Titan's haze.
+    """
+    validate_scene(scene, source=scene['scene_name'])
+    typed = parse(Scene, scene, source=scene['scene_name'])
+    settings = resolve_render_settings(typed, preview=False, camera_map=None)
+    frame = new_sim_frame(settings=settings, scene=typed)
+    compose_scene_radiance(frame)
+    downsample_to_detector(frame)
+    body = frame.truth['bodies'][_TWIN_BODY]
+    return np.asarray(frame.signal, dtype=np.float64), (body['center_v'], body['center_u'])
+
+
+def passband_bins(passband: Passband, count: int) -> list[tuple[float, Passband]]:
+    """Split a passband into bins holding close to equal shares of its light.
+
+    Each bin's edges fall on the passband table's wavelengths, so the shares are close to
+    ``1 / count`` without being equal.
+
+    Parameters:
+        passband: The solar-weighted passband, its weights summing to 1.
+        count: The number of bins.
+
+    Returns:
+        Each bin's share of the light and its passband, renormalized to sum to 1.
+    """
+    cumulative = np.cumsum(passband.weight)
+    edges = np.searchsorted(cumulative, np.linspace(0.0, 1.0, count + 1)[1:-1])
+    out = []
+    low = 0
+    for edge in [*edges.tolist(), len(passband.weight)]:
+        high = max(int(edge), low + 1)
+        weight = passband.weight[low:high]
+        share = float(weight.sum())
+        out.append(
+            (
+                share,
+                Passband(passband.filter_name, passband.wavelength_nm[low:high], weight / share),
+            )
+        )
+        low = high
+    return out
+
+
+def summed_twin_signal(
+    scene: dict[str, Any], bin_count: int
+) -> tuple[NDArrayFloatType, tuple[float, float]]:
+    """Render a twin's haze in wavelength bins and sum their I/F, weighted by each share.
+
+    Each bin's haze is the simulator's passband average over that bin alone, written into
+    the scene in explicit keys.
+
+    Parameters:
+        scene: The twin's scene, its body taking ``haze_model: titan``.
+        bin_count: The number of wavelength bins.
+
+    Returns:
+        The summed I/F image and the twin body's center, ``(v, u)`` in pixel corner
+        coordinates.
+    """
+    detector = scene.get('detector', {})
+    passband = solar_weighted_passband(scene['instrument'], detector.get('filter'))
+    total = np.zeros((scene['size_v'], scene['size_u']), dtype=np.float64)
+    center_vu = (0.0, 0.0)
+    for share, sub_passband in passband_bins(passband, bin_count):
+        haze = effective_titan_haze(sub_passband)
+        binned = copy.deepcopy(scene)
+        binned['bodies'][0]['atmosphere'] = {
+            'scale_height_km': SCALE_HEIGHT_KM,
+            'ref_altitude_km': REFERENCE_ALTITUDE_KM,
+            'tau_ref': haze.tangent_depth,
+            'g': haze.g,
+            'g2': haze.g2,
+            'g2_fraction': haze.g2_fraction,
+            'albedo': haze.albedo,
+        }
+        signal, center_vu = render_signal(binned)
+        total += share * signal
+    return total, center_vu
+
+
+def measure_twin(real: RealFrame, *, bin_count: int | None = None) -> LimbMeasures:
+    """Render a frame's twin and measure its limb.
+
+    Parameters:
+        real: The real frame.
+        bin_count: When set, the haze is rendered in this many wavelength bins and summed
+            (:func:`summed_twin_signal`); when None, the simulator's passband average is
+            rendered.
+
+    Returns:
+        The twin's limb measures.
+
+    Raises:
+        SimSceneValidationError: If the simulator does not model the haze in the frame's
+            filter.
+    """
+    scene = twin_scene(
+        SIM_INSTRUMENTS[real.camera],
+        sim_filter(real.filters),
+        real.phase_deg,
+        real.view.km_per_px,
+    )
+    if bin_count is None:
+        signal, center_vu = render_signal(scene)
+    else:
+        signal, center_vu = summed_twin_signal(scene, bin_count)
+    view = FrameView(
+        image=signal,
+        center_vu=center_vu,
+        sunward_rad=math.atan2(
+            -math.cos(math.radians(_TWIN_ILLUMINATION_DEG)),
+            math.sin(math.radians(_TWIN_ILLUMINATION_DEG)),
+        ),
+        km_per_px=real.view.km_per_px,
+    )
+    return measure_limb(view)
+
+
+def _row(label: str, measures: LimbMeasures | None) -> str:
+    """One printed line of measures, or dashes when there are none."""
+    if measures is None:
+        return f'  {label:<10} --'
+    return (
+        f'  {label:<10} disc {measures.disc_center:.4f}  peak {measures.sunward_peak:.3f}'
+        f' at {measures.peak_altitude_km:7.1f} km  half max {measures.half_max_km:6.1f} km'
+        f'  anti-sunward {measures.anti_sunward_peak:.4f}'
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Measure each frame named on the command line and its twin, and print the measures.
+
+    Parameters:
+        argv: The command-line arguments; ``sys.argv[1:]`` when None.
+
+    Returns:
+        The exit status, 0.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('frames', nargs='+', help='image names such as W1561790952_1')
+    parser.add_argument(
+        '--records',
+        type=Path,
+        required=True,
+        help="the directory of the frames' navigation records (<frame>_metadata.json)",
+    )
+    parser.add_argument(
+        '--pds3-holdings-root',
+        default=os.environ.get('PDS3_HOLDINGS_DIR'),
+        help='the root of the PDS3 holdings (default: $PDS3_HOLDINGS_DIR)',
+    )
+    parser.add_argument(
+        '--passband-bins',
+        type=int,
+        default=None,
+        help='also measure the twin with its haze summed over this many wavelength bins',
+    )
+    parser.add_argument('--json', type=Path, default=None, help='also write the measures here')
+    args = parser.parse_args(argv)
+    if args.pds3_holdings_root is None:
+        parser.error('set --pds3-holdings-root or PDS3_HOLDINGS_DIR')
+
+    results = []
+    for frame in args.frames:
+        real = read_real_frame(args.records / f'{frame}_metadata.json', args.pds3_holdings_root)
+        entry: dict[str, Any] = {
+            'frame': frame,
+            'filters': '+'.join(real.filters),
+            'phase_deg': real.phase_deg,
+            'km_per_px': real.view.km_per_px,
+            'real': asdict(measure_limb(real.view)),
+        }
+        try:
+            entry['twin'] = asdict(measure_twin(real))
+        except SimSceneValidationError as exc:
+            entry['twin'] = None
+            entry['twin_refused'] = str(exc)
+        if args.passband_bins is not None and entry['twin'] is not None:
+            entry['summed_twin'] = asdict(measure_twin(real, bin_count=args.passband_bins))
+        results.append(entry)
+
+        print(
+            f'{frame} {entry["filters"]} phase {real.phase_deg:.2f} deg,'
+            f' {real.view.km_per_px:.3f} km/px'
+        )
+        for label in ('real', 'twin', 'summed_twin'):
+            if label in entry:
+                value = entry[label]
+                print(_row(label, None if value is None else LimbMeasures(**value)))
+        if 'twin_refused' in entry:
+            print(f'  twin refused: {entry["twin_refused"]}')
+
+    if args.json is not None:
+        args.json.write_text(json.dumps(results, indent=1) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
