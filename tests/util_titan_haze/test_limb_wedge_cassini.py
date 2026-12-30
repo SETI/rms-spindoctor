@@ -87,6 +87,13 @@ def test_half_max_altitude_is_nan_when_the_profile_ends_first() -> None:
     assert math.isnan(_TOOL.half_max_altitude(altitude_km, profile))
 
 
+def test_half_max_altitude_takes_a_last_bin_at_exactly_half() -> None:
+    """A last bin holding exactly half the peak is the crossing, at its own altitude."""
+    altitude_km = np.array([0.0, 10.0, 20.0])
+    profile = np.array([4.0, 3.0, 2.0])
+    assert _TOOL.half_max_altitude(altitude_km, profile) == pytest.approx(20.0)
+
+
 def test_measure_limb_finds_the_half_max_of_a_ring() -> None:
     """A Gaussian ring 10 px above the limb falls to half outward at sqrt(ln 2) widths."""
     width_px = 4.0
@@ -109,6 +116,48 @@ def test_measure_limb_disc_center_is_the_center_pixel() -> None:
     image = np.zeros((_SIZE, _SIZE))
     image[100, 100] = 0.5
     assert _TOOL.measure_limb(_view(image)).disc_center == 0.5
+
+
+def test_measure_limb_refuses_a_center_outside_the_frame() -> None:
+    """A center beyond the frame's last column is refused."""
+    view = _TOOL.FrameView(
+        image=np.ones((_SIZE, _SIZE)),
+        center_vu=(100.0, _SIZE + 30.0),
+        sunward_rad=math.pi,
+        km_per_px=_KM_PER_PX,
+    )
+    with pytest.raises(_TOOL.MeasurementRefusedError, match='lies outside the 200 by 200'):
+        _TOOL.measure_limb(view)
+
+
+def test_measure_limb_refuses_an_anti_sunward_wedge_inside_the_limb() -> None:
+    """A frame cut 40 px from the center on the anti-sunward side, inside the 50 px limb."""
+    view = _TOOL.FrameView(
+        image=np.ones((_SIZE, _SIZE)),
+        center_vu=(100.0, 40.0),
+        sunward_rad=0.0,
+        km_per_px=_KM_PER_PX,
+    )
+    with pytest.raises(_TOOL.MeasurementRefusedError, match='ends inside the solid radius'):
+        _TOOL.measure_limb(view)
+
+
+def test_missing_measure_is_written_as_json_null() -> None:
+    """A half maximum the profile cannot give is None in the JSON mapping."""
+    measures = _TOOL.LimbMeasures(
+        disc_center=0.1,
+        sunward_peak=1.0,
+        peak_altitude_km=200.0,
+        half_max_km=math.nan,
+        anti_sunward_peak=0.01,
+    )
+    assert _TOOL._measures_entry(measures)['half_max_km'] is None
+
+
+def test_image_without_missing_sets_marked_pixels_to_nan() -> None:
+    """A pixel holding the missing-data marker 0 becomes NaN, and the others stay."""
+    image = _TOOL.image_without_missing(np.array([[0.0, 0.2], [0.3, 0.0]]), 0.0)
+    assert np.array_equal(image, np.array([[np.nan, 0.2], [0.3, np.nan]]), equal_nan=True)
 
 
 def test_calibrated_path_is_under_the_calibrated_tree() -> None:
@@ -135,6 +184,29 @@ def test_passband_bins_shares_sum_to_one() -> None:
     """The bins' shares of the light add up to the whole passband."""
     bins = _TOOL.passband_bins(solar_weighted_passband('coiss_wac', None), 16)
     assert sum(share for share, _ in bins) == pytest.approx(1.0)
+
+
+def test_passband_bins_refuses_a_count_below_one() -> None:
+    """Zero bins are refused."""
+    with pytest.raises(_TOOL.MeasurementRefusedError, match='count 0 is below 1'):
+        _TOOL.passband_bins(solar_weighted_passband('coiss_wac', None), 0)
+
+
+def test_passband_bins_refuses_an_empty_bin() -> None:
+    """More bins than the red passband has light-carrying wavelengths leave a bin empty."""
+    passband = solar_weighted_passband('coiss_wac', 'CL1+RED')
+    with pytest.raises(
+        _TOOL.MeasurementRefusedError, match=r'256 bins leave bin \d+ of .CL1\+RED. empty'
+    ):
+        _TOOL.passband_bins(passband, 256)
+
+
+def test_main_refuses_a_bin_count_below_one(capsys: pytest.CaptureFixture[str]) -> None:
+    """The command line refuses ``--passband-bins 0`` before reading any frame."""
+    argv = ['--records', '.', '--pds3-holdings-root', '.', '--passband-bins', '0', 'W1']
+    with pytest.raises(SystemExit):
+        _TOOL.main(argv)
+    assert '--passband-bins 0 is below 1' in capsys.readouterr().err
 
 
 def test_summed_twin_of_one_bin_is_the_averaged_twin() -> None:

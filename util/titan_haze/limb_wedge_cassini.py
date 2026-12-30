@@ -8,7 +8,8 @@ Usage::
 Each ``<frame>`` is an image name such as ``W1561790952_1``.  Its navigation record,
 ``<frame>_metadata.json`` in the ``--records`` directory, gives the raw image's path and
 the navigated offset.  The calibrated product beside it in the PDS3 holdings
-(``--pds3-holdings-root``, by default ``PDS3_HOLDINGS_DIR``) is read in I/F.
+(``--pds3-holdings-root``, by default ``PDS3_HOLDINGS_DIR``) is read in I/F, and its
+missing pixels, which hold the camera's missing-data marker, are left out.
 
 The real frame and its twin are measured by the same code.  On each, the brightness is
 averaged in a wedge of plus or minus 10 deg about the sunward direction, in radial bins
@@ -23,6 +24,10 @@ of 0.25 px from Titan's center, and the bin radii are turned into altitudes abov
 - the anti-sunward peak: the brightest bin above the solid limb of the same wedge turned
   to the anti-sunward side.
 
+A frame is refused, and the reason recorded, when Titan's center lies outside the frame or
+when the anti-sunward wedge ends inside the solid radius.  A missing measure, such as a
+half maximum beyond the frame's edge, is written to ``--json`` as null.
+
 On the real frame, Titan's center is the center predicted by the navigator's Titan model
 moved by the frame's navigated offset, and the sunward direction is the model's symmetry
 axis, from the center toward the sub-solar point.  The twin is Titan alone, at the
@@ -33,7 +38,9 @@ the frame's filter.
 With ``--passband-bins n`` the twin's haze is also rendered separately in ``n``
 wavelength bins, each holding close to an equal share of the passband's solar-weighted
 light, and their I/F is summed, each bin weighted by its share.  The simulator itself
-averages the haze over the passband, so this summed twin is a comparison only.
+averages the haze over the passband, so this summed twin is a comparison only.  A count
+below 1 is refused, and so is a count that leaves a bin empty of light in a frame's
+filter.
 """
 
 from __future__ import annotations
@@ -44,7 +51,9 @@ import json
 import math
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +102,10 @@ SIM_INSTRUMENTS = {'NAC': 'coiss_nac', 'WAC': 'coiss_wac'}
 _TWIN_BODY = 'HAZEMOON'
 _TWIN_ILLUMINATION_DEG = 90.0
 _TWIN_SEED = 7
+
+
+class MeasurementRefusedError(ValueError):
+    """A measurement that the frame or the requested passband bins cannot support."""
 
 
 @dataclass(frozen=True)
@@ -189,22 +202,25 @@ def radial_profile(
 def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) -> float:
     """The altitude outward of a profile's peak where it falls to half the peak.
 
-    The first bin outward of the peak below half the peak and the bin inside it are
-    interpolated linearly.
+    The first bin outward of the peak at or below half the peak and the bin inside it are
+    interpolated linearly, so a bin exactly at half the peak gives its own altitude.
 
     Parameters:
         altitude_km: The bins' altitudes, rising outward.
         profile: The bins' mean I/F.
 
     Returns:
-        The altitude in km, or NaN when the profile ends before it falls to half its peak.
+        The altitude in km, or NaN when the peak is not positive or the profile ends before
+        it falls to half its peak.
     """
     peak_index = int(np.argmax(profile))
     level = 0.5 * float(profile[peak_index])
-    below = np.nonzero(profile[peak_index:] < level)[0]
+    if level <= 0.0:
+        return math.nan
+    below = np.nonzero(profile[peak_index + 1 :] <= level)[0]
     if len(below) == 0:
         return math.nan
-    j = peak_index + int(below[0])
+    j = peak_index + 1 + int(below[0])
     a0, a1 = float(altitude_km[j - 1]), float(altitude_km[j])
     p0, p1 = float(profile[j - 1]), float(profile[j])
     return a0 + (level - p0) * (a1 - a0) / (p1 - p0)
@@ -218,18 +234,33 @@ def measure_limb(view: FrameView) -> LimbMeasures:
 
     Returns:
         The frame's limb measures.
+
+    Raises:
+        MeasurementRefusedError: If Titan's center lies outside the frame, or if the
+            anti-sunward wedge ends inside the solid radius.
     """
+    row = math.floor(view.center_vu[0])
+    column = math.floor(view.center_vu[1])
+    if not (0 <= row < view.image.shape[0] and 0 <= column < view.image.shape[1]):
+        raise MeasurementRefusedError(
+            f"Titan's center ({view.center_vu[0]:.1f}, {view.center_vu[1]:.1f}) lies outside"
+            f' the {view.image.shape[0]} by {view.image.shape[1]} px frame'
+        )
     altitude_km, profile = radial_profile(view, toward_rad=view.sunward_rad)
     peak_index = int(np.argmax(profile))
     anti_altitude_km, anti_profile = radial_profile(view, toward_rad=view.sunward_rad + math.pi)
-    row = math.floor(view.center_vu[0])
-    column = math.floor(view.center_vu[1])
+    above_limb = anti_profile[anti_altitude_km > 0.0]
+    if len(above_limb) == 0:
+        raise MeasurementRefusedError(
+            'the anti-sunward wedge ends inside the solid radius, at'
+            f' {float(anti_altitude_km[-1]):.1f} km'
+        )
     return LimbMeasures(
         disc_center=float(view.image[row, column]),
         sunward_peak=float(profile[peak_index]),
         peak_altitude_km=float(altitude_km[peak_index]),
         half_max_km=half_max_altitude(altitude_km, profile),
-        anti_sunward_peak=float(anti_profile[anti_altitude_km > 0.0].max()),
+        anti_sunward_peak=float(above_limb.max()),
     )
 
 
@@ -253,6 +284,22 @@ def calibrated_path(raw_image_path: str, holdings_root: str | Path | FCPath) -> 
     return FCPath(holdings_root).joinpath('calibrated', *within)
 
 
+def image_without_missing(data: NDArrayFloatType, marker: float) -> NDArrayFloatType:
+    """A copy of a frame's I/F image with its missing pixels set to NaN.
+
+    Parameters:
+        data: The image as read.
+        marker: The value a missing pixel carries, 0 in a calibrated Cassini ISS product;
+            a NaN marker leaves the copy as read.
+
+    Returns:
+        The image in float64, with every pixel equal to ``marker`` set to NaN.
+    """
+    image = np.array(data, dtype=np.float64)
+    image[image == marker] = np.nan
+    return image
+
+
 def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> RealFrame:
     """Read a frame's calibrated product and place Titan in it at the navigated pointing.
 
@@ -262,7 +309,9 @@ def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> Re
 
     Returns:
         The frame, with Titan's center at the model's predicted center moved by the
-        record's offset, and the model's symmetry axis as the sunward direction.
+        record's offset, and the model's symmetry axis as the sunward direction.  A pixel
+        holding the camera's missing-data marker (0 in a calibrated product) is NaN, so
+        the profiles leave it out.
     """
     record = json.loads(record_path.read_text())
     offset_v, offset_u = (float(x) for x in record['offset'])
@@ -275,7 +324,7 @@ def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> Re
         geometry.predicted_center_vu[1] + PIXEL_CENTER_TO_CORNER_PX - margin_u + offset_u,
     )
     view = FrameView(
-        image=np.asarray(obs.data, dtype=np.float64),
+        image=image_without_missing(obs.data, obs.inst_config.noise.marker()),
         center_vu=center_vu,
         sunward_rad=geometry.theta_rad,
         km_per_px=geometry.km_per_px,
@@ -386,15 +435,26 @@ def passband_bins(passband: Passband, count: int) -> list[tuple[float, Passband]
 
     Returns:
         Each bin's share of the light and its passband, renormalized to sum to 1.
+
+    Raises:
+        MeasurementRefusedError: If ``count`` is below 1, or if a bin's share of the light
+            is zero, as it is when ``count`` exceeds the light-carrying wavelengths of the
+            passband table.
     """
+    if count < 1:
+        raise MeasurementRefusedError(f'the passband bin count {count} is below 1')
     cumulative = np.cumsum(passband.weight)
     edges = np.searchsorted(cumulative, np.linspace(0.0, 1.0, count + 1)[1:-1])
-    out = []
+    out: list[tuple[float, Passband]] = []
     low = 0
     for edge in [*edges.tolist(), len(passband.weight)]:
         high = max(int(edge), low + 1)
         weight = passband.weight[low:high]
         share = float(weight.sum())
+        if share <= 0.0:
+            raise MeasurementRefusedError(
+                f'{count} bins leave bin {len(out) + 1} of {passband.filter_name!r} empty'
+            )
         out.append(
             (
                 share,
@@ -420,6 +480,10 @@ def summed_twin_signal(
     Returns:
         The summed I/F image and the twin body's center, ``(v, u)`` in pixel corner
         coordinates.
+
+    Raises:
+        MeasurementRefusedError: If the bin count is below 1 or leaves a bin empty
+            (:func:`passband_bins`).
     """
     detector = scene.get('detector', {})
     passband = solar_weighted_passband(scene['instrument'], detector.get('filter'))
@@ -457,6 +521,7 @@ def measure_twin(real: RealFrame, *, bin_count: int | None = None) -> LimbMeasur
     Raises:
         SimSceneValidationError: If the simulator does not model the haze in the frame's
             filter.
+        MeasurementRefusedError: If the bin count is refused (:func:`passband_bins`).
     """
     scene = twin_scene(
         SIM_INSTRUMENTS[real.camera],
@@ -491,6 +556,32 @@ def _row(label: str, measures: LimbMeasures | None) -> str:
     )
 
 
+def _measures_entry(measures: LimbMeasures) -> dict[str, float | None]:
+    """A frame's measures as a JSON mapping, with a measure that is not finite as None."""
+    return {key: value if math.isfinite(value) else None for key, value in asdict(measures).items()}
+
+
+def _measure_into(entry: dict[str, Any], label: str, measure: Callable[[], LimbMeasures]) -> None:
+    """Print and store one set of measures, or None and the reason it was refused.
+
+    Parameters:
+        entry: The frame's entry, updated in place: ``entry[label]`` takes the measures,
+            or None with the reason in ``entry[label + '_refused']``.
+        label: The key of the measures: ``'real'``, ``'twin'``, or ``'summed_twin'``.
+        measure: Makes the measures.
+    """
+    try:
+        measures = measure()
+    except (MeasurementRefusedError, SimSceneValidationError) as exc:
+        entry[label] = None
+        entry[f'{label}_refused'] = str(exc)
+        print(_row(label, None))
+        print(f'  {label} refused: {exc}')
+        return
+    entry[label] = _measures_entry(measures)
+    print(_row(label, measures))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Measure each frame named on the command line and its twin, and print the measures.
 
@@ -523,6 +614,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.pds3_holdings_root is None:
         parser.error('set --pds3-holdings-root or PDS3_HOLDINGS_DIR')
+    if args.passband_bins is not None and args.passband_bins < 1:
+        parser.error(f'--passband-bins {args.passband_bins} is below 1')
 
     results = []
     for frame in args.frames:
@@ -532,30 +625,23 @@ def main(argv: list[str] | None = None) -> int:
             'filters': '+'.join(real.filters),
             'phase_deg': real.phase_deg,
             'km_per_px': real.view.km_per_px,
-            'real': asdict(measure_limb(real.view)),
         }
-        try:
-            entry['twin'] = asdict(measure_twin(real))
-        except SimSceneValidationError as exc:
-            entry['twin'] = None
-            entry['twin_refused'] = str(exc)
-        if args.passband_bins is not None and entry['twin'] is not None:
-            entry['summed_twin'] = asdict(measure_twin(real, bin_count=args.passband_bins))
-        results.append(entry)
-
         print(
             f'{frame} {entry["filters"]} phase {real.phase_deg:.2f} deg,'
             f' {real.view.km_per_px:.3f} km/px'
         )
-        for label in ('real', 'twin', 'summed_twin'):
-            if label in entry:
-                value = entry[label]
-                print(_row(label, None if value is None else LimbMeasures(**value)))
-        if 'twin_refused' in entry:
-            print(f'  twin refused: {entry["twin_refused"]}')
+        _measure_into(entry, 'real', partial(measure_limb, real.view))
+        _measure_into(entry, 'twin', partial(measure_twin, real))
+        if args.passband_bins is not None and entry['twin'] is not None:
+            _measure_into(
+                entry,
+                'summed_twin',
+                partial(measure_twin, real, bin_count=args.passband_bins),
+            )
+        results.append(entry)
 
     if args.json is not None:
-        args.json.write_text(json.dumps(results, indent=1) + '\n')
+        args.json.write_text(json.dumps(results, indent=1, allow_nan=False) + '\n')
     return 0
 
 
