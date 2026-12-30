@@ -2096,6 +2096,63 @@ renderer also leaves out that the haze's single-scattering albedo rises below 14
 (Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
 either.
 
+.. _coiss-titan-limb:
+
+**Titan's limb in the clear filter.** The simulator report lists the differences between
+the real and simulated Titan limbs under :ref:`sim-report-known-gaps`. On the wide angle
+camera at 166.5 deg phase, the real limb sits 34 km higher in ``CL1+CL2`` than in
+``CL1+RED``, and the simulated limb 3.9 km higher. Each altitude below is the sunward half
+maximum above the 2575 km solid radius. It is read from a wedge of plus or minus 10 deg
+about the sunward direction, in bins of 0.25 px, before the optics and the detector. The
+averaged row is the simulator's render, and its ``CL1+CL2`` value matches the simulated
+W1561790952 half max in the table above. The summed row renders the haze separately in 16
+bins of equal solar-weighted light across the passband and adds their I/F, each weighted
+by its bin's share of the light. The simulator does not render this sum; it was measured
+for comparison. Each difference is taken before rounding.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Haze
+     - ``CL1+CL2`` (km)
+     - ``CL1+RED`` (km)
+     - ``CL1+CL2`` minus ``CL1+RED`` (km)
+   * - Averaged over the passband
+     - 296.6
+     - 292.6
+     - +3.9
+   * - Summed over 16 bins
+     - 302.4
+     - 292.6
+     - +9.8
+   * - Real frames
+     - --
+     - --
+     - +34
+
+The sum lifts the ``CL1+CL2`` limb by 5.9 km. It dims the sunward peak from 2.436 to 2.215
+I/F, so the real frame's peak is about 1.22 times the summed one, against 1.11 times the
+averaged one. Eight bins give altitudes within 0.3 km of sixteen at 166.5 deg on the wide
+angle camera, and at 155 and 60 deg on the narrow angle camera.
+
+The sum and the average differ little because the clear passband carries little light
+where the haze is deepest. The wide angle camera's ``CL1+CL2`` passband carries 1.1% of
+its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. In the
+limb's tail a sum of exponential limbs sits at the scale height times the logarithm of the
+mean optical depth. The averaged haze sits at the scale height times the logarithm of the
+geometric mean. Over the ``CL1+CL2`` passband the two differ by 3.5 km on the wide angle
+camera and by 7.1 km on the narrow angle camera.
+
+The real haze deepens toward short wavelengths faster than the published law. At 60.6 deg
+the real ``VIO`` limb sits 87 km above the real ``RED`` limb, from the table above. The
+published optical-depth law, with its exponent of -2.339 and the 45 km scale height,
+raises the limb by about 46 km from 650 to 420 nm. The haze table starts at 430 nm, and a
+steeper law below it needs a published measurement. The simulator does not fit one to
+these frames.
+
+.. These measurements are from issue #1220. A published haze law below 430 nm belongs
+   with issue #1219.
+
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg
 (W1552216646, W1552216540, and W1822132529), a median of 2150 DN, and 2787 DN

@@ -1779,6 +1779,29 @@ cannot close, it is recorded here rather than force-fitted:
 
    At cosines of 0.9 and 0.3 the errors stay within 6% of these.
 
+5. **Titan's limb altitude.**  The simulator draws Titan's haze from one published
+   profile, the same at every epoch (see :ref:`Titan's haze <sim-titan-haze>`).  The real
+   limb sits about 100 to 130 km above the simulated one in 2007 to 2010, 22 to 50 km
+   above it in 2009 to 2013, and about level with it in 2015.  These offsets come from 16
+   real frames of Titan and their simulated twins, measured with one wedge code.  One
+   fixed profile cannot follow this seasonal change, and fitting the profile to these
+   frames would tune the simulator to the frames that check it.
+
+   In a broad clear filter the real limb stands further above the limb seen through a
+   narrow red filter than the simulated limb does.  The simulator averages the haze over
+   the filter's passband.  Rendering the haze in bins of equal solar-weighted light and
+   summing their light lifts the clear-filter limb by only a few kilometers, because the
+   clear passband carries little of its light below 430 nm, where the haze is deepest.
+   The measurements point to the haze itself.  Between a violet and a red filter the real
+   limb rises faster than the published optical-depth law predicts, so the real haze
+   deepens toward short wavelengths faster than the law.  A steeper law needs a published
+   measurement below 430 nm, and the simulator does not take it from these frames.  The
+   simulator keeps the averaged haze.  The Cassini ISS chapter gives the measurements (see
+   :ref:`Titan's limb in the clear filter <coiss-titan-limb>`).
+
+   .. The measurements are from issue #1220. A published haze law below 430 nm belongs
+      with issue #1219.
+
 Example scenes
 ==============
 
