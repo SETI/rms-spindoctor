@@ -348,8 +348,9 @@ def _level_and_albedo(
     A narrower gap takes the optical depth and albedo of the table's lowest sample between
     its edges.  The profile's resolution blurs the material beside a narrow gap, and the
     ringlets inside it, over the gap's radii, so the lowest sample is the closest the
-    table comes to the gap's own level.  Every gap of the packaged catalog is wider than
-    the table's 4 km step, so it holds at least one sample.
+    table comes to the gap's own level.  A gap narrower than the table's 4 km step may lie
+    between two samples.  It then takes the table interpolated at its two edges, at the
+    edge where the optical depth is lower.
 
     A narrower ringlet keeps the table's equivalent width over its span.  The span is the
     ringlet widened by its edges' reach and 15 km on each side.  The reach covers every
@@ -382,6 +383,14 @@ def _level_and_albedo(
         return float(np.median(profile.tau[inside])), _albedo(profile, inside)
     if band.feature['kind'] == 'gap':
         between = np.flatnonzero(_between(radius, band.inner, band.outer))
+        if between.size == 0:
+            return min(
+                (
+                    float(np.interp(edge, radius, profile.tau)),
+                    float(np.interp(edge, radius, profile.albedo)),
+                )
+                for edge in (band.inner, band.outer)
+            )
         lowest = int(between[np.argmin(profile.tau[between])])
         return float(profile.tau[lowest]), float(profile.albedo[lowest])
     span = _between(

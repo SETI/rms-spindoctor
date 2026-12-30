@@ -35,7 +35,10 @@ from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
+    TauProfile,
+    _Band,
     _catalog_bands,
+    _level_and_albedo,
     load_saturn_tau,
     ring_features_for_view,
     undrawn_rings,
@@ -439,6 +442,22 @@ def test_a_narrow_gaps_interior_takes_the_tables_lowest_sample_between_its_edges
     interior = _named(rings, name)
     assert interior['tau'] == pytest.approx(float(profile.tau[lowest]))
     assert interior['albedo'] == pytest.approx(float(profile.albedo[lowest]))
+
+
+def test_a_gap_between_two_table_samples_takes_the_table_at_its_darker_edge() -> None:
+    """A gap from 80,001 to 80,003 km holds no sample of a table sampled every 4 km, and it
+    takes the table interpolated at its inner edge, where the optical depth is lower."""
+    profile = TauProfile(
+        radius_km=np.array([80000.0, 80004.0, 80008.0]),
+        tau=np.array([0.2, 0.6, 0.6]),
+        albedo=np.array([0.3, 0.5, 0.5]),
+    )
+    gap = _Band(
+        feature={'kind': 'gap'}, inner=80001.0, outer=80003.0, reach_inner=0.0, reach_outer=0.0
+    )
+    level, albedo = _level_and_albedo(profile, gap, 0.0)
+    assert level == pytest.approx(0.3)
+    assert albedo == pytest.approx(0.35)
 
 
 def test_the_b_ring_up_to_its_edge_at_the_huygens_gap_is_drawn_at_the_b_factor() -> None:

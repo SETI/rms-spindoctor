@@ -6795,9 +6795,11 @@ Each piece takes its optical depth and albedo from the table:
 - A gap whose interior holds fewer than 3 table samples takes the optical depth and albedo
   of the table's lowest sample between its edges. The profile's 5 km resolution spreads
   the ring beside a narrow gap, and any ringlet inside it, over the gap's radii, so the
-  gap's own level is at most that sample's. Every gap of the catalog is wider than the
-  table's 4 km step. The Bond, Dawes, Herschel, Russell, Kuiper, Bessel, and Barnard gaps
-  are read this way. The Bond gap's interior takes an optical depth of 0.022.
+  gap's own level is at most that sample's. The Bond, Dawes, Herschel, Russell, Kuiper,
+  Bessel, and Barnard gaps are read this way. The Bond gap's interior takes an optical
+  depth of 0.022. Every gap of the catalog is wider than the table's 4 km step. A
+  narrower gap may lie between two samples, and it then takes the table interpolated at
+  its two edges, at the edge where the optical depth is lower.
 - A ringlet whose interior holds fewer than 3 table samples keeps the table's equivalent
   width. The span read is the ringlet widened by its edges' reach and by 15 km on each
   side. The reach covers every radius taken by an edge, so the span holds the ringlet at
