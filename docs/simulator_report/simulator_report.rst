@@ -1784,7 +1784,7 @@ cannot close, it is recorded here rather than force-fitted:
    interpolated linearly in wavelength (see :ref:`the Minnaert curves
    <sim-minnaert-curves>`). Outside a curve's measured range, the curve follows the
    planet's phase profile. The values below are the coefficient ``K`` at the phases
-   stated. The interpolation has four limits.
+   stated. The curves and their interpolation have five limits.
 
    *No Jupiter curve below 400 nm.*  Jupiter's shortest-wavelength curve is the Voyager
    ISS ``VIOLET`` curve, at 400 nm. The ultraviolet filters, 266 to 345 nm, take that
@@ -1827,6 +1827,14 @@ cannot close, it is recorded here rather than force-fitted:
    Each of the reversals above lies between curves of two different cameras. The
    Cassini wide-angle and narrow-angle ``CL1+GRN`` curves lie 1 nm apart, at 568.2 and
    569.2 nm, and differ by 6.2% to 7.4% (0.817 and 0.878 at 5 degrees).
+
+   *One phase bin on Uranus and Neptune.*  Each curve of Uranus and of Neptune is one
+   phase bin, so its coefficient is a constant. The curves of Uranus cover 13.7 to 19.1
+   degrees of phase, and those of Neptune cover 13.8 to 15.3 degrees. The phase profiles
+   of both planets are flat, so their coefficient does not change with phase. A scene of
+   Uranus or Neptune at any phase takes the coefficient measured at those low phases.
+   The Voyager ISS chapter gives each curve's range and frames (see :ref:`the giant-planet
+   photometry <vgiss-giant-planet-photometry>`).
 
    Jupiter's only methane-band curve is measured at 619 nm.  A frame through a
    methane-band filter of another band takes that curve and warns, so its disc has the
