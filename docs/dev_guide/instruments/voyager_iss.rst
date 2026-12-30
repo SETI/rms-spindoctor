@@ -95,8 +95,8 @@ Label and index dependencies
   ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
   midtime and end, which the host computes from the exposure times. All five
   clock subfields are recorded as the host gives them, as text, through
-  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host
-  leaves out is ``None``.
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host does
+  not give is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.get_public_metadata`
 refuses a detector that is neither ``NAC`` nor ``WAC``, because the instrument

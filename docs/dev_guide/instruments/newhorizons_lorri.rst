@@ -85,8 +85,8 @@ alone, they come from ``SPCSCLK0`` and ``STOPMET``.
 The host also gives the clock readings at the exposure's start, midtime and end as
 the ``exposure_start_sclk``, ``exposure_midtime_sclk`` and ``exposure_end_sclk``
 subfields. All five are recorded as the host gives them, as text, through
-:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host leaves out
-is ``None``.
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host does not
+give is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.get_public_metadata`
 writes ``filters`` as an empty list: the camera is panchromatic with no filter

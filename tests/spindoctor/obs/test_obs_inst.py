@@ -57,7 +57,7 @@ def test_shutter_mode_defaults_to_none() -> None:
 
 
 def test_the_clock_facts_are_the_hosts_values_as_text() -> None:
-    """The five clock facts are the host's subfields, unchanged, under the host's names."""
+    """The five clock facts are the host's subfields, with the host's own keys."""
     subfields = {
         'exposure_start_sclk': '1/1635282917.129',
         'exposure_midtime_sclk': '1/1635282917.157',
@@ -70,7 +70,7 @@ def test_the_clock_facts_are_the_hosts_values_as_text() -> None:
 
 
 def test_a_clock_fact_the_host_gives_none_of_is_null() -> None:
-    """A subfield the host leaves out is recorded as null, and the others are kept."""
+    """A subfield missing from the host's set is recorded as null, and the others are kept."""
     facts = host_clock_facts({'exposure_start_sclk': '1/00597509:09:7:2'})
     assert facts['exposure_start_sclk'] == '1/00597509:09:7:2'
     assert facts['exposure_midtime_sclk'] is None

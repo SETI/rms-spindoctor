@@ -71,9 +71,9 @@ three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
 that the host computes from the exposure times, and leaves out where the clock kernel
 does not cover a time.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
-records all five as text, unchanged, through
-:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host leaves out
-is ``None``. The label's start count is the image's frame count, which comes a few
+records all five as the host gives them, through
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host does not
+give is ``None``. The label's start count is the image's frame count, which comes a few
 seconds before the exposure, and the label records no count at the end of the image.
 
 **Index columns.** ``_INDEX_COLUMNS`` is ``FILE_SPECIFICATION_NAME``,

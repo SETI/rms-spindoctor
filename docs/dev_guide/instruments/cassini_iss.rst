@@ -78,7 +78,7 @@ Label and index dependencies
   The host spells them as the PDS3 label does, and computes both counts of an
   early cruise image, whose labels give a wrong start count, from the image
   number and the exposure, whichever file it reads.
-  They are recorded as text, unchanged, through
+  They are recorded as the host gives them, through
   :func:`~spindoctor.obs.obs_inst.host_clock_facts`.
 * The ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
   ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,

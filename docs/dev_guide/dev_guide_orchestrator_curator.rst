@@ -72,9 +72,10 @@ the label's start and stop clock counts, the exposure time,
 the filters, the PDS4 context identifiers, and each host's own descriptive facts. The
 host computes the clock readings from the exposure times through the mission's clock
 kernel and gives the label's counts as text; each is recorded through
-:func:`~spindoctor.obs.obs_inst.host_clock_facts` under the host's own name, unchanged,
-and is null where the host gives none. A published key the block already holds keeps the block's value,
-and ``image_shape_xy`` is left out because it is ``image_shape`` in the other axis order.
+:func:`~spindoctor.obs.obs_inst.host_clock_facts` under the host's own name as
+the host gives it, and is null where the host gives none. A published key the block already
+holds keeps the block's value, and ``image_shape_xy`` is left out because it is
+``image_shape`` in the other axis order.
 Both drivers that write a navigated document -- the autonomous pipeline and the
 ``sd_offset --manual`` pass -- supply the published facts, so they are recorded for every
 image whose navigation ran to a result, successful or failed, whether or not a
