@@ -465,9 +465,9 @@ Examples
 
 ``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
     A distant view of Saturn and its rings. Every catalog edge collapses radially below
-    the annulus threshold, so the ring model takes the annulus path and emits one
+    the annulus threshold, so the ring model takes the annulus path and emits a single
     :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_ANNULUS` feature for the
-    Saturn ring system and no
+    Saturn ring system instead of
     :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE` features. See
     :doc:`dev_guide_techniques_ring_annulus`.
 

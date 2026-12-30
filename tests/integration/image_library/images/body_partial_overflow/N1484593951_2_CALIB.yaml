@@ -27,8 +27,8 @@ ground_truth:
   notes: |
     Body partially overflowing the FOV with a visible limb arc,
     navigable by eye. Ground truth was operator-verified in the
-    manual-nav dialog (2026-07-13). Expected below encodes the
-    navigable truth. The default pipeline reaches a success on this
+    manual-nav dialog (2026-07-13). The expected block below encodes
+    the navigable truth. The default pipeline reaches a success on this
     frame, but BodyDiscCorrelateNav leads and the answer misses the
     truth in dv, which the known_failure block records.
 

@@ -31,9 +31,9 @@ ground_truth:
     high inlier fraction on the wrong answer, so it is confidently wrong
     rather than merely wrong.
 
-    BodyTerminatorNav emits no result on this frame. StarRefineNav leads,
+    BodyTerminatorNav does not emit a result on this frame. StarRefineNav leads,
     and the agreeing BodyDiscCorrelateNav and BodyLimbNav pair joins it in
-    the fuse to the operator offset at medium tier (#483).
+    the fuse to the operator offset at medium tier.
 
 expected:
   status: success

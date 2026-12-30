@@ -119,7 +119,7 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
         return
     error = _navigation_error(metadata, nav_meta)
     if error is not None:
-        pytest.fail(f'{sidecar.image_id}: {error}, which no known_failure block covers')
+        pytest.fail(f'{sidecar.image_id}: {error}; a known_failure block does not cover this')
     failed_checks = {name for name, _message in failures}
     if failed_checks == set(known.checks):
         pytest.xfail(f'#{known.issue}: {known.reason}')
@@ -138,8 +138,9 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
 def _navigation_error(metadata: dict[str, Any], nav_meta: dict[str, Any]) -> str | None:
     """Describe a navigation that raised or broke a contract, or return None.
 
-    The driver records a raise as status ``error``; the orchestrator records a component
-    failure as status_reason ``internal_error`` or ``contract_violation``.
+    A navigation that raised has status ``error``, recorded by the navigation driver. A
+    component failure has status_reason ``internal_error`` or ``contract_violation``, recorded
+    by the orchestrator.
     """
     if metadata.get('status') == 'error':
         return (
