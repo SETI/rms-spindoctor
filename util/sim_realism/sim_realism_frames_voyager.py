@@ -20,17 +20,19 @@ pixel, measured on the real frame by ``util/vgiss_dn_scale/measure_matched_sky.p
 measurement leaves its twin to draw its level as any scene with the camera's noise does.
 
 The module also says which GEOMED pixels the camera clipped.  The GEOMED product is
-calibrated and resampled, so a clipped disc does not read a single level there.  The RAW
-product beside it reads the camera's full scale, 255 DN, at every clipped pixel.  The RAW
-product shares the CALIB product's grid.  The frame's ``*_GEOMA.TAB`` tiepoints carry each
-GEOMED pixel to a point on that grid
+calibrated and resampled, so its clipped pixels do not share a single value and cannot be
+found from their GEOMED values.  The RAW product beside it reads the camera's full scale,
+255 DN, at every clipped pixel.  The RAW product shares the CALIB product's grid.  The
+frame's ``*_GEOMA.TAB`` tiepoints carry each GEOMED pixel to a point on that grid
 (:func:`util.vgiss_dn_scale.measure_matched_sky.geomed_to_calib`), and the GEOMED pixel is
 the bilinear interpolation of the four pixels around that point.  A GEOMED pixel counts as
-clipped when any of those four pixels with a weight in its interpolation reads the full
-scale in the RAW product, because its value then holds a clipped count.  A twin counts a
-pixel as clipped when its value lies within 4 standard deviations of its noise below the
-ceiling.  On the twins of the Ganymede frame C1640315 and the Callisto frame C1642205,
-every pixel counted as clipped by a twin has a raw pixel at the ceiling among its four.
+clipped when any of those four pixels that has a nonzero weight reads the full scale in
+the RAW product.  Its value then includes a clipped count.  The rule matches the twins of
+the photometric-law study, each of which counts a pixel as clipped when its value lies
+within 4 standard deviations of its noise below the full scale.  On the Lambert,
+Lommel-Seeliger, and lunar-Lambert twins of the Ganymede frame C1640315 and the Callisto
+frame C1642205, every pixel counted as clipped by a twin has a RAW pixel at the full scale
+among the four in its interpolation.
 
 When it is imported, it registers its reader for the ``VGISS`` cohort (see
 :mod:`util.sim_realism.sim_realism_frames_cassini` for the pattern).
@@ -76,8 +78,9 @@ MATCHED_SKY = (
 
 #: The distance, in RAW pixels, within which a GEOMED pixel center carried to the RAW grid
 #: is moved onto the nearest RAW pixel center.  Roundoff in the tiepoint interpolation can
-#: leave a point meant to land on a pixel center a little off it (5.7e-14 pixels under a
-#: test's linear map), which would give the next pixel a weight of that size.  A neighbor
+#: leave a point meant to land on a pixel center a little off it (5.7e-14 pixels at the
+#: GEOMED row 401 under a test's linear map), which would give the next pixel a weight of
+#: that size.  A neighbor
 #: dropped by the move has a weight under a millionth.
 _SNAP_PX = 1e-6
 
@@ -113,14 +116,15 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
 def voyager_clipped_pixels(
     image_path: Any, *, full_scale_dn: float, shape_vu: tuple[int, int]
 ) -> NDArrayBoolType:
-    """Which GEOMED pixels of a Voyager ISS frame take a clipped RAW pixel into their value.
+    """Which GEOMED pixels of a Voyager ISS frame take in a clipped RAW pixel.
 
     The RAW and CALIB products share a grid.  The frame's ``*_GEOMA.TAB`` tiepoints carry
     each GEOMED pixel center onto that grid.  A GEOMED pixel counts as clipped when a RAW
     pixel at the full scale has a positive weight in its bilinear interpolation.  A point
-    within ``_SNAP_PX`` of a RAW pixel center is moved onto it, so that a weight left by
-    roundoff does not count.  A pixel carried outside the tiepoints' hull or outside the
-    RAW frame is not clipped.
+    within a millionth of a pixel (``_SNAP_PX``) of a RAW pixel center is moved onto it,
+    so that a weight left by roundoff does not count.  Only a GEOMED pixel inside the
+    tiepoints' hull, carried to a point between the first and last RAW pixel centers on
+    both axes, can count as clipped.
 
     Parameters:
         image_path: The GEOMED product's path, as an :class:`~filecache.FCPath` or a
@@ -130,7 +134,7 @@ def voyager_clipped_pixels(
         shape_vu: The GEOMED frame's shape.
 
     Returns:
-        A mask in the GEOMED frame's shape.
+        A mask in the GEOMED frame's shape, True at each pixel that counts as clipped.
     """
     path = FCPath(image_path)
     frame = path.name.split('_')[0]
@@ -190,15 +194,14 @@ def voyager_frame_settings(
             CLEANED, and CALIB products and its tiepoints lie.
 
     Returns:
-        The frame's settings, with the Sun distance in AU, the raw dark level as the bias
-        (:func:`voyager_raw_dark_level_dn`), the frame's far-sky level
-        (:func:`far_sky_levels`), None when it was not measured, and the pixels that take
-        a RAW pixel at the instrument's full scale into their value
-        (:func:`voyager_clipped_pixels`).  The filter is None when the label does not give
-        one, and the matched scene renders at the CLEAR scale.  A label with a filter that
-        has no cataloged DN scale gives the reason for leaving the frame out of the match,
-        with the image ID, the filter, and the measured ones, since a twin cannot stand in
-        a different filter.
+        The frame's settings.  The Sun distance is in AU.  The bias is the raw dark level
+        (:func:`voyager_raw_dark_level_dn`).  The far-sky level (:func:`far_sky_levels`)
+        is None when it was not measured.  The clipped pixels are those whose value takes
+        in a RAW pixel at the instrument's full scale (:func:`voyager_clipped_pixels`).
+        The filter is None when the label does not give one, and the matched scene
+        renders at the CLEAR scale.  A label with a filter that has no cataloged DN scale
+        gives the reason for leaving the frame out of the match, with the image ID, the
+        filter, and the measured ones, since a twin cannot stand in a different filter.
     """
     sun_distance_au = obs.sun_distance_au()
     sky_dn = far_sky_levels().get(image_id.split('_')[0])

@@ -900,38 +900,40 @@ above.
 **Clipped pixels in the realism match.** The match leaves a real frame's clipped pixels
 out of its disc fits. A disc with at least 1% of its interior clipped is left out of the
 photometric-law study, the limb statistics, and the albedo measurement (see
-:ref:`sim-realism-limb-peak`). The GEOMED product is calibrated and resampled, so a
-clipped disc does not read a single level there. The frame's RAW product reads 255 DN,
-the camera's full scale, at every clipped pixel. The RAW product shares the CALIB
-product's grid. The frame's ``*_GEOMA.TAB`` tiepoints carry each GEOMED pixel to a point
-on that grid, and the GEOMED pixel is the bilinear interpolation of the four pixels
-around that point. A GEOMED pixel counts as clipped when any of those four pixels with a
-weight in its interpolation reads 255 DN on the RAW product, because its value then holds
-a clipped count. A point within a millionth of a pixel of a RAW pixel center is moved
-onto that center, so that a weight left by roundoff in the tiepoint interpolation does
-not count. On the match's 30 Voyager frames, the tiepoints carry the GEOMED frame's border
-up to 10.7 pixels past the edge of the RAW frame. A pixel carried outside the RAW frame is
-not clipped. The reader of the frame's settings
+:ref:`sim-realism-limb-peak`). The GEOMED product is calibrated and resampled, so its
+clipped pixels do not share a single value and cannot be found from their GEOMED values.
+The frame's RAW product reads 255 DN, the camera's full scale, at every clipped pixel.
+The RAW product shares the CALIB product's grid. The frame's ``*_GEOMA.TAB`` tiepoints
+carry each GEOMED pixel to a point on that grid, and the GEOMED pixel is the bilinear
+interpolation of the four pixels around that point. A GEOMED pixel counts as clipped when
+any of those four pixels that has a nonzero weight reads 255 DN on the RAW product. Its
+value then includes a clipped count. Roundoff in the tiepoint interpolation can leave a
+point that should land on a RAW pixel center slightly off it, which gives the next pixel
+a tiny weight. A point within a millionth of a pixel of a RAW pixel center is therefore
+moved onto that center. On the match's 30 Voyager frames, the tiepoints carry the GEOMED
+frame's border up to 10.7 pixels past the edge of the RAW frame. A pixel carried outside
+the RAW frame does not count as clipped. The reader of the frame's settings
 (``util/sim_realism/sim_realism_frames_voyager.py``) gives these pixels to the match.
 
 A twin in the photometric-law study counts a pixel as clipped when the pixel's value lies
-within 4 standard deviations of its noise below the camera's ceiling. The twin is drawn
-on the raw grid and resampled to the GEOMED grid by bilinear interpolation, as the archive
-does. On the twins of the Ganymede disc of C1640315 and the Callisto disc of C1642205,
-under three laws each, every pixel counted as clipped by a twin has a raw pixel at the
-ceiling among the four in its interpolation. A rule that takes only the nearest raw pixel
-misses up to 121 of a twin's clipped pixels. It also counts as clipped up to 500 pixels
-left unclipped by the twin.
+within 4 standard deviations of its noise below the camera's full scale. The twin is
+drawn on the RAW grid and resampled to the GEOMED grid by bilinear interpolation, as the
+archive does. The Ganymede disc of C1640315 and the Callisto disc of C1642205 each give
+three twins, under the Lambert, Lommel-Seeliger, and lunar-Lambert laws. Five of these
+six twins have clipped pixels. In each of the five, every pixel counted as clipped has a
+RAW pixel at the full scale among the four in its interpolation. A rule that takes only
+the nearest RAW pixel misses up to 121 of a twin's clipped pixels. It also counts as
+clipped up to 500 pixels left unclipped by the twin.
 
 The rule gives these counts on the two discs, over the pixels selected for the law
-study's fits and over the interior read by the clipped-disc test:
+study's fits and over the interior read by the 1% test above:
 
 .. list-table::
    :header-rows: 1
 
    * - Frame
      - Disc
-     - Clipped of the selected pixels
+     - Clipped pixels among those selected
      - Clipped share of the interior
    * - C1640315
      - Ganymede

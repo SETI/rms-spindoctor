@@ -208,7 +208,10 @@ def test_a_frame_without_enough_dark_sky_keeps_the_camera_bias(
 def test_a_voyager_frame_states_its_clipped_pixels(
     clipped_reads: list[tuple[Any, float, tuple[int, int]]],
 ) -> None:
-    """The settings carry the clipped pixels read at the 255 DN full scale in the frame's shape."""
+    """The settings carry the clipped pixels, read at the full scale of 255 DN.
+
+    The mask has the frame's shape.
+    """
     settings = _settings('GREEN')
     assert settings.clipped is not None
     assert np.argwhere(settings.clipped).tolist() == [[0, 0]]
@@ -218,10 +221,10 @@ def test_a_voyager_frame_states_its_clipped_pixels(
 def _clipped_products(
     directory: Path, monkeypatch: pytest.MonkeyPatch, raw: np.ndarray
 ) -> np.ndarray:
-    """Stand in for the RAW product and the tiepoints of C1205021.  Return the clipped mask.
+    """Stand in for the RAW product and tiepoints of C1205021.  Return the clipped mask.
 
-    The tiepoints make the GEOMED grid the CALIB grid scaled by 1.25 and shifted by
-    (2, -3) pixels, both 1-based.
+    The tiepoints map a 1-based CALIB position to the 1-based GEOMED position 1.25 times
+    it plus (2, -3).  The pixel indices in the tests below are 0-based.
     """
     for name in ('RAW.LBL', 'RAW.IMG', 'GEOMA.TAB'):
         (directory / f'C1205021_{name}').touch()
@@ -240,8 +243,9 @@ def test_a_pixel_weighing_a_full_scale_raw_pixel_is_clipped(
 ) -> None:
     """Every GEOMED pixel whose bilinear interpolation weighs the full-scale pixel counts.
 
-    The CALIB pixel (401, 301) has a weight in the GEOMED rows whose CALIB line lies within
-    one pixel of 401, rows 503 and 504, and likewise in the columns 373 and 374.
+    The full-scale RAW pixel (401, 301) has a weight in the GEOMED rows whose CALIB line
+    lies within one pixel of 401, rows 503 and 504, and likewise in the columns 373 and
+    374.
     """
     raw = np.full((800, 800), 40, dtype=np.uint8)
     raw[401, 301] = 255
@@ -252,10 +256,10 @@ def test_a_pixel_weighing_a_full_scale_raw_pixel_is_clipped(
 def test_a_pixel_at_a_raw_pixel_center_leaves_its_neighbor_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A neighbor of zero weight does not count, though roundoff gives it a weight of 5.7e-14.
+    """A neighbor whose only weight, 5.7e-14, comes from roundoff does not count.
 
-    The GEOMED row 401 lands on the CALIB line 319, so the full-scale CALIB pixel
-    (318, 347) has a weight only in the GEOMED rows 399 and 400.
+    The GEOMED row 401 lands on the CALIB line 319, so the full-scale RAW pixel (318, 347)
+    has a weight only in the GEOMED rows 399 and 400.
     """
     raw = np.full((800, 800), 40, dtype=np.uint8)
     raw[318, 347] = 255
@@ -267,11 +271,12 @@ def test_a_pixel_at_a_raw_pixel_center_leaves_its_neighbor_out(
 def test_a_pixel_carried_off_the_raw_frame_is_not_clipped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On a RAW frame at full scale throughout, a pixel carried past its edge does not count.
+    """A pixel carried past the edge of a RAW frame clipped throughout does not count.
 
-    The tiepoints carry the GEOMED grid onto 800 CALIB lines and samples, past the edge of
-    a 700-pixel RAW frame, as a real frame's tiepoints carry its border past the RAW frame.
-    The RAW frame's last line and sample are reached at the GEOMED row 876 and column 871.
+    The tiepoints carry the GEOMED grid onto 800 CALIB lines and samples.  That is past
+    the edge of a 700-pixel RAW frame, as a real frame's tiepoints carry its border past
+    its RAW frame.  The RAW frame's last line and sample are reached at the GEOMED row 876
+    and column 871.
     """
     raw = np.full((700, 700), 255, dtype=np.uint8)
     mask = _clipped_products(tmp_path, monkeypatch, raw)
@@ -283,7 +288,7 @@ def test_a_pixel_carried_off_the_raw_frame_is_not_clipped(
 def test_a_pixel_outside_the_tiepoints_is_not_clipped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On a RAW frame at full scale throughout, only the pixels inside the tiepoints count.
+    """On a RAW frame at full scale throughout, only pixels in the tiepoints' hull count.
 
     The tiepoints' hull covers the GEOMED rows from 3 and the columns up to 996.
     """
