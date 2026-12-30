@@ -24,9 +24,13 @@ of 0.25 px from Titan's center, and the bin radii are turned into altitudes abov
 - the anti-sunward peak: the brightest bin above the solid limb of the same wedge turned
   to the anti-sunward side.
 
-A frame is refused, and the reason recorded, when Titan's center lies outside the frame or
-when the anti-sunward wedge ends inside the solid radius.  A missing measure, such as a
-half maximum beyond the frame's edge, is written to ``--json`` as null.
+Each measure the frame cannot give is null in ``--json``, with its reason under
+``<measure>_refused``, and the frame's other measures are kept.  The disc center needs
+Titan's center inside the frame, the sunward measures need the sunward wedge to reach into
+the frame, the half maximum needs the sunward profile to fall to half its peak, and the
+anti-sunward peak needs the anti-sunward wedge to reach above the solid radius.  A frame
+whose navigation record carries no navigated offset gets every real measure null, with
+that reason, and its twin is measured as usual.
 
 On the real frame, Titan's center is the center predicted by the navigator's Titan model
 moved by the frame's navigated offset, and the sunward direction is the model's symmetry
@@ -52,7 +56,7 @@ import math
 import os
 import sys
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -112,22 +116,40 @@ class MeasurementRefusedError(ValueError):
 class LimbMeasures:
     """The limb measures of one frame, in I/F and km.
 
+    Each measure is None when the frame cannot give it, and ``refused`` holds the reason.
+
     Parameters:
         disc_center: The I/F of the pixel that holds Titan's center.
         sunward_peak: The I/F of the brightest bin of the sunward profile.
         peak_altitude_km: The altitude of that bin's center above the solid radius; it is
             negative when the peak lies on the disc.
         half_max_km: The altitude outward of the peak where the sunward profile falls to
-            half the peak; NaN when the profile ends first.
+            half the peak.
         anti_sunward_peak: The I/F of the brightest bin above the solid radius of the
             anti-sunward profile.
+        refused: The reason for each measure that is None, keyed by the measure's name.
     """
 
-    disc_center: float
-    sunward_peak: float
-    peak_altitude_km: float
-    half_max_km: float
-    anti_sunward_peak: float
+    disc_center: float | None
+    sunward_peak: float | None
+    peak_altitude_km: float | None
+    half_max_km: float | None
+    anti_sunward_peak: float | None
+    refused: dict[str, str] = field(default_factory=dict)
+
+
+# The names of the measures, in their order in LimbMeasures.
+MEASURE_NAMES = (
+    'disc_center',
+    'sunward_peak',
+    'peak_altitude_km',
+    'half_max_km',
+    'anti_sunward_peak',
+)
+
+# The reason every real measure is refused on a frame whose navigation record carries no
+# offset, since Titan's place in the frame is then unknown.
+NO_OFFSET_REASON = 'the navigation record has no navigated offset'
 
 
 @dataclass(frozen=True)
@@ -153,16 +175,19 @@ class RealFrame:
     """A calibrated frame read for measurement, with what its twin needs.
 
     Parameters:
-        view: The frame's image and Titan's place in it.
+        view: The frame's image and Titan's place in it, or None when the navigation
+            record carries no offset.
         camera: The Cassini ISS camera, ``'NAC'`` or ``'WAC'``.
         filters: The frame's two filter names.
         phase_deg: The phase angle at Titan's center, deg.
+        km_per_px: The image scale at Titan's center, km per pixel.
     """
 
-    view: FrameView
+    view: FrameView | None
     camera: str
     filters: tuple[str, ...]
     phase_deg: float
+    km_per_px: float
 
 
 def radial_profile(
@@ -210,16 +235,22 @@ def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) 
         profile: The bins' mean I/F.
 
     Returns:
-        The altitude in km, or NaN when the peak is not positive or the profile ends before
-        it falls to half its peak.
+        The altitude in km.
+
+    Raises:
+        MeasurementRefusedError: If the peak is not positive, or if the profile ends
+            before it falls to half its peak.
     """
     peak_index = int(np.argmax(profile))
     level = 0.5 * float(profile[peak_index])
     if level <= 0.0:
-        return math.nan
+        raise MeasurementRefusedError('the sunward peak is not positive')
     below = np.nonzero(profile[peak_index + 1 :] <= level)[0]
     if len(below) == 0:
-        return math.nan
+        raise MeasurementRefusedError(
+            'the sunward profile ends before it falls to half its peak, at'
+            f' {float(altitude_km[-1]):.1f} km'
+        )
     j = peak_index + 1 + int(below[0])
     a0, a1 = float(altitude_km[j - 1]), float(altitude_km[j])
     p0, p1 = float(profile[j - 1]), float(profile[j])
@@ -227,41 +258,93 @@ def half_max_altitude(altitude_km: NDArrayFloatType, profile: NDArrayFloatType) 
 
 
 def measure_limb(view: FrameView) -> LimbMeasures:
-    """Measure the limb of one frame.
+    """Measure the limb of one frame, keeping every measure the frame can give.
+
+    The disc center is refused when Titan's center lies outside the frame or its pixel is
+    NaN.  The sunward peak and its altitude are refused when the sunward wedge misses the
+    frame, and the half maximum also when :func:`half_max_altitude` refuses it.  The
+    anti-sunward peak is refused when the anti-sunward wedge misses the frame or ends
+    inside the solid radius.
 
     Parameters:
         view: The image and Titan's place in it.
 
     Returns:
-        The frame's limb measures.
-
-    Raises:
-        MeasurementRefusedError: If Titan's center lies outside the frame, or if the
-            anti-sunward wedge ends inside the solid radius.
+        The frame's limb measures, with the reason for each refused one.
     """
-    row = math.floor(view.center_vu[0])
-    column = math.floor(view.center_vu[1])
-    if not (0 <= row < view.image.shape[0] and 0 <= column < view.image.shape[1]):
-        raise MeasurementRefusedError(
-            f"Titan's center ({view.center_vu[0]:.1f}, {view.center_vu[1]:.1f}) lies outside"
-            f' the {view.image.shape[0]} by {view.image.shape[1]} px frame'
-        )
+    refused: dict[str, str] = {}
+    disc_center = _disc_center(view, refused)
+
+    sunward_peak = peak_altitude_km = half_max_km = None
     altitude_km, profile = radial_profile(view, toward_rad=view.sunward_rad)
-    peak_index = int(np.argmax(profile))
+    if len(profile) == 0:
+        for name in ('sunward_peak', 'peak_altitude_km', 'half_max_km'):
+            refused[name] = 'the sunward wedge misses the frame'
+    else:
+        peak_index = int(np.argmax(profile))
+        sunward_peak = float(profile[peak_index])
+        peak_altitude_km = float(altitude_km[peak_index])
+        try:
+            half_max_km = half_max_altitude(altitude_km, profile)
+        except MeasurementRefusedError as exc:
+            refused['half_max_km'] = str(exc)
+
+    anti_sunward_peak = None
     anti_altitude_km, anti_profile = radial_profile(view, toward_rad=view.sunward_rad + math.pi)
     above_limb = anti_profile[anti_altitude_km > 0.0]
-    if len(above_limb) == 0:
-        raise MeasurementRefusedError(
+    if len(anti_profile) == 0:
+        refused['anti_sunward_peak'] = 'the anti-sunward wedge misses the frame'
+    elif len(above_limb) == 0:
+        refused['anti_sunward_peak'] = (
             'the anti-sunward wedge ends inside the solid radius, at'
             f' {float(anti_altitude_km[-1]):.1f} km'
         )
+    else:
+        anti_sunward_peak = float(above_limb.max())
+
     return LimbMeasures(
-        disc_center=float(view.image[row, column]),
-        sunward_peak=float(profile[peak_index]),
-        peak_altitude_km=float(altitude_km[peak_index]),
-        half_max_km=half_max_altitude(altitude_km, profile),
-        anti_sunward_peak=float(above_limb.max()),
+        disc_center=disc_center,
+        sunward_peak=sunward_peak,
+        peak_altitude_km=peak_altitude_km,
+        half_max_km=half_max_km,
+        anti_sunward_peak=anti_sunward_peak,
+        refused=refused,
     )
+
+
+def _disc_center(view: FrameView, refused: dict[str, str]) -> float | None:
+    """The I/F of the pixel that holds Titan's center, or None with the reason in refused."""
+    row = math.floor(view.center_vu[0])
+    column = math.floor(view.center_vu[1])
+    if not (0 <= row < view.image.shape[0] and 0 <= column < view.image.shape[1]):
+        refused['disc_center'] = (
+            f"Titan's center ({view.center_vu[0]:.1f}, {view.center_vu[1]:.1f}) lies outside"
+            f' the {view.image.shape[0]} by {view.image.shape[1]} px frame'
+        )
+        return None
+    value = float(view.image[row, column])
+    if not math.isfinite(value):
+        refused['disc_center'] = "the pixel at Titan's center is missing from the product"
+        return None
+    return value
+
+
+def measure_real(real: RealFrame) -> LimbMeasures:
+    """Measure a real frame's limb, or refuse every measure when Titan is unplaced.
+
+    Parameters:
+        real: The real frame.
+
+    Returns:
+        :func:`measure_limb` of the frame's view, or every measure None with
+        :data:`NO_OFFSET_REASON` when the navigation record carries no offset.
+    """
+    if real.view is None:
+        return LimbMeasures(
+            **dict.fromkeys(MEASURE_NAMES, None),
+            refused=dict.fromkeys(MEASURE_NAMES, NO_OFFSET_REASON),
+        )
+    return measure_limb(real.view)
 
 
 def calibrated_path(raw_image_path: str, holdings_root: str | Path | FCPath) -> FCPath:
@@ -311,29 +394,34 @@ def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> Re
         The frame, with Titan's center at the model's predicted center moved by the
         record's offset, and the model's symmetry axis as the sunward direction.  A pixel
         holding the camera's missing-data marker (0 in a calibrated product) is NaN, so
-        the profiles leave it out.
+        the profiles leave it out.  The view is None when the record carries no offset.
     """
     record = json.loads(record_path.read_text())
-    offset_v, offset_u = (float(x) for x in record['offset'])
     observation = record['observation']
     obs = ObsCassiniISS.from_file(calibrated_path(observation['image_path'], holdings_root))
     geometry = geometry_from_obs(obs, DEFAULT_CONFIG)
-    margin_v, margin_u = geometry.extfov_margin_vu
-    center_vu = (
-        geometry.predicted_center_vu[0] + PIXEL_CENTER_TO_CORNER_PX - margin_v + offset_v,
-        geometry.predicted_center_vu[1] + PIXEL_CENTER_TO_CORNER_PX - margin_u + offset_u,
-    )
-    view = FrameView(
-        image=image_without_missing(obs.data, obs.inst_config.noise.marker()),
-        center_vu=center_vu,
-        sunward_rad=geometry.theta_rad,
-        km_per_px=geometry.km_per_px,
-    )
+    view = None
+    # A record whose navigation failed leaves the offset out, or null.
+    offset = record.get('offset')
+    if offset is not None:
+        offset_v, offset_u = (float(x) for x in offset)
+        margin_v, margin_u = geometry.extfov_margin_vu
+        center_vu = (
+            geometry.predicted_center_vu[0] + PIXEL_CENTER_TO_CORNER_PX - margin_v + offset_v,
+            geometry.predicted_center_vu[1] + PIXEL_CENTER_TO_CORNER_PX - margin_u + offset_u,
+        )
+        view = FrameView(
+            image=image_without_missing(obs.data, obs.inst_config.noise.marker()),
+            center_vu=center_vu,
+            sunward_rad=geometry.theta_rad,
+            km_per_px=geometry.km_per_px,
+        )
     return RealFrame(
         view=view,
         camera=str(observation['camera']),
         filters=geometry.filters,
         phase_deg=geometry.phase_deg,
+        km_per_px=geometry.km_per_px,
     )
 
 
@@ -527,7 +615,7 @@ def measure_twin(real: RealFrame, *, bin_count: int | None = None) -> LimbMeasur
         SIM_INSTRUMENTS[real.camera],
         sim_filter(real.filters),
         real.phase_deg,
-        real.view.km_per_px,
+        real.km_per_px,
     )
     if bin_count is None:
         signal, center_vu = render_signal(scene)
@@ -540,9 +628,14 @@ def measure_twin(real: RealFrame, *, bin_count: int | None = None) -> LimbMeasur
             -math.cos(math.radians(_TWIN_ILLUMINATION_DEG)),
             math.sin(math.radians(_TWIN_ILLUMINATION_DEG)),
         ),
-        km_per_px=real.view.km_per_px,
+        km_per_px=real.km_per_px,
     )
     return measure_limb(view)
+
+
+def _value(value: float | None, spec: str) -> str:
+    """One printed measure, or dashes for a refused one."""
+    return '--' if value is None else format(value, spec)
 
 
 def _row(label: str, measures: LimbMeasures | None) -> str:
@@ -550,15 +643,27 @@ def _row(label: str, measures: LimbMeasures | None) -> str:
     if measures is None:
         return f'  {label:<10} --'
     return (
-        f'  {label:<10} disc {measures.disc_center:.4f}  peak {measures.sunward_peak:.3f}'
-        f' at {measures.peak_altitude_km:7.1f} km  half max {measures.half_max_km:6.1f} km'
-        f'  anti-sunward {measures.anti_sunward_peak:.4f}'
+        f'  {label:<10} disc {_value(measures.disc_center, ".4f")}'
+        f'  peak {_value(measures.sunward_peak, ".3f")}'
+        f' at {_value(measures.peak_altitude_km, "7.1f")} km'
+        f'  half max {_value(measures.half_max_km, "6.1f")} km'
+        f'  anti-sunward {_value(measures.anti_sunward_peak, ".4f")}'
     )
 
 
-def _measures_entry(measures: LimbMeasures) -> dict[str, float | None]:
-    """A frame's measures as a JSON mapping, with a measure that is not finite as None."""
-    return {key: value if math.isfinite(value) else None for key, value in asdict(measures).items()}
+def _measures_entry(measures: LimbMeasures) -> dict[str, float | str | None]:
+    """A frame's measures as a JSON mapping.
+
+    Each measure is under its name, None when refused, and each refused measure's reason
+    is under ``<measure>_refused``.
+    """
+    values = asdict(measures)
+    entry: dict[str, float | str | None] = {}
+    for name in MEASURE_NAMES:
+        entry[name] = values[name]
+        if name in measures.refused:
+            entry[f'{name}_refused'] = measures.refused[name]
+    return entry
 
 
 def _measure_into(entry: dict[str, Any], label: str, measure: Callable[[], LimbMeasures]) -> None:
@@ -580,6 +685,8 @@ def _measure_into(entry: dict[str, Any], label: str, measure: Callable[[], LimbM
         return
     entry[label] = _measures_entry(measures)
     print(_row(label, measures))
+    for name, reason in measures.refused.items():
+        print(f'  {label} {name} refused: {reason}')
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -624,13 +731,12 @@ def main(argv: list[str] | None = None) -> int:
             'frame': frame,
             'filters': '+'.join(real.filters),
             'phase_deg': real.phase_deg,
-            'km_per_px': real.view.km_per_px,
+            'km_per_px': real.km_per_px,
         }
         print(
-            f'{frame} {entry["filters"]} phase {real.phase_deg:.2f} deg,'
-            f' {real.view.km_per_px:.3f} km/px'
+            f'{frame} {entry["filters"]} phase {real.phase_deg:.2f} deg, {real.km_per_px:.3f} km/px'
         )
-        _measure_into(entry, 'real', partial(measure_limb, real.view))
+        _measure_into(entry, 'real', partial(measure_real, real))
         _measure_into(entry, 'twin', partial(measure_twin, real))
         if args.passband_bins is not None and entry['twin'] is not None:
             _measure_into(

@@ -80,11 +80,12 @@ def test_half_max_altitude_interpolates_outward_of_the_peak() -> None:
     assert _TOOL.half_max_altitude(altitude_km, profile) == pytest.approx(35.0)
 
 
-def test_half_max_altitude_is_nan_when_the_profile_ends_first() -> None:
+def test_half_max_altitude_refuses_a_profile_that_ends_first() -> None:
     """A profile that rises to its last bin never falls to half its peak."""
     altitude_km = np.array([0.0, 10.0, 20.0])
     profile = np.array([1.0, 2.0, 3.0])
-    assert math.isnan(_TOOL.half_max_altitude(altitude_km, profile))
+    with pytest.raises(_TOOL.MeasurementRefusedError, match='ends before it falls to half'):
+        _TOOL.half_max_altitude(altitude_km, profile)
 
 
 def test_half_max_altitude_takes_a_last_bin_at_exactly_half() -> None:
@@ -118,40 +119,77 @@ def test_measure_limb_disc_center_is_the_center_pixel() -> None:
     assert _TOOL.measure_limb(_view(image)).disc_center == 0.5
 
 
-def test_measure_limb_refuses_a_center_outside_the_frame() -> None:
-    """A center beyond the frame's last column is refused."""
-    view = _TOOL.FrameView(
+def _ones_view(center_vu: tuple[float, float], sunward_rad: float) -> object:
+    """A uniform synthetic frame of ones with Titan's center at ``center_vu``."""
+    return _TOOL.FrameView(
         image=np.ones((_SIZE, _SIZE)),
-        center_vu=(100.0, _SIZE + 30.0),
-        sunward_rad=math.pi,
+        center_vu=center_vu,
+        sunward_rad=sunward_rad,
         km_per_px=_KM_PER_PX,
     )
-    with pytest.raises(_TOOL.MeasurementRefusedError, match='lies outside the 200 by 200'):
-        _TOOL.measure_limb(view)
 
 
-def test_measure_limb_refuses_an_anti_sunward_wedge_inside_the_limb() -> None:
-    """A frame cut 40 px from the center on the anti-sunward side, inside the 50 px limb."""
-    view = _TOOL.FrameView(
-        image=np.ones((_SIZE, _SIZE)),
-        center_vu=(100.0, 40.0),
-        sunward_rad=0.0,
-        km_per_px=_KM_PER_PX,
+def test_measure_limb_keeps_the_sunward_measures_of_a_center_outside_the_frame() -> None:
+    """A center 30 px past the last column refuses the disc center and keeps the sunward
+    peak; the anti-sunward wedge, pointing away from the frame, misses it."""
+    measures = _TOOL.measure_limb(_ones_view((100.0, _SIZE + 30.0), math.pi))
+    assert measures.disc_center is None
+    assert 'lies outside the 200 by 200' in measures.refused['disc_center']
+    assert measures.sunward_peak == 1.0
+    assert measures.anti_sunward_peak is None
+    assert measures.refused['anti_sunward_peak'] == 'the anti-sunward wedge misses the frame'
+
+
+def test_measure_limb_keeps_the_disc_center_of_a_clipped_anti_sunward_wedge() -> None:
+    """A frame cut 40 px from the center on the anti-sunward side, inside the 50 px limb,
+    refuses the anti-sunward peak and keeps the disc center."""
+    measures = _TOOL.measure_limb(_ones_view((100.0, 40.0), 0.0))
+    assert measures.anti_sunward_peak is None
+    assert 'ends inside the solid radius' in measures.refused['anti_sunward_peak']
+    assert measures.disc_center == 1.0
+
+
+def test_measure_limb_refuses_the_sunward_measures_of_a_wedge_off_the_frame() -> None:
+    """A sunward wedge pointing away from a frame that lies wholly on the anti-sunward side
+    refuses the three sunward measures."""
+    measures = _TOOL.measure_limb(_ones_view((100.0, -30.0), math.pi))
+    assert measures.sunward_peak is None
+    assert measures.refused['half_max_km'] == 'the sunward wedge misses the frame'
+
+
+def test_measure_limb_refuses_a_missing_center_pixel() -> None:
+    """A NaN pixel at Titan's center refuses the disc center."""
+    image = np.ones((_SIZE, _SIZE))
+    image[100, 100] = np.nan
+    measures = _TOOL.measure_limb(_view(image))
+    assert measures.refused['disc_center'] == (
+        "the pixel at Titan's center is missing from the product"
     )
-    with pytest.raises(_TOOL.MeasurementRefusedError, match='ends inside the solid radius'):
-        _TOOL.measure_limb(view)
 
 
-def test_missing_measure_is_written_as_json_null() -> None:
-    """A half maximum the profile cannot give is None in the JSON mapping."""
+def test_measure_real_refuses_every_measure_without_an_offset() -> None:
+    """A frame whose navigation record carries no offset has every real measure refused."""
+    real = _TOOL.RealFrame(
+        view=None, camera='WAC', filters=('CL1', 'CL2'), phase_deg=60.0, km_per_px=10.0
+    )
+    measures = _TOOL.measure_real(real)
+    assert measures.refused == dict.fromkeys(_TOOL.MEASURE_NAMES, _TOOL.NO_OFFSET_REASON)
+    assert measures.half_max_km is None
+
+
+def test_refused_measure_is_written_as_json_null_with_its_reason() -> None:
+    """A refused half maximum is None in the JSON mapping, with its reason beside it."""
     measures = _TOOL.LimbMeasures(
         disc_center=0.1,
         sunward_peak=1.0,
         peak_altitude_km=200.0,
-        half_max_km=math.nan,
+        half_max_km=None,
         anti_sunward_peak=0.01,
+        refused={'half_max_km': 'the sunward peak is not positive'},
     )
-    assert _TOOL._measures_entry(measures)['half_max_km'] is None
+    entry = _TOOL._measures_entry(measures)
+    assert entry['half_max_km'] is None
+    assert entry['half_max_km_refused'] == 'the sunward peak is not positive'
 
 
 def test_image_without_missing_sets_marked_pixels_to_nan() -> None:
