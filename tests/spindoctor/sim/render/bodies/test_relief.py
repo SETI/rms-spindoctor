@@ -418,7 +418,8 @@ def test_an_albedo_field_draws_no_outline() -> None:
 def _random_directions(count: int, seed: int) -> np.ndarray:
     """Uniform random unit vectors."""
     points = np.random.default_rng(seed).normal(size=(count, 3))
-    return points / np.linalg.norm(points, axis=1, keepdims=True)
+    directions: np.ndarray = points / np.linalg.norm(points, axis=1, keepdims=True)
+    return directions
 
 
 def test_the_slope_bound_covers_every_measured_gradient() -> None:

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.6851925720338291,
+  "confidence": 0.8346881274274351,
   "confidence_rank": "medium",
-  "offset_du_px": -0.3898281901754935,
-  "offset_dv_px": 1.8992839519841571,
+  "offset_du_px": -0.8818897061702666,
+  "offset_dv_px": -0.7264721931929136,
   "scene_name": "planted_offset_irregular",
   "status": "success"
 }

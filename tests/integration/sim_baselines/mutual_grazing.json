@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -1.575656389716428,
-  "offset_dv_px": 2.014570498374217,
+  "offset_du_px": -1.6064636777607066,
+  "offset_dv_px": 2.0205825414400183,
   "scene_name": "mutual_grazing",
   "status": "success"
 }

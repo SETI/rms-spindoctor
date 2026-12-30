@@ -1887,8 +1887,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_irregular``
      - full ensemble (mesh, predicted as an ellipsoid)
      - (1.43, -0.61) px
-     - (1.90, -0.39) px
-     - 0.52 px
+     - (-0.73, -0.88) px
+     - 2.17 px
    * - ``planted_offset_blob``
      - BodyBlobNav
      - (1.43, -0.61) px
@@ -1931,14 +1931,15 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-29
-  measurement) the mesh disc lands 0.52 px off, because the navigator predicts the mesh as an
-  ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
-  the template bias puts the disc 0.44 px and the limb 0.22 px toward the Sun, and
-  the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px over
-  the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the default law is Lambert's, and the crescent's
-  blob centroid recovers to 0.01 px. The full ensemble on the limb scene fuses the
-  limb fit with the disc correlation and lands 0.40 px off.
+* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-28
+  measurement) the mesh disc lands 2.17 px off, because the navigator predicts the mesh as
+  an ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the
+  ellipsoid bodies the template bias puts the disc 0.44 px and the limb 0.22 px toward the
+  Sun, and the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px
+  over the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the
+  default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The full
+  ensemble on the limb scene fuses the limb fit with the disc correlation and lands 0.40
+  px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
@@ -2030,36 +2031,37 @@ on the resolved sphere:
    * - 30
      - success
      - 0.06 px
-     - 0.82
+     - 0.81
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.02 px
-     - 0.82
+     - 0.03 px
+     - 0.99
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.04 px
-     - 0.81
+     - 0.06 px
+     - 0.99
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.47 px
-     - 0.76
+     - 0.54 px
+     - 0.77
      - BodyLimbNav
    * - 150
      - success
-     - 0.76 px
+     - 0.79 px
      - 0.73
      - BodyLimbNav
 
-The resolved body navigates to success at every phase (2026-12-15 measurement, the
+The resolved body navigates to success at every phase (2026-12-28 measurement, the
 scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
-recovers the planted offset to within 0.06 px, including zero phase, where the blob
+recovers the planted offset to within 0.07 px, including zero phase, where the blob
 centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
 too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
-alone answers: 0.47 px off at 120 deg and 0.76 px off at 150 deg. The confidence eases
-from 0.84 to 0.73 as the lit fraction shrinks.
+alone answers: 0.54 px off at 120 deg and 0.79 px off at 150 deg. The confidence is 0.81
+to 0.99 while the disc carries the frame, and 0.73 to 0.77 when the limb fit answers
+alone.
 
 .. _simulator_report_limb_bias:
 
@@ -2751,39 +2753,35 @@ shown in the image, and what the navigator does when the two disagree
    * - ``planted_offset_irregular``
      - full ensemble (Janus, mesh 70 px)
      - (1.43, -0.61) px
-     - (1.90, -0.39) px
-     - 0.52 px
+     - (-0.73, -0.88) px
+     - 2.17 px
    * - ``planted_offset_limb_mesh``
-     - BodyBlobNav (Janus, mesh 134 px)
+     - full ensemble (Janus, mesh 134 px)
      - (1.43, -0.61) px
-     - (1.18, -0.87) px
-     - 0.36 px
+     - (1.11, -0.38) px
+     - 0.40 px
    * - ``planted_offset_blob_mesh_crescent``
      - BodyBlobNav (Hyperion, mesh, 120 deg)
      - (1.43, -0.61) px
      - (-16.98, 5.84) px
      - 19.51 px
 
-Every row is the committed draw, measured on 2026-12-29 over 24 draws: the committed one,
-15 draws of ``random_seed``, and 8 draws of ``noise_seed``. Each scene draws one mesh shape.
-The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS non-ellipsoidal relief,
-at a three-axis pose. The disc correlation lands 0.37 to 0.42 px off, the blob 2.00 to 2.12 px
-off, and the limb fit 0.83 to 0.85 px off, flagged spurious on 5 of the 24 draws. The fused
-answer, carried by the disc correlation, is a success 0.38 to 0.53 px off at 0.64 to 0.69
-confidence, 0.16 to 0.30 times its reported sigma. The same scene with ``mesh_lumpiness`` 0, a
-smooth body at the same pose, recovers 0.03 px off on the committed draw, so the error is the
-cost of the relief.
+Every row is the committed draw, measured on 2026-12-28 over 24 draws: the committed one,
+15 draws of ``random_seed``, and 8 draws of ``noise_seed``. Each scene draws one mesh
+shape. The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS
+non-ellipsoidal relief, at a three-axis pose. The disc correlation lands 2.07 to 2.14 px
+off, the limb fit 2.30 to 2.31 px, and the blob 2.12 px. The mesh's relief moves each of
+them. The fused answer is a success 2.15 to 2.18 px off at 0.83 to 0.84 confidence, 1.26
+to 1.28 times its reported sigma. The same scene with ``mesh_lumpiness`` 0, a smooth body
+at the same pose, recovers 0.06 px off on the committed draw, so the error is the cost of
+the relief. The disc reports the body's ellipsoid residual as part of its sigma. The blob
+then lies within the disc's and the blob's combined uncertainty, so the shape-lock veto
+does not decline the frame.
 
-The mesh limb scene draws Janus 134 px across. The production body model withholds its limb
-and disc, because it reads the km-per-pixel scale at the limb 0.98 km/px where the frame's
-is 1.52 km/px, which puts the limb uncertainty at 3.57 px, over the navigator's 3 px limit. An
-ellipsoid Janus of the same size is withheld the same way. Only the blob returns a result: a
-low-tier success 0.30 to 0.36 px off, at 0.09 to 0.11 times its reported sigma. The scene
-with ``mesh_lumpiness`` 0 gives the blob 0.71 px off on the committed draw, so the blob's
-error on this scene is its own rather than the relief's. The scene does not exercise the limb
-fit, because the limb is withheld on all 24 draws.
-
-.. The limb scale is tracked as issue #1604.
+The mesh limb scene draws Janus 134 px across. The body model emits its limb, disc, and
+blob. The limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and the blob
+0.68 to 0.75 px. The fused answer is a medium-tier success 0.39 to 0.40 px off at 0.99
+confidence, 0.20 to 0.21 times its reported sigma.
 
 The mesh crescent draws Hyperion at 120 deg phase. Hyperion is a highly irregular body, so the
 body model leaves out its limb, disc, and terminator, and the blob is the frame's only
@@ -2795,15 +2793,42 @@ pedestal accounts for most of it.
 
 .. The pedestal is tracked as issue #1382.
 
-The shape-lock veto over a population of shapes is measured on the mesh disc scene at
-``mesh_lumpiness`` 0.7, an 8.75% RMS relief, for mesh seeds 0 to 12 on 25 noise draws
-(2026-12-29 measurement, 325 frames). The veto does not decline any of them (see
-:doc:`/dev_guide/dev_guide_orchestrator_ensemble`). Of the 325 frames, 291 succeed and 34
-fail below the confidence threshold. No disc- or limb-carried success lands more than 4.5 px off. The
-farthest is seed 10's, 4.44 to 4.47 px off at 0.91 confidence on all 25 draws, and seed 9 ends
-a success 3.61 to 3.63 px off at 0.98 to 0.99 confidence on all 25, a known gap in the veto.
+The navigator over a population of shapes is measured on the mesh disc scene at
+``mesh_lumpiness`` 0.7, an RMS relief of 8.75% of the mean radius, about 7.9 km. The
+population is mesh seeds 0 to 12 on 25 noise draws, 325 frames, navigated in two cases
+(2026-12-28 measurement):
 
-.. The veto gap is tracked as issue #790.
+.. list-table:: Irregular-body population at lumpiness 0.7
+   :header-rows: 1
+   :widths: 40 30 30
+
+   * - Measure
+     - Relief stated (7.9 km)
+     - Body definitions (3.5 km)
+   * - Successes
+     - 325
+     - 274
+   * - Failed below the confidence threshold
+     - 0
+     - 48
+   * - Declined by the shape-lock veto
+     - 0
+     - 3
+   * - Successes at 0.6 confidence or more
+     - 0
+     - 186
+   * - Worst error, in reported sigmas
+     - 2.7
+     - 3.8
+
+When the scene states the relief as the body's ellipsoid residual, the limb uncertainty is
+over the navigator's 3 px limit, so the body model emits the blob alone. When the scene
+leaves the residual out, the navigator reads the body definitions' 3.5 km for Janus, under
+half the relief (see :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The farthest
+disc- or limb-carried success is then seed 10's, 7.22 to 7.42 px off at 0.72 to 0.87
+confidence, on every draw. Seed 1 ends a success 6.1 px off at 0.67 confidence on 22
+draws. When a body definition understates the relief this much, these frames report too
+small a sigma.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius
@@ -3195,14 +3220,16 @@ Summary
   detector artifacts, and five symmetry-breaking structure axes) puts the
   95th percentile of recovery error at
   0.17 px cross-track and 0.82 px along-track on clean scenes.
-* The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so the
-  mesh scenes measure the shape mismatch. The mesh disc scene lands 0.52 px off as a success
-  at 0.69 confidence, 0.29 times its reported sigma, carried by the disc correlation. The mesh
-  limb scene lands 0.36 px off on the blob alone, because the production body model withholds
-  the limb and disc of a body at that size. The mesh crescent lands 19.5 px off, which is
-  mostly the night-side pedestal of the body template. Over 13 mesh shapes at an 8.75% RMS
-  relief, on 25 noise draws, the shape-lock veto does not decline any frame. Seed 10 ends a
-  success 4.4 px off at 0.91 confidence on all 25 draws, a known gap in the veto.
+* The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so
+  the mesh scenes measure the shape mismatch. The mesh disc scene lands 2.15 to 2.18 px
+  off as a success, 1.26 to 1.28 times its reported sigma. The mesh limb scene lands 0.39
+  to 0.40 px off, carried by the limb fit and the disc correlation; the blob is read only
+  by the shape-lock veto. The mesh crescent lands 21 px off, which is mostly the
+  night-side pedestal of the body template. Over 13 mesh shapes at an RMS relief of 8.75%
+  of the mean radius, on 25 noise draws, no success lands more than 2.7 times its reported
+  sigma off when the scene states the relief. When the body definitions state under half
+  the relief, seed 10 ends a success 7.2 to 7.4 px off at 0.72 to 0.87 confidence on every
+  draw.
 * The sweeps show the expected qualitative behavior: navigation degrades to a
   clean failure past the noise cliff, the resolved body recovers across the full
   phase range without a mid-phase accuracy penalty, and the primary technique walks

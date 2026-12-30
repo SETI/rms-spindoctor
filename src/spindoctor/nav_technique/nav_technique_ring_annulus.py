@@ -293,7 +293,7 @@ class RingAnnulusNav(NavTechnique):
             )
             dv = float(ncc_result['offset'][0])
             du = float(ncc_result['offset'][1])
-            covariance_2x2 = np.asarray(ncc_result['cov'], np.float64)
+            covariance_2x2: NDArrayFloatType = np.asarray(ncc_result['cov'], np.float64)
             if covariance_2x2.shape != (2, 2):
                 covariance_2x2 = covariance_2x2[:2, :2]
             # Size-scaled model error plus absolute floor (the localization-

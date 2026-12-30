@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "low",
-  "offset_du_px": 5.164514346329891,
-  "offset_dv_px": 0.08162312137682054,
+  "offset_du_px": 4.959858526145494,
+  "offset_dv_px": -0.04520442224629764,
   "scene_name": "roll_disc",
   "status": "success"
 }

@@ -391,15 +391,21 @@ Sources of uncertainty
 
 The per-vertex sigma values consumed by downstream techniques reflect the four physical
 quantities enumerated above plus the photometric softness budget. They do not capture pose
-errors that bias the entire silhouette uniformly (those manifest as a global translation that
-the DT fit recovers); they do not account for unmodelled atmospheric haze or lens flare; and
-they do not propagate the SPICE pointing uncertainty itself (that is handled separately by
-the search-window margin). The predicted lit-weighted centroid attached to the blob feature
-collapses to the geometric center at zero phase but carries a phase-and-irregularity factor
-on its flags that grows for high-phase, non-ellipsoidal bodies; the enclosing
-:class:`~spindoctor.feature.feature.NavFeature` adds a corresponding photon-noise-limited centroid
-sigma in quadrature to a shape-irregularity sigma so the blob covariance reflects both noise
-and shape modeling error.
+errors that bias the entire silhouette uniformly (those manifest as a global translation
+that the DT fit recovers); they do not account for unmodelled atmospheric haze or lens
+flare; and they do not propagate the SPICE pointing uncertainty itself (that is handled
+separately by the search-window margin). The predicted lit-weighted centroid attached to
+the blob feature collapses to the geometric center at zero phase but carries a
+phase-and-irregularity factor on its flags that grows for high-phase, non-ellipsoidal
+bodies; the enclosing :class:`~spindoctor.feature.feature.NavFeature` adds a corresponding
+photon-noise-limited centroid sigma in quadrature to a shape-irregularity sigma so the
+blob feature's covariance reflects both noise and shape modeling error. The blob technique
+reports a covariance of its own and does not read the feature's. The shape-irregularity
+sigma is the phase-and-irregularity factor, built from the body's ellipsoid residual and
+the phase angle, times the predicted radius in pixels. The disc feature carries a position
+covariance of that sigma squared on each axis, because the disc correlation locates the
+whole silhouette, as the centroid does. The disc technique adds that covariance to its
+reported covariance.
 
 Configuration
 =============
@@ -674,7 +680,10 @@ to surface in the per-image JSON sidecar:
   ``min_bounding_box_area`` test result.
 - ``guaranteed_visible_in_fov`` — bool; True iff the inflated bounding box lies fully inside
   the sensor minus the per-instrument extfov margin.
-- ``km_per_pixel_at_limb`` — mean km/px scale across the limb polyline.
+- ``km_per_pixel_at_limb`` — mean km/px scale across the limb polyline. Each limb pixel's
+  value is the mean of its oversampled resolution over the samples on the body alone. The
+  resolution backplane is zero off the silhouette, so a mean over all samples would
+  multiply the value by the fraction of the pixel on the body.
 - ``predicted_diameter_px`` — predicted body diameter in pixels.
 - ``visible_lit_fraction`` / ``overflow_fraction`` — fractions defined in Theory above.
 - ``fills_extfov`` / ``edge_in_frame`` — present only when the body's disc covers every

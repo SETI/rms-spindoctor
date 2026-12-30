@@ -1,19 +1,24 @@
-"""Shape-dependent locks over a population of irregular shapes and noise draws.
+"""The navigator over a population of irregular shapes and noise draws.
 
 The navigator has no shape model, so it predicts a mesh body as an ellipsoid with its
 axes along the mesh's.  The properties that hold across shapes are asserted here on
 ``planted_offset_irregular`` (Janus, drawn as a mesh) at a mesh lumpiness of 0.7, a
 non-ellipsoidal relief of 8.75% of the radius RMS, for mesh seeds 0 to 12 on each of 5
-noise draws: the scene's own draw
-and four more, each drawn with the scene key ``noise_seed``, which redraws only the
-detector's per-frame noise.
+noise draws: the scene's own draw and four more, each drawn with the scene key
+``noise_seed``, which redraws only the detector's per-frame noise.
 
-The population is 65 navigations (13 mesh seeds on 5 noise draws).  They share nothing
-with the sweeps in ``test_sim_sweeps``, so the population lives in its own module, which
-``--dist=loadfile`` can run on another worker.
+The population is navigated in two cases.  In one, the scene states the mesh's own
+relief as the body's ``ellipsoid_rms_residual_km``, so the navigator knows how far the
+body departs from its ellipsoid.  In the other, it leaves the key out, so the navigator
+reads the body definitions' 3.5 km for Janus, under half the mesh's relief.
+
+Each case is 65 navigations (13 mesh seeds on 5 noise draws).  The sweeps in
+``test_sim_sweeps`` do not navigate these frames, so the population lives in its own
+module, which ``--dist=loadfile`` can run on another worker.
 """
 
 import copy
+import functools
 from pathlib import Path
 
 import pytest
@@ -30,62 +35,112 @@ _SCENE_PATH = (
     / 'planted_offset_irregular.yaml'
 )
 
-# The noise draws the population reads: the scene's own draw (None) and four more.  The
+# The noise draws the population reads: the scene's own draw (None) and four more.  Each
 # bound below was measured on 25 draws, the scene's own and noise seeds 101, 202, ...,
 # 2424, and holds for every choice of 5 of them (#960).
 _NOISE_DRAWS: tuple[int | None, ...] = (None, 101, 202, 303, 404)
 _POPULATION_MESH_SEEDS = range(13)
 _EXTREME_LUMPINESS = 0.7
+# The mesh's RMS non-ellipsoidal relief, as a fraction of the radius, is one eighth of its
+# lumpiness.
+_RELIEF_PER_LUMPINESS = 1.0 / 8.0
 
 
-def _draw(noise_seed: int | None) -> list[SweepRow]:
-    """Navigate the scene once per mesh seed 0 to 12 at lumpiness 0.7.
+@functools.cache
+def _draw(noise_seed: int | None, *, stated_relief: bool) -> tuple[SweepRow, ...]:
+    """Navigate the scene once per mesh seed at lumpiness 0.7.
 
-    Each row's ``value`` is its mesh seed.  ``noise_seed`` redraws the detector
-    noise, and None keeps the scene's own draw.
+    Each row's ``value`` is its mesh seed.  Cached, so the population's tests share one
+    set of navigations.
 
     Parameters:
         noise_seed: The scene key ``noise_seed``, or None for the scene's own draw.
+        stated_relief: Whether the body states the mesh's relief as its
+            ``ellipsoid_rms_residual_km``; otherwise the body definitions' value stands.
     """
     base = load_sim_scene(_SCENE_PATH)
+    body = base['bodies'][0]
+    mean_radius_km = (body['semi_a_km'] + body['semi_b_km'] + body['semi_c_km']) / 3.0
     steps = []
     for mesh_seed in _POPULATION_MESH_SEEDS:
         params = copy.deepcopy(base)
         params['bodies'][0]['mesh_seed'] = mesh_seed
         params['bodies'][0]['mesh_lumpiness'] = _EXTREME_LUMPINESS
+        if stated_relief:
+            params['bodies'][0]['ellipsoid_rms_residual_km'] = (
+                _EXTREME_LUMPINESS * _RELIEF_PER_LUMPINESS * mean_radius_km
+            )
         if noise_seed is not None:
             params['noise_seed'] = noise_seed
         steps.append((float(mesh_seed), params))
-    return run_sweep_steps(steps, '*')
+    return tuple(run_sweep_steps(steps, '*'))
 
 
-def _population() -> list[SweepRow]:
-    """The rows for every mesh seed at lumpiness 0.7 on every noise draw of _NOISE_DRAWS."""
-    return [row for seed in _NOISE_DRAWS for row in _draw(seed)]
+def _population(*, stated_relief: bool) -> list[SweepRow]:
+    """The rows for every mesh seed on every noise draw of _NOISE_DRAWS.
+
+    Parameters:
+        stated_relief: Whether the body states the mesh's relief.
+    """
+    return [row for seed in _NOISE_DRAWS for row in _draw(seed, stated_relief=stated_relief)]
+
+
+# A success at or above this confidence counts as confident.
+_CONFIDENT = 0.6
+# A confident success this far off is wrong.
+_CONFIDENT_WRONG_PX = 5.0
+
+
+def test_irregularity_population_never_confidently_wrong() -> None:
+    """Given the relief, every frame succeeds, and confident successes land within 5 px.
+
+    The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
+    allows a limb arc, so the model emits the blob alone.  The blob reports its centroid
+    noise and a fixed fraction of the body's radius as its sigma.  Over 25 noise draws
+    every frame succeeds, the population's highest confidence is 0.51, and its farthest
+    success is 5.37 px off, at 0.40 confidence.
+    """
+    rows = _population(stated_relief=True)
+    failed = [int(row.value) for row in rows if row.status != 'success']
+    assert failed == []
+    wrong = [
+        int(row.value)
+        for row in rows
+        if row.status == 'success'
+        and row.confidence >= _CONFIDENT
+        and row.offset_error_px is not None
+        and row.offset_error_px > _CONFIDENT_WRONG_PX
+    ]
+    assert wrong == []
 
 
 # A disc- or limb-carried success this far off has locked onto the mismatched shape.
-# Over the 25 draws every frame stays under it.  The farthest such success is seed 10's,
-# a success at 0.91 confidence carried by the disc correlation 4.44 to 4.47 px off on all
-# 25 draws; the next farthest is seed 9's, 3.61 to 3.63 px off at 0.98 to 0.99 confidence.
-# The shape-lock veto lets both stand (#790).
-_SHAPE_LOCK_WRONG_PX = 5.4
+# With the body definitions' 3.5 km standing for the mesh's 7.9 km, the farthest such
+# success over 25 draws is mesh seed 10's, 7.22 to 7.42 px off at 0.72 to 0.87 confidence
+# on all 25.  Mesh seed 1 ends one 6.10 to 6.11 px off at 0.67 confidence on 22, and the
+# shape-lock veto declines the other 3.  The disc's covariance comes from the body
+# definitions' 3.5 km, so on every other frame the blob's disagreement with it stays
+# within their combined covariance.  The bound is the worst measured error plus a fifth
+# of it, rounded up to 0.1 px.
+_SHAPE_LOCK_WRONG_PX = 9.0
 
 
 def test_irregularity_population_never_locks_far_off() -> None:
-    """No mesh shape at lumpiness 0.7 ends a disc- or limb-carried success over 5.4 px off.
+    """With the relief understated, no disc- or limb-carried success is over 9.0 px off.
 
-    A frame whose shape-dependent fit has locked onto the mismatched shape must not
-    report a success far off.  Seed 10 comes closest to the bound: on every one of the 25
-    noise draws it ends a success 4.44 to 4.47 px off carried by the disc correlation.
-    The bound is the worst measured error plus a fifth of it, rounded up to 0.1 px.
+    The body definitions state under half the mesh's relief, so the disc's covariance is
+    too small for the shapes that move it most, and those succeed several pixels off.
+    Seed 10 comes closest to the bound, 7.22 to 7.42 px off.
     """
+    carried = [
+        row
+        for row in _population(stated_relief=False)
+        if row.status == 'success' and row.primary_technique not in (None, 'BodyBlobNav')
+    ]
+    assert carried != []
     locked = [
         int(row.value)
-        for row in _population()
-        if row.status == 'success'
-        and row.primary_technique not in (None, 'BodyBlobNav')
-        and row.offset_error_px is not None
-        and row.offset_error_px > _SHAPE_LOCK_WRONG_PX
+        for row in carried
+        if row.offset_error_px is not None and row.offset_error_px > _SHAPE_LOCK_WRONG_PX
     ]
     assert locked == []

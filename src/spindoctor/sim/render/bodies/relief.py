@@ -319,7 +319,7 @@ class ReliefField:
         e1 /= np.linalg.norm(e1, axis=-1, keepdims=True)
         e2 = np.cross(p, e1)
         step = np.pi / self.grid.shape[0]
-        gradient = np.zeros_like(p)
+        gradient: NDArrayFloatType = np.zeros_like(p)
         for tangent in (e1, e2):
             forward = self.sample_points(p * math.cos(step) + tangent * math.sin(step))
             back = self.sample_points(p * math.cos(step) - tangent * math.sin(step))

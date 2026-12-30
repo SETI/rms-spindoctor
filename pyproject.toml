@@ -15,7 +15,7 @@ dependencies = [
   "elementpath>=5.0.4",
   "lxml>=6.0.4",
   "matplotlib",
-  "numpy>=2.2.0",
+  "numpy>=2.4.0,!=2.5.0",
   "pydantic>=2.12,<3",
   "PyQt6<6.12",
   "rms-cloud-tasks>=0.2.0",

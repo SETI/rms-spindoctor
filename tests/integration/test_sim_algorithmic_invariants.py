@@ -348,32 +348,13 @@ def test_rotation_scene_recovers_planted_roll(path: Path) -> None:
     assert abs(recovered_deg - scene['offset_rotation_deg']) < ROLL_TOLERANCE_DEG
 
 
-# The body model withholds the limb of the mesh limb scene, so BodyLimbNav alone does not
-# return a result there (#1604).
-_LIMB_WITHHELD = ('planted_offset_limb_mesh',)
-_LIMB_PARAMS = [
-    pytest.param(
-        path,
-        id=path.stem,
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=AssertionError,
-            reason='the limb km-per-pixel scale reads low, so the limb is withheld (#1604)',
-        ),
-    )
-    if path.stem in _LIMB_WITHHELD
-    else pytest.param(path, id=path.stem)
-    for path in _LIMB_PATHS
-]
-
-
-@pytest.mark.parametrize('path', _LIMB_PARAMS)
+@pytest.mark.parametrize('path', _LIMB_PATHS, ids=_LIMB_IDS)
 def test_limb_alone_recovers_planted_offset(path: Path) -> None:
     """BodyLimbNav alone meets each limb scene's truth check.
 
     The ellipsoid scene shades lunar-Lambert, so its limb fit carries a known error
-    from the navigator's Lambert template and is held to a band around it.  The mesh
-    scene has no limb result to check, and its expected failure is the scene's.
+    from the navigator's Lambert template.  The mesh scene's limb fit has an error from
+    the mesh's relief.  Each is held to a band around its error.
 
     Guards the LIMB_ARC emission from the body model: the silhouette boundary
     is sampled into a vertex polyline with outward normals, and BodyLimbNav's
@@ -382,20 +363,6 @@ def test_limb_alone_recovers_planted_offset(path: Path) -> None:
     scene = load_sim_scene(path)
     result = _navigate(scene, only_techniques='BodyLimbNav')
     assert_matches_truth(result.offset_px, scene, 'BodyLimbNav')
-
-
-@pytest.mark.parametrize('stem', _LIMB_WITHHELD)
-def test_the_mesh_limb_scene_has_no_limb_result_until_the_scale_is_fixed(stem: str) -> None:
-    """BodyLimbNav alone fails on the mesh limb scene, and a fix to the scale ends that.
-
-    The limb km-per-pixel scale counts off-silhouette samples as zero (#1604), so the
-    limb uncertainty of Janus at this size reads over the navigator's limit and the model
-    withholds the limb.  When the scale is fixed the technique returns a result, this test
-    fails, and the scene's limb check needs a measured entry.
-    """
-    path = next(p for p in _LIMB_PATHS if p.stem == stem)
-    result = _navigate(load_sim_scene(path), only_techniques='BodyLimbNav')
-    assert result.status == 'failed'
 
 
 def _ring_edge_result(scene: dict[str, Any]) -> Any:

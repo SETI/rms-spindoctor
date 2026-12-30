@@ -110,7 +110,7 @@ def _first_points_met(
             low, high = np.where(mid_inside, mid, low), np.where(mid_inside, high, mid)
         scaled = body_points(low, pixels) / _SEMI
         scaled /= np.linalg.norm(scaled, axis=-1, keepdims=True)
-        points[pixels] = np.where(inside.any(axis=1)[:, np.newaxis], scaled, np.nan)
+        points[pixels] = np.where(np.asarray(inside.any(axis=1))[:, np.newaxis], scaled, np.nan)
     return points
 
 
