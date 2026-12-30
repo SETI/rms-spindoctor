@@ -9,14 +9,13 @@ spike and the body renders as banded shells around a hole.  Two tests rule that
 out: the radius is continuous at the poles, and the steepest face slope
 converges as the mesh is refined.
 
-The relief must also stay irregular, and irregular in the right way.  Its
-base part (spherical-harmonic degrees 3 to 5) has an RMS of ``lumpiness / 8`` of
-the radius at every lumpiness; it does not resize the body (degree 0), move it to
-first order (degree 1), or stretch it (degree 2), so the scene's semi-axes are the
-drawn body's best-fit ellipsoid; its base shape stops at degree 5; each detail
-octave ``k`` adds an RMS of ``0.5**k`` times the base's RMS in its own band of
-degrees; and it varies around every circle of latitude, so the body is not a body
-of revolution about the mesh's axis.  Over
+The relief must also stay irregular, and irregular in the right way.  Its base part
+(spherical-harmonic degrees 3 to 5) has an RMS of ``lumpiness / 8`` of the radius at
+every lumpiness.  It does not resize the body (degree 0), move it to first order
+(degree 1), or stretch it (degree 2), so the scene's semi-axes are the drawn body's
+best-fit ellipsoid.  Each detail octave ``k`` adds an RMS of ``0.5**k`` times the
+base's RMS in its own band of degrees.  The relief varies around every circle of
+latitude, so the body is not a body of revolution about the mesh's axis.  Over
 a population of seeds the relief is isotropic: its lumps split their power
 evenly between the sine and cosine terms around the mesh's axis and put only
 their isotropic share in the terms symmetric about it; each lump degree's median
@@ -321,10 +320,10 @@ def test_relief_does_not_move_the_body(seed: int) -> None:
 
 @pytest.mark.parametrize('seed', _SEEDS)
 def test_relief_leaves_the_ellipsoid_to_the_semi_axes(seed: int) -> None:
-    """The relief has no degree-2 part, so it does not stretch or turn the body.
+    """The relief has no degree 2 part, so it does not stretch or turn the body.
 
-    A degree-2 relief is, to first order, a change of the body's best-fit ellipsoid.
-    Without one, the semi-axes a scene states are the drawn body's best-fit ellipsoid.
+    A degree 2 relief is, to first order, a change of the body's best-fit ellipsoid.
+    Without one, the semi-axes stated by a scene are the drawn body's best-fit ellipsoid.
     """
     mean_square, _ = _relief_spectrum(_LUMPINESS, seed)
     assert math.sqrt(float(mean_square[2])) <= _EXACT * _LUMPINESS

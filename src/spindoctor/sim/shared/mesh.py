@@ -142,13 +142,13 @@ def _orient_faces_outward(vertices: NDArrayFloatType, faces: NDArrayIntType) -> 
 # degrees 3 to 5 (index = degree).  Degrees 0 to 2 are zero by construction:
 # degree 0 would only resize the body, degree 1 would only move it, and degree 2
 # would stretch and turn its best-fit ellipsoid away from the scene's semi-axes,
-# which set that ellipsoid (#1777).  The per-degree RMS shares match those of the
+# which set that ellipsoid (#1777).  The degree 3 to 5 RMS shares match those of the
 # (latitude, longitude) Fourier relief this replaced, measured over 100 seeds
 # (#626).
 _BASE_DEGREE_RMS = np.array([0.0, 0.0, 0.0, 0.092, 0.072, 0.040])
 # The base relief's RMS per unit lumpiness, as a fraction of the unit radius:
-# 1/8, the median degree >= 3 RMS of the Fourier relief it replaced, so a scene's
-# lumpiness keeps its irregularity (#626).
+# 1/8, the median degree >= 3 RMS of the Fourier relief replaced in #626, so a
+# scene's lumpiness keeps its irregularity.
 LUMPINESS_RMS_PER_UNIT = 0.125
 # Radius floor, so an extreme lumpiness cannot fold the mesh through its center.
 _MIN_RADIUS = 0.2
@@ -223,14 +223,17 @@ def make_irregular_mesh(
     samples the same surface more finely.  ``h`` has no degree 0, 1, or 2
     content, so the relief does not resize the body (its mean radius stays 1),
     does not move it (its first-order center shift is zero), and does not stretch
-    or turn it (the unit sphere is the best-fit ellipsoid of the unfloored
-    surface).  Each seed's draw is scaled so ``h`` has an RMS of exactly 1/8, so
-    the relief's RMS is ``lumpiness / 8`` of the radius.  The same seed always
-    yields the same mesh, and ``lumpiness`` 0 gives the unit sphere.
+    or turn it (to first order, the unit sphere is the best-fit ellipsoid of the
+    unfloored surface).  Each seed's base relief (degrees 3 to 5) is scaled to an
+    RMS of exactly 1/8.  The same seed always yields the same mesh, and
+    ``lumpiness`` 0 gives the unit sphere.
 
     ``detail_octaves`` adds bands of higher degrees with geometric amplitude
     falloff: octave ``k`` covers degrees ``5 * 2**(k-1) + 1`` to ``5 * 2**k``
-    at an RMS of ``0.5**k`` times the base's RMS.  Octave draws
+    at an RMS of ``0.5**k`` times the base's RMS.  The bands do not overlap, so
+    their RMS values add in quadrature.  With ``K`` octaves the relief's RMS is
+    ``lumpiness / 8`` of the radius times ``sqrt(1 + 0.25 + ... + 0.25**K)``.  That
+    factor is 1 at ``K`` 0 and under 1.155 at every ``K``.  Octave draws
     consume the generator after the base draws, so ``detail_octaves = 0``
     reproduces the base mesh and raising the count never changes the base
     shape.  The mesh resolution must support the frequency content: ``n_lon``

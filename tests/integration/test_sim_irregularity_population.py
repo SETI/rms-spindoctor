@@ -99,9 +99,9 @@ def test_irregularity_population_never_confidently_wrong() -> None:
     carries every success.  The blob reports its centroid noise and a fixed fraction of
     the body's radius as its sigma.  Over 25 noise draws the population's highest
     confidence is 0.51, and its farthest success is mesh seed 10's, 3.99 px off at 0.50
-    confidence.  Mesh seed 9 fails below the confidence threshold on 8 of the 25 draws,
-    including noise seed 404, which is in the five read here, so the test does not ask
-    every frame to succeed.
+    confidence.  Mesh seed 9 fails below the confidence threshold on 8 of the 25 draws.
+    One of them is noise seed 404, one of the five draws read by this test.  The test
+    therefore does not require every frame to succeed.
     """
     rows = _population(stated_relief=True)
     assert any(row.status == 'success' for row in rows)
@@ -119,10 +119,11 @@ def test_irregularity_population_never_confidently_wrong() -> None:
 # A disc- or limb-carried success this far off has locked onto the mismatched shape.
 # With the body definitions' 3.5 km standing for the mesh's 7.9 km, the farthest such
 # success over 25 draws is mesh seed 10's, 4.48 to 4.50 px off at 0.82 to 0.83 confidence
-# on all 25.  Mesh seed 9 ends one 3.72 to 3.75 px off at 0.90 to 0.92 confidence, and
-# mesh seed 1 one 3.31 to 3.62 px off at 0.65 to 0.69 confidence, each on all 25.  The
+# on all 25.  Mesh seed 9 ends one 3.72 to 3.75 px off at 0.90 to 0.92 confidence on all
+# 25.  Mesh seed 1 ends one 3.31 to 3.62 px off at 0.65 to 0.69 confidence on all 25.  The
 # shape-lock veto does not decline any of the 325 frames.  The bound is the worst measured
-# error plus a fifth of it, rounded up to 0.1 px.
+# error plus a fifth of it, rounded up to 0.1 px.  The worst error is 4.501 px (mesh seed
+# 10 on noise seed 2323), and 1.2 times that is 5.402 px, which rounds up to 5.5 px.
 _SHAPE_LOCK_WRONG_PX = 5.5
 
 

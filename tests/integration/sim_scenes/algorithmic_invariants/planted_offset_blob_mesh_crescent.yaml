@@ -29,7 +29,7 @@ detector:
 # template's 0.05 pedestal on the silhouette, the navigator's lit-weighted blob
 # centroid weights it, and the predicted centroid is pulled toward the disc center
 # while the image's night side is black.  BodyBlobNav alone lands 19.51 px off
-# on every one of the 24 draws sim_truth describes, 6.50 times its reported
+# on every one of the 24 draws described by sim_truth, 6.50 times its reported
 # sigma.  The disc correlation and the limb fit do not return a result.
 #
 # The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real

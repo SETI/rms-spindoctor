@@ -411,9 +411,9 @@ tests need none of the archive environment above.
      - integration (``sim_integration``)
      - nothing
      - Over 13 irregular shapes at a mesh lumpiness of 0.7, each on five noise
-       draws, no success is confidently wrong when the scene states the relief, and
-       no disc- or limb-carried success locks far off when the body definitions
-       understate it. Heavier -- it navigates 130 frames.
+       draws, no success at 0.6 confidence or more lands over 5 px off when the scene
+       states the relief, and no disc- or limb-carried success lands over 5.5 px off
+       when the body definitions understate it. Heavier -- it navigates 130 frames.
    * - Real-image structural (``test_image_library.py``)
      - default
      - nothing

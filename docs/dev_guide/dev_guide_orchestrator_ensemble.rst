@@ -440,14 +440,15 @@ a regression test, and each also shows where the veto's coverage ends:
   the lumps alone. The disc reports the body's ellipsoid residual as part of its sigma,
   and the blob reports its centroid noise and a fixed fraction of the body's radius. When
   that residual matches the mesh's relief, the blob's disagreement with a disc lock stays
-  within the two sigmas combined. The test navigates the 13 shapes on five noise draws
-  twice. When the scene states the mesh's relief, the body model emits the blob and a
-  terminator arc, and no success reaches 0.6 confidence. When the scene does not state the
-  relief, the navigator reads the body definitions' 3.5 km, under half the mesh's relief.
-  Then the veto does not decline any of the 325 frames over 25 draws. On every draw, seed
-  10 ends a disc-carried success 4.48 to 4.50 px off at 0.82 to 0.83 confidence. The test
-  bounds the disc- and limb-carried successes at 5.5 px. When a body definition
-  understates a body's relief this much, those frames report too small a sigma.
+  within the two sigmas combined. The test navigates the 13 shapes on five noise draws in
+  each of two cases. The figures that follow were measured on 25 noise draws (325 frames)
+  in each case. When the scene states the mesh's relief, the body model emits the blob and
+  a terminator arc on every frame, and no success reaches 0.6 confidence. When the scene
+  does not state the relief, the navigator reads the body definitions' 3.5 km, under half
+  the mesh's relief. In that case the veto does not decline any of the 325 frames. On
+  every draw, seed 10 ends a disc-carried success 4.48 to 4.50 px off at 0.82 to 0.83
+  confidence. The test bounds the disc- and limb-carried successes at 5.5 px. When a body
+  definition understates a body's relief this much, those frames report too small a sigma.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
   53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator

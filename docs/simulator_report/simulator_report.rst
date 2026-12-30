@@ -1931,16 +1931,16 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-29
-  measurement) the mesh disc lands 0.40 px off, because the navigator predicts the mesh as
-  an ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the
-  ellipsoid bodies the template bias puts the disc 0.44 px and the limb 0.22 px toward the
-  Sun, and the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px
-  over the noise seeds, and the mesh disc's by 0.17 px (0.37 to 0.54 px). Every other
-  error varies by 0.02 px or less. At 120 deg phase the
-  default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The full
-  ensemble on the limb scene fuses the limb fit with the disc correlation and lands 0.40
-  px off.
+* At this phase (2026-11-25 measurement, except the mesh disc scene, which is the
+  2026-12-29 measurement) the mesh disc scene's fused answer lands 0.40 px off, because
+  the navigator predicts the mesh as an ellipsoid, the ring edge ~0.10 px, and the fused
+  star field to ~0.04 px. On the ellipsoid bodies the template bias puts the disc 0.44 px
+  and the limb 0.22 px toward the Sun, and the blob centroid 0.27 px away from it. The
+  ring edge's error varies by 0.21 px over the noise seeds, and the mesh disc scene's by
+  0.17 px (0.37 to 0.54 px). Every other error varies by 0.02 px or less. At 120 deg phase
+  the default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The
+  full ensemble on the limb scene fuses the limb fit with the disc correlation and lands
+  0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
@@ -2722,12 +2722,12 @@ Non-ellipsoidal bodies (Hyperion-like, Phoebe-like) are rendered from a
 procedurally generated polyhedral mesh at a chosen three-axis pose. The mesh's
 relief is a random sum of spherical harmonics of degrees 3 to 5 with an RMS of
 ``mesh_lumpiness / 8`` of the radius, so a lumpiness of 0.4 is a 5% RMS shape
-error that no ellipsoid can absorb. The relief has no degree 0, 1, or 2 part, so
-to first order it does not resize, move, or stretch the body, and the scene's
-semi-axes are the drawn body's best-fit ellipsoid. To second order a large
-relief resizes and moves the body slightly: at lumpiness 0.7 the volume-equivalent
-radius grows by about 0.75% and the volume centroid moves by about 0.8% of the
-radius (medians over 40 seeds, the centroid up to 1.3%). ``mesh_seed`` selects the realization, and the scenes
+error that no ellipsoid can absorb. The relief has no degree 0, 1, or 2 part. To
+first order it does not resize, move, or stretch the body, so the scene's semi-axes
+are the drawn body's best-fit ellipsoid. To second order a large relief resizes and
+moves the body slightly. At lumpiness 0.7 the volume-equivalent radius grows by about
+0.75% and the volume centroid moves by about 0.8% of the radius (medians over 40
+seeds, the centroid up to 1.3%). ``mesh_seed`` selects the realization, and the scenes
 below use a 64 by 128 tessellation so that no facets show (see
 :doc:`/dev_guide/dev_guide_simulator`).
 
@@ -2772,13 +2772,15 @@ Every row is the committed draw, measured on 2026-12-29 over 24 draws: the commi
 shape. The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS
 non-ellipsoidal relief, at a three-axis pose. The disc correlation lands 0.37 to 0.42 px
 off, the blob 2.00 to 2.12 px, and the limb fit 0.72 px, flagged spurious on 19 of the 24
-draws. The mesh's relief moves each of them. The fused answer, carried by the disc
-correlation, is a success 0.37 to 0.54 px off at 0.64 to 0.66 confidence, 0.13 to 0.28
-times its reported sigma. The same scene with ``mesh_lumpiness`` 0, a smooth body
-at the same pose, recovers 0.06 px off on the committed draw, so the error is the cost of
-the relief. The disc reports the body's ellipsoid residual as part of its sigma. The blob
-then lies within the disc's and the blob's combined uncertainty, so the shape-lock veto
-does not decline the frame.
+draws. The mesh's relief moves each of them. The fused answer is a success 0.37 to 0.54 px
+off at 0.64 to 0.66 confidence, 0.13 to 0.28 times its reported sigma. On the 19 draws on
+which the limb fit is flagged spurious, the fused answer is the disc correlation's, a
+low-tier success 0.37 to 0.42 px off. On the other 5 the fused answer combines the disc
+correlation and the limb fit, and it is a medium-tier success 0.53 to 0.54 px off. The
+same scene with ``mesh_lumpiness`` 0, a smooth body at the same pose, recovers 0.06 px off
+on the committed draw, so the error is the cost of the relief. The disc reports the body's
+ellipsoid residual as part of its sigma. The blob then lies within the disc's and the
+blob's combined uncertainty, so the shape-lock veto does not decline the frame.
 
 The mesh limb scene draws Janus 134 px across. The body model emits its limb, disc, and
 blob. The limb fit lands 0.35 to 0.36 px off, the disc correlation 0.24 to 0.25 px, and
@@ -2824,15 +2826,15 @@ population is mesh seeds 0 to 12 on 25 noise draws, 325 frames, navigated in two
      - 2.6
 
 When the scene states the relief as the body's ellipsoid residual, the limb uncertainty is
-over the navigator's 3 px limit, so the body model emits the blob and a terminator arc,
-and the blob carries every success. Seed 9 fails below the confidence threshold on 8 of
-the 25 draws. When the scene leaves the residual out, the navigator reads the body
-definitions' 3.5 km for Janus, under half the relief (see
+over the navigator's 3 px limit. The body model then emits the blob and a terminator arc
+on every one of the 325 frames, and the blob carries every success. Seed 9 fails below the
+confidence threshold on 8 of the 25 draws. When the scene leaves the residual out, the
+navigator reads the body definitions' 3.5 km for Janus, under half the relief (see
 :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The farthest disc- or limb-carried
 success is then seed 10's, 4.48 to 4.50 px off at 0.82 to 0.83 confidence, on every draw.
-Seed 9 ends a success 3.72 to 3.75 px off at 0.90 to 0.92 confidence, and seed 1 one 3.31
-to 3.62 px off at 0.65 to 0.69 confidence, each on every draw. When a body definition
-understates the relief this much, these frames report too small a sigma.
+Seed 9 ends a success 3.72 to 3.75 px off at 0.90 to 0.92 confidence on every draw. Seed 1
+ends a success 3.31 to 3.62 px off at 0.65 to 0.69 confidence on every draw. When a body
+definition understates the relief this much, these frames report too small a sigma.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius

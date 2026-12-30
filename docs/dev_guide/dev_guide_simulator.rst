@@ -649,19 +649,19 @@ What it cannot do
   implement contributes nothing to any curve or fit. The main unmodeled axes
   today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
-- **Fix the gaps it exposes.** A known-error check is evidence, not mitigation. Closing
-  the gap it documents requires ensemble work (consuming declared model-error bars,
-  cross-technique vetoes). The body-witness veto does not close the shape-mismatch mode.
-  At the extreme lumpiness of the irregularity population, with the body definitions
-  stating under half the mesh's relief, it does not decline any of the 325 frames over 25
-  noise draws, and seed 10 ends a disc-carried success 4.48 to 4.50 px wrong at 0.82 to
-  0.83 confidence on every draw. When the scene states the relief, the body model emits
-  the blob and a terminator arc, and no frame reaches 0.6 confidence. It does not close
-  the haze mode either: in
-  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
-  7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
-  hazards under a known-error check (:ref:`sim-expected`) stand until their own
-  fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
+- **Fix the gaps exposed by the simulator.** A known-error check is evidence, not
+  mitigation. Closing the gap documented by a known-error check requires ensemble work
+  (consuming declared model-error bars, cross-technique vetoes). The body-witness veto
+  does not close the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it does not
+  decline any of the 325 frames over 25 noise draws. Seed 10 ends a disc-carried success
+  4.48 to 4.50 px wrong at 0.82 to 0.83 confidence on every draw. When the scene states
+  the relief, the body model emits the blob and a terminator arc on every frame, and no
+  frame reaches 0.6 confidence. It does not close the haze mode either: in
+  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to 7.43 px wrong on
+  14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other hazards
+  under a known-error check (:ref:`sim-expected`) stand until their own fixes land (see
+  the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
@@ -3906,7 +3906,7 @@ body's best-fit ellipsoid away from the scene's semi-axes. The mean radius
 therefore stays 1 at every lumpiness, the body's center stays put to first order,
 and the scene's semi-axes are the drawn body's best-fit ellipsoid, as the
 body-shape table's radii are for a real body. The navigator predicts that
-ellipsoid, so the relief it meets is only the lumps. To second order a large
+ellipsoid, and the lumps are its only mismatch with the drawn body. To second order a large
 lumpiness grows the volume slightly and shifts its centroid, both in proportion
 to the square of the lumpiness. At 0.7 the volume-equivalent radius grows by
 about 0.75% and the volume centroid moves by about 0.8% of the radius (medians
@@ -3915,21 +3915,22 @@ over 40 seeds, the centroid up to 1.3%).
 Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's
 draw is scaled so that they have an RMS of exactly ``mesh_lumpiness / 8`` of the radius. A
 lumpiness of 0.4 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on
-every seed. On a body whose semi-axes differ, the stretch of the lumps by the axes leaves
-a small ellipsoidal part. For the catalog's mesh scenes and the 13 shapes of
-``test_sim_irregularity_population`` at lumpiness 0.7, the best-fit ellipsoid of the drawn
-body differs from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in
-orientation. The surface's RMS distance from that ellipsoid is 1.00 to 1.04 times
-``mesh_lumpiness / 8`` of the mean radius.
+every seed. On a body whose three semi-axes are not all equal, scaling the relief by the
+semi-axes adds a small ellipsoidal part. For the mesh scenes in the scene catalog, and for
+the 13 shapes at lumpiness 0.7 of the irregularity-population test
+(``test_sim_irregularity_population``), the best-fit ellipsoid of the drawn body differs
+from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in orientation. The
+surface's RMS distance from that ellipsoid is 1.00 to 1.04 times ``mesh_lumpiness / 8`` of
+the mean radius.
 
-A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.62 times the unit
-radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.52 at octaves 6 (20 seeds) and
-8 (10 seeds), on a mesh of 40 latitude bands and 80 longitude divisions, so the lumpiness
-alone keeps every vertex within twice the body's semi-axes. The renderer sizes a small
-mesh's drawing box from its farthest vertex after limb relief, which can add up to a tenth
-of the radius RMS, and pads it to whole pixels, so the limit bounds the box's size rather
-than fixing it at twice the body. The unit test repeats the check at octaves 0, 2, and 4
-on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+A scene refuses a lumpiness above 1. At 1, on a mesh of 40 latitude bands and 80 longitude
+divisions, the farthest vertex measured 1.62 times the unit radius at detail octaves 0, 2,
+and 4 (200 seeds each), and 1.52 at octaves 6 (20 seeds) and 8 (10 seeds). The lumpiness
+alone therefore keeps every vertex within twice the body's semi-axes. The renderer sizes a
+small mesh's drawing box from its farthest vertex after limb relief, which can add up to a
+tenth of the radius RMS, and pads it to whole pixels, so the limit bounds the box's size
+rather than fixing it at twice the body. The unit test repeats the check at octaves 0, 2,
+and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
 
 The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
 (0.092, 0.072, and 0.040 for degrees 3 to 5), are a convention for the
