@@ -5743,7 +5743,9 @@ gives its ring system a ``range_km``, equal to the range of its planet. The proj
 also draws an orthographic view. Every line of sight is parallel, as from a camera
 infinitely far away. The frame has one center, one opening angle, and one scale. A system
 with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
-line of sight to the ring center passes through ``center_v`` and ``center_u``. Each pixel
+line of sight to the ring center passes through ``center_v`` and ``center_u``. In
+perspective the line of nodes is the ring-plane direction, perpendicular to that line of
+sight, whose image at the ring center runs along ``node_deg``. Each pixel
 maps to the ring plane where its line of sight crosses the plane. In a perspective view,
 concentric circles project as ellipses that are not concentric. The near side of the
 ring is larger than the far side, and the radial scale changes across the frame. A pixel
@@ -5755,6 +5757,18 @@ predicted by the navigator and the one drawn therefore differ by the planted poi
 alone, when the orbits are free of inclination modes and of a planted orbit error. The
 navigator leaves inclination modes out. The camera's lens distortion is drawn by the
 optics stage, apart from the projection.
+
+The planet the rings circle is drawn in the frame of the ring view, so its pole is the
+ring pole wherever the ring center sits in the frame. Every other body is drawn in its own
+observer frame: the camera frame carried onto the line of sight to its center by the
+shortest turn (:func:`~spindoctor.sim.shared.body_view.sight_turn`). Off the boresight
+that frame and the ring view's frame differ by a turn about the line of sight
+(:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`). The planet drawn in
+perspective has its in-plane rotation increased by that turn. At a ring center 80 px off
+the boresight along each axis, at a focal length of 200 px, with an opening angle of 20
+degrees and a node angle of 0, the turn is 3.96 degrees, and the planet's pole would
+otherwise lie 3.72 degrees from the ring pole. The planet in the simulated frame's oops
+geometry takes the same turn.
 
 The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the

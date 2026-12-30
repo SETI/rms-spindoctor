@@ -31,6 +31,7 @@ from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_camera_axes,
     ring_sight_rays,
+    ring_view_twist_deg,
 )
 
 # Saturn's equatorial and polar radii, in km.
@@ -217,19 +218,18 @@ def test_the_caster_looks_at_the_planet_through_the_planets_own_view() -> None:
 def test_the_caster_meets_an_oblate_planet_off_axis_where_the_body_renderer_draws_it() -> None:
     """An oblate planet far off the optical axis has the silhouette the body renderer draws.
 
-    The body renderer lifts the planet's pole onto the plane across its line of sight, and
-    a ring view lifts the line of nodes.  With the planet 224 px off the axis of a 1000 px
-    camera, a pole tilted 20 degrees toward the observer and a 45 degree node, the two
-    differ off the axis.  The planet's view must follow the body's orientation.
+    The planet is 224 px off the axis of a 1000 px camera, with its pole tilted 20 degrees
+    toward the observer and a 45 degree node.  The body renderer draws it in the frame of
+    the rings' pinhole view from its camera: its rotation of 135 degrees is increased by
+    the turn between its own frame and that view's.  The rings are drawn orthographically.
     """
     size = 801
     view = BodyView(1000.0, 100.0, 200.0)
     planet = RingPlanet(
-        name='P',
-        shape=Spheroid(equatorial_radius=300.0, polar_radius=200.0),
-        view=view,
-        rotation_z_deg=135.0,
-        sub_observer_lat_deg=20.0,
+        name='P', shape=Spheroid(equatorial_radius=300.0, polar_radius=200.0), view=view
+    )
+    twist = ring_view_twist_deg(
+        RingProjection(20.0, 45.0, distance=1000.0, axis_dv=100.0, axis_du=200.0)
     )
     drawn = project_ellipsoid(
         (size, size),
@@ -237,7 +237,7 @@ def test_the_caster_meets_an_oblate_planet_off_axis_where_the_body_renderer_draw
         200.0,
         semi_b_px=300.0,
         semi_c_px=300.0,
-        rotation_z=math.radians(135.0),
+        rotation_z=math.radians(135.0 + twist),
         sub_observer_lat=math.radians(20.0),
         view=view,
     )
@@ -315,12 +315,7 @@ def _perspective_band(
     ones.
     """
     planet, _ = _band_planet()
-    planet = replace(
-        planet,
-        view=BodyView(90.0, 6.0, -12.0) if planet_in_perspective else None,
-        rotation_z_deg=160.0,
-        sub_observer_lat_deg=35.0,
-    )
+    planet = replace(planet, view=BodyView(90.0, 6.0, -12.0) if planet_in_perspective else None)
     band = {'inner': 28.0, 'outer': 46.0, 'tau': 0.5}
     view = RingProjection(35.0, 20.0, distance=90.0, axis_dv=6.0, axis_du=-12.0)
     feature = {
@@ -431,17 +426,13 @@ def _crossing_radius_in_camera_space(
 def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
     """The caster of a planet 30 px below and 45 px left of the optical axis at focal length 90.
 
-    The planet's node angle there is 56.7 degrees.  The rings' is 20.
+    The planet is drawn in perspective and the rings orthographically, as the automatic
+    projection draws a ring system without a navigable feature.
     """
     caster, _view, band = _perspective_band()
     planet, _ = _band_planet()
-    planet = replace(
-        planet,
-        view=BodyView(90.0, 30.0, -45.0),
-        rotation_z_deg=120.0,
-        sub_observer_lat_deg=35.0,
-    )
-    rings = RingProjection(35.0, 20.0, distance=90.0, axis_dv=30.0, axis_du=-45.0)
+    planet = replace(planet, view=BodyView(90.0, 30.0, -45.0))
+    rings = RingProjection(35.0, 20.0)
     return (
         replace(
             caster, projection=rings, planet_projection=planet_view_projection(planet, rings=rings)
@@ -453,10 +444,11 @@ def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
 def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
     """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
 
-    The planet's surface points are in its own view's frame, whose node angle differs from
-    the rings' off the optical axis.  The radius where each pixel's Sun ray crosses the
-    ring plane, found in camera space with no change of frame, decides whether the pixel is
-    dimmed.  Pixels clear of the band's edges are dimmed to ``exp(-tau / mu0)`` or not at all.
+    The planet's surface points are in its own view's frame, which differs from the frame
+    of the orthographic rings off the optical axis.  The radius where each pixel's Sun ray
+    crosses the ring plane, found in camera space with no change of frame, decides whether
+    the pixel is dimmed.  Pixels clear of the band's edges are dimmed to ``exp(-tau / mu0)``
+    or not at all.
     """
     caster, band = _far_off_axis_caster()
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
@@ -493,21 +485,19 @@ def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
 
 
 def test_the_planet_frame_is_turned_into_the_rings_frame_off_axis() -> None:
-    """Off the optical axis the planet's node angle differs, and a point keeps its position."""
-    caster, _view, _band = _perspective_band()
+    """A perspective planet under orthographic rings turns, and a point keeps its position."""
+    caster, _band = _far_off_axis_caster()
     point = (np.array([10.0]), np.array([-4.0]), np.array([7.0]))
     turned = np.stack(caster.to_ring_frame(*point), axis=-1)[0]
     camera = np.array([10.0, -4.0, 7.0]) @ np.array(ring_camera_axes(caster.planet_projection))
-    assert caster.planet_projection.node_deg != caster.projection.node_deg
     assert np.array(ring_camera_axes(caster.projection)) @ camera == pytest.approx(turned)
 
 
 def test_the_planet_frame_is_the_rings_frame_when_the_planet_has_the_rings_view() -> None:
-    """A planet drawn in the rings' own view needs no change of frame."""
+    """A perspective planet at the center of perspective rings keeps its frame."""
     caster, _view, _band = _perspective_band()
-    same = replace(caster, planet_projection=caster.projection)
     x = np.array([1.0])
-    assert same.to_ring_frame(x, x, x)[0] is x
+    assert caster.to_ring_frame(x, x, x)[0] is x
 
 
 def test_the_frame_of_an_orthographic_planet_is_turned_into_that_of_off_axis_rings() -> None:

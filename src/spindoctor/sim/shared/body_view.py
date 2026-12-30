@@ -93,8 +93,8 @@ class BodyView:
     A body's semi-axes are stated in pixels at the body's own range.  Its camera stands
     ``focal`` pixels from the body's center whatever the range is.  Only the body's offset
     from the optical axis matters.  The body is seen along the line of sight to its
-    center: the camera's image axes are carried onto the plane perpendicular to that line,
-    as the ring view carries the line of nodes.
+    center: the camera's image axes are carried onto the plane perpendicular to that line
+    by the shortest turn (:func:`sight_turn`).
 
     Parameters:
         focal: The focal length in pixels.  It is also the camera's distance from the

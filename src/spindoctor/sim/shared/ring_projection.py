@@ -59,6 +59,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
@@ -73,6 +74,7 @@ __all__ = [
     'ring_sky_from_plane',
     'ring_view_axes',
     'ring_view_cosine',
+    'ring_view_twist_deg',
 ]
 
 
@@ -506,6 +508,45 @@ def ring_camera_axes(
         (camera.axis_u[1], camera.axis_v[1], camera.axis_k[1]),
         (camera.axis_u[2], camera.axis_v[2], camera.axis_k[2]),
     )
+
+
+def ring_view_twist_deg(projection: RingProjection) -> float:
+    """The turn about the line of sight between a ring view's frame and a body's.
+
+    A body is drawn in its own observer frame: the camera frame carried onto the line of
+    sight to its center by the shortest turn
+    (:func:`~spindoctor.sim.shared.body_view.sight_turn`).  A perspective ring view
+    carries the line of nodes onto the plane perpendicular to the line of sight to the
+    ring center, so that its image at the ring center keeps the angle ``node_deg``.  Off
+    the optical axis the two frames differ by a turn about that line of sight.  The ring
+    view's frame is the body's frame turned by this angle, so the planet at the ring center
+    has the ring pole when its in-plane rotation ``rotation_z`` is increased by it.  The
+    angle counts from ``+u`` toward ``+v``, the sense in which ``rotation_z`` counts.
+
+    Parameters:
+        projection: The view.
+
+    Returns:
+        The angle, in degrees: 0 for an orthographic view and for a ring center on the
+        optical axis.
+    """
+    if not projection.perspective:
+        return 0.0
+    assert projection.distance is not None
+    turn = sight_turn(projection.axis_du, projection.axis_dv, projection.distance)
+    node = math.radians(projection.node_deg)
+    # The shortest turn carries the image direction of the line of nodes to `carried`.
+    carried = tuple(
+        float(turn[i, 0] * math.cos(node) - turn[i, 1] * math.sin(node)) for i in range(3)
+    )
+    nodes = ring_camera_axes(projection)[0]
+    sight = (float(turn[0, 2]), float(turn[1, 2]), float(turn[2, 2]))
+    across = (
+        carried[1] * nodes[2] - carried[2] * nodes[1],
+        carried[2] * nodes[0] - carried[0] * nodes[2],
+        carried[0] * nodes[1] - carried[1] * nodes[0],
+    )
+    return math.degrees(math.atan2(_dot(sight, across), _dot(carried, nodes)))
 
 
 def ring_sight_rays(

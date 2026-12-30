@@ -95,10 +95,10 @@ from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.body_view import RING_EDGE_TOLERANCE_PX, uses_perspective
+from spindoctor.sim.shared.body_view import RING_EDGE_TOLERANCE_PX, BodyView, uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_view_twist_deg
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
@@ -548,10 +548,56 @@ def place_scene_body(
             grid=grid,
         ),
     )
+    twist = _ring_planet_twist_deg(scene, body_number, render_body.view, roll_deg=pointing.roll_deg)
+    if twist != 0.0:
+        render_body = replace(
+            render_body, rotation_z=float(declared_value(render_body, 'rotation_z')) + twist
+        )
+        truth_params['rotation_z'] = render_body.rotation_z
     return PlacedBody(
         index=body_number,
         body=render_body,
         truth=truth_params,
+    )
+
+
+def _ring_planet_twist_deg(
+    scene: Scene, body_number: int, view: BodyView | None, *, roll_deg: float
+) -> float:
+    """The turn that gives the ring system's planet the frame of the ring system's view.
+
+    The planet stands at the ring center, so the pinhole view of the rings from its camera
+    is the one the rings are drawn in.  Its in-plane rotation, increased by the angle
+    :func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg` gives for that
+    view, puts its pole on the ring pole.  A planet drawn orthographically needs only its
+    stated rotation.
+
+    Parameters:
+        scene: The typed scene.
+        body_number: The body's position in the scene's ``bodies`` list.
+        view: The pinhole camera the body is drawn through, or None for an orthographic
+            drawing.
+        roll_deg: The render's roll, which the rings' node angle takes.
+
+    Returns:
+        The angle in degrees to add to the body's ``rotation_z``: 0 for every body other
+        than the ring system's planet, and for that planet drawn orthographically.
+    """
+    ring_system = scene.ring_system
+    if view is None or ring_system is None or ring_system.planet is None:
+        return 0.0
+    body = (scene.bodies or ())[body_number]
+    if body.name_at(body_number).upper() != ring_system.planet.upper():
+        return 0.0
+    geometry = ring_system.geometry
+    return ring_view_twist_deg(
+        RingProjection(
+            float(geometry.opening_deg_obs),
+            float(declared_value(geometry, 'node_deg')) + roll_deg,
+            distance=view.focal,
+            axis_dv=view.axis_dv,
+            axis_du=view.axis_du,
+        )
     )
 
 
@@ -638,7 +684,7 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
-        planet=_ring_planet(scene, frame.grid, bodies, roll_deg=pointing.roll_deg),
+        planet=_ring_planet(scene, frame.grid, bodies),
         km_per_pixel=ring_km_per_pixel(scene, readout),
         time=value_or(scene.time_tdb, 0.0),
         epoch=float(declared_value(scene, 'ring_epoch')),
@@ -647,20 +693,18 @@ def _place_ring_system(
     )
 
 
-def _ring_planet(
-    scene: Scene, grid: RenderGrid, bodies: list[PlacedBody], *, roll_deg: float
-) -> RingPlanet | None:
+def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_km`` and its
-    equatorial semi-axis ``semi_b_km`` give it whole.
+    equatorial semi-axis ``semi_b_km`` give it whole.  The planet is drawn in the frame of
+    the rings' view (:func:`place_scene_body`), so its pinhole camera completes it.
 
     Parameters:
         scene: The scene.
         grid: The render grid.
         bodies: The placed bodies, whose view the planet takes.
-        roll_deg: The render's roll, which turns the planet's drawn rotation.
 
     Returns:
         The planet, or None unless the ring system gives one.
@@ -678,13 +722,7 @@ def _ring_planet(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
             placed = next(item for item in bodies if item.index == index)
-            return RingPlanet(
-                name=name,
-                shape=shape,
-                view=placed.body.view,
-                rotation_z_deg=float(declared_value(body, 'rotation_z')) - roll_deg,
-                sub_observer_lat_deg=float(declared_value(body, 'sub_observer_lat_deg')),
-            )
+            return RingPlanet(name=name, shape=shape, view=placed.body.view)
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 

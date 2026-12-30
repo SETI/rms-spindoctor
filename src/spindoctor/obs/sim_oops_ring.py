@@ -29,12 +29,14 @@ from oops.surface import RingPlane
 from spindoctor.sim.scene.idealized import IdealizedScene, NavigatorScene
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
 from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_camera_axes
 from spindoctor.support.types import NDArrayAnyType
 
 __all__ = [
     'OopsRingNames',
     'register_ring_system',
     'ring_system_of',
+    'ring_view',
 ]
 
 _RING_LIGHT_DISTANCE_FACTOR = 1.0e3
@@ -86,33 +88,29 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
     return ring if ring.planet.upper() in planets else None
 
 
-def _ring_axes(
-    opening_deg: float, node_deg: float, sight: NDArrayAnyType
-) -> tuple[NDArrayAnyType, NDArrayAnyType, NDArrayAnyType]:
-    """The ring frame's axes in the camera frame, ``(u, v, k)``.
-
-    The ascending node is the image direction ``(cos(node), -sin(node))`` carried onto
-    the plane perpendicular to the line of sight to the ring center, the pole tips from
-    the observer's side by the opening angle, and ``y`` completes the frame.  These are
-    the axes of ``sim.shared.ring_projection``'s camera.
+def ring_view(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int) -> RingProjection:
+    """The pinhole view of the ring system, the view used by the renderer to draw it.
 
     Parameters:
-        opening_deg: The opening angle toward the observer.
-        node_deg: The node's sky position angle.
-        sight: The unit line of sight to the ring center.
+        ring: A ring system of the navigator's view of the scene.
+        scale: The frame's angular scale, in radians per pixel.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
 
     Returns:
-        The node axis, the in-plane axis 90 degrees past it, and the pole.
+        The view from a camera ``1 / scale`` pixels from the ring center, the focal length,
+        with the ring center offset from the optical axis by its pixel's offset from the
+        frame center.
     """
-    opening = math.radians(opening_deg)
-    node = math.radians(node_deg)
-    ascending = np.array([math.cos(node), -math.sin(node), 0.0])
-    axis_x = ascending - (ascending @ sight) * sight
-    axis_x /= np.linalg.norm(axis_x)
-    up = np.cross(axis_x, sight)
-    pole = -math.sin(opening) * sight + math.cos(opening) * up
-    axis_y = math.cos(opening) * sight + math.sin(opening) * up
-    return axis_x, axis_y, pole
+    geometry = ring.geometry
+    center_v, center_u = geometry.center_vu((size_v, size_u))
+    return RingProjection(
+        geometry.opening_deg_obs,
+        geometry.node_deg or 0.0,
+        distance=1.0 / scale,
+        axis_dv=center_v - size_v / 2.0,
+        axis_du=center_u - size_u / 2.0,
+    )
 
 
 def ring_sight(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int) -> NDArrayAnyType:
@@ -149,10 +147,11 @@ def register_ring_system(
     """Registers the ring plane, its Sun, and the planet that carries it, in oops.
 
     The ring plane is a ``RingPlane`` on a path at the ring center, in a frame whose
-    third axis is the pole and whose first axis is the ascending node, both from the
-    published geometry.  The planet is the scene's ellipsoid body of that name, which
-    carries the ring plane as its ``ring_body``.  The planet's center and the ring center sit
-    at the same distance along the same line of sight.
+    third axis is the pole and whose first axis is the ascending node, the axes of the ring
+    system's pinhole view (:func:`ring_view`).  The planet is the scene's ellipsoid body of
+    that name, which carries the ring plane as its ``ring_body``.  The planet's center and
+    the ring center sit at the same distance along the same line of sight, and its pole is
+    the ring pole.
     Lengths are km: one ring-plane pixel is
     the range times ``scale`` km at the ring center, so a backplane reads radii in km.
 
@@ -174,15 +173,14 @@ def register_ring_system(
     assert ring.planet is not None
     distance = float(ring.range_km)
     km_per_pixel = distance * scale
-    geometry = ring.geometry
     sight = ring_sight(ring, scale, size_v, size_u)
     position = distance * sight
-    axis_x, axis_y, pole = _ring_axes(geometry.opening_deg_obs, geometry.node_deg or 0.0, sight)
+    axes = ring_camera_axes(ring_view(ring, scale, size_v, size_u))
 
     center_id = f'SIM{number}_RING_CENTER'
     frame_id = f'SIM{number}_RING_FRAME'
     LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=center_id)
-    Cmatrix(np.array([axis_x, axis_y, pole]), camera_id, frame_id=frame_id)
+    Cmatrix(np.array(axes), camera_id, frame_id=frame_id)
     outer_km = 2.0 * float(max(size_v, size_u)) * km_per_pixel * 1.0e3
     ring_body = Body(f'SIM{number}_RING', center_id, frame_id)  # type: ignore[no-untyped-call]
     ring_body.apply_surface(RingPlane(center_id, frame_id), outer_km)  # type: ignore[no-untyped-call]
