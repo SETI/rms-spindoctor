@@ -373,7 +373,7 @@ def _with_known_failure(block: str) -> str:
 
 
 def test_load_sidecar_known_failure_absent_is_none(tmp_path: Path) -> None:
-    """A sidecar with no ``known_failure`` block has none."""
+    """A sidecar with no ``known_failure`` block reads as ``None``."""
     p = tmp_path / 'TEST_IMG_0001.yaml'
     p.write_text(_VALID_SIDECAR_TEXT)
     assert load_sidecar(p).known_failure is None
