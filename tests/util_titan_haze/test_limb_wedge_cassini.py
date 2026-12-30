@@ -168,7 +168,7 @@ def test_measure_limb_refuses_a_missing_center_pixel() -> None:
 
 
 def test_measure_real_refuses_every_measure_without_an_offset() -> None:
-    """A frame whose navigation record carries no offset has every real measure refused."""
+    """A frame whose navigation record lacks an offset has every real measure refused."""
     real = _TOOL.RealFrame(
         view=None, camera='WAC', filters=('CL1', 'CL2'), phase_deg=60.0, km_per_px=10.0
     )

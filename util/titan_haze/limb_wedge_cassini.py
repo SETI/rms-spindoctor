@@ -24,12 +24,12 @@ of 0.25 px from Titan's center, and the bin radii are turned into altitudes abov
 - the anti-sunward peak: the brightest bin above the solid limb of the same wedge turned
   to the anti-sunward side.
 
-Each measure the frame cannot give is null in ``--json``, with its reason under
+Each unavailable measure is null in ``--json``, with its reason under
 ``<measure>_refused``, and the frame's other measures are kept.  The disc center needs
 Titan's center inside the frame, the sunward measures need the sunward wedge to reach into
 the frame, the half maximum needs the sunward profile to fall to half its peak, and the
 anti-sunward peak needs the anti-sunward wedge to reach above the solid radius.  A frame
-whose navigation record carries no navigated offset gets every real measure null, with
+whose navigation record lacks a navigated offset gets every real measure null, with
 that reason, and its twin is measured as usual.
 
 On the real frame, Titan's center is the center predicted by the navigator's Titan model
@@ -147,7 +147,7 @@ MEASURE_NAMES = (
     'anti_sunward_peak',
 )
 
-# The reason every real measure is refused on a frame whose navigation record carries no
+# The reason every real measure is refused on a frame whose navigation record lacks an
 # offset, since Titan's place in the frame is then unknown.
 NO_OFFSET_REASON = 'the navigation record has no navigated offset'
 
@@ -176,7 +176,7 @@ class RealFrame:
 
     Parameters:
         view: The frame's image and Titan's place in it, or None when the navigation
-            record carries no offset.
+            record lacks an offset.
         camera: The Cassini ISS camera, ``'NAC'`` or ``'WAC'``.
         filters: The frame's two filter names.
         phase_deg: The phase angle at Titan's center, deg.
@@ -337,7 +337,7 @@ def measure_real(real: RealFrame) -> LimbMeasures:
 
     Returns:
         :func:`measure_limb` of the frame's view, or every measure None with
-        :data:`NO_OFFSET_REASON` when the navigation record carries no offset.
+        :data:`NO_OFFSET_REASON` when the navigation record lacks an offset.
     """
     if real.view is None:
         return LimbMeasures(
@@ -394,7 +394,7 @@ def read_real_frame(record_path: Path, holdings_root: str | Path | FCPath) -> Re
         The frame, with Titan's center at the model's predicted center moved by the
         record's offset, and the model's symmetry axis as the sunward direction.  A pixel
         holding the camera's missing-data marker (0 in a calibrated product) is NaN, so
-        the profiles leave it out.  The view is None when the record carries no offset.
+        the profiles leave it out.  The view is None when the record lacks an offset.
     """
     record = json.loads(record_path.read_text())
     observation = record['observation']
