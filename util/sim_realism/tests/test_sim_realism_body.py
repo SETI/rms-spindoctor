@@ -183,6 +183,13 @@ def test_a_clipped_disc_gives_no_albedo() -> None:
     assert body.normal_albedo is None
 
 
+def test_a_clipped_disc_is_left_out_of_the_limb_statistics() -> None:
+    """A clipped disc's limb rises to the clip level, so the body has no limb model."""
+    body = _clipped_real_body()
+    assert body is not None
+    assert body.limb_model is None
+
+
 @pytest.mark.parametrize('scene_class', ['body_full_fov', 'ring_plus_body'])
 def test_a_matched_body_takes_the_measured_normal_albedo(scene_class: str) -> None:
     """A matched limb or ring scene gives its body the normal albedo it is handed."""
