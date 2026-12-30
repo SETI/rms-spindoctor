@@ -324,7 +324,7 @@ def resolve_body_photometry(
         wavelength_nm: The effective wavelength of the scene's camera and filter, in nm, or
             None for a scene whose camera or filter has none.
         methane_band: Whether the scene's filter passes a methane absorption band.
-        instrument: The scene's camera, or None for a scene that states none.
+        instrument: The scene's camera, or None when the scene does not state one.
         filter_name: The scene's filter, or None for the camera's clear filter.
 
     Returns:

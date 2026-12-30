@@ -351,7 +351,7 @@ class BodyAlbedoEntry:
                 'the default Minnaert curve of a row is a continuum curve',
                 at=('minnaert_curves',),
             )
-        # A scene through a curve's filter on a camera it lists takes that curve alone, so
+        # A scene through a curve's filter on a camera that it lists takes that curve alone, so
         # no two curves of a row may list one camera and filter.
         passbands = [
             passband
