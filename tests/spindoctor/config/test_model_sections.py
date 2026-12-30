@@ -437,7 +437,7 @@ def test_two_curves_of_one_passband_are_refused(nav_config_with: NavConfigWith) 
 @pytest.mark.parametrize(
     ('curve', 'message'),
     [
-        ({**_MINNAERT, 'wavelength_nm': 568}, 'states its filter or its wavelength_nm, not both'),
+        ({**_MINNAERT, 'wavelength_nm': 568}, 'and this one states both'),
         (
             {key: value for key, value in _MINNAERT.items() if key != 'filter'},
             'states its filter, or its wavelength_nm for a filter',

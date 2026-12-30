@@ -243,7 +243,8 @@ class AlbedoMinnaertCurve:
         """
         if self.filter is not None and self.wavelength_nm is not None:
             raise RuleError(
-                'a Minnaert curve states its filter or its wavelength_nm, not both',
+                'a Minnaert curve states one of its filter and its wavelength_nm, and this one '
+                'states both',
                 at=('wavelength_nm',),
                 reads=(('filter',), ('wavelength_nm',)),
             )
