@@ -492,10 +492,12 @@ the 633.8 nm curve of Saturn's row in the albedo table.
 ``{k1: -4.19e-04, k2: 5.68e-04, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis on the 48 frames of the earlier epoch cohort. A
 positive ``k1`` draws a star inward, and the analysis converts the stars' fitted
-outward displacement to the warp's coefficients. The radial term is at most
-0.06 px, below the 0.13 px centroid floor, and so is the measured non-radial RMS
-of 0.10 px; this camera's significant geometric signature is the twist, not the
-distortion.
+outward displacement to the warp's coefficients. Out to 0.95 of the half diagonal
+the radial term moves a star by at most 0.06 px, below the 0.13 px centroid floor.
+Beyond that radius the block draws a star 0.07 px inward at the farthest measured
+star, at 0.97, and 0.11 px inward at the corner. The measured non-radial RMS,
+0.10 px, is below the floor too. This camera's significant geometric signature is
+the twist.
 
 **Artifact-mode availability.** The instrument entry's ``artifact_modes.offered``
 lists its modes, and the simulator guide's mode tables
@@ -605,8 +607,8 @@ frames of this camera are only about a pixel off, so the scenes' 32 px offset
 instead reaches half the camera's search window.
 
 - ``nhlorri_star_field``: 18 stars of V 10.5 to 13.0 at 5 s. The navigator
-  measures all 18. The twist moves their mean position by about 0.4 px, because
-  a translation follows the turned stars it measures, and the answer lands 0.40
+  measures all 18. The twist moves their mean position by about 0.4 px, and a
+  translation follows the measured stars, so the answer lands 0.40
   to 0.41 px off over 24 draws. Without the twist it lands 0.012 px off.
 - ``nhlorri_star_field_short_exposure``: the same field at 1 s. The navigator
   measures all 18, and the twist moves their mean position by about 0.4 px. The

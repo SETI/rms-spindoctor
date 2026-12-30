@@ -1163,9 +1163,10 @@ exactly the optical effects it wants and leaves the rest at the floor.
    the geometric image by the low-order radial polynomial (``k1``, ``k2`` about
    the optical center) plus an optional seeded non-radial wander -- the field
    error left after the navigator applies each camera's known distortion model.
-   Each output pixel reads its light from ``1 + k1 r^2 + k2 r^4`` times its own
-   distance from the center, with ``r`` that distance over half the image
-   diagonal, so a positive ``k1`` draws a star inward.
+   Each output pixel takes its light from the point on the same line through the
+   center at ``1 + k1 r^2 + k2 r^4`` times the pixel's own distance from the
+   center, with ``r`` that distance over half the image diagonal, so a positive
+   ``k1`` draws a star inward.
    A limb fitted at the frame edge then disagrees with a ring fitted through the
    center by the differential residual, which the navigator gets no model to
    remove. The warp runs before the PSF, so the image is usually zero away from
@@ -2841,8 +2842,9 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part: over the 24 draws its roll lies 0.051 to 0.057 degrees from the planted one. The edge regime of the production
-  ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
+  part: over the 24 draws its roll lies 0.051 to 0.057 degrees from the planted one. The
+  edge regime of the production ring model, described under :ref:`the ring catalog scenes
+  <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc

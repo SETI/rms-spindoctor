@@ -199,7 +199,7 @@ def test_simulator_block_draws_a_star_where_the_fit_moved_it(
 
 
 def test_simulator_block_keeps_the_direction_measured_in_the_central_field() -> None:
-    """Stars at 0.2 and 0.3 of the half diagonal give a block that draws the outer one inward.
+    """The block fitted at 0.2 and 0.3 of the half diagonal draws the outer star inward.
 
     The displacement fit extrapolates to 16 px outward at 0.75 and to 85 px outward at the
     corner; the block matches it only out to the farthest star.

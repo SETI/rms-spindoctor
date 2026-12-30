@@ -36,9 +36,9 @@ exposure_sec: 0.48
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
 # turned to point mostly along -u.  The roll is the camera's mean twist
 # measured on 5 frames, +0.030 deg (0.37 px at the corner), planted with roll
-# fitting off as the camera ships.  The 19 frames kept by a rerun of the
-# measurement give a mean of +0.042 deg, and their twist varies from frame to
-# frame by 0.61 px at the corner.
+# fitting off as the camera ships.  The measurement on the 19 kept frames gives a
+# mean of +0.042 deg, and their twist varies from frame to frame by 0.61 px at the
+# corner.
 #
 # The fused answer lands 0.02 to 0.28 px off over 24 distinct draws, at high
 # tier on all 24 (confidence 0.94).  On the committed draw the star-field fit

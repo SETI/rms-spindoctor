@@ -17,9 +17,9 @@ exposure_sec: 5.0
 # camera's 60 px search window, so the scene exercises the search well past
 # the small real errors.  The roll is the camera's twist measured on 16 frames,
 # +0.1912 deg (2.4 px at the corner), planted with roll fitting off as the
-# camera ships; all 48 frames of the measurement give +0.1907 deg.  A
-# translation cannot undo a roll, so the answer lands where the turned stars it
-# measures moved: the 18 stars' mean position lies about 120 px from the
+# camera ships.  The measurement on all 48 frames gives +0.1907 deg.  A
+# translation cannot undo a roll, so the answer lands where the measured stars
+# were turned to.  The 18 stars' mean position lies about 120 px from the
 # boresight, the frame center after the offset, and the twist moves it about
 # 0.4 px.  The answer lands 0.40 to 0.41 px off at high confidence over 24 draws,
 # and 0.012 px off on the committed draw without the roll.

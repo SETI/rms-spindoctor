@@ -14,8 +14,8 @@ predicted-to-measured displacement into three physically distinct parts:
    its uncertainty.
 3. The displacement remaining after translation and rotation are removed -- the
    lateral residual distortion.  Its radial part is fitted with a low-order
-   polynomial on the simulator's basis and converted, over the field radii the stars
-   cover, to the coefficients of the simulator's distortion warp.  Its non-radial
+   polynomial on the simulator's basis and converted, over the field radii covered by
+   the stars, to the coefficients of the simulator's distortion warp.  Its non-radial
    part is reported as a scalar RMS.
 
 Coordinates are image ``(v, u)`` = ``(row, column)`` throughout.  The axis order
@@ -54,7 +54,7 @@ __all__ = [
 FloatArray = NDArray[np.float64]
 
 #: Powers of the normalized field radius in the radial fit, the powers of the
-#: displacement the simulator distortion warp draws: ``k1`` and ``k2``.
+#: displacement drawn by the simulator distortion warp: ``k1`` and ``k2``.
 RADIAL_POWERS = (3, 5)
 
 # Normalized field radii, as fractions of the farthest fitted star's, at which
@@ -214,11 +214,12 @@ def weighted_rigid_fit(
     the SVD reconstruction is forced positive so the result is a proper
     rotation rather than a reflection.
 
-    The twist uncertainty is the per-star residual scatter over the stars' lever arms
-    about their weighted centroid, the point the free translation lets the rotation
-    turn about: a common shift of every star leaves it as it is, and a compact star
-    field gets the large uncertainty its short lever arms allow wherever it sits on
-    the detector.
+    The twist uncertainty is the per-star residual scatter divided by the stars' RMS
+    lever arm about their weighted centroid and by the square root of the total
+    weight.  The rotation turns about that centroid because the translation is free.
+    A common shift of every star does not change the uncertainty, and a compact star
+    field keeps the large uncertainty allowed by its short lever arms wherever it
+    sits on the detector.
 
     Parameters:
         predicted_vu: ``(N, 2)`` predicted star positions in ``(v, u)``.
@@ -382,11 +383,12 @@ def simulator_coefficients(
     ``r = s * (1 + d1 * s**2 + d2 * s**4)``, with ``(d1, d2)`` the displacement
     coefficients.  The simulator warp draws a star whose source sits at ``s`` at the
     radius ``r`` for which ``r * (1 + k1 * r**2 + k2 * r**4) = s``.  The returned
-    ``(k1, k2)`` minimize, in the least-squares sense over normalized radii ``s`` in
-    ``(0, rho_max_n]``, the difference between the two drawn radii, written in the
-    linear form ``k1 * r**3 + k2 * r**5 = s - r``.  The range is the one the stars
-    measured: beyond the farthest fitted star the fit is an extrapolation, and
-    matching it there can reverse the drawn displacement at the measured radii.
+    ``(k1, k2)`` minimize, to first order, the difference between the two drawn
+    radii over normalized radii ``s`` in ``(0, rho_max_n]``, by least squares on the
+    linear form ``k1 * r**3 + k2 * r**5 = s - r``.  The range covers the radii
+    measured by the stars.  Beyond the farthest fitted star the fit is an
+    extrapolation, and matching it there can reverse the drawn displacement at the
+    measured radii.
 
     Parameters:
         displacement_k: The fitted displacement coefficients ``(d1, d2)``,

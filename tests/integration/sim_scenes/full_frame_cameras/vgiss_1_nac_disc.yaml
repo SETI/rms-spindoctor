@@ -38,7 +38,8 @@ exposure_sec: 0.24
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
 # the image library's Voyager frames.  The roll, +0.0227 deg (0.28 px at the
 # corner), is a placeholder: the size of the frame-to-frame twist scatter on
-# both Voyager 2 cameras in their first measurement.  Both Voyager 1 scenes
+# both Voyager 2 cameras in the measurement on 5 and 14 locked frames.  Both
+# Voyager 1 scenes
 # plant the placeholder, because rotation is grouped per spacecraft (operator
 # ruling, 2026-11-23).  The narrow angle twist is unmeasured: its star frames
 # lock, but too few stars on each can be measured.  The twist measured on four
@@ -51,13 +52,13 @@ exposure_sec: 0.24
 # at medium tier.  On the other 4, the committed draw among them, the fused answer is
 # the disc correlation's own at its confidence of 0.78 to 0.79, at low tier.  On the
 # committed draw the sky pattern moves the disc answer by less than 0.001 px and the
-# limb answer by 0.001 px, and without the pattern they fuse at 0.99.  The pattern moves the blob's answer by
-# 0.01 px, and the ensemble drops the blob either way.  On a Lambert surface the answer
+# limb answer by 0.001 px, and without the pattern they fuse at 0.99.  The pattern
+# moves the blob's answer by 0.01 px, and the ensemble drops the blob either way.  On a Lambert surface the answer
 # lands 0.02 to 0.60 px off, the disc 0.05 to 0.59, the limb 0.19 to 0.65, and the
-# blob 0.89 to 1.44, so the navigator's Lambert template (#1110) moves the answer on
-# the lunar-Lambert body by less than the draws scatter it.  The random_seed draws
-# spread far wider (0.40 px) than the noise_seed draws (0.02 px), so the spread comes
-# from the streams only random_seed reaches.  The committed draw lands 0.24 px off
+# blob 0.89 to 1.44.  The navigator's template is a Lambert disc (#1110), and against
+# a Lambert body the lunar-Lambert body moves the answer by less than the scatter over
+# the draws.  The random_seed draws spread far wider (0.40 px) than the noise_seed
+# draws (0.02 px), so the spread comes from the streams reached only by random_seed.  The committed draw lands 0.24 px off
 # without the roll and 0.20 px with it, and on a Lambert surface 0.20 px without the
 # roll and 0.24 px with it.  The disc correlation searches the
 # camera's 400 px window, so the frame takes about 45 s to render and navigate

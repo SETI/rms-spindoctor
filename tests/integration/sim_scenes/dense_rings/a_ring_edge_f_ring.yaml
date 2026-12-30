@@ -139,11 +139,11 @@ detector:
 # offset at 15.77 to 16.11 times the reported sigma.  The reported sigma does not cover the error,
 # which lies mostly along the edges.  Removing the planted twist does not remove it: on the
 # committed draw the answer then lands 0.853 px off at 31.0 times the reported sigma.  The F ring
-# and its kinks do not move the answer: on the committed draw, drawing the frame without the F
-# ring, or without any kink, lands the same error and sigma to every digit (0.592 px at 15.90
-# sigma).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds,
-# because the random seed draws only the detector noise).  The error band puts each end max(0.05
+# and its kinks do not move the answer.  With the committed draw's frame drawn without the F
+# ring, or without any kink, the answer lands the same error and sigma to every digit (0.592 px
+# at 15.90 sigma).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
+# and noise_seed 2101 to 2808: 24 distinct draws.  The noise seeds lie outside the random
+# seeds' range, so no noise draw repeats a random draw.  The error band puts each end max(0.05
 # px, a fifth of the spread) outside the measured range: [0.534, 0.649] px.  The sigma band puts
 # each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which is the
 # 0.1 floor here: [15.672, 16.210].  The confidence is 0.941 on every draw, above the high tier's

@@ -55,8 +55,8 @@ exposure_sec: 0.0034245
 # The planted offset, 260 px, is the size of the library's Galileo
 # scattered-light offsets (257 and 286 px), pointing up and right, inside the
 # camera's 350 px search window.  The roll is the camera's twist measured on 7
-# frames, -0.0526 deg, planted with roll fitting off as the camera ships; all 18
-# frames of the measurement give -0.0578 deg.
+# frames, -0.0526 deg, planted with roll fitting off as the camera ships.  The
+# measurement on all 18 frames gives -0.0578 deg.
 #
 # The fused answer lands 0.36 to 0.41 px off over 24 draws, toward the Sun, at
 # medium tier on 23 of them and at low tier on random seed 1212, which lands

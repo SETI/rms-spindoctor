@@ -5,8 +5,8 @@ Combines the per-frame twist and residual-distortion measurements from
 the rotation-fitting recommendation, and an aggregate radial distortion model
 fitted to the pooled per-star residuals of every frame.  One summary covers one
 instrument, camera, and binning mode, so every frame shares an image shape and the
-pooled residuals are fitted in a single common frame.  Frames are aggregated in
-image-name order, so the summary does not depend on the order the frames arrive in.
+pooled residuals are fitted on one pixel grid.  Frames are aggregated in image-name
+order, so the summary does not depend on the order in which the frames arrive.
 """
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ def summarize_instrument(
     shapes = sorted({f.image_shape for f in ok})
     if len(shapes) > 1:
         raise ValueError(
-            f'{label}: frames of image shapes {shapes} cannot be pooled in one frame; '
+            f'{label}: frames of image shapes {shapes} cannot be pooled on one pixel grid; '
             'give each binning mode its own cohort'
         )
     if not ok:

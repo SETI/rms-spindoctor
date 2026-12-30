@@ -1,6 +1,10 @@
 # The Cassini ISS cameras: the narrow-angle and wide-angle cameras, each as raw DN
 # products and as calibrated (CALIB, I/F) products.  Each top-level key is one
 # simulated instrument.
+#
+# In each distortion_residual block, k1 and k2 are the simulator warp's
+# coefficients, under which a positive k1 draws a star inward; util/fov_distortion
+# converts the fitted outward displacement of the stars to them.
 
 # Cassini ISS narrow-angle camera, raw DN products.
 #
@@ -164,9 +168,6 @@ coiss_nac:
   # are kept).  The radial term draws a star at most 0.044 px outward, and the
   # measured non-radial RMS, 0.06 px, is below the 0.07 px centroid floor, so the
   # non-radial wander is off.
-  # k1 and k2 are the simulator warp's coefficients, under which a positive k1 draws
-  # a star inward; util/fov_distortion converts the fitted outward displacement of
-  # the stars to them.
   distortion_residual: {k1: -3.52e-04, k2: 3.71e-04, nonradial_rms_px: 0.0}
 
   # Electrons a V = 0 star deposits per second through CL1+CL2.
@@ -816,9 +817,6 @@ coiss_wac:
   # lock and are kept).  The radial term draws a star at most 0.042 px outward, at
   # the corner, and the measured non-radial RMS, 0.07 px, is below the 0.09 px
   # centroid floor, so the non-radial wander is off.
-  # k1 and k2 are the simulator warp's coefficients, under which a positive k1 draws
-  # a star inward; util/fov_distortion converts the fitted outward displacement of
-  # the stars to them.
   distortion_residual: {k1: -5.97e-05, k2: 1.30e-06, nonradial_rms_px: 0.0}
 
   # Electrons a V = 0 star deposits per second through CL1+CL2.

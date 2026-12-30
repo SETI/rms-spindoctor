@@ -2227,8 +2227,9 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
   it in perspective from 333,000 km. The edge fit lands 4.536 to 4.539 px off on every
-  draw, at 91.3 to 93.1 times its reported sigma. The fit sits at a coarse near-tie
-  between two alignments, and the reported sigma does not cover the error.
+  draw, at 91.3 to 93.1 times its reported sigma. The coarse search scores two
+  alignments almost equally and settles on the one 4.5 px from the planted offset,
+  and the reported sigma does not cover the error.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view

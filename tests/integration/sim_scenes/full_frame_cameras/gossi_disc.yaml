@@ -28,7 +28,7 @@ exposure_sec: 0.00215
 # sky.
 #
 # The roll is the camera's twist measured on 7 frames, -0.0526 deg, planted with
-# roll fitting off as the camera ships; all 18 frames of the measurement give
+# roll fitting off as the camera ships.  The measurement on all 18 frames gives
 # -0.0578 deg.
 artifacts:
   instrument_defaults: true
@@ -48,10 +48,11 @@ offset_u: -234.81
 offset_rotation_deg: -0.0526
 expected:
   status: success
-  # The fused answer lands 0.23 to 0.24 px off over 24 draws, at medium tier.  The
-  # planted roll, which roll fitting off leaves in the translation, moves it: without
-  # the roll the committed draw lands 0.11 px off.  On a Lambert surface it lands 0.25
-  # to 0.26 px off, and 0.18 px off without the roll.
+  # The planted roll stays in the translation, because roll fitting is off, and it
+  # moves the answer.  The fused answer lands 0.23 to 0.24 px off over 24 draws, at
+  # medium tier.  Without the roll the committed draw lands 0.11 px off.  A Lambert
+  # surface moves the answer to 0.25 to 0.26 px off, and to 0.18 px off without the
+  # roll.
   # The band holds the fused error over the seeds, measured as sim_truth.py
   # describes.
   known_offset_error_px: 0.2375

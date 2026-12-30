@@ -260,12 +260,12 @@ too few stars on each can be measured.
 
 **Residual distortion.** Consistent with the resampled vidicon geometry, the
 residual distortion is several tenths of a pixel, against a high
-centroid-and-astrometry floor of 0.24 to 0.34 pixels. On the Voyager 1 wide
+centroid-and-astrometry floor of 0.25 to 0.32 pixels. On the Voyager 1 wide
 angle camera the radial term moves a star by about -0.45 pixels at mid-field and
 +0.55 pixels at the farthest measured star. On the Voyager 2 narrow angle camera
 it is under 0.1 pixels out to 0.7 of the way to the corner. On the Voyager 2
 wide angle camera, the 16 frames with a residual below twice the median give
--0.22 pixels at mid-field and +0.67 pixels three quarters of the way to the
+-0.22 pixels at mid-field and +0.68 pixels three quarters of the way to the
 corner. The non-radial part does not separate from the floor on any of
 the three cameras. These figures are of low confidence.
 See :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients,

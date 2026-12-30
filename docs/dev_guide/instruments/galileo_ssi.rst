@@ -797,8 +797,9 @@ Image library and test coverage
 **Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and
 two under ``scattered_light``. There is **no star frame**, so the twist and
 distortion measurements rest on the eighteen frames of the separate distortion
-cohort, all of which are kept. The star limit, the navigator's star sigma, and the simulator's PSF kernel
-were measured outside the cohort, on the cruise star fields described above.
+cohort, all of which are kept. The star limit, the navigator's star sigma, and the
+simulator's PSF kernel were measured outside the cohort, on the cruise star fields
+described above.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
@@ -811,8 +812,8 @@ uncorrected one, and is not omitted as ``rotation_unsupported``.
 
 **Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
 :ref:`sim-full-frame-cameras`) holds three scenes of this instrument, each at the
-full 800 px frame with the twist of -0.0526 degrees measured on 7 frames; all 18
-frames of the measurement give -0.0578 degrees. Simulated skies of
+full 800 px frame with a twist of -0.0526 degrees, measured on 7 of the 18 frames.
+The measurement on all 18 frames gives -0.0578 degrees. Simulated skies of
 this camera are about four times quieter than real ones, so each scene plants
 the measured sky noise of 0.96 DN in place of the catalog's read noise.
 
@@ -831,12 +832,13 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
 - ``gossi_disc``: a moon 240 px across, offset 286 px, as bright as Europa in a
   real frame at 27 degrees phase. The answer lands 0.23 to 0.24 px off with the
   twist, and 0.11 px off without it. On a Lambert surface it lands 0.25 to 0.26 px
-  off with the twist, and 0.18 px off without it, so the navigator's Lambert
-  template (see :ref:`sim-photometric-laws`) moves the answer on the lunar-Lambert
-  surface by less than the twist does. The middle of the simulated disc reads
-  120 DN above the sky, where the real one reads 105 DN, because the real Europa
-  brightens toward its limb more than the law does. The scene takes about 20 seconds to navigate, because the search
-  window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
+  off with the twist, and 0.18 px off without it. The navigator's template is a
+  Lambert disc (see :ref:`sim-photometric-laws`), and against a Lambert surface the
+  lunar-Lambert surface moves the answer by about 0.02 px, less than the twist does.
+  The middle of the simulated disc reads 120 DN above the sky, where the real one
+  reads 105 DN, because the real Europa brightens toward its limb more than the law
+  does. The scene takes about 20 seconds to navigate, because the search window
+  reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
   at 5.2 AU saturates a disc of that brightness at 0.1 s.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
@@ -861,12 +863,12 @@ number of them with one expected, so some seeds lose none and some lose two. On 
 committed seed one band crosses the middle of the disc.
 
 The scene plants a 260 px offset and the camera's twist. The fused answer lands
-0.36 to 0.41 px off over 24 draws, toward the Sun, where the navigator's Lambert
-template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`), at
-medium confidence on 23 draws and at low confidence on the one whose band of lost
-slices covers the bottom limb. The disc correlation lands 0.14 to 0.17 px off and
-the limb fit 0.57 to 0.61 px off. The blob technique flags its answer on 13 draws
-and lands 1.97 to 2.66 px off without flagging it on the other 11.
+0.36 to 0.41 px off over 24 draws. It lies toward the Sun, because the navigator's
+Lambert template meets a lunar-Lambert surface (see :ref:`sim-photometric-laws`).
+The answer has medium confidence on 23 draws, and low confidence on the one whose
+band of lost slices covers the bottom limb. The disc correlation lands 0.14 to 0.17
+px off and the limb fit 0.57 to 0.61 px off. The blob technique flags its answer on
+13 draws and lands 1.97 to 2.66 px off without flagging it on the other 11.
 
 On a Lambert surface the fused answer lands 0.14 to 0.23 px off over the same 24
 draws, all at medium confidence. The disc correlation lands 0.07 to 0.10 px off on

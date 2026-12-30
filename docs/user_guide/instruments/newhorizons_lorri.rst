@@ -182,17 +182,19 @@ translation it reports.
 
 The later epoch cohort holds frames of two binning modes, measured apart. Over
 its 17 unbinned frames the twist is +0.1802 +/- 0.0014 degrees, 2.28 pixels at
-the corner, with a frame-to-frame scatter the size of the uncertainty of a
-single frame's twist. Over its 63 frames binned 4x4 the twist is +0.1872 +/-
-0.0020 degrees, and the frame-to-frame scatter is larger than those frames'
-uncertainties allow: either the uncertainties are too small or the twist varies
-from frame to frame, and the measurement does not tell which.
+the corner, and the frames scatter by about as much as each frame's twist
+uncertainty. Over its 63 frames binned 4x4 the twist is +0.1872 +/- 0.0020
+degrees, and the frames scatter more than their uncertainties allow. The
+measurement does not tell whether the uncertainties are too small or the twist
+varies from frame to frame.
 
-**Residual distortion.** Small and close to the noise: at most 0.06 pixels, with
-a radial RMS of 0.104 pixels against a centroid-and-astrometry floor of 0.126 on
-the earlier epoch cohort. The later epoch cohort's unbinned frames give a
-radial term of at most 0.02 pixels against a floor of 0.17 pixels. The twist, not the distortion, is this
-camera's significant geometric signature. See
+**Residual distortion.** Small and close to the noise on the earlier epoch
+cohort. Out to 0.95 of the way to the field corner the radial term moves a star
+by at most 0.06 pixels, and at the corner it moves a star 0.11 pixels inward. The
+radial RMS is 0.104 pixels, against a centroid-and-astrometry floor of 0.126
+pixels. The later epoch cohort's unbinned frames give a radial term of at most
+0.02 pixels, against a floor of 0.17 pixels. The twist is this camera's
+significant geometric signature. See
 :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients, the
 method, and the figures.
 
