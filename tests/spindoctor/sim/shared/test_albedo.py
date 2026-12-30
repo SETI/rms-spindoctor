@@ -6,9 +6,11 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_scene
 
-from spindoctor.config.config import DEFAULT_CONFIG
 from spindoctor.config.sections_models import AlbedoMinnaertBin, AlbedoMinnaertCurve
-from spindoctor.sim.instruments.passbands import effective_wavelength_nm
+from spindoctor.sim.instruments.passbands import (
+    effective_wavelength_nm,
+    minnaert_curve_wavelength_nm,
+)
 from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
@@ -93,34 +95,34 @@ def _row_curves(body: str) -> tuple[AlbedoMinnaertCurve, ...]:
 
 def _row_curve(body: str, wavelength_nm: float) -> AlbedoMinnaertCurve:
     """The curve of a body's row measured at a wavelength."""
-    return next(curve for curve in _row_curves(body) if curve.wavelength_nm == wavelength_nm)
+    return next(
+        curve for curve in _row_curves(body) if minnaert_curve_wavelength_nm(curve) == wavelength_nm
+    )
 
 
-#: Every measured curve of the albedo table, with its body.
-_TABLE_CURVES = [
-    (body, curve)
-    for body, row in DEFAULT_CONFIG.sky.bodies.albedo.items()
-    for curve in row.minnaert_curves or ()
-]
+def _bracketing(
+    curves: tuple[AlbedoMinnaertCurve, ...], wavelength_nm: float, *, methane_band: bool
+) -> tuple[tuple[AlbedoMinnaertCurve, float], ...]:
+    """The curves taken by a scene at a wavelength, each placed by its filter and camera."""
+    return bracketing_minnaert_curves(
+        curves,
+        wavelength_nm,
+        methane_band=methane_band,
+        curve_wavelength_nm=minnaert_curve_wavelength_nm,
+    )
 
 
-@pytest.mark.parametrize(
-    'curve',
-    [curve for _, curve in _TABLE_CURVES],
-    ids=[f'{body}-{curve.wavelength_nm:.1f}' for body, curve in _TABLE_CURVES],
-)
-def test_a_curve_has_the_effective_wavelength_of_its_frames_filter(
-    curve: AlbedoMinnaertCurve,
-) -> None:
-    """A curve's wavelength is the simulator's effective wavelength of its frames' filter.
+def test_a_curve_lies_at_its_filters_wavelength_on_its_first_camera() -> None:
+    """Saturn's CL1+GRN curve lies at its first camera's wavelength, the wide-angle camera's.
 
-    A scene through that filter then takes the curve alone.  A curve's band begins with the
-    mission, camera, and filter of its frames, or says "no filter" for a camera without one.
-    A curve measured on two cameras whose passbands differ carries the wavelength of one.
+    A wide-angle scene through CL1+GRN takes the curve alone.  The curve's narrow-angle
+    frames have a passband at a longer wavelength, which would put the scene between it
+    and the CL1+BL1 curve.
     """
-    filter_name = None if 'no filter' in curve.band else curve.band.split(',')[0].split()[-1]
-    wavelengths = {effective_wavelength_nm(camera, filter_name) for camera in curve.cameras}
-    assert curve.wavelength_nm in wavelengths
+    wavelength_nm = effective_wavelength_nm('coiss_wac', 'CL1+GRN')
+    assert wavelength_nm is not None
+    taken = _bracketing(_row_curves('SATURN'), wavelength_nm, methane_band=False)
+    assert [(curve.filter, weight) for curve, weight in taken] == [('CL1+GRN', 1.0)]
 
 
 #: The weight of Saturn's 568.2 nm curve at 600 nm; its 633.8 nm curve takes the rest.
@@ -129,7 +131,7 @@ _SATURN_600_WEIGHT = (633.8181696013191 - 600.0) / (633.8181696013191 - 568.2116
 
 def test_a_wavelength_between_two_curves_takes_both_weighted_linearly() -> None:
     """At 600 nm Saturn's curves at 568.2 and 633.8 nm weigh 0.515 and 0.485."""
-    taken = bracketing_minnaert_curves(_row_curves('SATURN'), 600.0, methane_band=False)
+    taken = _bracketing(_row_curves('SATURN'), 600.0, methane_band=False)
     curves = [curve for curve, _ in taken]
     weights = [weight for _, weight in taken]
     assert curves == [
@@ -165,13 +167,13 @@ def test_a_wavelength_beyond_the_outermost_curve_takes_that_curve(
     wavelength_nm: float, curve_nm: float
 ) -> None:
     """Saturn's continuum curves span 462.9 to 633.8 nm."""
-    taken = bracketing_minnaert_curves(_row_curves('SATURN'), wavelength_nm, methane_band=False)
+    taken = _bracketing(_row_curves('SATURN'), wavelength_nm, methane_band=False)
     assert taken == ((_row_curve('SATURN', curve_nm), 1.0),)
 
 
 def test_a_kind_with_one_curve_takes_that_curve() -> None:
     """Jupiter's one methane-band curve, at 619 nm, serves a methane-band filter at 727 nm."""
-    taken = bracketing_minnaert_curves(_row_curves('JUPITER'), 727.4, methane_band=True)
+    taken = _bracketing(_row_curves('JUPITER'), 727.4, methane_band=True)
     assert taken == ((_row_curve('JUPITER', 619.0), 1.0),)
 
 
@@ -197,14 +199,18 @@ def _methane_curve(wavelength_nm: float) -> AlbedoMinnaertCurve:
 def test_a_methane_band_filter_between_two_curves_of_its_band_does_not_warn() -> None:
     """Curves at 885 and 895 nm both lie within 25 nm of a filter at 889 nm."""
     curves = ((_methane_curve(885.0), 0.6), (_methane_curve(895.0), 0.4))
-    warn_unmatched_methane_band(curves, 889.0, name='TEST')
+    warn_unmatched_methane_band(
+        curves, 889.0, name='TEST', curve_wavelength_nm=minnaert_curve_wavelength_nm
+    )
 
 
 def test_a_methane_band_filter_between_its_band_and_another_warns_once() -> None:
     """Of curves at 719 and 889 nm, only the second lies more than 25 nm from 727 nm."""
     curves = ((_methane_curve(719.0), 162.0 / 170.0), (_methane_curve(889.0), 8.0 / 170.0))
     with pytest.warns(MethaneBandWarning) as caught:
-        warn_unmatched_methane_band(curves, 727.0, name='TEST')
+        warn_unmatched_methane_band(
+            curves, 727.0, name='TEST', curve_wavelength_nm=minnaert_curve_wavelength_nm
+        )
     assert len(caught) == 1
     assert str(caught[0].message) == (
         "TEST's disc in the methane band at 727 nm takes a brightness interpolated between "

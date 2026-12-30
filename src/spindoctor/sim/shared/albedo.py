@@ -14,7 +14,7 @@ either side of the information boundary may import it.
 
 import math
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING, TypeAlias
@@ -510,6 +510,7 @@ def bracketing_minnaert_curves(
     wavelength_nm: float | None,
     *,
     methane_band: bool,
+    curve_wavelength_nm: 'Callable[[AlbedoMinnaertCurve], float]',
 ) -> WeightedMinnaertCurves:
     """The measured curves of a scene's kind of band that bracket its wavelength, with weights.
 
@@ -526,6 +527,8 @@ def bracketing_minnaert_curves(
         wavelength_nm: The effective wavelength of the scene's camera and filter, or None
             for a camera or filter that has none.
         methane_band: Whether the scene's filter passes a methane absorption band.
+        curve_wavelength_nm: The wavelength at which a curve lies, in nm
+            (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`).
 
     Returns:
         One or two curves, each with a positive weight, in increasing wavelength; the
@@ -534,25 +537,32 @@ def bracketing_minnaert_curves(
     if wavelength_nm is None:
         return ((next(curve for curve in curves if curve.default), 1.0),)
     candidates = sorted(
-        [curve for curve in curves if curve.methane_band == methane_band]
-        or [curve for curve in curves if not curve.methane_band],
-        key=lambda curve: curve.wavelength_nm,
+        (
+            (curve_wavelength_nm(curve), curve)
+            for curve in (
+                [curve for curve in curves if curve.methane_band == methane_band]
+                or [curve for curve in curves if not curve.methane_band]
+            )
+        ),
+        key=lambda item: item[0],
     )
-    if wavelength_nm <= candidates[0].wavelength_nm:
-        return ((candidates[0], 1.0),)
-    if wavelength_nm >= candidates[-1].wavelength_nm:
-        return ((candidates[-1], 1.0),)
-    # A load refuses a row with two curves of one wavelength, so low and high differ.
-    upper = next(
-        index for index, curve in enumerate(candidates) if curve.wavelength_nm >= wavelength_nm
-    )
-    low, high = candidates[upper - 1], candidates[upper]
-    weight = (wavelength_nm - low.wavelength_nm) / (high.wavelength_nm - low.wavelength_nm)
+    if wavelength_nm <= candidates[0][0]:
+        return ((candidates[0][1], 1.0),)
+    if wavelength_nm >= candidates[-1][0]:
+        return ((candidates[-1][1], 1.0),)
+    # The curves before index upper lie below the scene's wavelength, so low_nm < high_nm.
+    upper = next(index for index, item in enumerate(candidates) if item[0] >= wavelength_nm)
+    (low_nm, low), (high_nm, high) = candidates[upper - 1], candidates[upper]
+    weight = (wavelength_nm - low_nm) / (high_nm - low_nm)
     return tuple(item for item in ((low, 1.0 - weight), (high, weight)) if item[1] > 0.0)
 
 
 def warn_unmatched_methane_band(
-    curves: WeightedMinnaertCurves, wavelength_nm: float | None, *, name: str
+    curves: WeightedMinnaertCurves,
+    wavelength_nm: float | None,
+    *,
+    name: str,
+    curve_wavelength_nm: 'Callable[[AlbedoMinnaertCurve], float]',
 ) -> None:
     """Warn when a methane-band frame takes a curve measured outside its filter's band.
 
@@ -568,6 +578,8 @@ def warn_unmatched_methane_band(
         wavelength_nm: The effective wavelength of the frame's methane-band filter, in nm, or
             None for a filter that has none.
         name: The body's name, for the message of the warning.
+        curve_wavelength_nm: The wavelength at which a curve lies, in nm
+            (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`).
     """
     outside = [
         curve
@@ -575,7 +587,7 @@ def warn_unmatched_methane_band(
         if not curve.methane_band
         or (
             wavelength_nm is not None
-            and abs(curve.wavelength_nm - wavelength_nm) > METHANE_BAND_MATCH_NM
+            and abs(curve_wavelength_nm(curve) - wavelength_nm) > METHANE_BAND_MATCH_NM
         )
     ]
     if not outside:
@@ -585,19 +597,20 @@ def warn_unmatched_methane_band(
         message = (
             f'{name} has no measured disc photometry in the methane band {where}: the disc '
             f'takes the brightness of {outside[0].band}, measured at '
-            f'{outside[0].wavelength_nm:g} nm, outside that band.'
+            f'{curve_wavelength_nm(outside[0]):g} nm, outside that band.'
         )
     else:
         (low, _), (high, _) = curves
         which = (
             'both were measured'
             if len(outside) == 2
-            else f'the curve at {outside[0].wavelength_nm:g} nm was measured'
+            else f'the curve at {curve_wavelength_nm(outside[0]):g} nm was measured'
         )
         message = (
             f"{name}'s disc in the methane band {where} takes a brightness interpolated "
-            f'between {low.band}, measured at {low.wavelength_nm:g} nm, and {high.band}, '
-            f'measured at {high.wavelength_nm:g} nm, and {which} outside that band.'
+            f'between {low.band}, measured at {curve_wavelength_nm(low):g} nm, and '
+            f'{high.band}, measured at {curve_wavelength_nm(high):g} nm, and {which} outside '
+            'that band.'
         )
     warnings.warn(message, MethaneBandWarning, stacklevel=2)
 

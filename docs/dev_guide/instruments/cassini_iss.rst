@@ -1623,9 +1623,10 @@ measured curves:
 
 The calibrated entries share the raw entry's table. The simulator reads the wavelength to
 choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
-<sim-minnaert-curves>`). A curve measured on Cassini ISS frames carries the passband value
-of its combination, so a scene through that combination takes the curve alone. A scene
-without a filter takes its camera's clear combination.
+<sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
+of its combination on the first camera it lists, so a scene through that combination on
+that camera takes the curve alone. A scene without a filter takes its camera's clear
+combination.
 
 .. _coiss-jupiter-frames:
 

@@ -90,6 +90,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from spindoctor.sim.instruments.passbands import minnaert_curve_wavelength_nm
 from spindoctor.sim.scene.fields import body_albedo_row, value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
@@ -331,7 +332,12 @@ def resolve_body_photometry(
             curves=None,
             phase_profile=None,
         )
-    taken = bracketing_minnaert_curves(curves, wavelength_nm, methane_band=methane_band)
+    taken = bracketing_minnaert_curves(
+        curves,
+        wavelength_nm,
+        methane_band=methane_band,
+        curve_wavelength_nm=minnaert_curve_wavelength_nm,
+    )
     curves_k = sum(weight * curve.minnaert_k for curve, weight in taken)
     law = value_or(body.photometric_law, 'minnaert')
     minnaert_k = value_or(body.minnaert_k, curves_k)
@@ -350,7 +356,12 @@ def resolve_body_photometry(
             phase_profile=None,
         )
     if methane_band:
-        warn_unmatched_methane_band(taken, wavelength_nm, name=body.name or '')
+        warn_unmatched_methane_band(
+            taken,
+            wavelength_nm,
+            name=body.name or '',
+            curve_wavelength_nm=minnaert_curve_wavelength_nm,
+        )
     return BodyPhotometry(
         law=law,
         minnaert_k=minnaert_k,

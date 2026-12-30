@@ -3742,8 +3742,9 @@ each of several passbands: one Minnaert exponent ``k`` and a coefficient ``K`` f
 of phase, fitted on frames of the body through one filter combination (see
 :ref:`config-body-albedo-table` for the list's keys). The law is the Minnaert law
 ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at normal incidence and
-emission. Each curve states the effective wavelength of the passband it was measured in and
-the cameras the frames come from.
+emission. Each curve states the filter its frames were taken through and the cameras the
+frames come from. The curve lies at the effective wavelength of that filter on the first
+camera listed.
 
 *Which curves.*  The scene's camera and filter give an effective wavelength
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
@@ -3856,24 +3857,25 @@ through that filter (the frame selection and masking are in the table's ``source
      - 49
      - 13.07 to 141.49 degrees
 
-Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
-combination from the wide-angle passband table (see :ref:`the Cassini ISS chapter
+Each curve lies at the wide-angle value, the effective wavelength of the combination
+from the wide-angle passband table (see :ref:`the Cassini ISS chapter
 <coiss-effective-wavelengths>`), so a wide-angle scene through the combination takes the
-curve alone. A narrow-angle scene's wavelength is that of its own passband. Through
+curve alone. The CL1+GRN curve lists the wide-angle camera first, because it took 48 of
+the 67 frames. A narrow-angle scene's wavelength is that of its own passband. Through
 ``CL1+CL2`` it is 651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
 Through ``CL1+GRN`` it is 569.2 nm, and the scene takes 0.984 of the CL1+GRN curve and
 0.016 of the CL1+CL2 curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
 cameras. Each curve comes from the frames of one camera and filter, or from those of one
-filter on every camera of a mission that carries it. Each curve's ``wavelength_nm`` is the
-wavelength of the passband of its frames. A scene takes the curves of its filter's kind
-that bracket its own wavelength, whichever cameras measured them. Each curve covers a
-short range of phase. A scene at a phase outside a curve's measured range takes the body's
-phase profile, scaled to the curve's value at the nearer end of that range. Jupiter's
-continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve is a
-single bin, a constant, so the profiles of Uranus and Neptune are flat. The method is in
-:ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's instrument
+filter on every camera of a mission that carries it. Each curve lies at the effective
+wavelength of its filter on the first camera listed. A scene takes the curves of its
+filter's kind that bracket its own wavelength, whichever cameras measured them. Each curve
+covers a short range of phase. A scene at a phase outside a curve's measured range takes
+the body's phase profile, scaled to the curve's value at the nearer end of that range.
+Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve
+is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The method is
+in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's instrument
 chapter gives its curves, with their wavelengths and measured ranges, and the curves that
 bracket some of its filters' wavelengths.
 

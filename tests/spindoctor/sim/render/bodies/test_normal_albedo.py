@@ -16,7 +16,10 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_
 
 import spindoctor.sim.render.radiance.compose as compose_module
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
-from spindoctor.sim.instruments.passbands import effective_wavelength_nm
+from spindoctor.sim.instruments.passbands import (
+    effective_wavelength_nm,
+    minnaert_curve_wavelength_nm,
+)
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
@@ -726,14 +729,24 @@ def _saturn_curve(wavelength_nm: float | None = None) -> AlbedoMinnaertCurve:
 
     A scene without a wavelength takes the default curve.
     """
-    taken = bracketing_minnaert_curves(_saturn_curves(), wavelength_nm, methane_band=False)
+    taken = bracketing_minnaert_curves(
+        _saturn_curves(),
+        wavelength_nm,
+        methane_band=False,
+        curve_wavelength_nm=minnaert_curve_wavelength_nm,
+    )
     assert len(taken) == 1
     return taken[0][0]
 
 
 def _saturn_exponent(wavelength_nm: float) -> float:
     """The exponent of a SATURN scene at an effective wavelength: the curves' weighted sum."""
-    taken = bracketing_minnaert_curves(_saturn_curves(), wavelength_nm, methane_band=False)
+    taken = bracketing_minnaert_curves(
+        _saturn_curves(),
+        wavelength_nm,
+        methane_band=False,
+        curve_wavelength_nm=minnaert_curve_wavelength_nm,
+    )
     return sum(weight * curve.minnaert_k for curve, weight in taken)
 
 
@@ -754,13 +767,13 @@ def _curve_albedo(phase: float, wavelength_nm: float | None = None) -> float:
 
 def test_the_curves_of_saturn_are_the_three_cassini_passbands() -> None:
     """Saturn's row has a curve at each of the effective wavelengths of CL1+BL1, GRN, and CL2."""
-    wavelengths = sorted(curve.wavelength_nm for curve in _saturn_curves())
+    wavelengths = sorted(minnaert_curve_wavelength_nm(curve) for curve in _saturn_curves())
     assert wavelengths == [462.86816334587957, 568.2116991078246, 633.8181696013191]
 
 
 def test_the_default_curve_is_the_clear_one() -> None:
     """A scene with no wavelength takes the CL1+CL2 curve."""
-    assert _saturn_curve(None).wavelength_nm == 633.8181696013191
+    assert minnaert_curve_wavelength_nm(_saturn_curve(None)) == 633.8181696013191
 
 
 def test_a_curve_gives_a_bin_value_at_the_bin_center() -> None:

@@ -585,8 +585,8 @@ width, the disc profile, and the law) are unchecked.
 
 **Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
 on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
-wavelength is 607.62 nm, the pivot wavelength in the FITS header of each product and the
-camera's configured wavelength, so a LORRI scene of Jupiter takes this curve alone. The
+wavelength is the camera's configured wavelength, 607.62 nm, the pivot wavelength in the
+FITS header of each product, so a LORRI scene of Jupiter takes this curve alone. The
 curve is a constant, with an exponent ``k`` of 0.95 and a coefficient ``K`` of 0.853. It
 holds 5 frames of the whole disc, at 9.41 to 9.83 degrees of phase. A frame's phase is the
 mean over the pixels kept by its fit. In every measured frame that meets the frame limits,

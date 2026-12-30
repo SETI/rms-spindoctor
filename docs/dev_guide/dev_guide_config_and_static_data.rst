@@ -851,25 +851,29 @@ only at zero phase.
 curve. A row carries one or the other. The list has one
 :class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve` for each passband. A curve's
 keys are the Minnaert exponent ``minnaert_k``, a list of phase bins, the smallest and largest
-phase the frames measured, the band, the effective wavelength ``wavelength_nm`` of the
-passband the frames were taken in, the ``cameras`` the frames come from, the citation,
-``default``, and ``methane_band``. A curve sets ``methane_band`` when its frames were taken
-through a filter that passes a methane absorption band. Each bin holds its phase range, the
-coefficient ``K`` (the disc's I/F at normal incidence and emission, the law's coefficient),
-and the number of frames behind it. A load refuses a list with no curve, a curve with no
-bin, a bin whose lower edge is not below its upper edge, bins that overlap, a measured range
-that does not lie in the first and last bins, two curves of one wavelength, a list in which
-the number of curves that set ``default`` is not one, and a default curve that sets
-``methane_band``.
+phase the frames measured, the band, the ``cameras`` the frames come from, the ``filter``
+of the frames, the citation, ``default``, and ``methane_band``. A curve sets
+``methane_band`` when its frames were taken through a filter that passes a methane
+absorption band. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at
+normal incidence and emission, the law's coefficient), and the number of frames behind it.
+A load refuses a list with no curve, a curve that states both ``filter`` and
+``wavelength_nm`` or states neither, a curve with no bin, a bin whose lower edge is not
+below its upper edge, bins that overlap, a measured range that does not lie in the first
+and last bins, two curves of one first camera and filter or of one ``wavelength_nm``, a
+list in which the number of curves that set ``default`` is not one, and a default curve
+that sets ``methane_band``.
 
-A curve's ``wavelength_nm`` is the effective wavelength the simulator gives for the camera
-and filter of its frames, so a scene through that filter on that camera takes the curve
-alone. A curve measured on two cameras whose passbands differ carries the value of the
-camera of most of its frames. A test checks the value of every curve.
+A curve's ``filter`` is spelled as the simulator's entry for its first camera spells it.
+The curve lies at the effective wavelength of that filter on that camera
+(:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`), so a scene
+through that filter on that camera takes the curve alone. A curve measured on two cameras
+whose passbands differ lists first the camera that took most of its frames. A curve
+measured through a filter that the simulator does not model states the wavelength of its
+passband in ``wavelength_nm`` in place of ``filter``.
 
 A scene through a methane-band filter takes methane-band curves, and a scene through any
-other filter takes continuum curves. Of those, the scene takes the two whose
-``wavelength_nm`` values bracket the effective wavelength of its camera and filter. The
+other filter takes continuum curves. Of those, the scene takes the two whose wavelengths
+bracket the effective wavelength of its camera and filter. The
 two curves' exponents and coefficients are interpolated linearly in wavelength. For
 example, a scene at 600 nm takes 0.515 of Saturn's 568.2 nm curve and 0.485 of its 633.8
 nm curve. A scene beyond the outermost curve of its kind takes that curve, and a kind with
@@ -880,7 +884,7 @@ measured outside the filter's band. Such a curve is a continuum curve, or a meth
 curve more than 25 nm from the filter's wavelength. A scene whose camera or filter has no
 effective wavelength takes the default curve. The :ref:`simulator guide
 <sim-minnaert-curves>` describes the choice, the reason for interpolating, and the
-warning. The ``cameras`` key records provenance and does not choose the curves.
+warning.
 
 A curve gives its own bins' values inside its measured range. Outside that range it
 follows the body's phase profile, scaled to the curve's value at the nearer end of the

@@ -312,7 +312,7 @@ _MINNAERT = {
     'measured_phase_min_deg': 3.6,
     'measured_phase_max_deg': 28.0,
     'band': 'test band',
-    'wavelength_nm': 568,
+    'filter': 'CL1+GRN',
     'cameras': ['coiss_wac'],
     'source': 'test',
     'default': True,
@@ -341,7 +341,7 @@ def test_saturns_curves_state_their_cameras_and_one_is_the_default() -> None:
     curves = Config().sky.bodies.albedo['SATURN'].minnaert_curves
     assert curves is not None
     assert all(curve.cameras for curve in curves)
-    assert [curve.wavelength_nm for curve in curves if curve.default] == [633.8181696013191]
+    assert [curve.filter for curve in curves if curve.default] == ['CL1+CL2']
 
 
 def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
@@ -414,7 +414,7 @@ def test_a_row_without_a_default_curve_is_refused(nav_config_with: NavConfigWith
 def test_a_row_with_two_default_curves_is_refused(nav_config_with: NavConfigWith) -> None:
     """Two default curves leave a scene without a wavelength with no single choice."""
     row = _row_with_minnaert()
-    row['minnaert_curves'].append({**_MINNAERT, 'wavelength_nm': 600})
+    row['minnaert_curves'].append({**_MINNAERT, 'filter': 'CL1+RED'})
     with pytest.raises(SchemaError, match='exactly one Minnaert curve of a row sets default'):
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
@@ -426,12 +426,34 @@ def test_a_methane_band_default_curve_is_refused(nav_config_with: NavConfigWith)
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 
-def test_two_curves_of_one_wavelength_are_refused(nav_config_with: NavConfigWith) -> None:
-    """Two curves of one wavelength leave the nearest one ambiguous."""
+def test_two_curves_of_one_passband_are_refused(nav_config_with: NavConfigWith) -> None:
+    """Two curves of one filter on one camera leave the nearest one ambiguous."""
     row = _row_with_minnaert()
     row['minnaert_curves'].append({**_MINNAERT, 'default': False})
-    with pytest.raises(SchemaError, match='have the same wavelength_nm'):
+    with pytest.raises(SchemaError, match='have the same first camera and filter'):
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+@pytest.mark.parametrize(
+    ('curve', 'message'),
+    [
+        ({**_MINNAERT, 'wavelength_nm': 568}, 'states its filter or its wavelength_nm, not both'),
+        (
+            {key: value for key, value in _MINNAERT.items() if key != 'filter'},
+            'states its filter, or its wavelength_nm for a filter',
+        ),
+    ],
+    ids=['both', 'neither'],
+)
+def test_a_curve_states_exactly_one_of_its_filter_and_wavelength(
+    nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
+) -> None:
+    """A curve that states both its filter and its wavelength, or neither, is refused."""
+    row = {**_row_with_minnaert(), 'minnaert_curves': [curve]}
+    with pytest.raises(SchemaError, match=message) as info:
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+    assert TEST_OVERRIDE_LABEL in str(info.value)
+    assert 'sky.bodies.albedo.TITAN.minnaert_curves[0]' in str(info.value)
 
 
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(

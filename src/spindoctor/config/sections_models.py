@@ -199,16 +199,21 @@ class AlbedoMinnaertCurve:
         measured_phase_min_deg: The smallest phase of any frame that the bins use.
         measured_phase_max_deg: The largest phase of any frame that the bins use.
         band: The filter and camera the frames were taken in, as the source calls them.
-        wavelength_nm: The effective wavelength of the passband the frames were taken in,
-            in nm, as the simulator gives it for their camera and filter
-            (:func:`~spindoctor.sim.instruments.passbands.effective_wavelength_nm`), so a
-            scene through that filter on that camera takes the curve alone.  Frames from
-            two cameras whose passbands differ give the value of the camera of most of
-            them.  A scene takes the curves of its filter's kind whose wavelengths bracket
-            its filter's, interpolated linearly in wavelength.
-        cameras: The simulator's camera names whose frames the curve was measured on.  They
-            are provenance, and the choice of curve does not read them.
+        cameras: The simulator's camera names whose frames the curve was measured on.  The
+            first is the camera whose passband places the curve in wavelength.  When the
+            cameras' passbands differ, the first is the camera that took most of the frames.
         source: Where the values come from: the measurement, its frame set, and its masking.
+        filter: The filter combination the frames were taken through, spelled as the
+            simulator's camera entry spells it.  The curve's wavelength is the effective
+            wavelength of this filter on the first camera
+            (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`), so
+            a scene through that filter on that camera takes the curve alone.  None for a
+            curve that states ``wavelength_nm``.
+        wavelength_nm: The wavelength of the passband the frames were taken in, in nm, for
+            frames taken through a filter that the simulator does not model.  None for a
+            curve that states ``filter``.  A curve states exactly one of the two.  A scene
+            takes the curves of its filter's kind whose wavelengths bracket its filter's,
+            interpolated linearly in wavelength.
         default: Whether a scene whose camera or filter has no effective wavelength takes
             this curve.  One curve of a row sets it, and that curve is a continuum curve.
         methane_band: Whether the frames were taken through a filter that passes a methane
@@ -224,14 +229,31 @@ class AlbedoMinnaertCurve:
     measured_phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
     measured_phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
     band: Str
-    wavelength_nm: Positive
     cameras: tuple[Str, ...]
     source: Str
+    filter: Str | None = None
+    wavelength_nm: Positive | None = None
     default: Bool = False
     methane_band: Bool = False
 
     def __post_init__(self) -> None:
-        """Refuse bins that are empty, overlap, or leave the measured range outside them."""
+        """Refuse a curve that states both or neither of its filter and wavelength, or bad bins.
+
+        Bins are bad when they are empty, overlap, or leave the measured range outside them.
+        """
+        if self.filter is not None and self.wavelength_nm is not None:
+            raise RuleError(
+                'a Minnaert curve states its filter or its wavelength_nm, not both',
+                at=('wavelength_nm',),
+                reads=(('filter',), ('wavelength_nm',)),
+            )
+        if self.filter is None and self.wavelength_nm is None:
+            raise RuleError(
+                'a Minnaert curve states its filter, or its wavelength_nm for a filter that '
+                'the simulator does not model',
+                at=('filter',),
+                reads=(('filter',), ('wavelength_nm',)),
+            )
         if not self.bins:
             raise RuleError('the curve needs at least one phase bin', at=('bins',))
         for index, item in enumerate(self.bins):
@@ -289,7 +311,7 @@ class BodyAlbedoEntry:
             scene's phase from it.
         minnaert_curves: The body's measured Minnaert laws, one for each passband, or None
             for a body that has none.  A simulated body takes the curves of its filter's kind
-            (continuum or methane band) whose effective wavelengths bracket the scene's,
+            (continuum or methane band) whose wavelengths bracket the scene's,
             interpolated linearly in wavelength.  A body that leaves its law out takes the
             Minnaert law, and one that leaves its exponent out takes the interpolated
             exponent.  A body that leaves its normal albedo out takes the interpolated
@@ -328,10 +350,14 @@ class BodyAlbedoEntry:
                 'the default Minnaert curve of a row is a continuum curve',
                 at=('minnaert_curves',),
             )
-        wavelengths = [curve.wavelength_nm for curve in curves]
-        if len(set(wavelengths)) != len(wavelengths):
+        passbands = [
+            curve.wavelength_nm if curve.filter is None else (curve.cameras[:1], curve.filter)
+            for curve in curves
+        ]
+        if len(set(passbands)) != len(passbands):
             raise RuleError(
-                'two Minnaert curves of a row have the same wavelength_nm',
+                'two Minnaert curves of a row have the same first camera and filter, or the '
+                'same wavelength_nm',
                 at=('minnaert_curves',),
             )
 

@@ -25,6 +25,7 @@ import functools
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -42,6 +43,9 @@ from spindoctor.sim.instruments.schema_detector import (
 )
 from spindoctor.support.types import NDArrayFloatType
 
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve
+
 __all__ = [
     'BLOCKED_PEAK_FRACTION',
     'PASSBAND_DIR',
@@ -51,6 +55,7 @@ __all__ = [
     'has_passbands',
     'is_blocked_pair',
     'is_methane_band',
+    'minnaert_curve_wavelength_nm',
     'solar_weighted_passband',
 ]
 
@@ -170,6 +175,40 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
     else:
         name = VIDICON_CLEAR_FILTER
     return entry.effective_wavelength_nm.get(name)
+
+
+def minnaert_curve_wavelength_nm(curve: AlbedoMinnaertCurve) -> float:
+    """The wavelength at which a body's measured Minnaert curve lies, in nm.
+
+    A curve that states the filter of its frames lies at the effective wavelength of that
+    filter on the first camera it lists (:func:`effective_wavelength_nm`), so a scene
+    through that filter on that camera takes the curve alone.  A curve that states its
+    wavelength instead, for frames taken through a filter that the simulator does not
+    model, lies at that wavelength.
+
+    Parameters:
+        curve: The measured curve, from a row of the albedo table.
+
+    Returns:
+        The wavelength in nm.
+
+    Raises:
+        FilterCatalogError: If the first camera does not give an effective wavelength for
+            the curve's filter.
+    """
+    if curve.filter is None:
+        # A load refuses a curve that states neither its filter nor its wavelength.
+        assert curve.wavelength_nm is not None
+        return curve.wavelength_nm
+    camera = curve.cameras[0]
+    wavelength = effective_wavelength_nm(camera, curve.filter)
+    if wavelength is None:
+        raise FilterCatalogError(
+            f'sim instrument {camera!r} does not give an effective wavelength for filter '
+            f'{curve.filter!r}; a Minnaert curve measured through it states wavelength_nm in '
+            'place of filter'
+        )
+    return wavelength
 
 
 def is_methane_band(instrument: str | None, filter_name: str | None) -> bool:

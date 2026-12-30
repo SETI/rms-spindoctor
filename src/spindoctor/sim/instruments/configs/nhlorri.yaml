@@ -152,7 +152,7 @@ nhlorri:
   # NHxxLO_xxxx/NHLALO_1001/document/lorri_ssr.pdf), and so does the label of
   # calib/lorri_responsivity.tab for the NH calibration.  It is a pivot
   # wavelength, not an effective one (#1704).  The simulator chooses a body's measured
-  # photometry by it, and Jupiter's LORRI curve carries the same value.
+  # photometry by it, and Jupiter's LORRI curve takes its wavelength from it.
   effective_wavelength_nm:
     CLEAR: 607.62
 
