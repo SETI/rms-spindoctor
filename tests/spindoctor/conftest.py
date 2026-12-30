@@ -43,6 +43,8 @@ def sentinel_pointing() -> PointingSolution:
         camera_frame='CASSINI_ISS_NAC',
         camera_frame_id=-82360,
         ck_frame_id=-82000,
+        ck_sclk_id=-82,
+        spice_frame_is_frozen=False,
         start_et=1.0,
         stop_et=2.0,
         midtime_et=1.5,

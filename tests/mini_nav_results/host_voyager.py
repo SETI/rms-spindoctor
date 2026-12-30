@@ -101,6 +101,8 @@ VOYAGER_ISS = Host(
         for camera, frame_id in _VOYAGER_CAMERA_FRAME_IDS.items()
     },
     ck_frame_id=-31100,
+    ck_sclk_id=-31,
+    spice_frame_is_frozen=True,
     oops_from_spice=_VOYAGER_OOPS_FROM_SPICE,
     exposure_s=_VOYAGER_EXPOSURE_S,
     tick_s=_VOYAGER_SCLK_TICK_S,

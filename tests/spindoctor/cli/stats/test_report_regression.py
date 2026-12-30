@@ -280,6 +280,8 @@ _CSV_HEADER = (
     'camera_frame',
     'camera_frame_id',
     'ck_frame_id',
+    'ck_sclk_id',
+    'spice_frame_is_frozen',
     'cmatrix',
     'cmatrix_original',
     'source_file',

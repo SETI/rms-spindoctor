@@ -88,7 +88,7 @@ def test_assignment_keeps_the_reproducing_candidate(pool: KernelPool, tmp_path: 
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
     write_candidate(root, DECOY_NAME, attitude=turned(WRONG_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME, DECOY_NAME))
     assignments = assign_images([entry], index)
     assert assignments[0].baseline is not None
@@ -99,7 +99,7 @@ def test_assignment_reports_no_reproducing_baseline(pool: KernelPool, tmp_path: 
     """An image whose baseline no candidate reproduces gets no segment."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, DECOY_NAME, attitude=turned(WRONG_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(DECOY_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].baseline is None
@@ -112,7 +112,7 @@ def test_a_baseline_that_drifted_past_the_bound_does_not_reproduce(
     """A kernel differing by ten nanoradians is a different kernel."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME, attitude=turned(_JUST_OUTSIDE_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
@@ -122,7 +122,7 @@ def test_a_baseline_within_the_bound_reproduces(pool: KernelPool, tmp_path: Path
     """Floating-point noise between two evaluations is not a difference."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME, attitude=turned(_WELL_INSIDE_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].omission_reason is None
@@ -134,7 +134,7 @@ def test_a_candidate_not_covering_the_midtime_is_not_assigned(
     """A kernel whose window ends before the exposure supplied nothing."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME, start_et=ET0 + 100.0)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
@@ -146,7 +146,7 @@ def test_an_image_naming_no_indexed_kernel_is_not_assigned(
     """A kernel list naming nothing the index holds resolves to no candidate."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=('naif0012.tls',))
     assignments = assign_images([entry], index)
     assert assignments[0].omission_reason is OmissionReason.NO_REPRODUCING_BASELINE
@@ -161,7 +161,7 @@ def test_the_tie_break_prefers_the_reconstructed_kernel(pool: KernelPool, tmp_pa
     write_candidate(reconstructed, '03236_04002ra.bc')
     write_candidate(gapfill, 'zz03001_04001pa_gapfill_v01.bc')
     write_candidate(predicted, 'zz04009_04051px.bc')
-    index = build_ck_index([reconstructed, gapfill, predicted])
+    index = build_ck_index([reconstructed, gapfill, predicted], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=('03236_04002ra.bc', 'zz03001_04001pa_gapfill_v01.bc', 'zz04009_04051px.bc'),
@@ -178,7 +178,7 @@ def test_the_tie_break_prefers_the_greatest_basename_within_a_class(
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, '03236_04002ra.bc')
     write_candidate(root, '04002_04009ra.bc')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=('03236_04002ra.bc', '04002_04009ra.bc'),
@@ -194,7 +194,7 @@ def test_a_simultaneous_pair_yields_one_segment_and_one_loser(
     """Both frames reproduce the same baseline; only the narrow angle one is written."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     recorded = cassini_recorded()
     entries = [
         image_entry(
@@ -229,7 +229,7 @@ def test_a_winner_whose_baseline_does_not_reproduce_suppresses_nothing(
     """
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     recorded = cassini_recorded()
     drifted = axis_rotation(DECOY_AXIS, WRONG_RAD) @ recorded
     entries = [
@@ -258,7 +258,7 @@ def test_a_fitted_rotation_is_omitted_as_unsupported(pool: KernelPool, tmp_path:
     """An image with a fitted rotation is reported without being looked up."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=(TRUE_NAME,),
@@ -273,7 +273,7 @@ def test_an_ineligible_image_keeps_its_own_reason(pool: KernelPool, tmp_path: Pa
     """An image that did not navigate is reported as not eligible."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=(TRUE_NAME,),
@@ -290,7 +290,7 @@ def test_assignments_come_back_in_the_order_the_images_were_given(
     """Every image considered appears exactly once, in order."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     recorded = cassini_recorded()
     names = ('N1484573295_1.IMG', 'N1484573296_1.IMG', 'N1484573297_1.IMG')
     entries = [
@@ -305,7 +305,7 @@ def test_assign_refuses_two_images_with_the_same_name(pool: KernelPool, tmp_path
     """Two records of one name cannot be told apart in the report, and are named."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     with pytest.raises(ValueError, match='named more than once') as refusal:
         assign_images([entry, entry], index)
@@ -318,7 +318,7 @@ def test_assign_refuses_a_pool_that_already_holds_a_kernel(
     """A stray C-kernel would answer the lookups alongside the candidate."""
     root = tmp_path / 'CK-reconstructed'
     path = write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     pool.furnish(path)
     with pytest.raises(ValueError, match='already furnished'):
@@ -358,7 +358,7 @@ def test_assign_ignores_an_unreadable_object_no_image_needs(
     """An object nothing corrects does not stop a run, however unreadable it is."""
     root = tmp_path / 'CK-reconstructed'
     path = write_candidate(root, TRUE_NAME)
-    covering = build_ck_index([root]).files[0].coverage
+    covering = build_ck_index([root], frozen_objects=frozenset()).files[0].coverage
     index = CkIndex(
         files=(
             CkFile(
@@ -408,7 +408,7 @@ def test_the_candidate_pool_is_left_as_it_was_found(pool: KernelPool, tmp_path: 
     """Every candidate furnished for a test is unloaded again."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     assign_images([entry], index)
     assert int(cspyce.ktotal('CK')) == 0
@@ -501,7 +501,7 @@ def test_an_assignment_names_the_file_its_segment_goes_into(
     """An assigned image reports the corrected file that will carry it."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].output_name == '03236_04002ra_nav.bc'
@@ -511,7 +511,7 @@ def test_an_omitted_image_names_no_file(pool: KernelPool, tmp_path: Path) -> Non
     """An image with no baseline goes into no corrected file at all."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, DECOY_NAME, attitude=turned(WRONG_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(DECOY_NAME,))
     assignments = assign_images([entry], index)
     assert assignments[0].output_name is None
@@ -523,7 +523,7 @@ def test_group_for_output_carries_every_image_of_one_baseline(
     """One corrected file mirrors one original and holds all of its images."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     recorded = cassini_recorded()
     entries = [
         image_entry(cmatrix_original=recorded, kernels=(TRUE_NAME,), image_name=name)
@@ -539,7 +539,7 @@ def test_group_for_output_skips_omitted_images(pool: KernelPool, tmp_path: Path)
     """An original no image reproduces yields no file at all."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, DECOY_NAME, attitude=turned(WRONG_RAD))
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(DECOY_NAME,))
     assert group_for_output(assign_images([entry], index)) == ()
 
@@ -552,7 +552,7 @@ def test_group_for_output_refuses_two_originals_with_one_corrected_name(
     second = tmp_path / 'CK-gapfill'
     write_candidate(first, TRUE_NAME)
     write_candidate(second, TRUE_NAME, attitude=turned(WRONG_RAD))
-    index = build_ck_index([first, second])
+    index = build_ck_index([first, second], frozen_objects=frozenset())
     entries = [
         image_entry(
             cmatrix_original=cassini_recorded(),
@@ -659,7 +659,7 @@ def test_assign_refuses_an_undefined_camera_frame(pool: KernelPool, tmp_path: Pa
     """
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(cmatrix_original=cassini_recorded(), kernels=(TRUE_NAME,))
     pool.unload(pool.root / 'test.tf')
     with pytest.raises(ValueError, match='is not defined by the furnished kernels'):
@@ -670,7 +670,7 @@ def test_assign_refuses_an_undefined_ck_object_frame(pool: KernelPool, tmp_path:
     """The object a corrected kernel targets has to be a frame the pool knows."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=(TRUE_NAME,),

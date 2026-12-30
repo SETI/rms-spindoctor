@@ -246,6 +246,8 @@ CASSINI_ISS = Host(
         for camera, frame_id in _CASSINI_CAMERA_FRAME_IDS.items()
     },
     ck_frame_id=-82000,
+    ck_sclk_id=-82,
+    spice_frame_is_frozen=False,
     oops_from_spice=_CASSINI_OOPS_FROM_SPICE,
     exposure_s=CASSINI_EXPOSURE_S,
     tick_s=_CASSINI_SCLK_TICK_S,
