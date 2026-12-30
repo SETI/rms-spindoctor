@@ -161,16 +161,16 @@ technique works in two degrees of freedom, ``(dv, du)``, and the twist these
 frames carry is absorbed into the reported translation. What the setting
 decides is in :doc:`/dev_guide/dev_guide_rotation`.
 
-**Measured twist.** Over the frames that lock, the twist is
--0.0526 +/- 0.0017 degrees, which displaces the field corner by 0.52 pixels,
-with a frame-to-frame scatter of 0.092 pixels. That is consistent frame to
+**Measured twist.** Over all eighteen frames of the star-frame cohort, the twist
+is -0.0567 +/- 0.0016 degrees, which displaces the field corner by 0.56 pixels,
+with a frame-to-frame scatter of 0.076 pixels. That is consistent frame to
 frame, which points at a static camera-frame alignment error rather than
-per-frame attitude noise. The measurement rests on seven locked frames out of
-eighteen, so it is provisional pending a larger star-frame cohort.
+per-frame attitude noise.
 
-**Residual distortion.** A pincushion term reaching about half a pixel at the
-field corner, with a radial RMS of 0.155 pixels against a
-centroid-and-astrometry floor of 0.115. The navigator does not remove it. See
+**Residual distortion.** A barrel term that moves a star inward by about a
+quarter of a pixel at 0.8 of the way to the field corner, with a radial RMS of
+0.224 pixels against a centroid-and-astrometry floor of 0.181. The navigator
+does not remove it. See
 :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients, the
 method, and the figures.
 
@@ -259,9 +259,9 @@ Known limitations
 * The per-frame twist these images carry is absorbed into the reported
   translation rather than measured: it is real, and a navigation that reports
   only a translation prices it as translation error.
-* The residual distortion is about half a pixel at the field corner and the
-  navigator does not remove it, so a feature near the frame edge is measured
-  against a model that is that far off.
+* The residual distortion is about a quarter of a pixel near the frame edge and
+  the navigator does not remove it, so a feature there is measured against a
+  model that is that far off.
 * The blank and noisy thresholds are placeholders, so the blank and noisy
   classifications are provisional.
 * The 1990 cruise star frames record stars 0.4 to 1.7 magnitudes fainter than the

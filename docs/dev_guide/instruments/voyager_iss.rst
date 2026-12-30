@@ -1991,13 +1991,48 @@ pixels in from the edges (``util/reseau/results/extension_check.json``). The rea
 values are measured on raw frames and applied on the raw grid, so the resample applies
 this factor once, as it does to the archive's frames.
 
-**Distortion residuals.**
-``{k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}``. The non-radial wander
-is non-zero: the resampled vidicon geometry carries coherent tangential
-distortion that a radial polynomial cannot represent. The block is the
-Voyager 2 wide angle measurement. All four entries carry it, which
-under-represents the spread across the four cameras' optics until each camera
-has its own measurement from locked frames.
+**Distortion residuals.** Each entry states its own block, from the star-field
+distortion analysis.
+
+.. list-table:: Distortion residual per entry
+   :header-rows: 1
+
+   * - Entry
+     - ``k1``
+     - ``k2``
+     - ``nonradial_rms_px``
+     - Source
+   * - ``vgiss_1_nac``
+     - -6.88e-03
+     - 1.46e-02
+     - 0.2
+     - the Voyager 2 wide angle measurement on 14 frames
+   * - ``vgiss_1_wac``
+     - -9.94e-03
+     - 1.85e-02
+     - 0.2
+     - this camera's 4 verified library star frames
+   * - ``vgiss_2_nac``
+     - -6.03e-04
+     - 1.41e-03
+     - 0.2
+     - this camera's 19 kept frames of 27
+   * - ``vgiss_2_wac``
+     - -6.88e-03
+     - 1.46e-02
+     - 0.2
+     - this camera's 14 frames
+
+The Voyager 1 narrow angle camera has no measurement of its own: its star frames
+lock, but too few stars on each can be measured. A rerun of the Voyager 2 wide
+angle cohort keeps 20 frames, and with the frames whose residual exceeds twice
+the median left out it gives ``k1`` -6.66e-03 and ``k2`` 1.58e-02, within 10%
+of the block. The measured stars reach 0.74 to 0.95 of the half diagonal, so
+the value of a block at the corner is an extrapolation: 5 to 6 px for the
+wide angle blocks. The non-radial wander is 0.2 px on every entry: the measured
+non-radial RMS, 0.20 to 0.38 px, does not separate from the centroid floor, and
+the resampled vidicon geometry carries coherent tangential distortion that a
+radial polynomial cannot represent.
 
 **Artifact-mode availability.** The instrument entry's ``artifact_modes.offered``
 lists its modes, and the simulator guide's mode tables
@@ -3025,14 +3060,15 @@ at the full 1000 px GEOMED frame with the camera's vidicon chain. Each follows a
 real frame of its camera, which its comments cite, and holds what that frame
 navigates on: a moon, Saturn, or stars. The offsets are 32 to 49 px, the size of
 the image library's Voyager offsets, and point in four different directions. The
-Voyager 2 scenes plant each camera's measured mean twist. No Voyager 1 twist is
-measured, so the two Voyager 1 scenes plant a placeholder roll of 0.023 degrees,
-the size of the frame-to-frame twist scatter on the Voyager 2 cameras (0.28
-pixels at the corner). Both Voyager 1 scenes plant the same value because
-rotation is grouped per spacecraft. The only measurement points the other way:
-the mean twists of the two Voyager 2 cameras differ (0.030 and 0.358 degrees), so a
-measured Voyager 1 twist may differ between the two cameras by far more than the
-placeholder. Roll fitting stays off, as the cameras ship.
+Voyager 2 scenes plant each camera's mean twist from its first measurement, on 5
+and 14 locked frames (0.030 and 0.358 degrees). The measurement on 19 and 20 kept
+frames gives 0.038 and 0.211 degrees. The two Voyager 1 scenes plant a
+placeholder roll of 0.023 degrees, the size of the frame-to-frame twist scatter
+on the Voyager 2 cameras in their first measurement (0.28 pixels at the corner).
+Both Voyager 1 scenes plant the same value because rotation is grouped per
+spacecraft. The Voyager 1 wide angle twist measured on four star frames is 0.447
+degrees, and the narrow angle twist is unmeasured. Roll fitting stays off, as the
+cameras ship.
 
 The simulated frames are in I/F, and the exposure does not change a simulated
 body's brightness in I/F; it sets the raw DN deposited by the body, and so the I/F
@@ -3065,8 +3101,8 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   medium confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at 0.48 s,
   offset 49 px. With the camera's measured star zero point, the star-field fit locks on 6
-  of 13 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
-  and the answer lands 0.05 to 0.20 px off over 24 draws, at medium or high confidence.
+  of 12 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
+  and the answer lands 0.01 to 0.26 px off over 24 draws, at high confidence.
   The two brightest stars peak at about 204 and 114 DN above the sky, against the 167 and
   115 raw DN of the real frame. The scene turns on the despike. The brighter star reaches
   the vidicon's full scale on the raw grid after the core broadening (see Core broadening

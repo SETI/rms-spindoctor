@@ -169,24 +169,26 @@ of the margin along each axis.
 **Camera rotation.** Rotation fitting is off. Offsets are two degrees of
 freedom, ``(dv, du)``, and no rotation is reported.
 
-**Measured twist.** The twist is a clean, common +0.1912 +/- 0.0006 degrees
-over the earlier of the two epoch cohorts, which displaces the field corner by
-2.42 pixels, with a frame-to-frame scatter of only 0.027 pixels. That is a
-static camera-frame alignment error rather than per-frame attitude noise.
+**Measured twist.** The twist is a clean, common +0.1907 +/- 0.0004 degrees
+over the 48 frames of the earlier of the two epoch cohorts, which displaces the
+field corner by 2.41 pixels, with a frame-to-frame scatter of only 0.052 pixels.
+That is a static camera-frame alignment error rather than per-frame attitude
+noise.
 Because it is static, a fixed frame-kernel correction removes it and per-frame
 rotation fitting is not needed -- which is why rotation fitting is off despite
 the size of the number. Until such a correction is applied, expect a systematic
 2.4 pixel displacement at the field corner that navigation absorbs into the
 translation it reports.
 
-The later epoch cohort is unmeasured: none of its frames locked, because those
-epochs fall outside the pointing-kernel coverage that was loaded. The residual
-there stands on the adopted literature distortion model rather than on a
-measurement.
+Over the 80 frames of the later epoch cohort the twist is +0.1825 +/- 0.0011
+degrees, 2.31 pixels at the corner. Its frame-to-frame scatter, 0.42 pixels at
+the corner, is the size of the uncertainty of a single frame's twist on those
+frames, so the measurements do not resolve a variation from frame to frame.
 
-**Residual distortion.** Small and close to the noise: a mid-field hump peaking
-near 0.06 pixels, with a radial RMS of 0.078 pixels against a
-centroid-and-astrometry floor of 0.082. The twist, not the distortion, is this
+**Residual distortion.** Small and close to the noise: at most 0.06 pixels, with
+a radial RMS of 0.104 pixels against a centroid-and-astrometry floor of 0.126 on
+the earlier epoch cohort. The later epoch cohort gives a radial term of zero
+against a floor of 0.31 pixels. The twist, not the distortion, is this
 camera's significant geometric signature. See
 :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients, the
 method, and the figures.
@@ -291,9 +293,6 @@ Known limitations
 * The static camera twist is real, large, and not removed: 2.4 pixels at the
   field corner over the epochs where it has been measured, absorbed into the
   reported translation rather than reported as a rotation.
-* The twist over the later epoch cohort is unmeasured for want of pointing
-  kernel coverage, so nothing is claimed about whether it matches the earlier
-  value.
 * The blank and noisy thresholds and the full-well figure are placeholders, so
   the blank and noisy classifications are provisional.
 * On a long binned exposure the faintest star the navigator looks for is deeper than

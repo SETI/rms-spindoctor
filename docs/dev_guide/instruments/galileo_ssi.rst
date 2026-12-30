@@ -712,9 +712,11 @@ value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lie
 nearest the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
-``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
-star-field distortion analysis: a ``k2``-dominated pincushion reaching about
-half a pixel at the field corner.
+``{k1: -2.18e-03, k2: 1.97e-03, nonradial_rms_px: 0.0}``, measured by the
+star-field distortion analysis on all 18 frames of its cohort: a barrel term
+that moves a star inward by about 0.26 px at 0.8 of the half diagonal. The
+measured non-radial RMS, 0.15 px, is below the centroid floor of 0.18 px, so the
+non-radial wander is off.
 
 **Cosmic rays.** The catalog's terms are fitted in closed loop to the cohort's
 transient spikes, 57-129 per frame: a rate of 2.0e-5 events per pixel per
@@ -792,9 +794,9 @@ Image library and test coverage
 ===============================
 
 **Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and
-two under ``scattered_light``. There is **no star frame**, which is why the twist
-measurement rests on seven locked frames out of eighteen in the separate distortion
-cohort. The star limit, the navigator's star sigma, and the simulator's PSF kernel
+two under ``scattered_light``. There is **no star frame**, so the twist and
+distortion measurements rest on the eighteen frames of the separate distortion
+cohort, all of which are kept. The star limit, the navigator's star sigma, and the simulator's PSF kernel
 were measured outside the cohort, on the cruise star fields described above.
 
 **Integration tests.** The per-image regression suite
@@ -808,28 +810,30 @@ uncorrected one, and is not omitted as ``rotation_unsupported``.
 
 **Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
 :ref:`sim-full-frame-cameras`) holds three scenes of this instrument, each at the
-full 800 px frame with the measured twist of -0.0526 degrees. Simulated skies of
+full 800 px frame with the twist of -0.0526 degrees measured on 7 frames; all 18
+frames of the measurement give -0.0567 degrees. Simulated skies of
 this camera are about four times quieter than real ones, so each scene plants
 the measured sky noise of 0.96 DN in place of the catalog's read noise.
 
 - ``gossi_star_field``: two bright stars among 14 fainter ones at 1.6 s, offset
   257 px, the size of the library's scattered-light frames. Every star in view
-  saturates. The navigator matches 11 stars and lands 0.03 to 0.04 px off over
-  24 draws, and 0.025 px off without the twist.
+  saturates. The navigator matches 11 stars and lands 0.07 to 0.08 px off over
+  24 draws, and 0.055 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
   the real Pleiades frames, which navigate on three stars. At this exposure the
   navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
-  matches 11 stars and lands 0.03 to 0.04 px off over 24 draws. The real
+  matches 11 stars and lands 0.07 to 0.11 px off over 24 draws, and 0.080 px off
+  without the twist. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
   copying those frames.
 - ``gossi_disc``: a moon 240 px across, offset 286 px, as bright as Europa in a
-  real frame at 27 degrees phase. The answer lands 0.29 to 0.30 px off with the
-  twist, and 0.22 px off without it, toward the Sun, where the navigator's Lambert
+  real frame at 27 degrees phase. The answer lands 0.42 to 0.44 px off with the
+  twist, and 0.37 px off without it, toward the Sun, where the navigator's Lambert
   template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`). The
   middle of the simulated disc reads 120 DN above the sky, where the real one reads
   105 DN, because the real Europa brightens toward its limb more than the law does.
-  On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
+  On a Lambert surface it lands 0.23 to 0.25 px off with the twist, and 0.11 px
   off without it. The scene takes about 20 seconds to navigate, because the search
   window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
   at 5.2 AU saturates a disc of that brightness at 0.1 s.
