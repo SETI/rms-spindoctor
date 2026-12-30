@@ -1003,11 +1003,12 @@ vgiss_2_nac:
       # remove the raw rounding.  On the CALIB product the noise is 0.63, 0.62, and 0.65 DN in the
       # lowest, middle, and highest third of the raw sky levels (10 to 36 DN, median 23 DN).  A
       # Theil-Sen line of the variance against the level has a slope of 0.0045 DN^2 per DN (95%
-      # interval 0.0007 to 0.0077), and the line does not describe the noise.  The noise lies
-      # from 0.615 to 0.625 DN in the 45 frames from 10 to 25.5 DN and is 0.68 DN in the 8 frames
-      # above, and the residuals about the line rise with the distance from the median level
-      # (rank correlation 0.43).  Without the one frame farthest from the line, the slope's
-      # interval runs from -0.0002 to 0.0068.  The chain draws one pixel value at every bias.
+      # interval 0.0007 to 0.0077), and the line does not describe the noise.  The median noise
+      # is 0.62 DN in the 45 frames from 10 to 25.5 DN, whose values run from 0.24 to 0.71 DN, and
+      # 0.68 DN in the 8 frames above, whose values run from 0.50 to 0.93 DN.  The residuals about
+      # the line rise with the distance from the median level (rank correlation 0.43).  Without
+      # the one frame farthest from the line, the slope's interval runs from -0.0002 to 0.0068.
+      # The chain draws one pixel value at every bias.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,

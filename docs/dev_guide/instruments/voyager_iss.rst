@@ -766,12 +766,12 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
 The real frames' median sky noise differs by camera by a factor of about 30 (see the
 table).
 The read noise of each simulated camera is measured on that camera's own frames (see
-Read noise below). The realism match sets each frame's bias, which moves a wide angle
-camera's pixel noise along its noise law. The real frames are resampled
-from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
-neighboring pixels. The simulator draws the matched scenes as full frames on the raw grid
-and resamples them the same way (see Raw grid). The paired-difference estimate of the sky
-noise therefore reads the correlated noise on both sides.
+Read noise below). The realism match sets each frame's bias, which moves the pixel noise
+of a wide angle camera or of the Voyager 1 narrow angle camera along its noise law. The
+real frames are resampled from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid,
+which correlates neighboring pixels. The simulator draws the matched scenes as full frames
+on the raw grid and resamples them the same way (see Raw grid). The paired-difference
+estimate of the sky noise therefore reads the correlated noise on both sides.
 
 The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken
 over the covered pixels of each frame, on the real and the simulated frames alike. The
@@ -2657,13 +2657,14 @@ second-degree term fitted beside the line is insignificant (p = 0.55).
 
 The ``vgiss_2_nac`` entry draws one pixel value at every bias. The same fit gives a slope
 of 0.0045 DN\ :sup:`2` per DN there (95% interval 0.0007 to 0.0077), at levels of 10 to 36
-DN with a median of 23 DN. The line does not describe the camera's noise. The CALIB noise
-lies from 0.615 to 0.625 DN in the 45 frames from 10 to 25.5 DN and is 0.68 DN in the 8
-frames above. The residuals about the line rise with the distance from the median level
-(rank correlation 0.43), and a second-degree term fitted beside the line is significant (p
-below 0.001). Without the one frame farthest from the line (C2602422, whose noise is 0.93
-DN at 34 DN), the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias is
-the camera's median level, 23 DN, and half of the camera's frames lie from 14 to 24.5 DN.
+DN with a median of 23 DN. The line does not describe the camera's noise. The median CALIB
+noise is 0.62 DN in the 45 frames from 10 to 25.5 DN, whose values run from 0.24 to 0.71
+DN, and 0.68 DN in the 8 frames above, whose values run from 0.50 to 0.93 DN. The
+residuals about the line rise with the distance from the median level (rank correlation
+0.43), and a second-degree term fitted beside the line is significant (p below 0.001).
+Without the one frame farthest from the line (C2602422, whose noise is 0.93 DN at 34 DN),
+the slope's interval, -0.0002 to 0.0068, includes 0. The entry's bias is the camera's
+median level, 23 DN, and half of the camera's frames lie from 14 to 24.5 DN.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -3226,8 +3227,9 @@ Open items
   follow the filter.
 * The sky pattern drawn has five terms, and the real sky scatters about them by 0.08 to
   0.10 DN on smaller scales, which the simulator does not draw (see Sky pattern).
-* The ``vgiss_2_nac`` entry draws one pixel noise at every raw dark level, and its CALIB
-  noise is flat up to 25.5 DN and higher in the 8 frames above (see Read noise). Measure
-  more of its frames at high raw levels and decide whether its entry draws a rise there.
+* The ``vgiss_2_nac`` entry draws one pixel noise at every raw dark level, and its median
+  CALIB noise is 0.62 DN up to 25.5 DN and 0.68 DN in the 8 frames above (see Read noise).
+  Measure more of its frames at high raw levels and decide whether its entry draws a rise
+  there.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
