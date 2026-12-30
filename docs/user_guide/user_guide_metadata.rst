@@ -328,17 +328,20 @@ lists its keys, and the table below does not repeat them.
      - The same three instants in TDB seconds past J2000, unrounded. When
        the ``times`` block is present, its ``start_et``, ``midtime_et``, and
        ``stop_et`` hold these same values.
-   * - ``start_time_sclk``, ``midtime_sclk``, ``end_time_sclk``
-     - number or null
-     - The spacecraft clock counts the image label records, as numbers: the
-       clock's leading field, with its finer fields as a fraction of one.
-       ``start_time_sclk`` and ``end_time_sclk`` are the label's start and
-       stop counts. ``midtime_sclk`` is the count exactly halfway between
-       them where the two counts bracket the exposure, and null where they
-       do not. A count is null when the label carries none. What the counts
-       mark, and the unit of the leading field, depend on the instrument.
-       The ``times`` block's clock strings are computed from the exposure
-       times, so they can differ from these counts.
+   * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
+     - string or null
+     - The spacecraft clock reading at the start of the exposure, at its
+       midpoint, and at its end, as the mission's clock kernel writes a time:
+       the clock partition, a slash, then the count. A reading is null when
+       the clock kernel does not cover that time. When the ``times`` block is
+       present, its ``sclk_start``, ``sclk_midtime``, and ``sclk_stop`` are
+       the same readings.
+   * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
+     - string or null
+     - The start and stop counts the image label records, as text exactly as
+       the label spells them, without a partition. A count is null when the
+       label carries none. What each count marks depends on the instrument,
+       so it can differ from the exposure's own clock readings.
    * - ``exposure_time``
      - number
      - Exposure duration in seconds.
@@ -1116,9 +1119,11 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
         "start_time_et": 309861208.2064568,
         "midtime_et": 309861208.3164568,
         "end_time_et": 309861208.4264568,
-        "start_time_sclk": 1635282917.2460938,
-        "midtime_sclk": 1635282917.3535156,
-        "end_time_sclk": 1635282917.4609375,
+        "exposure_start_sclk": "1/1635282917.129",
+        "exposure_midtime_sclk": "1/1635282917.157",
+        "exposure_end_sclk": "1/1635282917.186",
+        "spacecraft_clock_start_count": "1635282917.063",
+        "spacecraft_clock_stop_count": "1635282917.118",
         "exposure_time": 0.22,
         "filters": ["CL1", "CL2"],
         "label_metadata": {
@@ -1431,9 +1436,11 @@ block follow the same form as the success example and are shortened here.
         "start_time_et": -286810315.75207007,
         "midtime_et": -286810315.74894506,
         "end_time_et": -286810315.74582005,
-        "start_time_sclk": 597509.0,
-        "midtime_sclk": null,
-        "end_time_sclk": null,
+        "exposure_start_sclk": "1/00597509:09:7:2",
+        "exposure_midtime_sclk": "1/00597509:09:7:2",
+        "exposure_end_sclk": "1/00597509:09:7:3",
+        "spacecraft_clock_start_count": "00597509.09",
+        "spacecraft_clock_stop_count": null,
         "exposure_time": 0.00625,
         "filters": ["GREEN"]
       },

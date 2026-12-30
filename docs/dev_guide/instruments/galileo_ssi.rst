@@ -65,22 +65,16 @@ Label and index dependencies
 
 **Host values read.** The ``filter`` subfield, for the single ``filters``
 entry in the metadata, which is empty when the host does not give a filter; and the
-four fields ``RIM``, ``MOD91``, ``MOD10`` and ``MOD8``, which together are the
-image's frame count. The host gives the first two as the
-``spacecraft_clock_start_count`` subfield, ``RRRRRRRR.MM`` as the PDS3 label
-writes it, and the two finer fields in ``dict`` under their own names, since
-no PDS3 item holds them.
+``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, and the
+three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
+``exposure_end_sclk``, the clock readings at the exposure's start, midtime and end
+that the host computes from the exposure times, and leaves out where the clock kernel
+does not cover a time.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
-publishes that count as ``start_time_sclk``: ``_sclk_count`` converts it to an
-exact number of RIM counts through
-:func:`~spindoctor.support.sclk.fractional_count`, with the
-moduli ``(16777215, 91, 10, 8)`` and offsets ``(0, 0, 0, 0)`` that the clock
-kernel ``mk00062a.tsc`` gives, so the count is
-``RIM + MOD91 / 91 + MOD10 / 910 + MOD8 / 7280``. The frame count comes a few
-seconds before the exposure and the label records no count at the end of the
-image, so ``midtime_sclk`` and ``end_time_sclk`` are always ``None``. When the
-host lacks any one of the four fields, no count is published:
-``start_time_sclk`` is ``None`` too.
+records all five as text, unchanged, through
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host leaves out
+is ``None``. The label's start count is the image's frame count, which comes a few
+seconds before the exposure, and the label records no count at the end of the image.
 
 **Index columns.** ``_INDEX_COLUMNS`` is ``FILE_SPECIFICATION_NAME``,
 ``_INDEX_CAMERA_COLUMNS`` is ``('INSTRUMENT_ID',)`` and ``_INDEX_CAMERA_MAP``

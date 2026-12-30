@@ -203,14 +203,12 @@ filter wheel, so there is no filter name to record. Its ``instrument`` is
 ``nhlorri`` and its ``camera`` is ``LORRI``. It writes no ``shutter_mode``,
 since its labels carry none.
 
-It writes the spacecraft-clock fields ``start_time_sclk`` and ``end_time_sclk``
-from the start and stop counts of the PDS3 label beside the image, which mark
-the start and the end of the exposure, in seconds of the clock with the
-1/50000-second ticks as a fraction, and ``midtime_sclk`` as the count exactly
-halfway between them. The ``times`` block's clock strings are computed from the
-exposure times and can differ from these counts by a fraction of a second. It
-writes none of ``sampling``, ``gain_mode``,
-``description``, or ``observation_id``. The instrument host LID is
+Its ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` are the
+start and stop counts of the PDS3 label beside the image, which mark the start
+and the end of the exposure, as text in the form ``SECONDS:TICKS``, with the
+1/50000-second ticks after the colon. They can differ from the exposure's clock
+readings by a fraction of a second. It writes none of ``sampling``,
+``gain_mode``, ``description``, or ``observation_id``. The instrument host LID is
 ``...:instrument_host:spacecraft.nh`` and the instrument LID is
 ``...:instrument:nh.lorri``, with no camera component, since there is one
 camera.

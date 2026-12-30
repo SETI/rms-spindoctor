@@ -291,13 +291,14 @@ a Cassini ISS record carries:
 
 * ``shutter_mode`` -- ``NACONLY``, ``WACONLY``, or ``BOTSIM``, the last when
   both cameras were exposed at once, sharing one spacecraft attitude.
-* ``start_time_sclk``, ``midtime_sclk``, ``end_time_sclk`` -- the start,
-  middle, and end of the exposure as spacecraft clock counts: the label's own
-  start and stop counts, which mark the start and the end of the exposure, in
-  seconds of the clock with the 1/256-second ticks as a fraction, and the
-  count exactly halfway between them. The ``times`` block's clock strings are
-  computed from the exposure times and can differ from these counts by a
-  fraction of a second.
+* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
+  -- the spacecraft clock readings at the start, middle, and end of the
+  exposure, with the clock partition first, for example
+  ``1/1635282917.129``.
+* ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count`` -- the
+  label's own counts, which mark the start and the end of the exposure, as
+  text: seconds, a period, then three digits of 1/256-second ticks. They can
+  differ from the exposure's clock readings by a fraction of a second.
 * ``filters`` -- two entries, the two filter wheels, in that order, for
   example ``["CL1", "CL2"]``, or no entries when the labels do not give both.
 * ``label_metadata`` -- everything the image itself states about the exposure,
@@ -367,12 +368,10 @@ mode reads the image size.
      - none
    * - ``cassini:spacecraft_clock_start_count``
      - The spacecraft clock count at shutter open, as text: seconds, a
-       period, then three digits of 1/256-second ticks. ``start_time_sclk`` is
-       the same count in seconds of the clock.
+       period, then three digits of 1/256-second ticks.
      - none
    * - ``cassini:spacecraft_clock_stop_count``
      - The spacecraft clock count at shutter close, in the same form.
-       ``end_time_sclk`` is the same count in seconds of the clock.
      - none
    * - ``cassini:limitations``
      - The raw image product's free text about the image, from the label

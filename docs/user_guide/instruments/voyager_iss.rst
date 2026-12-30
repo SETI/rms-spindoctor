@@ -253,17 +253,13 @@ a Voyager ISS record carries one filter entry in ``filters``. Its
 ``instrument`` is ``vgiss`` and its ``camera`` is ``NAC`` or ``WAC``. It writes
 no ``shutter_mode``, since its labels carry none.
 
-It writes the spacecraft-clock fields ``start_time_sclk`` and ``end_time_sclk``
-from the start and stop counts of the PDS3 label beside the image. The start
-count lies near the shutter opening, but the stop count is the count of the
-frame the image was read out in, which can come minutes after the shutter
-closed. The two do not bracket the exposure, so ``midtime_sclk`` is null. Both
-are counts of the clock's leading field, the first five digits of the image
-number: one unit is 48 minutes, 60 frames of 48 seconds, each 800 lines of 60
-milliseconds, and the frame and the line are a fraction of it. The ``times``
-block's clock strings are computed from the exposure times and can differ from
-these counts by minutes. It writes none of ``sampling``, ``gain_mode``,
-``description``, or ``observation_id``.
+Its ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` are the
+start and stop counts of the PDS3 label beside the image, as text in the form
+``LEADING:FRAME:LINE``. The start count lies near the shutter opening, but the
+stop count is the count of the frame the image was read out in, which can come
+minutes after the shutter closed, so the two do not bracket the exposure and the
+stop count can differ from ``exposure_end_sclk`` by minutes. It writes none of
+``sampling``, ``gain_mode``, ``description``, or ``observation_id``.
 
 The two LIDs vary by spacecraft and camera, and are the one place the metadata
 distinguishes the two spacecraft. The instrument host LID is
