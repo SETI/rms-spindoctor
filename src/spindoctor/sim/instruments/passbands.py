@@ -35,12 +35,10 @@ from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     canonical_filter,
     resolve_psf_kernel,
+    resolve_scene_filter,
 )
 from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
-from spindoctor.sim.instruments.schema_detector import (
-    VIDICON_CLEAR_FILTER,
-    canonical_filter_elements,
-)
+from spindoctor.sim.instruments.schema_detector import canonical_filter_elements
 from spindoctor.support.types import NDArrayFloatType
 
 if TYPE_CHECKING:
@@ -168,13 +166,7 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
     entry = instrument_entry(instrument)
     if entry.effective_wavelength_nm is None:
         return None
-    if filter_name is not None:
-        name = canonical_filter(instrument, filter_name)
-    elif entry.filters is not None:
-        name = entry.filters.clear
-    else:
-        name = VIDICON_CLEAR_FILTER
-    return entry.effective_wavelength_nm.get(name)
+    return entry.effective_wavelength_nm.get(resolve_scene_filter(instrument, filter_name))
 
 
 def minnaert_curve_wavelength_nm(curve: AlbedoMinnaertCurve) -> float:

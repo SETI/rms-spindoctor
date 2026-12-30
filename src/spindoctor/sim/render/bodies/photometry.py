@@ -91,7 +91,7 @@ from functools import lru_cache
 import numpy as np
 
 from spindoctor.sim.instruments.passbands import minnaert_curve_wavelength_nm
-from spindoctor.sim.instruments.resolvers import canonical_filter, resolve_detector_id
+from spindoctor.sim.instruments.resolvers import resolve_detector_id, resolve_scene_filter
 from spindoctor.sim.scene.fields import body_albedo_row, value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
@@ -312,7 +312,8 @@ def resolve_body_photometry(
     Each key the body states is used as stated.  A body whose albedo-table row has measured
     Minnaert curves takes the curve that lists the scene's camera and filter, if any.  The
     match reads the filter in its cataloged spelling, so ``cl1 + grn`` matches ``CL1+GRN``,
-    and reads a calibrated product as the camera that took its frames
+    reads a scene without a filter as the camera's clear combination, and reads a
+    calibrated product as the camera that took its frames
     (:func:`~spindoctor.sim.instruments.resolvers.resolve_detector_id`).  Otherwise the
     body takes the curves of the kind of the scene's filter, continuum or methane band,
     that bracket the scene's effective wavelength, weighted linearly in wavelength
@@ -357,7 +358,7 @@ def resolve_body_photometry(
         methane_band=methane_band,
         curve_wavelength_nm=minnaert_curve_wavelength_nm,
         instrument=None if instrument is None else resolve_detector_id(instrument),
-        filter_name=None if filter_name is None else canonical_filter(instrument, filter_name),
+        filter_name=None if instrument is None else resolve_scene_filter(instrument, filter_name),
     )
     curves_k = sum(weight * curve.minnaert_k for curve, weight in taken)
     law = value_or(body.photometric_law, 'minnaert')

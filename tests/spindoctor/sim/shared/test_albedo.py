@@ -1,22 +1,25 @@
 """How a body's measured Minnaert curves are chosen for a frame and read at its phase."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_scene
 
+import spindoctor.sim.render.bodies.photometry as photometry_module
 from spindoctor.config.sections_models import AlbedoMinnaertBin, AlbedoMinnaertCurve
 from spindoctor.sim.instruments.passbands import (
     effective_wavelength_nm,
     minnaert_curve_wavelength_nm,
 )
-from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
+from spindoctor.sim.render.bodies.photometry import effective_normal_albedo, resolve_body_photometry
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.truth_body import BodyPhotometry
+from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.albedo import (
     MethaneBandWarning,
     MinnaertPhaseWarning,
@@ -159,6 +162,43 @@ def test_saturn_through_narrow_angle_cl1_grn_takes_the_two_camera_curve_alone(
     assert [(curve.filter, curve.cameras, weight) for curve, weight in curves] == [
         ('CL1+GRN', ('coiss_wac', 'coiss_nac'), 1.0)
     ]
+
+
+def test_an_omitted_filter_takes_the_clear_curve_of_the_camera_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A narrow-angle scene without a filter takes the CL1+CL2 curve listing that camera.
+
+    The curve lists both cameras and lies at the wide-angle clear wavelength, 633.8 nm.  A
+    curve lies beyond it at 750 nm, and the narrow-angle clear wavelength, 651.1 nm, lies
+    between the two.  The scene takes the clear curve alone, as a scene through CL1+CL2 does,
+    and does not interpolate between the two.
+    """
+    saturn = _row_curves('SATURN')
+    clear = replace(
+        next(curve for curve in saturn if curve.filter == 'CL1+CL2'),
+        cameras=('coiss_wac', 'coiss_nac'),
+    )
+    far = replace(
+        next(curve for curve in saturn if curve.filter == 'CL1+GRN'),
+        filter=None,
+        wavelength_nm=750.0,
+        default=False,
+    )
+    row = SimpleNamespace(minnaert_curves=(clear, far))
+    monkeypatch.setattr(photometry_module, 'body_albedo_row', lambda _name: row)
+    wavelength_nm = effective_wavelength_nm('coiss_nac', None)
+    assert wavelength_nm is not None
+    body = parse_body({'range_km': 1.0, **disc_body(32.0, 32.0, 20.0, name='SATURN')})
+    for filter_name in (None, 'CL1+CL2'):
+        photometry = resolve_body_photometry(
+            body,
+            wavelength_nm=wavelength_nm,
+            methane_band=False,
+            instrument='coiss_nac',
+            filter_name=filter_name,
+        )
+        assert photometry.curves == ((clear, 1.0),)
 
 
 #: The weight of Saturn's 568.2 nm curve at 600 nm; its 633.8 nm curve takes the rest.
