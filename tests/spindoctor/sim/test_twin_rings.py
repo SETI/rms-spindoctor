@@ -421,6 +421,26 @@ def test_a_ringlet_in_a_gap_is_drawn_between_its_own_edges() -> None:
     assert ringlet['tau'] > 10.0 * first['tau']
 
 
+@pytest.mark.parametrize('name', ['DAWES_GAP', 'BOND_GAP-1'])
+def test_a_narrow_gaps_interior_takes_the_tables_lowest_sample_between_its_edges(
+    name: str,
+) -> None:
+    """The Dawes gap, and the Bond gap that holds a ringlet, are too narrow for a median
+    inside their edges' reach, and each interior takes the optical depth and albedo of
+    the table's lowest sample between the gap's edges."""
+    rings = _full_view(factors=_EVERY_REGION)
+    gap = _catalog_band(name.removesuffix('-1'))
+    profile = load_saturn_tau()
+    between = np.flatnonzero(
+        (profile.radius_km >= gap['orbit']['a_km'])
+        & (profile.radius_km <= gap['outer_orbit']['a_km'])
+    )
+    lowest = int(between[np.argmin(profile.tau[between])])
+    interior = _named(rings, name)
+    assert interior['tau'] == pytest.approx(float(profile.tau[lowest]))
+    assert interior['albedo'] == pytest.approx(float(profile.albedo[lowest]))
+
+
 def test_the_b_ring_up_to_its_edge_at_the_huygens_gap_is_drawn_at_the_b_factor() -> None:
     """The Huygens gap's inner side ringlet ends on the B ring's outer edge and takes the B
     ring's factor where the edge swings into the Cassini Division's radii."""

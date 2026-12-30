@@ -34,7 +34,8 @@ Each radius of the drawn rings is drawn by one feature at most
   between its own two edges.
 
 The interior takes the table's median over the band's radii, inside its edges by their
-reach and by twice the profile's resolution.  A band too narrow for that keeps the table's
+reach and by twice the profile's resolution.  A gap too narrow for that takes the table's
+lowest sample between its edges, and a ringlet too narrow for that keeps the table's
 equivalent width (:func:`_level_and_albedo`).  Each piece takes the table's albedo times
 the brightness factor of the region that holds it, measured on the real frame (see
 :mod:`spindoctor.sim.twin_ring_brightness`).  A side ringlet belongs to the region that
@@ -90,8 +91,9 @@ _RESOLUTION_KM = 5.0
 _WINDOW_MARGIN_KM = 2.0 * _RESOLUTION_KM
 # A band's interior starts this far, in km, inside its edges and their reach.
 _INTERIOR_MARGIN_KM = 2.0 * _RESOLUTION_KM
-# A band whose interior has fewer table samples than this keeps the table's equivalent
-# width, read over the band widened by its edges' reach and this many km on each side.
+# A gap whose interior has fewer table samples than this takes the table's lowest sample
+# between its edges.  Such a ringlet keeps the table's equivalent width, read over the
+# ringlet widened by its edges' reach and this many km on each side.
 _MIN_INTERIOR_SAMPLES = 3
 _EXCESS_MARGIN_KM = 15.0
 # The width of the step at each end of a window in the sheet, in km.  It is a tenth of the
@@ -323,12 +325,19 @@ def _level_and_albedo(
     The interior lies inside the band's edges by their reach and twice the profile's
     resolution, and it leaves out the window of each child.  When it holds at least 3
     samples, the band takes the table's median optical depth and weighted albedo there.
-    Otherwise the band keeps the table's equivalent width over its span.  The span is the
-    band widened by its edges' reach and 15 km on each side.  The reach covers every
-    radius taken by an edge, so the span holds the band at the longitude where the Voyager
-    profile crossed it.  The band's depth is the baseline plus the table's area above
-    the baseline over the span, spread over the band's width, and its albedo is the
-    table's over the span.
+
+    A narrower gap takes the optical depth and albedo of the table's lowest sample between
+    its edges.  The profile's resolution blurs the material beside a narrow gap, and the
+    ringlets inside it, over the gap's radii, so the lowest sample is the closest the
+    table comes to the gap's own level.  Every gap of the packaged catalog is wider than
+    the table's 4 km step, so it holds at least one sample.
+
+    A narrower ringlet keeps the table's equivalent width over its span.  The span is the
+    ringlet widened by its edges' reach and 15 km on each side.  The reach covers every
+    radius taken by an edge, so the span holds the ringlet at the longitude where the
+    Voyager profile crossed it.  The ringlet's depth is the baseline plus the table's area
+    above the baseline over the span, spread over the ringlet's width, and its albedo is
+    the table's over the span.
 
     Parameters:
         profile: The packaged table.
@@ -352,6 +361,10 @@ def _level_and_albedo(
         inside &= ~_between(radius, *child.window)
     if int(inside.sum()) >= _MIN_INTERIOR_SAMPLES:
         return float(np.median(profile.tau[inside])), _albedo(profile, inside)
+    if band.feature['kind'] == 'gap':
+        between = np.flatnonzero(_between(radius, band.inner, band.outer))
+        lowest = int(between[np.argmin(profile.tau[between])])
+        return float(profile.tau[lowest]), float(profile.albedo[lowest])
     span = _between(
         radius,
         max(band.inner - band.reach_inner - _EXCESS_MARGIN_KM, within[0]),

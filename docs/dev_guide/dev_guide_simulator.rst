@@ -6792,14 +6792,20 @@ Each piece takes its optical depth and albedo from the table:
   The window of each ringlet inside the band is left out. The interior takes the table's
   median optical depth over those radii, and its albedo is the table's mean there,
   weighted by optical depth.
-- A band whose interior holds fewer than 3 table samples keeps the table's equivalent
-  width. The span read is the band widened by its edges' reach and by 15 km on each side.
-  The reach covers every radius taken by an edge, so the span holds the band at the
-  longitude where the Voyager profile crossed it. The band's optical depth is the mean
-  level of its side ringlets, plus the table's area above that level over the span, spread
-  over the band's width. A ringlet inside a band is read the same way, with two
-  differences. Its level is measured from the band's interior level. Its span ends at the
-  band's edges, less their reach.
+- A gap whose interior holds fewer than 3 table samples takes the optical depth and albedo
+  of the table's lowest sample between its edges. The profile's 5 km resolution spreads
+  the ring beside a narrow gap, and any ringlet inside it, over the gap's radii, so the
+  gap's own level is at most that sample's. Every gap of the catalog is wider than the
+  table's 4 km step. The Bond, Dawes, Herschel, Russell, Kuiper, Bessel, and Barnard gaps
+  are read this way. The Bond gap's interior takes an optical depth of 0.022.
+- A ringlet whose interior holds fewer than 3 table samples keeps the table's equivalent
+  width. The span read is the ringlet widened by its edges' reach and by 15 km on each
+  side. The reach covers every radius taken by an edge, so the span holds the ringlet at
+  the longitude where the Voyager profile crossed it. The ringlet's optical depth is a
+  level, plus the table's area above that level over the span, spread over the ringlet's
+  width. The level is the mean level of the band's side ringlets. For a ringlet inside a
+  gap, the level is the gap's interior level, and the span ends at the gap's edges, less
+  their reach. The Bond ringlet, inside the Bond gap, takes an optical depth of 0.79.
 - A piece whose optical depth is 0 is not drawn. A gap whose interior has no optical
   depth in the table is drawn by its side ringlets and the ringlets inside it alone.
 
