@@ -56,23 +56,23 @@ exposure_sec: 0.0034245
 # scattered-light offsets (257 and 286 px), pointing up and right, inside the
 # camera's 350 px search window.  The roll is the camera's twist measured on 7
 # frames, -0.0526 deg, planted with roll fitting off as the camera ships; all 18
-# frames of the measurement give -0.0567 deg.
+# frames of the measurement give -0.0581 deg.
 #
-# The fused answer lands 0.52 to 0.55 px off over 24 draws, toward the Sun, at
+# The fused answer lands 0.36 to 0.41 px off over 24 draws, toward the Sun, at
 # medium tier on 23 of them and at low tier on random seed 1212, which lands
-# nearest at 0.52 px.  Its band of lost slices covers rows 576-599 on the bottom
-# limb.  No expected block asserts the tier.  The disc correlation lands 0.21 to
-# 0.29 px off on every draw and BodyLimbNav 0.69 to 0.79 px off, pulled toward the
+# farthest at 0.41 px.  Its band of lost slices covers rows 576-599 on the bottom
+# limb.  No expected block asserts the tier.  The disc correlation lands 0.14 to
+# 0.17 px off on every draw and BodyLimbNav 0.57 to 0.61 px off, pulled toward the
 # Sun by the Lambert template's bias on the lunar-Lambert body (#1110), and both
 # carry the fused answer on every draw.  BodyBlobNav flags its answer on the 13
-# draws where it lands 260 px off.  On the other 11 it lands 1.99 to 2.96 px off
+# draws where it lands 260 px off.  On the other 11 it lands 1.97 to 2.66 px off
 # without flagging it (#975).
 #
 # On a Lambert surface, rendered with the same PSF at this exposure, the fused
-# answer lands 0.29 to 0.33 px off over the same 24 draws, at medium tier on all of
-# them.  The disc correlation lands 0.07 to 0.12 px off on every draw, including
-# those whose band of lost slices crosses the disc, and BodyLimbNav 0.56 to
-# 0.59 px off.  BodyBlobNav flags its answer on 13 draws and lands 4.19 to 5.15 px
+# answer lands 0.14 to 0.23 px off over the same 24 draws, at medium tier on all of
+# them.  The disc correlation lands 0.07 to 0.10 px off on every draw, including
+# those whose band of lost slices crosses the disc, and BodyLimbNav 0.34 to
+# 0.49 px off.  BodyBlobNav flags its answer on 13 draws and lands 4.15 to 5.11 px
 # off without flagging it on the other 11.
 artifacts:
   instrument_defaults: true
@@ -96,5 +96,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.535
-  known_offset_error_tol_px: 0.068
+  known_offset_error_px: 0.384
+  known_offset_error_tol_px: 0.075

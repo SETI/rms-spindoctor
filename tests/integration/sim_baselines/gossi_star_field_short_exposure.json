@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9452503727831161,
+  "confidence": 0.9454673821905785,
   "confidence_rank": "high",
-  "offset_du_px": -226.31762785046953,
-  "offset_dv_px": -121.68246603709319,
+  "offset_du_px": -226.41091969845624,
+  "offset_dv_px": -121.62946704086585,
   "scene_name": "gossi_star_field_short_exposure",
   "status": "success"
 }

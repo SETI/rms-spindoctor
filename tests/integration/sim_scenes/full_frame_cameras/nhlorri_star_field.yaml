@@ -21,8 +21,8 @@ exposure_sec: 5.0
 # translation cannot undo a roll, so the answer lands where the turned stars it
 # measures moved: the 18 stars' mean position lies about 120 px from the
 # boresight, the frame center after the offset, and the twist moves it about
-# 0.4 px.  The answer lands 0.41 to 0.42 px off at high confidence over 24 draws,
-# and 0.005 px off on the committed draw without the roll.
+# 0.4 px.  The answer lands 0.40 to 0.41 px off at high confidence over 24 draws,
+# and 0.012 px off on the committed draw without the roll.
 artifacts:
   instrument_defaults: true
 sky_counts: {}

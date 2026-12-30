@@ -134,30 +134,29 @@ detector:
 # ships.  It slides an edge of this curvature along itself by about 0.26 px.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10 km/px over
-# the NAC's plate scale.  It succeeds on every draw (confidence 0.84 to 0.941), at medium tier on 6
-# draws and high tier on 18, with RingEdgeNav the only technique in the consensus.  It lands 0.598 to
-# 0.607 px from the planted offset at 16.41 to 16.57 times the reported sigma.  The reported sigma
-# does not cover the error, which lies mostly along the edges: the edge-normal error is 0.152 to
-# 0.154 px.  Removing the planted twist does not remove it: on the committed draw the answer then
-# lands 0.821 px off at 28.3 times the reported sigma.  The F ring and its kinks do not move the
-# answer: on the committed draw, drawing the frame without the F ring, or without any kink, lands
-# the same error and sigma to every digit (0.607 px at 16.56 sigma).  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws
-# (the noise seeds do not repeat the random seeds, because the random seed draws only the detector
-# noise).  The error band puts each end max(0.05 px, a fifth of the spread) outside the measured
-# range: [0.548, 0.657] px.  The sigma band puts each end max(0.1, a fifth of the spread) outside
-# the measured range, in sigma units, which is the 0.1 floor here: [16.307, 16.675].  The confidence
-# is 0.84 on 6 draws, 0.01 below the high tier's 0.85 floor, and 0.941 on the other 18.  The scene
-# is therefore marked as sitting on that threshold: the tier is not pinned, a success is required,
-# and its error must stay within the top of the error band above (#1418).
+# the NAC's plate scale.  It succeeds at high tier on every draw (confidence 0.941), with
+# RingEdgeNav the only technique in the consensus.  It lands 0.585 to 0.599 px from the planted
+# offset at 15.77 to 16.11 times the reported sigma.  The reported sigma does not cover the error,
+# which lies mostly along the edges.  Removing the planted twist does not remove it: on the
+# committed draw the answer then lands 0.853 px off at 31.0 times the reported sigma.  The F ring
+# and its kinks do not move the answer: on the committed draw, drawing the frame without the F
+# ring, or without any kink, lands the same error and sigma to every digit (0.592 px at 15.90
+# sigma).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds,
+# because the random seed draws only the detector noise).  The error band puts each end max(0.05
+# px, a fifth of the spread) outside the measured range: [0.534, 0.649] px.  The sigma band puts
+# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which is the
+# 0.1 floor here: [15.672, 16.210].  The confidence is 0.941 on every draw, above the high tier's
+# 0.85 floor, so the scene pins the high tier.
 expected:
   status: success
-  max_success_error_px: 0.657
+  confidence_tier: high
   techniques:
     # RingEdgeNav lands 0.6 px off, along the edges.  The reported sigma does not cover the
     # error.
     fused:
-      sigma_band: {smallest: 16.407, largest: 16.575, margin: 0.1, low: 16.307, high: 16.675}
+      known_error: {smallest: 0.585, largest: 0.599, margin: 0.05, low: 0.534, high: 0.649}
+      sigma_band: {smallest: 15.773, largest: 16.110, margin: 0.1, low: 15.672, high: 16.210}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.

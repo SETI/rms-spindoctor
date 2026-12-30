@@ -43,41 +43,39 @@ offset_v: 1.21
 offset_u: -2.64
 offset_rotation_deg: -1.37
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  On 21 draws the star techniques land within 0.06 px: StarUniqueMatchNav
-# within 0.036 px, StarRefineNav within 0.058 px, and StarFieldFromCatalogNav within
-# 0.014 px.  On those draws the converted blob lands 0.82 to 0.83 px off and the fused
-# answer 0.37 to 0.40 px off, 1.85 to 1.96 of its reported sigmas.  On three draws,
-# random_seed 1313 and noise_seed 2404 and 2707, the converted blob lands 2.65 px off and
-# the fused answer 1.22 px off, 6.1 to 6.2 sigmas.  Those draws are listed as outliers of the
-# fused and blob rows: each tolerance is measured over the other 21 draws and each outlier
-# draw has a band of its own.  The star techniques land alike on all 24 draws.  The disc
-# correlation on the 11 px moon is spurious on every draw.  Each tolerance's margin is
-# max(0.05 px, a fifth of its largest error).  Each outlier band's margin is 0.05 px.
+# 2101 to 2808).  The star techniques land within 0.06 px on every draw: StarUniqueMatchNav
+# within 0.033 px, StarRefineNav within 0.058 px, and StarFieldFromCatalogNav within
+# 0.015 px.  On 22 draws, the committed draw among them, the converted blob lands 2.66 to
+# 2.67 px off and the fused answer 1.22 to 1.31 px off, 6.2 to 6.4 of its reported sigmas,
+# so the fused row holds a known error and a band in sigmas.  On two draws, random_seed 707
+# and noise_seed 2303, the converted blob lands 0.84 px off and the fused answer 0.38 px off,
+# 1.9 sigmas.  Those draws are listed as outliers of the fused and blob rows: each band is
+# measured over the other 22 draws and each outlier draw has a band of its own.  The disc
+# correlation does not run on the 11 px moon.  Each tolerance's margin is max(0.05 px, a
+# fifth of its largest error), and each band's margin is max(0.05 px, a fifth of its
+# spread); the sigma band's margin is max(0.1, a fifth of its spread).
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.369, worst_px: 0.404, spread_px: 0.036, margin_px: 0.09}
+      known_error: {smallest: 1.224, largest: 1.312, margin: 0.05, low: 1.174, high: 1.362}
+      sigma_band: {smallest: 6.162, largest: 6.399, margin: 0.1, low: 6.062, high: 6.500}
       outliers:
-        - random_seed: 1313
-          known_error: {smallest: 1.223, largest: 1.223, margin: 0.05, low: 1.173, high: 1.274}
-        - noise_seed: 2404
-          known_error: {smallest: 1.219, largest: 1.219, margin: 0.05, low: 1.169, high: 1.270}
-        - noise_seed: 2707
-          known_error: {smallest: 1.222, largest: 1.222, margin: 0.05, low: 1.171, high: 1.272}
+        - random_seed: 707
+          known_error: {smallest: 0.380, largest: 0.380, margin: 0.05, low: 0.329, high: 0.430}
+        - noise_seed: 2303
+          known_error: {smallest: 0.381, largest: 0.381, margin: 0.05, low: 0.330, high: 0.431}
     BodyBlobNav:
-      tolerance: {error_px: 0.823, worst_px: 0.832, spread_px: 0.012, margin_px: 0.17}
+      known_error: {smallest: 2.662, largest: 2.668, margin: 0.05, low: 2.611, high: 2.718}
       outliers:
-        - random_seed: 1313
-          known_error: {smallest: 2.650, largest: 2.650, margin: 0.05, low: 2.600, high: 2.700}
-        - noise_seed: 2404
-          known_error: {smallest: 2.646, largest: 2.646, margin: 0.05, low: 2.596, high: 2.696}
-        - noise_seed: 2707
-          known_error: {smallest: 2.650, largest: 2.650, margin: 0.05, low: 2.600, high: 2.700}
+        - random_seed: 707
+          known_error: {smallest: 0.842, largest: 0.842, margin: 0.05, low: 0.791, high: 0.892}
+        - noise_seed: 2303
+          known_error: {smallest: 0.842, largest: 0.842, margin: 0.05, low: 0.791, high: 0.892}
     StarFieldFromCatalogNav:
-      tolerance: {error_px: 0.009, worst_px: 0.014, spread_px: 0.008, margin_px: 0.05}
+      tolerance: {error_px: 0.009, worst_px: 0.015, spread_px: 0.010, margin_px: 0.05}
     StarUniqueMatchNav:
-      tolerance: {error_px: 0.003, worst_px: 0.036, spread_px: 0.035, margin_px: 0.05}
+      tolerance: {error_px: 0.004, worst_px: 0.033, spread_px: 0.030, margin_px: 0.05}
     StarRefineNav:
-      tolerance: {error_px: 0.004, worst_px: 0.058, spread_px: 0.057, margin_px: 0.05}
+      tolerance: {error_px: 0.004, worst_px: 0.059, spread_px: 0.057, margin_px: 0.05}

@@ -53,11 +53,14 @@ nhlorri:
 
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis, pooled over all 48 frames
-  # of util/fov_distortion/configs/nhlorri_pre_ke.yaml (2026-12-29, #355; all 48
+  # of util/fov_distortion/configs/nhlorri_pre_ke.yaml (2026-12-30, #355; all 48
   # lock and are kept): a radial term of at most 0.06 px inside 0.95 of the half
   # diagonal, below the 0.13 px centroid floor.  The measured non-radial RMS,
   # 0.10 px, is below that floor too, so the non-radial wander is off.
-  distortion_residual: {k1: 4.08e-04, k2: -5.50e-04, nonradial_rms_px: 0.0}
+  # k1 and k2 are the simulator warp's coefficients, under which a positive k1 draws
+  # a star inward; util/fov_distortion converts the fitted outward displacement of
+  # the stars to them.
+  distortion_residual: {k1: -4.19e-04, k2: 5.68e-04, nonradial_rms_px: 0.0}
 
   # Electrons a magnitude-0 star deposits per second.  Measured 2026-11-26 (#1213)
   # by aperture photometry of catalog stars at pointing refitted to each frame's
