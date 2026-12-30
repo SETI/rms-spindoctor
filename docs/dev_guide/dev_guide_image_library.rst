@@ -109,12 +109,19 @@ navigator is known to get wrong:
    known_failure:
      issue: 350                       # a positive integer: the open issue that tracks it
      reason: 'dv error 2.59 px against 1.5 px'
-                                      # non-empty; the failure the frame shows
+                                      # non-empty; how the frame fails
+     checks: [dv]                     # non-empty, no duplicates; the checks that fail
 
-The per-image regression test runs such a frame as a strict expected failure. The frame is
-reported as xfailed while it fails, and fails the run once it passes, which is the prompt
-to update its pins and remove the block. The block is for a failure that has an open
-issue; ``expected.pending_issue`` instead marks a pinned outcome that is provisional.
+The names in ``checks`` come from ``status``, ``dv``, ``du``, ``edge_normal``,
+``confidence_tier``, ``status_reason``, ``primary_technique``, ``techniques_must_run``, and
+``techniques_must_skip``. The per-image regression test evaluates every check of such a
+frame, then compares the checks that failed with ``checks``. The frame is reported as
+xfailed when the two sets are equal. It fails the run when it passes every check, which
+is the prompt to remove the block and update its issue, and when any other set of checks
+fails, so a different failure is never hidden behind the expected one. A navigation exception
+fails the run as well. When the status check fails, the other checks do not run, since
+they assume the expected status. The block is for a failure that has an open issue;
+``expected.pending_issue`` instead marks a pinned outcome that is provisional.
 
 A sidecar may also carry ``spacecraft`` beside ``camera``, for a mission whose
 spacecraft carry cameras of the same name. The realism match then pairs the frame only

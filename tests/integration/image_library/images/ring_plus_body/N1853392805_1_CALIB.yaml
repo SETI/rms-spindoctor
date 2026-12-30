@@ -31,3 +31,4 @@ expected:
 known_failure:
   issue: 1786
   reason: 'ends conflicted; its terminator pin contradicts the #338 decision'
+  checks: [status]

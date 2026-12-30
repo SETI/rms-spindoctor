@@ -56,4 +56,5 @@ expected:
 
 known_failure:
   issue: 744
-  reason: 'du error 5.128 px against 2.5 px: truth fitted about the pixel origin, to be re-derived about the FOV center'
+  reason: 'du error 5.128 px against 2.5 px, and StarRefineNav leads instead of StarFieldFromCatalogNav: truth fitted about the pixel origin, to be re-derived about the FOV center'
+  checks: [du, primary_technique]

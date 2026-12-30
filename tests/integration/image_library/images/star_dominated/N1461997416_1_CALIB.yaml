@@ -39,4 +39,5 @@ expected:
 
 known_failure:
   issue: 1303
-  reason: 'dv error 2.52 px against 1.5 px'
+  reason: 'dv error 2.52 px and du error 2.15 px against 1.5 px'
+  checks: [dv, du]

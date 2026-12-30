@@ -44,4 +44,5 @@ expected:
 
 known_failure:
   issue: 350
-  reason: 'dv error 2.59 px against 1.5 px'
+  reason: 'dv error 2.59 px against 1.5 px, and BodyDiscCorrelateNav leads instead of BodyLimbNav'
+  checks: [dv, primary_technique]

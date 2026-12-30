@@ -149,10 +149,13 @@ spacecraft
 
 known_failure
   Optional. A mapping with ``issue`` (a positive integer, the open issue that
-  tracks the failure) and ``reason`` (a non-empty string, the failure the frame
-  shows). The per-image regression test runs the frame as a strict expected
-  failure: xfailed while it fails, a failed run once it passes, which is the
-  prompt to update its pins and remove the block.
+  tracks the failure), ``reason`` (a non-empty string, the failure the frame
+  shows), and ``checks`` (a non-empty list, without duplicates, of the checks
+  that fail: status, dv, du, edge_normal, confidence_tier, status_reason,
+  primary_technique, techniques_must_run, techniques_must_skip). The per-image
+  regression test evaluates every check and reports the frame as xfailed only
+  when exactly those checks fail. It fails the run when the frame passes, which
+  is the prompt to remove the block, and when any other set of checks fails.
 
 filter_combo
   Filters applied for the exposure, sorted alphabetically and

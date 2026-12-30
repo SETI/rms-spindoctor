@@ -183,13 +183,30 @@ class Expected:
 class KnownFailure:
     """A frame the navigator is known to get wrong, with the issue that tracks it.
 
-    The per-image regression test runs a frame carrying one as a strict expected
-    failure: it is reported as xfailed while it fails, and fails the run once it
-    passes, which prompts the pin to be updated and this block removed.
+    The per-image regression test evaluates every check of a frame carrying one. It
+    reports the frame as xfailed when exactly the checks named in ``checks`` fail. It
+    fails the run when the frame passes, which prompts this block to be removed, and
+    when any other set of checks fails, so an exception or a different failure is never
+    hidden behind the expected one.
     """
 
     issue: int
     reason: str
+    checks: tuple[str, ...]
+
+
+KNOWN_FAILURE_CHECKS: tuple[str, ...] = (
+    'status',
+    'dv',
+    'du',
+    'edge_normal',
+    'confidence_tier',
+    'status_reason',
+    'primary_technique',
+    'techniques_must_run',
+    'techniques_must_skip',
+)
+"""The names of the per-image checks a ``known_failure.checks`` entry may list."""
 
 
 @dataclass(frozen=True)
@@ -323,7 +340,7 @@ def _validate_sidecar(raw: dict[str, Any], *, path: Path) -> Sidecar:
 
 
 def _validate_known_failure(raw: Any, *, path: Path) -> KnownFailure | None:
-    """Validate the optional ``known_failure`` block (``issue`` and ``reason``)."""
+    """Validate the optional ``known_failure`` block (``issue``, ``reason``, ``checks``)."""
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -338,7 +355,20 @@ def _validate_known_failure(raw: Any, *, path: Path) -> KnownFailure | None:
         raise SidecarValidationError(
             f'{path}: known_failure.reason must be a non-empty string, got {reason!r}'
         )
-    return KnownFailure(issue=issue, reason=reason)
+    checks = raw.get('checks')
+    if not isinstance(checks, list) or not checks:
+        raise SidecarValidationError(
+            f'{path}: known_failure.checks must be a non-empty list, got {checks!r}'
+        )
+    for check in checks:
+        if check not in KNOWN_FAILURE_CHECKS:
+            raise SidecarValidationError(
+                f'{path}: known_failure.checks entry {check!r} is not one of '
+                f'{list(KNOWN_FAILURE_CHECKS)}'
+            )
+    if len(set(checks)) != len(checks):
+        raise SidecarValidationError(f'{path}: known_failure.checks has duplicates: {checks!r}')
+    return KnownFailure(issue=issue, reason=reason, checks=tuple(checks))
 
 
 def _validate_optional_datetime(raw: Any, *, path: Path) -> str | None:

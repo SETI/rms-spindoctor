@@ -69,25 +69,12 @@ _MISSION_TO_OBS_CLASS: dict[str, type[ObsSnapshotInst]] = {
 
 
 def pytest_generate_tests(metafunc: Any) -> None:
-    """Parametrize ``test_one_library_image`` — one case per discovered sidecar.
-
-    A sidecar with a ``known_failure`` block becomes a strict expected failure.
-    """
+    """Parametrize ``test_one_library_image`` — one case per discovered sidecar."""
     if 'sidecar' not in metafunc.fixturenames:
         return
     paths = LibraryRoot().discover_sidecar_paths()
     sidecars = [load_sidecar(p) for p in paths]
-    params = []
-    for sidecar in sidecars:
-        marks = []
-        if sidecar.known_failure is not None:
-            marks.append(
-                pytest.mark.xfail(
-                    strict=True,
-                    reason=f'#{sidecar.known_failure.issue}: {sidecar.known_failure.reason}',
-                )
-            )
-        params.append(pytest.param(sidecar, id=sidecar.image_id, marks=marks))
+    params = [pytest.param(sidecar, id=sidecar.image_id) for sidecar in sidecars]
     metafunc.parametrize('sidecar', params)
 
 
@@ -97,7 +84,13 @@ def pytest_generate_tests(metafunc: Any) -> None:
 
 
 def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
-    """Run the orchestrator end-to-end and check the four assertion blocks."""
+    """Run the orchestrator end-to-end and check the four assertion blocks.
+
+    Every check is evaluated and its failure collected.  A frame without a
+    ``known_failure`` block fails when any check fails.  A frame with one is reported as
+    xfailed only when exactly the declared checks fail; it fails when it passes (the block
+    is stale) or when any other set of checks fails.
+    """
     obs_class = _MISSION_TO_OBS_CLASS[sidecar.mission]
     image_url = _resolve_pds3_url(sidecar.image_url)
     image_files = ImageFiles(
@@ -116,64 +109,93 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
         write_output_files=False,
     )
     nav_meta = metadata.get('navigation_result') or {}
+    failures = _collect_failures(sidecar, success, metadata, nav_meta)
+
+    known = sidecar.known_failure
+    if known is None:
+        if failures:
+            pytest.fail('\n'.join(message for _name, message in failures))
+        return
+    failed_checks = {name for name, _message in failures}
+    if failed_checks == set(known.checks):
+        pytest.xfail(f'#{known.issue}: {known.reason}')
+    if not failures:
+        pytest.fail(
+            f'{sidecar.image_id}: the frame passes every check, so remove its known_failure '
+            f'block and update #{known.issue}'
+        )
+    messages = '\n'.join(message for _name, message in failures)
+    pytest.fail(
+        f'{sidecar.image_id}: failed checks {sorted(failed_checks)} differ from the '
+        f'declared known_failure.checks {sorted(known.checks)} (#{known.issue}):\n{messages}'
+    )
+
+
+def _collect_failures(
+    sidecar: Sidecar, success: bool, metadata: dict[str, Any], nav_meta: dict[str, Any]
+) -> list[tuple[str, str]]:
+    """Evaluate every expected-outcome check and return the failures as (name, message).
+
+    A failed status check is returned alone: the other checks assume the expected status.
+    """
+    failures: list[tuple[str, str]] = []
 
     # (a) status
     actual_status = nav_meta.get('status') or metadata.get('status')
-    assert actual_status == sidecar.expected.status, (
-        f'{sidecar.image_id}: expected status={sidecar.expected.status}, got {actual_status}'
-    )
     expected_success = sidecar.expected.status == 'success'
-    assert success == expected_success, (
-        f'{sidecar.image_id}: success={success!r} disagrees with status={actual_status!r} '
-        f'(expected success={expected_success!r} for expected.status='
-        f'{sidecar.expected.status!r})'
-    )
+    if actual_status != sidecar.expected.status:
+        failures.append(
+            (
+                'status',
+                f'{sidecar.image_id}: expected status={sidecar.expected.status}, '
+                f'got {actual_status}',
+            )
+        )
+    elif success != expected_success:
+        failures.append(
+            (
+                'status',
+                f'{sidecar.image_id}: success={success!r} disagrees with '
+                f'status={actual_status!r} (expected success={expected_success!r} for '
+                f'expected.status={sidecar.expected.status!r})',
+            )
+        )
+    if failures:
+        return failures
 
     # (b) offset within slack (only for ``ok`` outcomes), before the tier so a
     # wrong offset is not reported as a tier change.  A rank-1
     # constrained ground truth compares only the component along the
-    # constraint normal — the along-edge component is physically
+    # constraint normal -- the along-edge component is physically
     # unobservable, so per-axis comparison would score noise.
     if sidecar.expected.status == 'success':
         offset = metadata.get('offset')
-        assert offset is not None, f'{sidecar.image_id}: status=ok but metadata carries no offset'
-        constraint = sidecar.ground_truth.constraint
-        if constraint is not None:
-            angle = math.radians(constraint.normal_angle_deg)
-            actual_along_normal = float(offset[0]) * math.cos(angle) + float(offset[1]) * math.sin(
-                angle
-            )
-            slack = constraint.uncertainty_px + 0.5
-            normal_err = abs(actual_along_normal - constraint.offset_along_normal_px)
-            assert normal_err <= slack, (
-                f'{sidecar.image_id}: edge-normal offset error {normal_err:.3f} px '
-                f'exceeds tolerance {slack:.3f} px (constraint normal at '
-                f'{constraint.normal_angle_deg:.2f} deg)'
-            )
+        if offset is None:
+            failures.append(('dv', f'{sidecar.image_id}: status=ok but metadata carries no offset'))
         else:
-            slack = sidecar.ground_truth.offset_uncertainty_px + 0.5
-            dv_err = abs(float(offset[0]) - sidecar.ground_truth.offset_dv_px)
-            du_err = abs(float(offset[1]) - sidecar.ground_truth.offset_du_px)
-            assert dv_err <= slack, (
-                f'{sidecar.image_id}: dv error {dv_err:.3f} px exceeds tolerance {slack:.3f} px'
-            )
-            assert du_err <= slack, (
-                f'{sidecar.image_id}: du error {du_err:.3f} px exceeds tolerance {slack:.3f} px'
-            )
+            failures.extend(_offset_failures(sidecar, offset))
 
     # (c) confidence_rank (no slack, exact match), plus the optional
     # status_reason pin (e.g. ``rank_1_only`` for a flat-ring frame).
     actual_rank = nav_meta.get('confidence_rank')
-    assert actual_rank == sidecar.expected.confidence_tier, (
-        f'{sidecar.image_id}: expected confidence_tier='
-        f'{sidecar.expected.confidence_tier}, got {actual_rank}'
-    )
+    if actual_rank != sidecar.expected.confidence_tier:
+        failures.append(
+            (
+                'confidence_tier',
+                f'{sidecar.image_id}: expected confidence_tier='
+                f'{sidecar.expected.confidence_tier}, got {actual_rank}',
+            )
+        )
     if sidecar.expected.status_reason is not None:
         actual_reason = nav_meta.get('status_reason')
-        assert actual_reason == sidecar.expected.status_reason, (
-            f'{sidecar.image_id}: expected status_reason='
-            f'{sidecar.expected.status_reason}, got {actual_reason}'
-        )
+        if actual_reason != sidecar.expected.status_reason:
+            failures.append(
+                (
+                    'status_reason',
+                    f'{sidecar.image_id}: expected status_reason='
+                    f'{sidecar.expected.status_reason}, got {actual_reason}',
+                )
+            )
 
     per_technique = nav_meta.get('per_technique', [])
     technique_names = [entry.get('technique_name') for entry in per_technique]
@@ -181,23 +203,77 @@ def test_one_library_image(sidecar: Sidecar, tmp_path: Path) -> None:
     # (d) primary technique = highest confidence, tie-break by name ascending.
     if sidecar.expected.status == 'success' and per_technique:
         primary = _primary_technique(per_technique)
-        assert primary == sidecar.expected.primary_technique, (
-            f'{sidecar.image_id}: expected primary_technique='
-            f'{sidecar.expected.primary_technique}, got {primary} '
-            f'(per_technique={technique_names})'
-        )
+        if primary != sidecar.expected.primary_technique:
+            failures.append(
+                (
+                    'primary_technique',
+                    f'{sidecar.image_id}: expected primary_technique='
+                    f'{sidecar.expected.primary_technique}, got {primary} '
+                    f'(per_technique={technique_names})',
+                )
+            )
 
     # (e) must-run / must-skip set membership
     for name in sidecar.expected.techniques_must_run:
-        assert name in technique_names, (
-            f'{sidecar.image_id}: technique {name!r} did not produce a '
-            f'result (per_technique={technique_names})'
-        )
+        if name not in technique_names:
+            failures.append(
+                (
+                    'techniques_must_run',
+                    f'{sidecar.image_id}: technique {name!r} did not produce a '
+                    f'result (per_technique={technique_names})',
+                )
+            )
     for name in sidecar.expected.techniques_must_skip:
-        assert name not in technique_names, (
-            f'{sidecar.image_id}: technique {name!r} unexpectedly produced '
-            f'a result (per_technique={technique_names})'
+        if name in technique_names:
+            failures.append(
+                (
+                    'techniques_must_skip',
+                    f'{sidecar.image_id}: technique {name!r} unexpectedly produced '
+                    f'a result (per_technique={technique_names})',
+                )
+            )
+    return failures
+
+
+def _offset_failures(sidecar: Sidecar, offset: Any) -> list[tuple[str, str]]:
+    """Return the offset-check failures (``edge_normal``, or ``dv`` and ``du``)."""
+    failures: list[tuple[str, str]] = []
+    constraint = sidecar.ground_truth.constraint
+    if constraint is not None:
+        angle = math.radians(constraint.normal_angle_deg)
+        actual_along_normal = float(offset[0]) * math.cos(angle) + float(offset[1]) * math.sin(
+            angle
         )
+        slack = constraint.uncertainty_px + 0.5
+        normal_err = abs(actual_along_normal - constraint.offset_along_normal_px)
+        if normal_err > slack:
+            failures.append(
+                (
+                    'edge_normal',
+                    f'{sidecar.image_id}: edge-normal offset error {normal_err:.3f} px '
+                    f'exceeds tolerance {slack:.3f} px (constraint normal at '
+                    f'{constraint.normal_angle_deg:.2f} deg)',
+                )
+            )
+        return failures
+    slack = sidecar.ground_truth.offset_uncertainty_px + 0.5
+    dv_err = abs(float(offset[0]) - sidecar.ground_truth.offset_dv_px)
+    du_err = abs(float(offset[1]) - sidecar.ground_truth.offset_du_px)
+    if dv_err > slack:
+        failures.append(
+            (
+                'dv',
+                f'{sidecar.image_id}: dv error {dv_err:.3f} px exceeds tolerance {slack:.3f} px',
+            )
+        )
+    if du_err > slack:
+        failures.append(
+            (
+                'du',
+                f'{sidecar.image_id}: du error {du_err:.3f} px exceeds tolerance {slack:.3f} px',
+            )
+        )
+    return failures
 
 
 # ---------------------------------------------------------------------------
