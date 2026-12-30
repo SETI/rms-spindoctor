@@ -3013,8 +3013,9 @@ below the ceiling.
 albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are
 measured on GEOMED products, read through
 :class:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS`. The class converts a product
-to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label. It raises ``ValueError`` when
-no label gives the factor, and the measurement leaves such a frame out. The factor is
+to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label, or by the factor in the VICAR
+header when the label is not read. It raises ``ValueError`` only when the label and the
+header both lack the factor, and the measurement leaves such a frame out. The factor is
 1.0e-4 for some frames and 1.0e-5 for others, because the archive chose it from each
 frame's expected range (see ``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as
 a 16-bit integer, so a frame with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc

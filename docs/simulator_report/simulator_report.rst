@@ -1815,7 +1815,7 @@ cannot close, it is recorded here rather than force-fitted:
       * - New Horizons LORRI, 607.6 nm; Voyager ISS ``ORANGE``, 615 nm
         - 6.0% to 8.8% at every phase (0.853 and 0.799 at 5 degrees)
 
-   *One profile shape for each kind.*  Outside its measured range, every curve of a kind
+   *One phase profile for each kind.*  Outside its measured range, every curve of a kind
    follows the same phase profile, whatever its wavelength. Measured curves change with
    phase in different ways. Between the bins centered at 127.5 and 138.75 degrees,
    Jupiter's 455.5 nm curve rises 9% (1.124 to 1.230) and its 480 nm curve rises 81%

@@ -449,7 +449,7 @@ def test_a_voyager_exposure_is_read_at_its_formatted_width(tmp_path: Path) -> No
     """A PDS3 index label of ``BYTES = 7`` for an ``F9.4`` exposure reads 0.0050."""
     label = tmp_path / 'index.lbl'
     label.write_text(_INDEX_LABEL)
-    (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
+    (tmp_path / 'index.tab').write_bytes(b'GR    0.0050\r\n')
     assert read_table(label, ['EXPOSURE_DURATION']).column_values['EXPOSURE_DURATION'][0] == 0.0
     widened = read_table(label, ['EXPOSURE_DURATION'], widen_to_formats=True)
     assert widened.column_values['EXPOSURE_DURATION'][0] == pytest.approx(0.005)
@@ -459,7 +459,7 @@ def test_a_label_given_as_an_fcpath_is_widened_through_a_local_copy(tmp_path: Pa
     """A label held in an ``FCPath`` reads its exposure at the formatted width too."""
     label = tmp_path / 'index.lbl'
     label.write_text(_INDEX_LABEL)
-    (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
+    (tmp_path / 'index.tab').write_bytes(b'GR    0.0050\r\n')
     table = read_table(FCPath(label), ['EXPOSURE_DURATION'], widen_to_formats=True)
     assert table.column_values['EXPOSURE_DURATION'][0] == pytest.approx(0.005)
 

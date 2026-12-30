@@ -3879,15 +3879,16 @@ Jupiter, Uranus, and Neptune carry curves measured by the same method on the fra
 several cameras. Each curve comes from the frames of one camera and filter, or from the
 frames of a filter on every camera of a mission that carries it. Each curve lies at the
 effective wavelength of its filter on the first camera listed. A scene through a curve's
-filter on a camera that the curve lists takes that curve alone. Any other scene takes the
-curves of its filter's kind that bracket its own wavelength, whichever cameras measured
-them. Each curve covers a short range of phase. A scene at a phase outside a curve's
-measured range takes the body's phase profile, scaled to the curve's value at the nearer
-end of that range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus
-and Neptune curve is a single bin, a constant, so the profiles of Uranus and Neptune are
-flat. The method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each
-camera's instrument chapter gives its curves, with their wavelengths and measured ranges,
-and the curves that bracket some of its filters' wavelengths.
+filter on a camera listed by the curve takes that curve alone, and a scene that leaves out
+the filter is through its camera's clear combination. Any other scene takes the curves of
+its filter's kind that bracket its own wavelength, whichever cameras measured them. Each
+curve covers a short range of phase. A scene at a phase outside a curve's measured range
+takes the body's phase profile, scaled to the curve's value at the nearer end of that
+range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune
+curve is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The
+method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's
+instrument chapter gives its curves, with their wavelengths and measured ranges, and the
+curves that bracket some of its filters' wavelengths.
 
 The figure below plots the coefficient that a scene of each giant planet takes from these
 curves and from Saturn's, drawn by ``util/sim_realism/plot_planet_curves.py``.

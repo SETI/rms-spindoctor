@@ -1,11 +1,11 @@
 """Plot the giant planets' Minnaert coefficient against phase and against wavelength.
 
-The figure shows the Minnaert coefficient ``K`` that a simulated scene of each giant
-planet takes from the measured curves of the albedo table, chosen and weighted as the
-renderer chooses them (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`)
-for a scene known by its wavelength alone.  A scene through a filter listed by a curve,
-on a camera listed by the curve, takes that curve alone.  The figure has one column for
-each planet and two rows:
+The figure shows the Minnaert coefficient ``K`` of simulated scenes of each giant planet.
+The coefficient comes from the measured curves of the albedo table, chosen and weighted as
+the renderer chooses them (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`)
+for a scene known by its wavelength alone.  A scene through a filter listed by a curve, on
+a camera listed by the curve, takes that curve alone.  The figure has one column for each
+planet and two rows:
 
 - top: ``K`` against phase, from 0 to 170 degrees, for continuum scenes at 380 to 680 nm,
   and for a methane-band scene at each methane-band curve's wavelength (dashed).  Each
