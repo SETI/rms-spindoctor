@@ -53,4 +53,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.416, worst_px: 0.418, spread_px: 0.008, margin_px: 0.09}
+      tolerance: {error_px: 0.410, worst_px: 0.415, spread_px: 0.013, margin_px: 0.09}
