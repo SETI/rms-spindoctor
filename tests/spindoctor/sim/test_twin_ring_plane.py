@@ -121,6 +121,19 @@ def test_the_catalogs_longitude_origin_is_read_from_the_ring_frames_x_axis() -> 
     assert plane.catalog_longitude_deg == pytest.approx(37.0, abs=1e-6)
 
 
+def test_a_face_on_ring_plane_puts_its_node_at_an_angle_of_0() -> None:
+    """A plane whose pole points along the line of sight takes a node angle of 0, and the
+    scene's longitude origin lies where the scene's ring axes put that node: a ring frame
+    whose x axis lies 37 degrees behind it puts the origin at 37 degrees."""
+    center = _FLAT.los_from_flat(np.array([_FLAT.size_v / 2 + 120.0, _FLAT.size_u / 2 - 300.0]))
+    axis_x, axis_y, _pole = _ring_axes(90.0, 0.0, center)
+    turn = math.radians(37.0)
+    ring_x = math.cos(turn) * axis_x - math.sin(turn) * axis_y
+    plane = ring_plane_geometry(1.0e5 * center, -center, flat=_FLAT, planet='saturn', ring_x=ring_x)
+    assert plane.node_deg == pytest.approx(0.0, abs=1e-9)
+    assert plane.catalog_longitude_deg == pytest.approx(37.0, abs=1e-6)
+
+
 def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
     """The planet entry of a ring plane agrees with the ring system as the validator reads it."""
     scene = off_frame_planet_scene()

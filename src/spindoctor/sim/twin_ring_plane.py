@@ -40,6 +40,8 @@ __all__ = [
 # The ring-plane samples that decide whether rings are in view are this many pixels
 # apart, which is fine enough to find any ring more than 16 pixels wide in the frame.
 _RING_SAMPLE_STEP_PX = 16
+# The image's +u direction in the camera frame, where a face-on plane's node is put.
+_IMAGE_U = np.array([1.0, 0.0, 0.0])
 # The fewest sampled ring points that fix the ring plane.
 _MIN_PLANE_POINTS = 12
 # The number of passes that move the origin of the radii to agree with oops's radii.
@@ -100,7 +102,9 @@ def ring_plane_geometry(
     inverts that construction.  The renderer lifts the image direction ``(cos node, -sin
     node)`` onto the plane perpendicular to the line of sight to get the node axis.  The
     node angle is read after undoing that lift, which matters when the center is far from
-    the optical axis.
+    the optical axis.  A face-on plane, whose pole lies along the line of sight, meets the
+    sky plane along every line through its center.  Its node angle is 0, and the catalog's
+    longitudes are counted from the node the renderer builds for that angle.
 
     Parameters:
         center_km: The apparent position of the planet's center, in km, in the camera
@@ -125,8 +129,15 @@ def ring_plane_geometry(
     sin_opening = float(np.clip(-_dot3(unit_pole, sight), -1.0, 1.0))
     cos_opening = math.sqrt(1.0 - sin_opening * sin_opening)
     v, u = (float(value) for value in flat.flat_from_los(center))
-    up = (unit_pole + sin_opening * sight) / cos_opening
-    axis_x = np.cross(sight, up)
+    if cos_opening == 0.0:
+        # A face-on plane meets the sky plane along every line through its center.  The
+        # node is put where the renderer puts a node angle of 0: the image's +u direction,
+        # carried onto the plane perpendicular to the line of sight.
+        axis_x = _IMAGE_U - sight[0] * sight
+        axis_x = axis_x / float(np.linalg.norm(axis_x))
+    else:
+        up = (unit_pole + sin_opening * sight) / cos_opening
+        axis_x = np.cross(sight, up)
     node = math.degrees(
         math.atan2(
             -(axis_x[1] - axis_x[2] * sight[1] / sight[2]),
