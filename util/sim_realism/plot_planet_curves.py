@@ -14,8 +14,9 @@ It has one column for each planet and two rows:
   curve alone is a dot at its wavelength, filled when the phase lies inside its measured
   range and open outside it, and a gray line marks each curve's wavelength.
 
-The figure is committed to the developer guide.  Regenerate it after a change to the
-curves or to the rule by which a scene takes them::
+The figure is committed to ``docs/simulator_report/_figures/`` with the other realism
+figures, and the developer guide shows it.  Regenerate it after a change to the curves or
+to the rule by which a scene takes them::
 
     python -m util.sim_realism.plot_planet_curves
 """
@@ -57,11 +58,11 @@ BODIES = ('JUPITER', 'SATURN', 'URANUS', 'NEPTUNE')
 DEFAULT_OUT = (
     Path(__file__).resolve().parents[2]
     / 'docs'
-    / 'dev_guide'
-    / '_sim_images'
+    / 'simulator_report'
+    / '_figures'
     / 'giant_planet_minnaert_k.png'
 )
-"""The figure's path in the developer guide."""
+"""The figure's path among the realism figures, where the developer guide reads it."""
 
 _SCENE_WAVELENGTHS_NM = (380, 400, 420, 440, 460, 480, 500, 530, 560, 590, 620, 650, 680)
 _PHASES_DEG = np.arange(0.0, 170.1, 1.0)
@@ -233,7 +234,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--out',
         type=Path,
         default=DEFAULT_OUT,
-        help='The PNG written.  The default is the figure in the developer guide.',
+        help=(
+            'The PNG written.  The default is the committed figure, '
+            'docs/simulator_report/_figures/giant_planet_minnaert_k.png in the checkout.'
+        ),
     )
     args = parser.parse_args(argv)
     write_figure(args.out)

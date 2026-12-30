@@ -3884,7 +3884,7 @@ curves that bracket some of its filters' wavelengths.
 The figure below plots the coefficient that a scene of each giant planet takes from these
 curves and from Saturn's, drawn by ``util/sim_realism/plot_planet_curves.py``.
 
-.. figure:: _sim_images/giant_planet_minnaert_k.png
+.. figure:: ../simulator_report/_figures/giant_planet_minnaert_k.png
    :width: 100%
    :align: center
 
