@@ -465,7 +465,7 @@ def test_load_sidecar_rejects_unknown_known_failure_check(tmp_path: Path) -> Non
 
 
 def test_load_sidecar_rejects_duplicate_known_failure_checks(tmp_path: Path) -> None:
-    """A ``known_failure.checks`` that names a check twice fails."""
+    """A ``known_failure.checks`` that lists a check twice fails."""
     p = tmp_path / 'BAD.yaml'
     block = 'known_failure:\n  issue: 350\n  reason: dv error\n  checks: [dv, dv]\n'
     p.write_text(_with_known_failure(block))
