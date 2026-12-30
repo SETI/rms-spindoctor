@@ -907,7 +907,11 @@ product's grid. The frame's ``*_GEOMA.TAB`` tiepoints carry each GEOMED pixel to
 on that grid, and the GEOMED pixel is the bilinear interpolation of the four pixels
 around that point. A GEOMED pixel counts as clipped when any of those four pixels with a
 weight in its interpolation reads 255 DN on the RAW product, because its value then holds
-a clipped count. The reader of the frame's settings
+a clipped count. A point within a millionth of a pixel of a RAW pixel center is moved
+onto that center, so that a weight left by roundoff in the tiepoint interpolation does
+not count. On the match's 30 Voyager frames, the tiepoints carry the GEOMED frame's border
+up to 10.7 pixels past the edge of the RAW frame. A pixel carried outside the RAW frame is
+not clipped. The reader of the frame's settings
 (``util/sim_realism/sim_realism_frames_voyager.py``) gives these pixels to the match.
 
 A twin in the photometric-law study counts a pixel as clipped when the pixel's value lies
@@ -916,8 +920,8 @@ on the raw grid and resampled to the GEOMED grid by bilinear interpolation, as t
 does. On the twins of the Ganymede disc of C1640315 and the Callisto disc of C1642205,
 under three laws each, every pixel counted as clipped by a twin has a raw pixel at the
 ceiling among the four in its interpolation. A rule that takes only the nearest raw pixel
-misses up to 121 of a twin's clipped pixels, and adds up to 500 pixels that the twin does
-not count.
+misses up to 121 of a twin's clipped pixels. It also counts as clipped up to 500 pixels
+left unclipped by the twin.
 
 The rule gives these counts on the two discs, over the pixels selected for the law
 study's fits and over the interior read by the clipped-disc test:

@@ -74,6 +74,13 @@ MATCHED_SKY = (
     Path(__file__).resolve().parents[1] / 'vgiss_dn_scale' / 'results' / 'matched_sky.json'
 )
 
+#: The distance, in RAW pixels, within which a GEOMED pixel center carried to the RAW grid
+#: is moved onto the nearest RAW pixel center.  Roundoff in the tiepoint interpolation can
+#: leave a point meant to land on a pixel center a little off it (5.7e-14 pixels under a
+#: test's linear map), which would give the next pixel a weight of that size.  A neighbor
+#: dropped by the move has a weight under a millionth.
+_SNAP_PX = 1e-6
+
 
 def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | None:
     """The raw dark level of a Voyager ISS frame: its median raw DN on dark sky.
@@ -108,10 +115,12 @@ def voyager_clipped_pixels(
 ) -> NDArrayBoolType:
     """Which GEOMED pixels of a Voyager ISS frame take a clipped RAW pixel into their value.
 
-    Each GEOMED pixel center is carried to the CALIB grid, which the RAW product shares,
-    through the frame's ``*_GEOMA.TAB`` tiepoints.  The pixel counts as clipped when any of
-    the four RAW pixels its bilinear interpolation weighs there reads the full scale.  A
-    pixel outside the tiepoints' hull is not clipped.
+    The RAW and CALIB products share a grid.  The frame's ``*_GEOMA.TAB`` tiepoints carry
+    each GEOMED pixel center onto that grid.  A GEOMED pixel counts as clipped when a RAW
+    pixel at the full scale has a positive weight in its bilinear interpolation.  A point
+    within ``_SNAP_PX`` of a RAW pixel center is moved onto it, so that a weight left by
+    roundoff does not count.  A pixel carried outside the tiepoints' hull or outside the
+    RAW frame is not clipped.
 
     Parameters:
         image_path: The GEOMED product's path, as an :class:`~filecache.FCPath` or a
@@ -135,14 +144,19 @@ def voyager_clipped_pixels(
     line, sample = geomed_to_calib(
         read_tiepoints(directory, frame), rows.astype(float), cols.astype(float)
     )
-    inside = np.isfinite(line) & np.isfinite(sample)
+    in_hull_v, in_hull_u = np.nonzero(np.isfinite(line) & np.isfinite(sample))
+    point = np.stack([line[in_hull_v, in_hull_u], sample[in_hull_v, in_hull_u]])
+    center = np.rint(point)
+    point = np.where(np.abs(point - center) < _SNAP_PX, center, point)
+    last = np.reshape(np.array(at_full_scale.shape, dtype=float) - 1.0, (2, 1))
+    on_raw = np.all((point >= 0.0) & (point <= last), axis=0)
     # The interpolated mask is positive exactly where a full-scale pixel has a weight
     # above zero.
-    weight = np.zeros(shape_vu)
-    weight[inside] = ndimage.map_coordinates(
-        at_full_scale, [line[inside], sample[inside]], order=1, mode='nearest'
+    clipped = np.zeros(shape_vu, dtype=bool)
+    clipped[in_hull_v[on_raw], in_hull_u[on_raw]] = (
+        ndimage.map_coordinates(at_full_scale, point[:, on_raw], order=1, mode='nearest') > 0.0
     )
-    return np.asarray(weight > 0.0, dtype=bool)
+    return clipped
 
 
 @cache

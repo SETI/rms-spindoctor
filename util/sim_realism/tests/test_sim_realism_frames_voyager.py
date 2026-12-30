@@ -218,7 +218,7 @@ def test_a_voyager_frame_states_its_clipped_pixels(
 def _clipped_products(
     directory: Path, monkeypatch: pytest.MonkeyPatch, raw: np.ndarray
 ) -> np.ndarray:
-    """Stand in for the RAW product and the tiepoints of C1205021; returns the clipped mask.
+    """Stand in for the RAW product and the tiepoints of C1205021.  Return the clipped mask.
 
     The tiepoints make the GEOMED grid the CALIB grid scaled by 1.25 and shifted by
     (2, -3) pixels, both 1-based.
@@ -247,6 +247,37 @@ def test_a_pixel_weighing_a_full_scale_raw_pixel_is_clipped(
     raw[401, 301] = 255
     mask = _clipped_products(tmp_path, monkeypatch, raw)
     assert np.argwhere(mask).tolist() == [[503, 373], [503, 374], [504, 373], [504, 374]]
+
+
+def test_a_pixel_at_a_raw_pixel_center_leaves_its_neighbor_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A neighbor of zero weight does not count, though roundoff gives it a weight of 5.7e-14.
+
+    The GEOMED row 401 lands on the CALIB line 319, so the full-scale CALIB pixel
+    (318, 347) has a weight only in the GEOMED rows 399 and 400.
+    """
+    raw = np.full((800, 800), 40, dtype=np.uint8)
+    raw[318, 347] = 255
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    expected = [[row, col] for row in (399, 400) for col in (430, 431, 432)]
+    assert np.argwhere(mask).tolist() == expected
+
+
+def test_a_pixel_carried_off_the_raw_frame_is_not_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a RAW frame at full scale throughout, a pixel carried past its edge does not count.
+
+    The tiepoints carry the GEOMED grid onto 800 CALIB lines and samples, past the edge of
+    a 700-pixel RAW frame, as a real frame's tiepoints carry its border past the RAW frame.
+    The RAW frame's last line and sample are reached at the GEOMED row 876 and column 871.
+    """
+    raw = np.full((700, 700), 255, dtype=np.uint8)
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert not mask[877:].any()
+    assert not mask[:, 872:].any()
+    assert mask[3:877, :872].all()
 
 
 def test_a_pixel_outside_the_tiepoints_is_not_clipped(
