@@ -427,7 +427,8 @@ def test_a_methane_band_default_curve_is_refused(nav_config_with: NavConfigWith)
 
 
 def test_two_curves_of_one_passband_are_refused(nav_config_with: NavConfigWith) -> None:
-    """Two curves of one filter on one camera leave the nearest one ambiguous."""
+    """Two curves that list the same camera and filter are refused, since a scene through that
+    filter would match both."""
     row = _row_with_minnaert()
     row['minnaert_curves'].append({**_MINNAERT, 'default': False})
     with pytest.raises(SchemaError, match='list the same camera and filter'):

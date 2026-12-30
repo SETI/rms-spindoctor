@@ -182,8 +182,8 @@ def minnaert_curve_wavelength_nm(curve: AlbedoMinnaertCurve) -> float:
 
     A curve that states the filter of its frames lies at the effective wavelength of that
     filter on the first camera it lists (:func:`effective_wavelength_nm`).  A curve that
-    states its wavelength instead, for frames taken through a filter that the simulator
-    does not model, lies at that wavelength.
+    states its wavelength instead, for frames taken through a filter not modeled by
+    the simulator, lies at that wavelength.
 
     Parameters:
         curve: The measured curve, from a row of the albedo table.

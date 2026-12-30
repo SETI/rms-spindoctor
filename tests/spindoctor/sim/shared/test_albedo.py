@@ -117,8 +117,8 @@ def _bracketing(
 def test_a_curve_lies_at_its_filters_wavelength_on_its_first_camera() -> None:
     """Saturn's CL1+GRN curve lies at its first camera's wavelength, the wide-angle camera's.
 
-    A wide-angle scene through CL1+GRN takes the curve alone.  The curve's narrow-angle
-    frames have a passband at a longer wavelength, which would put the scene between it
+    A wide-angle scene through CL1+GRN takes the curve alone.  If the curve lay at the
+    narrow-angle wavelength, 569.2 nm, a wide-angle scene at 568.2 nm would fall between it
     and the CL1+BL1 curve.
     """
     wavelength_nm = effective_wavelength_nm('coiss_wac', 'CL1+GRN')
@@ -208,7 +208,7 @@ def test_a_wavelength_beyond_the_outermost_curve_takes_that_curve(
 
 
 def test_a_kind_with_one_curve_takes_that_curve() -> None:
-    """Jupiter's one methane-band curve, at 619 nm, serves a methane-band filter at 727 nm."""
+    """Jupiter's only methane-band curve, at 619 nm, serves a methane-band filter at 727 nm."""
     taken = _bracketing(_row_curves('JUPITER'), 727.4, methane_band=True)
     assert taken == ((_row_curve('JUPITER', 619.0), 1.0),)
 
@@ -292,7 +292,7 @@ def test_a_methane_band_frame_without_a_curve_of_its_band_warns_once(
     """Saturn and Neptune have no methane-band curve, and Jupiter's lies far from 889 nm.
 
     Saturn's 727 nm filter lies beyond its last continuum curve, and Neptune's 540 nm filter
-    lies between two.  Jupiter's one methane-band curve is at 619 nm.
+    lies between two.  Jupiter's only methane-band curve is at 619 nm.
     """
     with pytest.warns(MethaneBandWarning) as caught:
         _placed_photometry(body, instrument, filter_name)
@@ -330,10 +330,10 @@ def test_a_methane_band_frame_without_an_effective_wavelength_warns_for_a_contin
 
 
 def test_a_curve_outside_its_range_and_the_profiles_warns_for_itself_alone() -> None:
-    """At 111 deg the wide curve and its profile end at 100 deg, and the far curve is measured.
+    """At 111 deg only the wide curve warns, since 111 deg lies inside the far curve's range.
 
-    The far curve's range does not overlap the wide curve's, so the profile is the wide
-    curve's alone.
+    The wide curve and its profile both end at 100 deg.  The far curve's range does not
+    overlap the wide curve's, so the profile is the wide curve's alone.
     """
     wide = replace(_curve([(0.0, 50.0, 1.0), (50.0, 100.0, 2.0)], 0.0, 100.0), band='wide')
     far = replace(_curve([(108.0, 114.0, 3.0)], 110.0, 112.0), band='far')

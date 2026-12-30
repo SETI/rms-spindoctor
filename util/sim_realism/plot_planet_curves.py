@@ -3,9 +3,9 @@
 The figure shows the Minnaert coefficient ``K`` that a simulated scene of each giant
 planet takes from the measured curves of the albedo table, chosen and weighted as the
 renderer chooses them (:func:`~spindoctor.sim.shared.albedo.bracketing_minnaert_curves`)
-for a scene known by its wavelength alone.  A scene through a filter that a curve lists,
-on a camera that the curve lists, takes that curve alone.
-It has one column for each planet and two rows:
+for a scene known by its wavelength alone.  A scene through a filter listed by a curve,
+on a camera listed by the curve, takes that curve alone.  The figure has one column for
+each planet and two rows:
 
 - top: ``K`` against phase, from 0 to 170 degrees, for continuum scenes at 380 to 680 nm,
   and for a methane-band scene at each methane-band curve's wavelength (dashed).  Each
@@ -79,7 +79,7 @@ def scene_k(
     methane_band: bool,
     name: str,
 ) -> float:
-    """The coefficient a scene of a planet takes at a wavelength and a phase.
+    """The coefficient taken by a scene of a planet at a wavelength and a phase.
 
     Parameters:
         curves: The planet's measured curves, from its row of the albedo table.
@@ -107,7 +107,7 @@ def scene_k(
 def _curve_k(
     curve: AlbedoMinnaertCurve, curves: Sequence[AlbedoMinnaertCurve], phase_deg: float, name: str
 ) -> float:
-    """The coefficient that one curve gives alone at a phase."""
+    """The coefficient given by one curve alone at a phase."""
     profile = body_phase_profile(curves, curve)
     return minnaert_curve_albedo(
         ((curve, 1.0),), float(np.radians(phase_deg)), profile=profile, name=name
@@ -187,9 +187,10 @@ def _draw_wavelength_panel(axes: Axes, body: str, curves: Sequence[AlbedoMinnaer
 def write_figure(out: Path) -> Path:
     """Draw the figure and write it as a PNG.
 
-    A phase outside both a curve's measured range and the planet's phase profile, and a
-    methane-band scene that takes a curve of another band, warn when a scene renders.  The
-    figure draws such scenes on purpose, so those warnings are not shown.
+    A scene warns when its phase lies outside both a curve's measured range and the
+    planet's phase profile, and a methane-band scene warns when it takes a curve of
+    another band.  The figure draws such scenes on purpose, so those warnings are not
+    shown.
 
     Parameters:
         out: The path of the PNG written.

@@ -1357,9 +1357,9 @@ curve, measured on Cassini wide-angle ``CL1+BL1`` frames. A scene of Jupiter tak
 the first and 0.61 of the second. Every filter of each camera's DN scale table has a
 published value.
 
-The wide-angle entries list ``CH4_JS`` (and ``vgiss_2_wac`` also ``CH4_U``) as the filters
-that pass a methane absorption band (``methane_band_filters``). A scene through one of them
-takes a methane-band curve. A scene of Jupiter through ``CH4_JS`` takes Jupiter's
+Both wide-angle entries list ``CH4_JS`` as a filter that passes a methane absorption band
+(``methane_band_filters``), and the ``vgiss_2_wac`` entry also lists ``CH4_U``. A scene
+through one of these filters takes a methane-band curve. A scene of Jupiter through ``CH4_JS`` takes Jupiter's
 ``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes
 the same curve, 79 nm away, and warns that the curve was measured in another band. A
 methane-band scene of Saturn, Uranus, or Neptune takes the planet's continuum curves and

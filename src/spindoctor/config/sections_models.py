@@ -199,28 +199,28 @@ class AlbedoMinnaertCurve:
         measured_phase_min_deg: The smallest phase of any frame that the bins use.
         measured_phase_max_deg: The largest phase of any frame that the bins use.
         band: The filter and camera the frames were taken in, as the source calls them.
-        cameras: The simulator's camera names whose frames the curve was measured on.  The
+        cameras: The simulator's names of the cameras that took the curve's frames.  The
             first is the camera whose passband places the curve in wavelength.  When the
             cameras' passbands differ, the first is the camera that took most of the frames.
             A curve that states ``filter`` lists at least one camera.
         source: Where the values come from: the measurement, its frame set, and its masking.
-        filter: The filter combination the frames were taken through, spelled as the
+        filter: The filter combination through which the frames were taken, spelled as the
             simulator's camera entry spells it.  The curve's wavelength is the effective
             wavelength of this filter on the first camera
-            (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`), so
-            a scene through that filter on that camera takes the curve alone.  None for a
-            curve that states ``wavelength_nm``.
-        wavelength_nm: The wavelength of the passband the frames were taken in, in nm, for
-            frames taken through a filter that the simulator does not model.  None for a
-            curve that states ``filter``.  A curve states exactly one of the two.  A scene
-            takes the curves of its filter's kind whose wavelengths bracket its filter's,
-            interpolated linearly in wavelength.
+            (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`).  A
+            scene through that filter on any camera listed by the curve takes the curve
+            alone.  None for a curve that states ``wavelength_nm``.
+        wavelength_nm: The wavelength of the passband through which the frames were taken,
+            in nm, for frames taken through a filter not modeled by the simulator.
+            None for a curve that states ``filter``.  A curve states exactly one of the two.
+            A scene takes the curves of its filter's kind whose wavelengths bracket its
+            filter's, interpolated linearly in wavelength.
         default: Whether a scene whose camera or filter has no effective wavelength takes
             this curve.  One curve of a row sets it, and that curve is a continuum curve.
         methane_band: Whether the frames were taken through a filter that passes a methane
-            absorption band.  A scene through a methane-band filter takes a methane-band
-            curve, and any other scene takes a continuum curve.  False by default, for a
-            continuum curve.
+            absorption band.  A scene through a methane-band filter takes the body's
+            methane-band curves, or its continuum curves when it has none, and any other
+            scene takes continuum curves.  False by default, for a continuum curve.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -245,7 +245,7 @@ class AlbedoMinnaertCurve:
         """
         if self.filter is not None and self.wavelength_nm is not None:
             raise RuleError(
-                'a Minnaert curve states one of its filter and its wavelength_nm, and this one '
+                'a Minnaert curve states either its filter or its wavelength_nm, and this one '
                 'states both',
                 at=('wavelength_nm',),
                 reads=(('filter',), ('wavelength_nm',)),
@@ -360,8 +360,8 @@ class BodyAlbedoEntry:
                 'the default Minnaert curve of a row is a continuum curve',
                 at=('minnaert_curves',),
             )
-        # A scene through a curve's filter on a camera that it lists takes that curve alone, so
-        # no two curves of a row may list one camera and filter.
+        # A scene through a curve's filter on a camera listed by the curve takes that curve
+        # alone, so no two curves of a row may list the same camera and filter.
         passbands = [
             passband
             for curve in curves

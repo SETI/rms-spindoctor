@@ -238,8 +238,8 @@ def _bin_members(
     """The frames taken by each phase bin, by the measured phase of their fits.
 
     A bin's frames come in rank order.  Each frame's rank is counted within the bin in
-    which it was ranked.  Frames of equal rank from different bins are therefore taken in
-    the order of those bins, then of their identifiers, in any input order.
+    which it was ranked.  Of frames of equal rank, the one ranked in the lower bin is taken
+    first, then the one with the lower identifier, whatever the input order.
     """
     candidates: dict[int, list[CurveFrame]] = defaultdict(list)
     for item in sorted(frames, key=lambda f: (f.rank, f.ranked_bin, f.image_id)):
@@ -285,7 +285,7 @@ def build_curve(
     coincide.
 
     Parameters:
-        frames: The measured frames.  A frame listed again under one image identifier
+        frames: The measured frames.  A frame listed again under the same image identifier
             counts once, the first listing.
         initial_k: The exponent at which every frame is first fitted, to find the frames
             that give a free exponent.  The default is 0.85.

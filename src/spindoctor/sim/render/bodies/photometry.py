@@ -136,7 +136,7 @@ _LL_C = -1.46e-6
 
 # The relative difference within which a stated exponent equals the curves' weighted
 # exponent.  The weighted sum rounds in its last bits: Uranus at 404 nm weighs exponents
-# of 0.75 and 0.77 to 0.7509999999999999, so a body that states 0.751 gives that sum.
+# of 0.75 and 0.77 to 0.7509999999999999, so a stated 0.751 counts as that sum.
 _CURVE_EXPONENT_RTOL = 1e-9
 
 
@@ -323,8 +323,8 @@ def resolve_body_photometry(
     curves also give the body's normal albedo at the scene's phase when three things hold.
     The body does not state one, it is drawn with the Minnaert law and an exponent within a
     relative 1e-9 of the weighted exponent, and it is not a mesh (a mesh is shaded with the
-    Lambert law).  A methane-band scene whose curves give the albedo, one of them measured
-    outside the filter's band, issues one
+    Lambert law).  When a methane-band scene's curves give the albedo and one of them was
+    measured outside the filter's band, the scene issues one
     :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`.  Any other body leaves the
     albedo to :func:`effective_normal_albedo`.
 
@@ -541,14 +541,14 @@ def effective_normal_albedo(
 ) -> float:
     """The normal albedo a body renders with.
 
-    This is the body's own ``normal_albedo``.  When the body leaves it out, it is the
-    coefficient that the measured Minnaert curves chosen by :func:`resolve_body_photometry`
-    give at the phase when the body is shaded by its own law (outside a curve's measured
-    range it follows the body's phase profile, see
-    :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`), the
-    value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the
-    value :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is
-    not a row of the table.
+    This is the body's own ``normal_albedo``.  When the body leaves it out and is shaded by
+    its own law, it is the coefficient given at the phase by the measured Minnaert curves
+    chosen by :func:`resolve_body_photometry`.  Outside a curve's measured range that
+    coefficient follows the body's phase profile (see
+    :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`).  Otherwise it is the value
+    given by :func:`table_phase_curve_albedo` to a body whose row has a phase curve, else the
+    value derived from the albedo table by :func:`table_normal_albedo`, or 1 for a body that
+    is not a row of the table.
 
     Parameters:
         body: The body (its resolved photometry is read).

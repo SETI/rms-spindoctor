@@ -14,10 +14,10 @@ frames, and a curve does not span a bin that has fewer.  A curve's measured rang
 from the smallest to the largest phase of the frames in its run of bins, so it can end
 inside the run's first and last bins.  The picks of a bin are at least 10 minutes apart in
 time (:data:`PICK_SPACING_S`) where the bin's frames allow it, since a run of frames
-minutes apart views one longitude under one lighting.  The picks are taken in turn, and a
-frame within that time of an earlier pick is passed over.  A bin left short is filled with
-the frames passed over.  An earlier pick is not reconsidered, so the result can hold a
-closer pair than an exhaustive search would.
+minutes apart views the same longitude under the same lighting.  The picks are taken in
+turn, and a frame within that time of an earlier pick is passed over.  A bin left short is
+filled with the frames passed over.  An earlier pick is not reconsidered, so the result
+can hold a closer pair than an exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the
@@ -136,10 +136,10 @@ PICKS_PER_BIN = 5
 
 PICK_SPACING_S = 600.0
 """The least time, in seconds, between two frames picked in a bin, kept where the bin's
-frames allow it.  A sequence of frames taken minutes apart views one longitude of the
-planet under one lighting, so the picks of a bin avoid repeating it, as Saturn's picks
-did.  Picks are taken in turn, and a frame within this time of an earlier pick is passed
-over.  A bin left short takes the frames passed over."""
+frames allow it.  A sequence of frames taken minutes apart views the same longitude of
+the planet under the same lighting, so the picks of a bin avoid repeating it, as Saturn's
+picks did.  Picks are taken in turn, and a frame within this time of an earlier pick is
+passed over.  A bin left short takes the frames passed over."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames needed for a bin to belong to a curve."""
@@ -627,8 +627,8 @@ def coverage_table(
         frames: All the frames read for the planets.  A frame listed again under the same
             mission and image identifier is counted once, the first listing.
         windows: The SPICE windows, read from the committed table when None.
-        merge_cameras: Whether one filter's frames of every camera of a mission form one
-            group.  The default, False, makes each camera and filter a group of its own.
+        merge_cameras: Whether the frames of a filter on every camera of a mission form a
+            single group.  The default, False, makes each camera and filter a group of its own.
 
     Returns:
         The rows, sorted; the picked frames of each group by the group's key

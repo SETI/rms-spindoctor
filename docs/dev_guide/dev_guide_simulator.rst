@@ -3742,9 +3742,9 @@ each of several passbands: one Minnaert exponent ``k`` and a coefficient ``K`` f
 of phase, fitted on frames of the body through one filter combination (see
 :ref:`config-body-albedo-table` for the list's keys). The law is the Minnaert law
 ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at normal incidence and
-emission. Each curve states the filter its frames were taken through and the cameras the
-frames come from. The curve lies at the effective wavelength of that filter on the first
-camera listed. A scene through a curve's filter on any camera that the curve lists takes
+emission. Each curve states the filter through which its frames were taken and the cameras
+that took them. The curve lies at the effective wavelength of that filter on the first
+camera listed. A scene through a curve's filter on any camera listed by the curve takes
 that curve alone, with a weight of 1, as the curve's own frames do. The match reads the
 scene's filter as the camera's entry spells it, so ``cl1 + grn`` matches ``CL1+GRN``. It
 reads a calibrated product as the camera that took its frames, the entry's
@@ -3759,8 +3759,9 @@ given with its source in the camera's instrument chapter. A scene that does not 
 filter takes its camera's clear combination. A filter that passes a methane absorption
 band takes curves measured in a methane band, and any other filter takes continuum curves.
 Each camera's entry lists its methane-band filter elements (``methane_band_filters``), and
-a combination with one of them is a methane-band filter. Of the curves of the filter's
-kind, any other scene takes the two whose wavelengths bracket its own. Each curve is read
+a combination with one of them is a methane-band filter. When no curve lists the scene's
+camera and filter, the scene takes the two curves of its filter's kind whose wavelengths
+bracket its own. Each curve is read
 at the scene's phase (see *Phase* below). The coefficient and the exponent are then
 interpolated linearly in wavelength between the two curves. For example, Saturn's curves
 lie at 568.2 and 633.8 nm, so a scene at 600 nm takes 0.515 of the first and 0.485 of the
@@ -3772,7 +3773,7 @@ Neptune the ``GREEN`` curve.
 The curves are interpolated because a planet's coefficient changes with wavelength
 between them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at
 419.8 nm, 0.646 at 455.5 nm, 0.628 at 462.9 nm, and 0.699 at 480 nm. The coefficient
-rises through the blue, as Jupiter's spectrum does. If a scene took only the nearest
+rises overall through the blue, as Jupiter's spectrum does. If a scene took only the nearest
 curve, its coefficient would jump from one curve's value to the next halfway between
 their wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would
 take the whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the
@@ -3796,19 +3797,19 @@ simulator report <sim-report-known-gaps>`).
 exponent, and curves when the scene is composed, and the lit body carries the result. The
 renderer and the scene editor both read it. The rule is:
 
-* A key stated by the body (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is used
-  as stated.
+* A key stated by the body (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is
+  used as stated.
 * A body that leaves ``photometric_law`` out draws the Minnaert law, and one that leaves
   ``minnaert_k`` out takes the exponent interpolated between its curves. A row without
   curves gives the declared defaults.
 * A body that leaves ``normal_albedo`` out and is drawn with the Minnaert law at the
   interpolated exponent takes the interpolated ``K`` at the scene's phase. A stated
   ``minnaert_k`` within a relative 1e-9 of the interpolated exponent counts as that
-  exponent, because the weighted sum rounds in its last bits: Uranus at 404 nm weighs
-  exponents of 0.75 and 0.77 to 0.7509999999999999, and a body that states 0.751 takes
-  the interpolated ``K``. Each curve's ``K`` is interpolated linearly in phase between its
-  bin centers. A body drawn with another law or exponent takes the normal albedo that the
-  row's ``value`` gives under that law, as a row without curves does. A mesh body is
+  exponent, because the weighted sum rounds in its last bits. For example, Uranus at 404
+  nm weighs exponents of 0.75 and 0.77 to 0.7509999999999999, so a stated 0.751 counts as
+  the interpolated exponent. Each curve's ``K`` is interpolated linearly in phase between
+  its bin centers. A body drawn with another law or exponent takes the normal albedo that
+  the row's ``value`` gives under that law, as a row without curves does. A mesh body is
   shaded with Lambert, so it takes that value too.
 
 *Phase.*  Each curve is read at the scene's phase on its own. Beyond the centers of the
@@ -3866,16 +3867,16 @@ through that filter (the frame selection and masking are in the table's ``source
 
 Each curve lies at the wide-angle value, the effective wavelength of the combination
 from the wide-angle passband table (see :ref:`the Cassini ISS chapter
-<coiss-effective-wavelengths>`), so a wide-angle scene through the combination takes the
-curve alone. The CL1+GRN curve lists the wide-angle camera first, because it took 48 of
+<coiss-effective-wavelengths>`). A wide-angle scene through the combination takes the
+curve alone, because the curve lists that camera and filter. The CL1+GRN curve lists the wide-angle camera first, because it took 48 of
 the 67 frames, and lists the narrow-angle camera second. A narrow-angle scene through
 ``CL1+GRN`` therefore takes the curve alone, at its own passband's wavelength, 569.2 nm.
-Through the narrow-angle ``CL1+CL2``, which no curve lists, the scene's wavelength is
+Through the narrow-angle ``CL1+CL2``, a combination not listed by any curve, the scene's wavelength is
 651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
 
-Jupiter, Uranus, and Neptune carry curves measured by one method on the frames of several
-cameras. Each curve comes from the frames of one camera and filter, or from those of one
-filter on every camera of a mission that carries it. Each curve lies at the effective
+Jupiter, Uranus, and Neptune carry curves measured by the same method on the frames of
+several cameras. Each curve comes from the frames of one camera and filter, or from the
+frames of a filter on every camera of a mission that carries it. Each curve lies at the effective
 wavelength of its filter on the first camera listed. A scene through a curve's filter on a
 camera that the curve lists takes that curve alone. Any other scene takes the curves of
 its filter's kind that bracket its own wavelength, whichever cameras measured them. Each

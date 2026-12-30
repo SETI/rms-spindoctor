@@ -30,25 +30,26 @@
 #         measured_phase_min_deg: float  # the smallest phase of any frame used, in the first bin
 #         measured_phase_max_deg: float  # the largest phase of any frame used, in the last bin
 #         band: str                 # the filter and camera of the frames
-#         cameras: [str]            # the sim cameras the frames come from; the first took
-#                                   # most of them and places the curve in wavelength
+#         cameras: [str]            # the sim cameras the frames come from; the first places
+#                                   # the curve in wavelength, and when the cameras'
+#                                   # passbands differ, it is the one that took most frames
 #         filter: str               # the frames' filter, as the first camera's sim entry
 #                                   # spells it; the curve lies at its effective wavelength
-#         wavelength_nm: float      # in place of filter, for a filter that the simulator
-#                                   # does not model: the wavelength of the frames' passband
+#         wavelength_nm: float      # in place of filter, for a filter not modeled by the
+#                                   # simulator: the wavelength of the frames' passband
 #         source: str               # the measurement, its frame set, and its masking
 #         default: bool             # optional, default false; true for exactly one curve of a row
 #         methane_band: bool        # optional, default false; true when the frames' filter
 #                                   # passes a methane band
 #
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
-# key, and one whose smallest phase is not below its largest, with the file and the path.  It
-# refuses a minnaert_curves list with no curve, a curve that states both filter and
-# wavelength_nm or states only its other keys, a curve with no bin, a bin whose lower edge
-# is not below its upper edge, bins that overlap, a measured range that is not inside the
-# first and last bins, a row with no default curve or with two, a default curve that sets
-# methane_band, a row with two curves that list one camera and filter or state one
-# wavelength_nm, and a row that carries both kinds of curve.
+# key, and one whose smallest phase is not below its largest, with the file and the path.
+# It refuses a minnaert_curves list that has no curve, a curve that states both filter and
+# wavelength_nm or states only its other keys, a curve that has no bin, a bin whose lower
+# edge is not below its upper edge, bins that overlap, a measured range that is not inside
+# the first and last bins, a row that has no default curve or has two, a default curve that
+# sets methane_band, a row with two curves that list the same camera and filter or state
+# the same wavelength_nm, and a row that carries both kinds of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
@@ -61,24 +62,23 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has minnaert_curves takes the curve that lists its scene's
-# camera among its cameras and its scene's filter as its filter, when one does, alone.
-# Otherwise it takes the curves of the kind of its scene's filter.  A filter that passes a
-# methane absorption band (an instrument entry's methane_band_filters) takes curves that
-# set methane_band, and any other filter takes continuum curves.  A curve lies at the
-# effective wavelength of its filter on its first camera, or at its wavelength_nm.  Of
-# those curves, the body takes the two whose wavelengths bracket the effective wavelength
-# of its scene's camera and filter
+# When a curve lists the scene's camera and filter, a simulated body whose row has
+# minnaert_curves takes that curve alone.  Otherwise it takes the curves of the kind of its
+# scene's filter.  A filter that passes a methane absorption band (an instrument entry's
+# methane_band_filters) takes curves that set methane_band, and any other filter takes
+# continuum curves.  A curve lies at the effective wavelength of its filter on its first
+# camera, or at its wavelength_nm.  Of those curves, the body takes the two whose
+# wavelengths bracket the effective wavelength of its scene's camera and filter
 # (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  Their exponents and
-# coefficients are interpolated linearly in wavelength: at 600 nm, Saturn takes 0.515 of
-# its 568.2 nm curve and 0.485 of its 633.8 nm curve.  A wavelength beyond the outermost
-# curve of the kind takes that curve, and a kind with one curve gives that curve.  A scene
-# that does not set a filter takes its camera's clear combination.  A methane-band filter
-# on a body without a methane-band curve takes the continuum curves in the same way.  A
-# continuum curve, or a methane-band curve more than 25 nm from the filter, was measured
-# in another band.  When a methane-band scene takes such a curve and its curves give the
-# body's normal albedo, the scene warns once.  A scene whose camera or filter has no
-# effective wavelength takes the default curve.
+# coefficients are interpolated linearly in wavelength.  For example, at 600 nm Saturn
+# takes 0.515 of its 568.2 nm curve and 0.485 of its 633.8 nm curve.  A wavelength beyond
+# the outermost curve of the kind takes that curve, and a kind with one curve gives that
+# curve.  A scene that does not set a filter takes its camera's clear combination.  A
+# methane-band filter on a body without a methane-band curve takes the continuum curves in
+# the same way.  A continuum curve, or a methane-band curve more than 25 nm from the
+# filter, was measured in another band.  When a methane-band scene takes such a curve and
+# its curves give the body's normal albedo, the scene warns once.  A scene whose camera or
+# filter has no effective wavelength takes the default curve.
 #
 # Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
 # stated.  A body that leaves photometric_law or minnaert_k out draws with the Minnaert law
@@ -90,23 +90,15 @@
 # Outside that range it follows the body's phase profile, scaled to the curve's value at
 # the nearer end of the range, so the coefficient is continuous there.  Beyond the
 # profile's range the profile holds its end value, so the coefficient holds its value at
-# the profile's nearer end.  A phase outside both ranges of a curve issues one warning
-# for that curve (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with another law or
-# exponent takes the normal albedo derived from its row's value.  A polyhedral_mesh body is
-# drawn with Lambert shading, so it takes that derived value.  The navigator reads only
-# quantity and value.
+# the profile's nearer end.  A phase outside both ranges of a curve issues one warning for
+# that curve (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with
+# another law or exponent takes the normal albedo derived from its row's value.  A
+# polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
+# navigator reads only quantity and value.
 #
-# A body's phase profile is built from the body's curves of one kind: its continuum
-# curves, or its methane-band curves, each kind on its own.  The profile is a chain of the
-# curves, sampled at the ends of each chained curve's measured range and at the centers of
-# its bins.  The chain starts as the curve with the widest measured range.  The remaining
-# curve whose measured range overlaps the chain's most joins it next.  It is scaled so
-# that the mean of its values at the sample phases in the overlap equals the mean of the
-# chain's values there.  The chain's value at each sample phase is the median of the
-# scaled curves measured there.  Between sample phases the profile is linear, and beyond
-# them it holds its end values.  A curve whose measured range never overlaps the chain's
-# stays out of the chain.  Outside its measured range it follows the profile.  Each curve
-# keeps its own minnaert_k.
+# A body's phase profile joins its curves of one kind, continuum or methane band, where
+# their measured ranges overlap (see spindoctor.sim.shared.albedo.minnaert_phase_profile
+# and the configuration guide).  Each curve keeps its own minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published
@@ -325,11 +317,12 @@ sky:
       # Jupiter, Uranus, and Neptune: the published value is Mallama, Krobusek, and Pavlov
       # 2017 (V band).  Each carries measured Minnaert curves from Voyager ISS frames, one
       # for each filter that gives a curve.  Jupiter carries one more from New Horizons
-      # LORRI frames, and six from Cassini ISS frames of the 2000 flyby, one for each camera
-      # and filter combination that gives a curve.  Three Cassini combinations have no
-      # curve: the narrow-angle RED+CL2, the narrow-angle CL1+CL2, and the wide-angle
-      # CL1+CL2.  No frame of theirs below 120 degrees gives a free exponent.  Each
-      # planet's GREEN curve is its default.
+      # LORRI frames, and five from Cassini ISS frames of the 2000 flyby: a CL1+GRN curve
+      # fitted to the frames of both cameras, and one for each other camera and filter
+      # combination that gives a curve.  Three Cassini combinations have no curve: the
+      # narrow-angle RED+CL2, the narrow-angle CL1+CL2, and the wide-angle CL1+CL2.  No
+      # frame of theirs below 120 degrees gives a free exponent.  Each planet's GREEN curve
+      # is its default.
       JUPITER:
         quantity: geometric_albedo
         value: 0.538

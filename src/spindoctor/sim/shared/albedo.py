@@ -458,11 +458,11 @@ def minnaert_phase_profile(curves: 'tuple[AlbedoMinnaertCurve, ...]') -> Minnaer
     The profile is sampled at the sample phases: the ends of each chained curve's measured
     range and the centers of its bins.  A curve's value at a phase is interpolated linearly
     between its bins' centers and held beyond them.  The chain starts as the curve with the
-    widest measured range.  The remaining curve whose measured range overlaps the chain's
-    most joins it next.  It is scaled so that the mean of its values at the sample phases
-    in the overlap equals the mean of the chain's values there.  The chain's value at each
-    sample phase is the median of the scaled curves measured there.  A curve whose range
-    never overlaps the chain stays out of it.
+    widest measured range.  Next, the remaining curve whose measured range has the largest
+    overlap with the chain's range joins the chain.  It is scaled so that the mean of its
+    values at the sample phases in the overlap equals the mean of the chain's values there.
+    The chain's value at each sample phase is the median of the scaled curves measured
+    there.  A curve whose range never overlaps the chain stays out of it.
 
     Parameters:
         curves: The curves, all continuum curves or all methane-band curves.
@@ -516,7 +516,7 @@ def bracketing_minnaert_curves(
 ) -> WeightedMinnaertCurves:
     """The measured curves of a scene's kind of band that bracket its wavelength, with weights.
 
-    A scene through a curve's filter on any camera that the curve lists takes that curve
+    A scene through a curve's filter on any camera listed by the curve takes that curve
     alone, with a weight of 1, as the curve's own frames do.  Every other scene reads the
     curves by wavelength.  A continuum filter reads the continuum curves.  A methane-band
     filter reads the methane-band curves, or the continuum curves when the body has none.
@@ -631,7 +631,7 @@ def warn_unmatched_methane_band(
 def _measured_curve_albedo(
     curve: 'AlbedoMinnaertCurve', g_deg: float, *, profile: MinnaertPhaseProfile, name: str
 ) -> float:
-    """The Minnaert coefficient one measured curve gives at a phase.
+    """The Minnaert coefficient given by one measured curve at a phase.
 
     Parameters:
         curve: The body's measured Minnaert curve.
@@ -669,7 +669,7 @@ def minnaert_curve_albedo(
     profile: MinnaertPhaseProfile,
     name: str,
 ) -> float:
-    """The Minnaert coefficient a scene's measured curves give at a phase.
+    """The Minnaert coefficient given by a scene's measured curves at a phase.
 
     The coefficient is the weighted sum of each curve's coefficient at the phase.  Inside a
     curve's measured range its coefficient is interpolated linearly in phase between the

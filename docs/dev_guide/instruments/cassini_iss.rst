@@ -1625,7 +1625,7 @@ The calibrated entries share the raw entry's table. The simulator reads the wave
 choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
 <sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
 of its combination on the first camera it lists. A scene through that combination on any
-camera that the curve lists takes the curve alone. A scene of a calibrated product matches
+camera listed by the curve takes the curve alone. A scene of a calibrated product matches
 a curve that lists its raw camera, so a ``coiss_calib_wac`` scene through ``CL1+GRN``
 takes the curve that lists ``coiss_wac`` and ``CL1+GRN``. A scene without a filter takes
 its camera's clear combination.
@@ -1736,9 +1736,9 @@ the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
 Each curve's wavelength is the effective wavelength of its first camera's combination
 from the passband table (see :ref:`the table above <coiss-effective-wavelengths>`). The
 ``CL1+GRN`` curve lists the narrow-angle camera first, because it took most of the frames,
-so the curve lies at 569.24 nm. A scene through the combination of a curve, on any camera
-that the curve lists, takes that curve alone, so a wide-angle ``CL1+GRN`` scene, at 568.21
-nm, takes the ``CL1+GRN`` curve alone. A scene of Jupiter through another combination
+so the curve lies at 569.24 nm. The curve lists the wide-angle camera too, so a
+wide-angle ``CL1+GRN`` scene, at 568.21 nm, takes the ``CL1+GRN`` curve alone. A scene of
+Jupiter through another combination
 takes the two curves of the row that bracket its effective wavelength, interpolated
 linearly in wavelength:
 

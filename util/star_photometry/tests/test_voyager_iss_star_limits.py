@@ -445,7 +445,7 @@ def test_a_strict_fix_star_is_checked_at_its_prediction() -> None:
 
 
 def test_the_last_day_with_pointing_for_the_neptune_encounter_is_in_the_spice_window() -> None:
-    """The window ends on 1989 September 18, the last day the frames all load."""
+    """The window ends on 1989 September 18, the last day on which all the frames load."""
     assert _in_spice_window('1989-09-18T23:59:59')
 
 

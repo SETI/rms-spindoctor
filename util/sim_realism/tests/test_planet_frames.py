@@ -1584,7 +1584,7 @@ def test_a_time_without_an_offset_is_read_as_utc(monkeypatch: pytest.MonkeyPatch
 
 
 def test_a_frame_listed_twice_is_counted_once_by_the_coverage_table() -> None:
-    """Two listings of one mission and image identifier give one frame in the group."""
+    """Two listings of the same mission and image identifier give a single frame in the group."""
     frames = _frames_at([15.0 + 1.5 * i for i in range(8)])
     rows, _, ranked = coverage_table([*frames, frames[0], frames[3]], _WINDOWS)
     assert rows[0].frames == 8

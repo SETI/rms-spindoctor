@@ -856,25 +856,31 @@ of the frames, the citation, ``default``, and ``methane_band``. A curve sets
 ``methane_band`` when its frames were taken through a filter that passes a methane
 absorption band. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at
 normal incidence and emission, the law's coefficient), and the number of frames behind it.
-A load refuses a list with no curve, a curve that states both ``filter`` and
-``wavelength_nm`` or states only its other keys, a curve with no bin, a bin whose lower
-edge is not below its upper edge, bins that overlap, a measured range that does not lie in
-the first and last bins, two curves that list one camera and filter or state one
-``wavelength_nm``, a list in which the number of curves that set ``default`` is not one,
-and a default curve that sets ``methane_band``.
+A load refuses:
+
+- a list that has no curve;
+- a curve that states both ``filter`` and ``wavelength_nm``, or only its other keys;
+- a curve that has no bin;
+- a bin whose lower edge is not below its upper edge;
+- bins that overlap;
+- a measured range that does not lie in the first and last bins;
+- two curves that list the same camera and filter, or state the same ``wavelength_nm``;
+- a list in which the number of curves that set ``default`` is not one; and
+- a default curve that sets ``methane_band``.
 
 A curve's ``filter`` is spelled as the simulator's entry for its first camera spells it.
 The curve lies at the effective wavelength of that filter on that camera
 (:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`). A curve
 measured on two cameras whose passbands differ lists first the camera that took most of
-its frames. A scene through a curve's filter on any camera that the curve lists takes that
+its frames. A scene through a curve's filter on any camera listed by the curve takes that
 curve alone, as the curve's own frames do, so the load refuses two curves of a row that
-list one camera and filter. A curve
-measured through a filter that the simulator does not model states the wavelength of its
-passband in ``wavelength_nm`` in place of ``filter``.
+list the same camera and filter. A curve measured through a filter not modeled by the
+simulator states the wavelength of its passband in ``wavelength_nm`` in place of
+``filter``.
 
-Any other scene takes the curves of its filter's kind: methane-band curves through a
-methane-band filter, and continuum curves through any other filter. Of those, the scene
+When no curve lists the scene's camera and filter, the scene takes the curves of its
+filter's kind: methane-band curves through a methane-band filter, and continuum curves
+through any other filter. Of those, the scene
 takes the two whose wavelengths bracket the effective wavelength of its camera and filter.
 The two curves' exponents and coefficients are interpolated linearly in wavelength. For
 example, a scene at 600 nm takes 0.515 of Saturn's 568.2 nm curve and 0.485 of its 633.8
@@ -900,14 +906,14 @@ value at a sample phase is interpolated linearly between the centers of its bins
 at the end bin's value beyond them. The chain is built in steps:
 
 1. The chain starts as the curve with the widest measured range.
-2. The remaining curve whose measured range overlaps the chain's most joins it next. It is
-   scaled so that the mean of its values at the sample phases in the overlap equals the
-   mean of the chain's values at those phases.
+2. Next, the remaining curve whose measured range has the largest overlap with the
+   chain's range joins the chain. It is scaled so that the mean of its values at the
+   sample phases in the overlap equals the mean of the chain's values at those phases.
 3. The chain's value at each sample phase is the median of the scaled curves measured at
    that phase.
 4. Steps 2 and 3 repeat until no remaining curve overlaps the chain. A curve that never
-   overlaps the chain stays out of it. Outside its measured range, such a curve follows the
-   profile.
+   overlaps the chain stays out of it. Outside its measured range, such a curve follows
+   the profile.
 
 The profile covers the phases from the smallest to the largest measured phase of its
 chained curves. Between two sample phases the profile is interpolated linearly. Beyond its
@@ -1007,16 +1013,16 @@ because their crescent is too thin, saturates, or lost its limb fit.
 
 **Jupiter, Uranus, and Neptune curves.** The three rows carry Minnaert curves measured on
 Voyager ISS frames, and Jupiter's row also carries curves measured by the same method on
-New Horizons LORRI and Cassini ISS frames. The frames of each camera and filter, or of one
-filter on every camera of a mission that carries it, are measured together, and they give
-a curve when enough of them meet the limits below. Jupiter's Cassini ISS ``CL1+GRN`` curve
-is fitted to the measured frames of both cameras, whose passbands lie 1 nm apart. The
-frames of each camera are chosen and ranked on their own, and the frames of equal rank in
-a bin are taken in the order of the bins in which they were ranked, then of their
-identifiers. Each instrument chapter gives the
-calibration, the frames, the wavelengths, and the measured curves: :ref:`Voyager ISS
-<vgiss-giant-planet-photometry>`, :ref:`New Horizons LORRI <nhlorri-jupiter-curve>`, and
-:ref:`Cassini ISS <coiss-jupiter-frames>`.
+New Horizons LORRI and Cassini ISS frames. The frames are measured in groups. A group
+holds the frames of one camera and filter, or of one filter on every camera of a mission
+that carries it. A group gives a curve when enough of its frames meet the limits below.
+Jupiter's Cassini ISS ``CL1+GRN`` curve is fitted to the measured frames of both cameras,
+whose passbands lie 1 nm apart. The frames of each camera are chosen and ranked on their
+own. When two frames in a bin have equal rank, the one ranked in the lower bin is taken
+first, and then the one with the lower identifier. Each instrument chapter gives its
+groups, the calibration, the frames, the wavelengths, and the measured curves:
+:ref:`Voyager ISS <vgiss-giant-planet-photometry>`, :ref:`New Horizons LORRI
+<nhlorri-jupiter-curve>`, and :ref:`Cassini ISS <coiss-jupiter-frames>`.
 
 The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
 The phase bins are the same, and a phase bin takes at most 5 frames. A pooled bin (below)
@@ -1073,9 +1079,11 @@ left out of each.
 Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve
 is a single bin, so each of those planets has a flat profile, and its curves are constants
 at every phase. Saturn's continuum profile covers 3.6 to 160.4 degrees, the range of its
-CL1+GRN curve. Filters within 25 nm of each other can take curves whose values disagree by
-more than 20 percent where the measured curves disagree. The :ref:`simulator report
-<sim-report-known-gaps>` describes this gap and lists the filters that show it.
+CL1+GRN curve. Neighboring curves can disagree by more than 20 percent: at 140 degrees,
+Jupiter's 462.9 nm curve gives 1.412 and its 480 nm curve gives 1.731. The :ref:`simulator
+report <sim-report-known-gaps>` describes the limits of the curves and their
+interpolation, and lists the pairs of neighboring curves whose coefficient falls with
+wavelength.
 
 These notes apply to the curves:
 
