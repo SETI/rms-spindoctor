@@ -237,7 +237,7 @@ class AlbedoMinnaertCurve:
     methane_band: Bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a curve that states both or neither of its filter and wavelength, or bad bins.
+        """Refuse a curve without exactly one of filter and wavelength_nm, and bad bins.
 
         Bins are bad when they are empty, overlap, or leave the measured range outside them.
         """

@@ -857,8 +857,8 @@ of the frames, the citation, ``default``, and ``methane_band``. A curve sets
 absorption band. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at
 normal incidence and emission, the law's coefficient), and the number of frames behind it.
 A load refuses a list with no curve, a curve that states both ``filter`` and
-``wavelength_nm`` or states neither, a curve with no bin, a bin whose lower edge is not
-below its upper edge, bins that overlap, a measured range that does not lie in the first
+``wavelength_nm`` or states only its other keys, a curve with no bin, a bin whose lower
+edge is not below its upper edge, bins that overlap, a measured range that does not lie in the first
 and last bins, two curves of one first camera and filter or of one ``wavelength_nm``, a
 list in which the number of curves that set ``default`` is not one, and a default curve
 that sets ``methane_band``.

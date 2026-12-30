@@ -44,11 +44,11 @@
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
 # key, and one whose smallest phase is not below its largest, with the file and the path.  It
 # refuses a minnaert_curves list with no curve, a curve that states both filter and
-# wavelength_nm or states neither, a curve with no bin, a bin whose lower edge is not below
-# its upper edge, bins that overlap, a measured range that is not inside the first and last
-# bins, a row with no default curve or with two, a default curve that sets methane_band, a
-# row with two curves of one first camera and filter or of one wavelength_nm, and a row
-# that carries both kinds of curve.
+# wavelength_nm or states only its other keys, a curve with no bin, a bin whose lower edge
+# is not below its upper edge, bins that overlap, a measured range that is not inside the
+# first and last bins, a row with no default curve or with two, a default curve that sets
+# methane_band, a row with two curves of one first camera and filter or of one
+# wavelength_nm, and a row that carries both kinds of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value

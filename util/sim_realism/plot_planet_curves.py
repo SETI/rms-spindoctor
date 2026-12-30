@@ -13,7 +13,7 @@ It has one column for each planet and two rows:
   range and open outside it, and a gray line marks each curve's wavelength.
 
 The figure is committed to the developer guide.  Regenerate it after a change to the
-curves or to the way a scene takes them::
+curves or to the rule by which a scene takes them::
 
     python -m util.sim_realism.plot_planet_curves
 """
@@ -102,7 +102,7 @@ def scene_k(
 def _curve_k(
     curve: AlbedoMinnaertCurve, curves: Sequence[AlbedoMinnaertCurve], phase_deg: float, name: str
 ) -> float:
-    """The coefficient one curve gives alone at a phase."""
+    """The coefficient that one curve gives alone at a phase."""
     profile = body_phase_profile(curves, curve)
     return minnaert_curve_albedo(
         ((curve, 1.0),), float(np.radians(phase_deg)), profile=profile, name=name

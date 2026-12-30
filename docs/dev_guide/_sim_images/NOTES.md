@@ -21,6 +21,7 @@ the geometry of a ring panel.
 
 `giant_planet_minnaert_k.png` is a plot, and the gallery generator does not render it.
 `util/sim_realism/plot_planet_curves.py` draws it from the measured Minnaert curves of the
-albedo table. Regenerate it after a change to the curves or to the way a scene takes them:
+albedo table. Regenerate it after a change to the curves or to the rule by which a scene
+takes them:
 
-    /seti/newnav/capped-run.sh python -m util.sim_realism.plot_planet_curves
+    python -m util.sim_realism.plot_planet_curves

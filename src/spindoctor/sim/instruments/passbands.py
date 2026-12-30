@@ -197,7 +197,7 @@ def minnaert_curve_wavelength_nm(curve: AlbedoMinnaertCurve) -> float:
             the curve's filter.
     """
     if curve.filter is None:
-        # A load refuses a curve that states neither its filter nor its wavelength.
+        # A load refuses a curve that states only its other keys, so wavelength_nm is set.
         assert curve.wavelength_nm is not None
         return curve.wavelength_nm
     camera = curve.cameras[0]

@@ -443,12 +443,12 @@ def test_two_curves_of_one_passband_are_refused(nav_config_with: NavConfigWith) 
             'states its filter, or its wavelength_nm for a filter',
         ),
     ],
-    ids=['both', 'neither'],
+    ids=['both', 'only_other_keys'],
 )
 def test_a_curve_states_exactly_one_of_its_filter_and_wavelength(
     nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
 ) -> None:
-    """A curve that states both its filter and its wavelength, or neither, is refused."""
+    """A curve that states both its filter and wavelength, or only its other keys, is refused."""
     row = {**_row_with_minnaert(), 'minnaert_curves': [curve]}
     with pytest.raises(SchemaError, match=message) as info:
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
