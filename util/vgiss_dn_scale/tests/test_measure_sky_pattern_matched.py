@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from util.vgiss_dn_scale import measure_sky_pattern_matched
 from util.vgiss_dn_scale.measure_sky import GRID_PATCHES, GRID_START_PX, PATCH_PX
 from util.vgiss_dn_scale.measure_sky_pattern import TERMS, patch_coordinates, pattern_basis
 from util.vgiss_dn_scale.measure_sky_pattern_matched import (
@@ -105,6 +106,14 @@ def _matched(name: str, time_sec: float, flat: list[float], real: float) -> dict
     }
 
 
+@pytest.fixture
+def few_draws(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Draw a few surfaces and sets, which zero spreads make identical."""
+    monkeypatch.setattr(measure_sky_pattern_matched, 'FRAME_DRAWS', 4)
+    monkeypatch.setattr(measure_sky_pattern_matched, 'SETS', 4)
+
+
+@pytest.mark.usefixtures('few_draws')
 def test_a_flat_pattern_leaves_each_simulated_median_at_the_flat_twins() -> None:
     """Without spreads, the simulated medians are the median of the flat twins' levels."""
     frames = [_matched('C1', 0.0, [-0.1, 0.1], -0.5), _matched('C2', 1e5, [-0.3, 0.3], -0.5)]
@@ -113,6 +122,7 @@ def test_a_flat_pattern_leaves_each_simulated_median_at_the_flat_twins() -> None
     assert summary['one_draw_per_sequence']['real_shallower_than'] == 0.0
 
 
+@pytest.mark.usefixtures('few_draws')
 def test_the_population_fraction_counts_the_deeper_frames() -> None:
     """A frame at -0.2 DN has one of the two population frames deeper."""
     frames = [_matched('C1', 0.0, [-0.1, 0.1], -0.1)]
