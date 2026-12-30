@@ -26,10 +26,9 @@ detector:
 # orientation from the kernels.  The image draws a lumpy mesh (mesh_lumpiness 0.4, a 5%
 # RMS relief), so the relief is the shape mismatch the scene measures.  On the 24 draws
 # sim_truth describes, the disc correlation lands 0.37 to 0.42 px off, the blob 2.00 to
-# 2.12 px off, and the limb fit 0.83 to 0.85 px off, flagged spurious on 5 draws.  The
-# fused answer, carried by the disc correlation, is a success 0.38 to 0.53 px off (0.52 px
-# on the committed draw), 0.16 to 0.30 times its reported sigma, at 0.64 to 0.69
-# confidence.
+# 2.12 px off, and the limb fit 0.72 px off, flagged spurious on 19 draws.  The fused
+# answer, carried by the disc correlation, is a success 0.37 to 0.54 px off (0.40 px on
+# the committed draw), 0.13 to 0.28 times its reported sigma, at 0.64 to 0.66 confidence.
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -55,8 +54,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # The disc correlation, the limb fit, and the blob all land about 2.1 to 2.3 px off,
-    # the cost of the mesh's relief.  The fused answer lands 2.15 to 2.18 px off, 1.26 to
-    # 1.28 times its reported sigma.
+    # The mesh's relief puts the disc correlation, which carries the fused answer, 0.37 to
+    # 0.42 px off.  The fused answer lands 0.37 to 0.54 px off, 0.13 to 0.28 times its
+    # reported sigma.
     fused:
-      known_error: {smallest: 2.145, largest: 2.184, margin: 0.05, low: 2.095, high: 2.234}
+      known_error: {smallest: 0.373, largest: 0.542, margin: 0.05, low: 0.322, high: 0.592}

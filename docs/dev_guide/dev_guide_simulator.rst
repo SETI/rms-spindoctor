@@ -649,15 +649,15 @@ What it cannot do
   implement contributes nothing to any curve or fit. The main unmodeled axes
   today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
-- **Fix the gaps it exposes.** A known-error check is evidence, not
-  mitigation. Closing the gap it documents requires ensemble work (consuming
-  declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
-  population, with the body definitions stating under half the mesh's relief, it
-  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
-  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
-  confidence on every draw. When the scene states the relief, the body model emits the
-  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
+- **Fix the gaps it exposes.** A known-error check is evidence, not mitigation. Closing
+  the gap it documents requires ensemble work (consuming declared model-error bars,
+  cross-technique vetoes). The body-witness veto does not close the shape-mismatch mode.
+  At the extreme lumpiness of the irregularity population, with the body definitions
+  stating under half the mesh's relief, it does not decline any of the 325 frames over 25
+  noise draws, and seed 10 ends a disc-carried success 4.48 to 4.50 px wrong at 0.82 to
+  0.83 confidence on every draw. When the scene states the relief, the body model emits
+  the blob and a terminator arc, and no frame reaches 0.6 confidence. It does not close
+  the haze mode either: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -3945,7 +3945,7 @@ population's spread. Such a scene picks its seed by a rule fixed before it
 navigates and states the rule in the scene file, its single-seed assertions are
 a tripwire on that realization, and any property claimed for irregular bodies in
 general is asserted over a population of seeds, as ``test_sim_irregularity_population``
-does for the veto's behavior over mesh seeds 0 to 12 on five noise draws.
+does for the navigator's behavior over mesh seeds 0 to 12 on five noise draws.
 
 Faceting is a sampling effect. At the default 16 by 32 tessellation a large body
 shows rings of flat-shaded quadrilaterals around the mesh pole and a polygonal

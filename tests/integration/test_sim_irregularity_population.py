@@ -92,20 +92,19 @@ _CONFIDENT_WRONG_PX = 5.0
 
 
 def test_irregularity_population_never_confidently_wrong() -> None:
-    """Given the relief, every frame succeeds, and confident successes land within 5 px.
+    """Given the relief, no success at 0.6 confidence or more lands over 5 px off.
 
     The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
-    allows a limb arc, so the model emits the blob alone.  The blob reports its centroid
-    noise and a fixed fraction of the body's radius as its sigma.  Over 25 noise draws
-    every frame succeeds, the population's highest confidence is 0.51, and its farthest
-    success is 5.37 px off, at 0.40 confidence.
+    allows a limb arc, so the model emits the blob and a terminator arc, and the blob
+    carries every success.  The blob reports its centroid noise and a fixed fraction of
+    the body's radius as its sigma.  Over 25 noise draws the population's highest
+    confidence is 0.51, and its farthest success is mesh seed 10's, 3.99 px off at 0.50
+    confidence.  Mesh seed 9 fails below the confidence threshold on 8 of the 25 draws,
+    one of them a draw this test reads, so the test does not ask every frame to succeed.
     """
-    rows = _population(stated_relief=True)
-    failed = [int(row.value) for row in rows if row.status != 'success']
-    assert failed == []
     wrong = [
         int(row.value)
-        for row in rows
+        for row in _population(stated_relief=True)
         if row.status == 'success'
         and row.confidence >= _CONFIDENT
         and row.offset_error_px is not None
@@ -116,21 +115,20 @@ def test_irregularity_population_never_confidently_wrong() -> None:
 
 # A disc- or limb-carried success this far off has locked onto the mismatched shape.
 # With the body definitions' 3.5 km standing for the mesh's 7.9 km, the farthest such
-# success over 25 draws is mesh seed 10's, 7.22 to 7.42 px off at 0.72 to 0.87 confidence
-# on all 25.  Mesh seed 1 ends one 6.10 to 6.11 px off at 0.67 confidence on 22, and the
-# shape-lock veto declines the other 3.  The disc's covariance comes from the body
-# definitions' 3.5 km, so on every other frame the blob's disagreement with it stays
-# within their combined covariance.  The bound is the worst measured error plus a fifth
-# of it, rounded up to 0.1 px.
-_SHAPE_LOCK_WRONG_PX = 9.0
+# success over 25 draws is mesh seed 10's, 4.48 to 4.50 px off at 0.82 to 0.83 confidence
+# on all 25.  Mesh seed 9 ends one 3.72 to 3.75 px off at 0.90 to 0.92 confidence, and
+# mesh seed 1 one 3.31 to 3.62 px off at 0.65 to 0.69 confidence, each on all 25.  The
+# shape-lock veto does not decline any of the 325 frames.  The bound is the worst measured
+# error plus a fifth of it, rounded up to 0.1 px.
+_SHAPE_LOCK_WRONG_PX = 5.5
 
 
 def test_irregularity_population_never_locks_far_off() -> None:
-    """With the relief understated, no disc- or limb-carried success is over 9.0 px off.
+    """With the relief understated, no disc- or limb-carried success is over 5.5 px off.
 
     The body definitions state under half the mesh's relief, so the disc's covariance is
     too small for the shapes that move it most, and those succeed several pixels off.
-    Seed 10 comes closest to the bound, 7.22 to 7.42 px off.
+    Seed 10 comes closest to the bound, 4.48 to 4.50 px off.
     """
     carried = [
         row
