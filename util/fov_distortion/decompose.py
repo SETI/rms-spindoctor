@@ -18,8 +18,8 @@ predicted-to-measured displacement into three physically distinct parts:
    simulator's distortion warp.  Its non-radial part is reported as a scalar RMS.
 
 Coordinates are image ``(v, u)`` = ``(row, column)`` throughout.  The axis order
-is all this module fixes: the star positions, ``center_vu`` and ``pivot_vu`` need
-only be in one continuous pixel coordinate system, whichever the caller works in.
+is all this module fixes: the star positions and ``center_vu`` need only be in one
+continuous pixel coordinate system, whichever the caller works in.
 :mod:`measure` passes pixel corner star positions, because that is what the star
 catalog records and what ``psf.find_position`` returns.  It passes a pixel
 centric ``center_vu``, half a pixel up and left of where those positions put the
@@ -62,19 +62,15 @@ class RigidFit:
 
     The transform maps a predicted point ``p`` to ``R(theta) @ p +
     translation``; ``rotation_rad`` is the twist and ``translation_vu`` the
-    global pointing offset that plain navigation removes.  ``pivot_vu`` is the
-    optical center used only as the lever-arm origin for the twist uncertainty,
-    not as a rotation pivot in the returned transform.
+    global pointing offset that plain navigation removes.
 
     Parameters:
         rotation_rad: Fitted twist angle in radians (positive sense follows the
             image ``(v, u)`` frame; the same convention is used for every
             instrument so per-instrument consistency is meaningful).
         sigma_rotation_rad: One-sigma uncertainty on the twist from the inlier
-            residual scatter and the star lever arm.
+            residual scatter and the stars' lever arms about their weighted centroid.
         translation_vu: Global ``(dv, du)`` translation.
-        pivot_vu: Optical center used as the lever-arm origin for the twist
-            uncertainty.
         residuals_vu: ``(N, 2)`` residual ``detected - transform(predicted)``
             for every star, after both rotation and translation are removed.
         rms_px: Root-mean-square magnitude of ``residuals_vu``.
@@ -84,7 +80,6 @@ class RigidFit:
     rotation_rad: float
     sigma_rotation_rad: float
     translation_vu: tuple[float, float]
-    pivot_vu: tuple[float, float]
     residuals_vu: FloatArray
     rms_px: float
     n_stars: int
@@ -199,7 +194,6 @@ def _normalized_weights(weights: FloatArray | None, n: int) -> FloatArray:
 def weighted_rigid_fit(
     predicted_vu: FloatArray,
     detected_vu: FloatArray,
-    pivot_vu: tuple[float, float],
     *,
     weights: FloatArray | None = None,
 ) -> RigidFit:
@@ -209,14 +203,17 @@ def weighted_rigid_fit(
     rotation and translation that minimize the weighted squared residual
     ``sum_i w_i |detected_i - (R @ predicted_i + t)|**2``.  The determinant of
     the SVD reconstruction is forced positive so the result is a proper
-    rotation rather than a reflection.  The rotation angle is invariant to the
-    choice of ``pivot_vu``; the pivot only sets how the translation is
-    expressed and the frame the residuals are reported in.
+    rotation rather than a reflection.
+
+    The twist uncertainty is the per-star residual scatter over the stars' lever arms
+    about their weighted centroid, the point the free translation lets the rotation
+    turn about: a common shift of every star leaves it as it is, and a compact star
+    field gets the large uncertainty its short lever arms allow wherever it sits on
+    the detector.
 
     Parameters:
         predicted_vu: ``(N, 2)`` predicted star positions in ``(v, u)``.
         detected_vu: ``(N, 2)`` measured positions, same order.
-        pivot_vu: Optical center ``(v, u)`` to express the rotation about.
         weights: Optional ``(N,)`` non-negative weights; uniform if omitted.
 
     Returns:
@@ -250,7 +247,6 @@ def weighted_rigid_fit(
     rotation = u_mat @ sign @ vt
     theta = float(math.atan2(rotation[1, 0], rotation[0, 0]))
 
-    pivot = np.asarray(pivot_vu, dtype=np.float64)
     # Global translation that maps predicted -> detected under the fitted
     # rotation: modeled = rotation @ predicted + translation.
     translation = det_bar - rotation @ pred_bar
@@ -260,9 +256,10 @@ def weighted_rigid_fit(
 
     # Twist uncertainty: an angle error is a position error divided by the
     # lever arm, reduced by sqrt(N).  Use the isotropic per-star residual
-    # variance over the weighted mean-square lever arm about the pivot.
-    lever = pred - pivot
-    lever_sq = float((w * np.sum(lever**2, axis=1)).sum() / total)
+    # variance over the weighted mean-square lever arm about the weighted
+    # centroid: the translation is free, so a common shift of the stars must not
+    # lengthen the lever arm.
+    lever_sq = float((w * np.sum(pred_c**2, axis=1)).sum() / total)
     resid_var = float((w * np.sum(residuals**2, axis=1)).sum() / total) / 2.0
     if lever_sq > 0.0 and total > 0.0:
         sigma_theta = math.sqrt(resid_var / (total * lever_sq))
@@ -273,7 +270,6 @@ def weighted_rigid_fit(
         rotation_rad=theta,
         sigma_rotation_rad=sigma_theta,
         translation_vu=(float(translation[0]), float(translation[1])),
-        pivot_vu=(float(pivot[0]), float(pivot[1])),
         residuals_vu=residuals,
         rms_px=rms,
         n_stars=n,
@@ -428,8 +424,7 @@ def decompose_frame(
     Parameters:
         predicted_vu: ``(N, 2)`` predicted star positions in ``(v, u)``.
         detected_vu: ``(N, 2)`` measured positions, same order.
-        center_vu: Optical center ``(v, u)`` used as the twist pivot and the
-            radial-distortion origin.
+        center_vu: Optical center ``(v, u)``, the radial-distortion origin.
         rho_ref_px: Normalizing radius in pixels (half the image diagonal).
         powers: Polynomial powers for the radial fit basis.
         weights: Optional ``(N,)`` non-negative weights; uniform if omitted.
@@ -455,13 +450,13 @@ def decompose_frame(
 
     # Alternate the twist and radial fits to decouple them.
     radial_vec = np.zeros_like(det)
-    twist = weighted_rigid_fit(pred, det, center_vu, weights=w)
+    twist = weighted_rigid_fit(pred, det, weights=w)
     radial = fit_radial_distortion(
         pred, twist.residuals_vu, center_vu, rho_ref_px, powers=powers, weights=w
     )
     for _ in range(max(0, n_iterations - 1)):
         radial_vec = radial.radial_displacement_px(rho)[:, None] * rhat
-        twist = weighted_rigid_fit(pred, det - radial_vec, center_vu, weights=w)
+        twist = weighted_rigid_fit(pred, det - radial_vec, weights=w)
         modeled_rigid = (det - radial_vec) - twist.residuals_vu
         post_twist_resid = det - modeled_rigid
         radial = fit_radial_distortion(

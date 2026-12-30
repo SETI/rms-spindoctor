@@ -55,8 +55,11 @@ predicted / detected pairs to the decomposition. Each predicted position is
 shifted by the navigation offset, so the radial term is fitted at the stars'
 positions on the detector. The rotation fit is done on the
 collected pairs independent of the navigation `fit_camera_rotation` setting, so
-an instrument that ships with rotation fitting off is still measured. The
-twist and the radial term are decoupled by alternating their fits.
+an instrument that ships with rotation fitting off is measured as well. The
+twist and the radial term are decoupled by alternating their fits. The twist's
+uncertainty comes from the stars' lever arms about their own weighted centroid,
+because the fit's translation is free: a compact star field gets the same
+uncertainty wherever it sits on the detector.
 
 The fitted radial displacement is positive outward: a positive coefficient puts
 a detected star farther from the center than its prediction. The simulator's

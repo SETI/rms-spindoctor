@@ -40,7 +40,7 @@ def test_rigid_fit_recovers_pure_rotation() -> None:
     pred = _star_grid()
     theta = math.radians(0.3)
     det = _rotate(pred, np.asarray(center), theta)
-    fit = weighted_rigid_fit(pred, det, center)
+    fit = weighted_rigid_fit(pred, det)
     assert fit.rotation_deg == pytest.approx(0.3, abs=1e-6)
 
 
@@ -49,15 +49,14 @@ def test_rigid_fit_recovers_rotation_plus_translation() -> None:
     pred = _star_grid() + np.asarray(center)
     theta = math.radians(-0.15)
     det = _rotate(pred, np.asarray(center), theta) + np.asarray([3.2, -1.7])
-    fit = weighted_rigid_fit(pred, det, center)
+    fit = weighted_rigid_fit(pred, det)
     assert fit.rotation_deg == pytest.approx(-0.15, abs=1e-6)
 
 
 def test_rigid_fit_translation_is_recovered() -> None:
-    center = (0.0, 0.0)
     pred = _star_grid()
     det = pred + np.asarray([4.0, -2.0])
-    fit = weighted_rigid_fit(pred, det, center)
+    fit = weighted_rigid_fit(pred, det)
     assert fit.translation_vu[0] == pytest.approx(4.0, abs=1e-9)
     assert fit.translation_vu[1] == pytest.approx(-2.0, abs=1e-9)
 
@@ -66,7 +65,7 @@ def test_rigid_fit_residual_zero_for_exact_transform() -> None:
     center = (0.0, 0.0)
     pred = _star_grid()
     det = _rotate(pred, np.asarray(center), math.radians(0.2))
-    fit = weighted_rigid_fit(pred, det, center)
+    fit = weighted_rigid_fit(pred, det)
     assert fit.rms_px == pytest.approx(0.0, abs=1e-9)
 
 
@@ -78,14 +77,28 @@ def test_rigid_fit_sigma_shrinks_with_more_stars() -> None:
     theta = math.radians(0.1)
     det_small = _rotate(small, np.asarray(center), theta) + rng.normal(0, 0.1, small.shape)
     det_large = _rotate(large, np.asarray(center), theta) + rng.normal(0, 0.1, large.shape)
-    fit_small = weighted_rigid_fit(small, det_small, center)
-    fit_large = weighted_rigid_fit(large, det_large, center)
+    fit_small = weighted_rigid_fit(small, det_small)
+    fit_large = weighted_rigid_fit(large, det_large)
     assert fit_large.sigma_rotation_deg < fit_small.sigma_rotation_deg
+
+
+def test_rigid_fit_sigma_ignores_where_the_stars_sit() -> None:
+    """A compact star field moved toward the detector edge keeps its twist uncertainty."""
+    center = np.array([512.0, 512.0])
+    noise = np.random.default_rng(3).normal(0.0, 0.1, (16, 2))
+    theta = math.radians(0.1)
+    compact = _star_grid(half=30.0, step=20.0)
+    sigmas = []
+    for field_center in (center, np.array([960.0, 960.0])):
+        pred = compact + field_center
+        det = _rotate(pred, center, theta) + noise
+        sigmas.append(weighted_rigid_fit(pred, det).sigma_rotation_rad)
+    assert sigmas[1] == pytest.approx(sigmas[0], rel=1e-9)
 
 
 def test_rigid_fit_requires_two_stars() -> None:
     with pytest.raises(ValueError, match='at least two stars'):
-        weighted_rigid_fit(np.zeros((1, 2)), np.zeros((1, 2)), (0.0, 0.0))
+        weighted_rigid_fit(np.zeros((1, 2)), np.zeros((1, 2)))
 
 
 def test_radial_fit_recovers_planted_distortion() -> None:
