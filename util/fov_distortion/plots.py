@@ -139,7 +139,7 @@ def plot_frame_decomposition(frame: FrameMeasurement, image: FloatArray, path: s
         twist_residual,
         scale,
         f'After twist removed (arrows x{scale:.0f})\n'
-        f'RMS {decomp.rms_after_twist_px:.3f} px, radial k1 {decomp.radial.k_sim[0]:+.2e}',
+        f'RMS {decomp.rms_after_twist_px:.3f} px, simulator k1 {decomp.radial.k_sim[0]:+.2e}',
     )
 
     center = np.asarray(frame.center_vu)
@@ -367,7 +367,7 @@ def plot_instrument_radial(summary: InstrumentSummary, path: str) -> None:
         model_curve,
         color='#d02020',
         lw=2.0,
-        label=f'aggregate model k1 {k1:+.2e}, k2 {k2:+.2e}',
+        label=f'aggregate model (simulator k1 {k1:+.2e}, k2 {k2:+.2e})',
     )
     axes[0].axhline(0.0, color='#909090', lw=0.8)
     axes[0].set_xlabel('normalized field radius')

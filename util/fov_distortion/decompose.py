@@ -13,10 +13,9 @@ predicted-to-measured displacement into three physically distinct parts:
    :mod:`aggregate`, not here; this module only measures one frame's twist and
    its uncertainty.
 3. The displacement remaining after translation and rotation are removed -- the
-   lateral residual distortion.  Its radial part is fitted with the same
-   low-order polynomial the simulator plants, so the measured coefficients feed
-   the simulator distortion stage directly.  Its non-radial part is reported as
-   a scalar RMS.
+   lateral residual distortion.  Its radial part is fitted with a low-order
+   polynomial on the simulator's basis and converted to the coefficients of the
+   simulator's distortion warp.  Its non-radial part is reported as a scalar RMS.
 
 Coordinates are image ``(v, u)`` = ``(row, column)`` throughout.  The axis order
 is all this module fixes: the star positions, ``center_vu`` and ``pivot_vu`` need
@@ -46,10 +45,15 @@ __all__ = [
     'RigidFit',
     'decompose_frame',
     'fit_radial_distortion',
+    'simulator_coefficients',
     'weighted_rigid_fit',
 ]
 
 FloatArray = NDArray[np.float64]
+
+# Normalized field radii, out to the corner, at which simulator_coefficients matches the
+# warp's drawn displacement to the fitted one.
+_CONVERSION_RHO_N = np.linspace(0.0, 1.0, 201)[1:]
 
 
 @dataclass(frozen=True)
@@ -101,22 +105,25 @@ class RadialModel:
     """Low-order radial distortion model fitted to the post-twist residuals.
 
     The radial residual (the component of each post-twist residual along the
-    line from the optical center) is fitted as
+    line from the optical center, positive outward) is fitted as
     ``sum_k coeffs_px[k] * rho_n ** powers[k]`` where ``rho_n = |p - center| /
-    rho_ref_px`` is the normalized field radius.  With the default powers
-    ``(3, 5)`` this matches the simulator distortion warp
-    ``source = center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``,
-    for which the radial displacement in pixels is
-    ``rho_ref_px * (k1 * rho_n**3 + k2 * rho_n**5)``.  The simulator
-    coefficients are therefore ``k_sim[k] = coeffs_px[k] / rho_ref_px``.
+    rho_ref_px`` is the normalized field radius.  A positive coefficient moves a
+    detected star outward from its predicted position.
+
+    The simulator distortion warp reads each output pixel ``p`` from the source
+    position ``center + (p - center) * (1 + k1 * rho_n**2 + k2 * rho_n**4)``, so a
+    positive ``k1`` draws a star inward.  ``k_sim`` holds the warp coefficients
+    whose drawn displacement matches the fitted one (see
+    :func:`simulator_coefficients`); to first order they are
+    ``-coeffs_px / rho_ref_px``.
 
     Parameters:
         powers: Polynomial powers of the normalized radius used as the fit
             basis.
         coeffs_px: Fitted coefficients in pixels, one per power.
         rho_ref_px: Normalizing radius (half the image diagonal) in pixels.
-        k_sim: ``coeffs_px / rho_ref_px`` -- the simulator distortion-stage
-            coefficients, one per power.
+        k_sim: The simulator distortion-stage coefficients, one per power, that
+            draw a star displaced as the fit moves it.
         rms_radial_px: RMS of the radial residual component (the signal being
             modeled) before the fit is subtracted.
         rms_nonradial_px: RMS of the tangential (non-radial) residual component
@@ -343,7 +350,7 @@ def fit_radial_distortion(
         coeffs_px = tuple(0.0 for _ in powers)
         modeled_radial = np.zeros_like(radial_comp)
     rms_unmodeled = _weighted_rms(radial_comp - modeled_radial, w)
-    k_sim = tuple(c / rho_ref_px for c in coeffs_px)
+    k_sim = simulator_coefficients(tuple(c / rho_ref_px for c in coeffs_px), powers)
 
     return RadialModel(
         powers=tuple(int(p) for p in powers),
@@ -355,6 +362,45 @@ def fit_radial_distortion(
         rms_unmodeled_px=rms_unmodeled,
         n_stars=n,
     )
+
+
+def simulator_coefficients(
+    displacement_k: tuple[float, ...], powers: tuple[int, ...]
+) -> tuple[float, ...]:
+    """Convert a fitted radial displacement into the simulator warp's coefficients.
+
+    The fit moves a star predicted at normalized radius ``s`` outward to
+    ``r = s * (1 + g(s))`` with ``g(s) = sum_k displacement_k[k] * s**(powers[k] - 1)``.
+    The simulator warp draws a star whose source sits at ``s`` at the radius ``r``
+    for which ``r * (1 + sum_k k_sim[k] * r**(powers[k] - 1)) = s``.  The returned
+    ``k_sim`` minimize, in the least-squares sense over normalized radii out to 1
+    (the image corner), the difference between the two drawn radii, written in the
+    linear form ``r * sum_k k_sim[k] * r**(powers[k] - 1) = s - r``.
+
+    Parameters:
+        displacement_k: The fitted displacement coefficients, ``coeffs_px /
+            rho_ref_px``, one per power.
+        powers: The polynomial powers of the normalized radius, one per coefficient.
+
+    Returns:
+        The simulator warp coefficients, one per power; all zero when the
+        displacement is zero.
+
+    Raises:
+        ValueError: if the coefficients and powers differ in length.
+    """
+    if len(displacement_k) != len(powers):
+        raise ValueError(
+            f'{len(displacement_k)} coefficients for {len(powers)} powers; they must match'
+        )
+    source = _CONVERSION_RHO_N
+    growth = np.zeros_like(source)
+    for coeff, power in zip(displacement_k, powers, strict=True):
+        growth = growth + coeff * source ** (power - 1)
+    drawn = source * (1.0 + growth)
+    design = np.stack([drawn**power for power in powers], axis=1)
+    solution, *_ = np.linalg.lstsq(design, source - drawn, rcond=None)
+    return tuple(float(k) for k in solution)
 
 
 def decompose_frame(

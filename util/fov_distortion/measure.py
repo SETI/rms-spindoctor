@@ -96,8 +96,10 @@ class StarMeasurement:
     """One star's predicted and measured position.
 
     Parameters:
-        predicted_vu: Catalog-predicted ``(v, u)`` before the navigation
-            offset, in sensor pixels.
+        predicted_vu: Catalog-predicted ``(v, u)`` shifted by the navigation
+            offset, in sensor pixels: where the star falls on the detector under
+            the navigated pointing, so the radial basis and the twist lever arms
+            are measured from the stars' detector positions.
         detected_vu: PSF-centroided ``(v, u)`` in sensor pixels.
         vmag: Catalog visual magnitude.
         peak_dn: Detected peak value over the local background, in DN.
@@ -328,15 +330,14 @@ def measure_frame(
 
     measurements: list[StarMeasurement] = []
     for star in model.stars:
-        predicted = (float(star.v), float(star.u))
-        shifted = (predicted[0] + offset[0], predicted[1] + offset[1])
+        shifted = (float(star.v) + offset[0], float(star.u) + offset[1])
         detected = _centroid_star(image, psf, shifted, params)
         if detected is None:
             continue
         (det_v, det_u), peak = detected
         measurements.append(
             StarMeasurement(
-                predicted_vu=predicted,
+                predicted_vu=shifted,
                 detected_vu=(det_v, det_u),
                 vmag=float(getattr(star, 'vmag', float('nan'))),
                 peak_dn=peak,
