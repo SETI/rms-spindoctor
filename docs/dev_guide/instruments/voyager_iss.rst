@@ -1359,13 +1359,14 @@ published value.
 
 Both wide-angle entries list ``CH4_JS`` as a filter that passes a methane absorption band
 (``methane_band_filters``), and the ``vgiss_2_wac`` entry also lists ``CH4_U``. A scene
-through one of these filters takes a methane-band curve. A scene of Jupiter through ``CH4_JS`` takes Jupiter's
-``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes
-the same curve, 79 nm away, and warns that the curve was measured in another band. A
-methane-band scene of Saturn, Uranus, or Neptune takes the planet's continuum curves and
-warns. Through ``CH4_U`` a scene of Saturn takes 0.27 of its 462.9 nm curve and 0.73 of
-its 568.2 nm curve. Scenes of Uranus and Neptune through ``CH4_U`` take 0.43 of their
-``BLUE`` curve, at 480 nm, and 0.57 of their ``GREEN`` curve, at 585 nm.
+through one of these filters takes a methane-band curve. A scene of Jupiter through
+``CH4_JS`` takes Jupiter's ``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through
+``CH4_U``, at 540 nm, takes the same curve, 79 nm away, and warns that the curve was
+measured in another band. A methane-band scene of Saturn, Uranus, or Neptune takes the
+planet's continuum curves and warns. Through ``CH4_U`` a scene of Saturn takes 0.27 of its
+462.9 nm curve and 0.73 of its 568.2 nm curve. Scenes of Uranus and Neptune through
+``CH4_U`` take 0.43 of their ``BLUE`` curve, at 480 nm, and 0.57 of their ``GREEN`` curve,
+at 585 nm.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).

@@ -3770,14 +3770,14 @@ one curve gives that curve. A camera or filter that has no effective wavelength 
 row's default curve, which for Saturn is the CL1+CL2 curve and for Jupiter, Uranus, and
 Neptune the ``GREEN`` curve.
 
-The curves are interpolated because a planet's coefficient changes with wavelength
-between them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at
-419.8 nm, 0.646 at 455.5 nm, 0.628 at 462.9 nm, and 0.699 at 480 nm. The coefficient
-rises overall through the blue, as Jupiter's spectrum does. If a scene took only the nearest
-curve, its coefficient would jump from one curve's value to the next halfway between
-their wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would
-take the whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the
-455.5 nm curve, which give 0.601 at 5 degrees.
+The curves are interpolated because a planet's coefficient changes with wavelength between
+them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at 419.8 nm,
+0.646 at 455.5 nm, 0.628 at 462.9 nm, and 0.699 at 480 nm. The coefficient rises overall
+through the blue, as Jupiter's spectrum does. If a scene took only the nearest curve, its
+coefficient would jump from one curve's value to the next halfway between their
+wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would take the
+whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the 455.5 nm curve,
+which give 0.601 at 5 degrees.
 
 A methane-band filter on a body without a methane-band curve takes the continuum curves in
 the same way. The filters of a methane band lie within a few nm of each other, and the
@@ -3865,28 +3865,29 @@ through that filter (the frame selection and masking are in the table's ``source
      - 49
      - 13.07 to 141.49 degrees
 
-Each curve lies at the wide-angle value, the effective wavelength of the combination
-from the wide-angle passband table (see :ref:`the Cassini ISS chapter
+Each curve lies at the wide-angle value, the effective wavelength of the combination from
+the wide-angle passband table (see :ref:`the Cassini ISS chapter
 <coiss-effective-wavelengths>`). A wide-angle scene through the combination takes the
-curve alone, because the curve lists that camera and filter. The CL1+GRN curve lists the wide-angle camera first, because it took 48 of
-the 67 frames, and lists the narrow-angle camera second. A narrow-angle scene through
-``CL1+GRN`` therefore takes the curve alone, at its own passband's wavelength, 569.2 nm.
-Through the narrow-angle ``CL1+CL2``, a combination not listed by any curve, the scene's wavelength is
-651.1 nm, beyond the CL1+CL2 curve, so the scene takes that curve.
+curve alone, because the curve lists that camera and filter. The CL1+GRN curve lists the
+wide-angle camera first, because it took 48 of the 67 frames, and lists the narrow-angle
+camera second. A narrow-angle scene through ``CL1+GRN`` therefore takes the curve alone,
+at its own passband's wavelength, 569.2 nm. Through the narrow-angle ``CL1+CL2``, a
+combination not listed by any curve, the scene's wavelength is 651.1 nm, beyond the
+CL1+CL2 curve, so the scene takes that curve.
 
 Jupiter, Uranus, and Neptune carry curves measured by the same method on the frames of
 several cameras. Each curve comes from the frames of one camera and filter, or from the
-frames of a filter on every camera of a mission that carries it. Each curve lies at the effective
-wavelength of its filter on the first camera listed. A scene through a curve's filter on a
-camera that the curve lists takes that curve alone. Any other scene takes the curves of
-its filter's kind that bracket its own wavelength, whichever cameras measured them. Each
-curve covers a short range of phase. A scene at a phase outside a curve's measured range
-takes the body's phase profile, scaled to the curve's value at the nearer end of that
-range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune
-curve is a single bin, a constant, so the profiles of Uranus and Neptune are flat. The
-method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each camera's
-instrument chapter gives its curves, with their wavelengths and measured ranges, and the
-curves that bracket some of its filters' wavelengths.
+frames of a filter on every camera of a mission that carries it. Each curve lies at the
+effective wavelength of its filter on the first camera listed. A scene through a curve's
+filter on a camera that the curve lists takes that curve alone. Any other scene takes the
+curves of its filter's kind that bracket its own wavelength, whichever cameras measured
+them. Each curve covers a short range of phase. A scene at a phase outside a curve's
+measured range takes the body's phase profile, scaled to the curve's value at the nearer
+end of that range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus
+and Neptune curve is a single bin, a constant, so the profiles of Uranus and Neptune are
+flat. The method is in :ref:`the configuration guide <config-body-jupiter-curves>`. Each
+camera's instrument chapter gives its curves, with their wavelengths and measured ranges,
+and the curves that bracket some of its filters' wavelengths.
 
 The figure below plots the coefficient that a scene of each giant planet takes from these
 curves and from Saturn's, drawn by ``util/sim_realism/plot_planet_curves.py``.
