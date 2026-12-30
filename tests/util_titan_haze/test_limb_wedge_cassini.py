@@ -67,7 +67,7 @@ def test_radial_profile_reads_only_its_own_side() -> None:
 
 
 def test_radial_profile_altitudes_are_bin_centers() -> None:
-    """Each altitude is a bin's center radius at the frame's scale, less the solid radius."""
+    """Each bin's altitude is its center radius in km less the solid radius."""
     altitude_km, _ = _TOOL.radial_profile(_view(np.ones((_SIZE, _SIZE))), toward_rad=0.0)
     bin_index = (altitude_km + _TOOL.TITAN_MEAN_RADIUS_KM) / (_TOOL.BIN_PX * _KM_PER_PX) - 0.5
     assert np.allclose(bin_index, np.round(bin_index))

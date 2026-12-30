@@ -6,8 +6,8 @@ Usage::
         <frame> [<frame> ...]
 
 Each ``<frame>`` is an image name such as ``W1561790952_1``.  Its navigation record,
-``<frame>_metadata.json`` in the ``--records`` directory, gives the raw image's path and the
-navigated offset.  The calibrated product beside it in the PDS3 holdings
+``<frame>_metadata.json`` in the ``--records`` directory, gives the raw image's path and
+the navigated offset.  The calibrated product beside it in the PDS3 holdings
 (``--pds3-holdings-root``, by default ``PDS3_HOLDINGS_DIR``) is read in I/F.
 
 The real frame and its twin are measured by the same code.  On each, the brightness is
@@ -84,7 +84,8 @@ BIN_PX = 0.25
 # How far above the solid radius the twin's frame reaches on each side of Titan, km.
 TWIN_REACH_KM = 1500.0
 
-# The sim instrument of each Cassini ISS camera, keyed by the camera in a navigation record.
+# The sim instrument of each Cassini ISS camera, keyed by the camera in a navigation
+# record.
 SIM_INSTRUMENTS = {'NAC': 'coiss_nac', 'WAC': 'coiss_wac'}
 
 # The name of the simulated body, and the Sun's direction in the twin, measured from the
