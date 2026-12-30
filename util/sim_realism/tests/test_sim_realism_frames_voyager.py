@@ -15,6 +15,7 @@ from util.sim_realism.sim_realism import (
     discover_cohort,
 )
 from util.sim_realism.sim_realism_frames_voyager import (
+    voyager_clipped_pixels,
     voyager_frame_settings,
     voyager_raw_dark_level_dn,
 )
@@ -26,6 +27,8 @@ _NEPTUNE_AU = 30.0
 _EXPOSURE_SEC = 0.48
 _LEVEL_DN = 24.0
 _MODULE = 'util.sim_realism.sim_realism_frames_voyager'
+_FRAME_SHAPE_VU = (10, 12)
+_GEOMED_SHAPE_VU = (1000, 1000)
 
 
 @pytest.fixture(autouse=True)
@@ -44,10 +47,31 @@ def dark_levels(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return scales
 
 
+@pytest.fixture(autouse=True)
+def clipped_reads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, float, tuple[int, int]]]:
+    """Stand in for the products: each frame's clipped pixels are its first pixel.
+
+    Returns the path, the full scale, and the shape passed to each reading.
+    """
+    calls: list[tuple[Any, float, tuple[int, int]]] = []
+
+    def clipped(image_path: Any, *, full_scale_dn: float, shape_vu: tuple[int, int]) -> np.ndarray:
+        calls.append((image_path, full_scale_dn, shape_vu))
+        mask = np.zeros(shape_vu, dtype=bool)
+        mask[0, 0] = True
+        return mask
+
+    monkeypatch.setattr(f'{_MODULE}.voyager_clipped_pixels', clipped)
+    return calls
+
+
 def _settings(label_filter: str | None, instrument: str = 'vgiss_2_nac') -> FrameSettings:
     subfields = {} if label_filter is None else {'filter': label_filter}
     obs = SimpleNamespace(
-        subfields=subfields, sun_distance_au=lambda: _NEPTUNE_AU, texp=_EXPOSURE_SEC
+        subfields=subfields,
+        sun_distance_au=lambda: _NEPTUNE_AU,
+        texp=_EXPOSURE_SEC,
+        data=np.zeros(_FRAME_SHAPE_VU),
     )
     return voyager_frame_settings(obs, image_id='C1205021', instrument=instrument, image_path=None)
 
@@ -179,6 +203,64 @@ def test_a_frame_without_enough_dark_sky_keeps_the_camera_bias(
         lambda directory, frame, *, dn_per_if: {'status': 'rejected: 0 dark patches'},
     )
     assert voyager_raw_dark_level_dn(_products(tmp_path), dn_per_if=100.0) is None
+
+
+def test_a_voyager_frame_states_its_clipped_pixels(
+    clipped_reads: list[tuple[Any, float, tuple[int, int]]],
+) -> None:
+    """The settings carry the clipped pixels read at the 255 DN full scale in the frame's shape."""
+    settings = _settings('GREEN')
+    assert settings.clipped is not None
+    assert np.argwhere(settings.clipped).tolist() == [[0, 0]]
+    assert clipped_reads == [(None, 255.0, _FRAME_SHAPE_VU)]
+
+
+def _clipped_products(
+    directory: Path, monkeypatch: pytest.MonkeyPatch, raw: np.ndarray
+) -> np.ndarray:
+    """Stand in for the RAW product and the tiepoints of C1205021; returns the clipped mask.
+
+    The tiepoints make the GEOMED grid the CALIB grid scaled by 1.25 and shifted by
+    (2, -3) pixels, both 1-based.
+    """
+    for name in ('RAW.LBL', 'RAW.IMG', 'GEOMA.TAB'):
+        (directory / f'C1205021_{name}').touch()
+    lines, samples = np.meshgrid(np.linspace(1, 800, 9), np.linspace(1, 800, 9), indexing='ij')
+    calib = np.column_stack([lines.ravel(), samples.ravel()])
+    tiepoints = np.column_stack([1.25 * calib + np.array([2.0, -3.0]), calib])
+    monkeypatch.setattr(f'{_MODULE}._read', lambda d, frame, kind: raw)
+    monkeypatch.setattr(f'{_MODULE}.read_tiepoints', lambda d, frame: tiepoints)
+    return voyager_clipped_pixels(
+        directory / 'C1205021_GEOMED.IMG', full_scale_dn=255.0, shape_vu=_GEOMED_SHAPE_VU
+    )
+
+
+def test_a_pixel_weighing_a_full_scale_raw_pixel_is_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every GEOMED pixel whose bilinear interpolation weighs the full-scale pixel counts.
+
+    The CALIB pixel (401, 301) has a weight in the GEOMED rows whose CALIB line lies within
+    one pixel of 401, rows 503 and 504, and likewise in the columns 373 and 374.
+    """
+    raw = np.full((800, 800), 40, dtype=np.uint8)
+    raw[401, 301] = 255
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert np.argwhere(mask).tolist() == [[503, 373], [503, 374], [504, 373], [504, 374]]
+
+
+def test_a_pixel_outside_the_tiepoints_is_not_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a RAW frame at full scale throughout, only the pixels inside the tiepoints count.
+
+    The tiepoints' hull covers the GEOMED rows from 3 and the columns up to 996.
+    """
+    raw = np.full((800, 800), 255, dtype=np.uint8)
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert not mask[:3].any()
+    assert not mask[:, 997:].any()
+    assert mask[3:, :997].all()
 
 
 def test_the_matched_scene_states_the_frames_bias() -> None:

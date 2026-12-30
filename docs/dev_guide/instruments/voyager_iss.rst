@@ -897,6 +897,49 @@ above.
 
 .. The read noise match is tracked as issue #1700.
 
+**Clipped pixels in the realism match.** The match leaves a real frame's clipped pixels
+out of its disc fits. A disc with at least 1% of its interior clipped is left out of the
+photometric-law study, the limb statistics, and the albedo measurement (see
+:ref:`sim-realism-limb-peak`). The GEOMED product is calibrated and resampled, so a
+clipped disc does not read a single level there. The frame's RAW product reads 255 DN,
+the camera's full scale, at every clipped pixel. The RAW product shares the CALIB
+product's grid. The frame's ``*_GEOMA.TAB`` tiepoints carry each GEOMED pixel to a point
+on that grid, and the GEOMED pixel is the bilinear interpolation of the four pixels
+around that point. A GEOMED pixel counts as clipped when any of those four pixels with a
+weight in its interpolation reads 255 DN on the RAW product, because its value then holds
+a clipped count. The reader of the frame's settings
+(``util/sim_realism/sim_realism_frames_voyager.py``) gives these pixels to the match.
+
+A twin in the photometric-law study counts a pixel as clipped when the pixel's value lies
+within 4 standard deviations of its noise below the camera's ceiling. The twin is drawn
+on the raw grid and resampled to the GEOMED grid by bilinear interpolation, as the archive
+does. On the twins of the Ganymede disc of C1640315 and the Callisto disc of C1642205,
+under three laws each, every pixel counted as clipped by a twin has a raw pixel at the
+ceiling among the four in its interpolation. A rule that takes only the nearest raw pixel
+misses up to 121 of a twin's clipped pixels, and adds up to 500 pixels that the twin does
+not count.
+
+The rule gives these counts on the two discs, over the pixels selected for the law
+study's fits and over the interior read by the clipped-disc test:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Disc
+     - Clipped of the selected pixels
+     - Clipped share of the interior
+   * - C1640315
+     - Ganymede
+     - 3,906 of 46,285
+     - 6.5%
+   * - C1642205
+     - Callisto
+     - 11,146 of 49,808
+     - 18.0%
+
+Both discs therefore count as clipped.
+
 **Star zero points.** The Voyager 2 zero points are measured on each camera's own
 star frames. Each frame is pointed by its own stars, and each star's raw DN is
 read on the archive's cleaned product. Through the clear filter, a magnitude-0 star
