@@ -507,6 +507,10 @@ def _frame_samples_real(
             record.limb_emitted = body.limb_emitted
             record.body_name = body.name
         selection = None if body is None else bodies.limb_selection(body.name)
+        # A clipped disc is left out of the limb statistics.  Its matched frame's limb is left
+        # out too, because the matched frame's widths are taken only near the directions of
+        # the real widths.
+        limb_model = None if body is None else body.limb_model
         if selection is not None:
             record.light_deg = selection.orientation.light_deg
             center_v, center_u = selection.orientation.center_vu
@@ -521,9 +525,9 @@ def _frame_samples_real(
             offset_vu=offset,
             extfov_margin_vu=obs.extfov_margin_vu,
             saturation_level=saturation,
-            matched_model=None if body is None else body.model,
+            matched_model=limb_model,
             silhouette_offsets=real_silhouette_offsets(obs, radii_km=silhouette_radii_km),
-            limb_peak_model=None if body is None else body.limb_peak_model,
+            limb_peak_model=limb_model,
             limb_selection=selection,
         )
         samples.merge(features_real)

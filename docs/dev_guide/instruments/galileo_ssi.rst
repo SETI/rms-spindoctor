@@ -65,22 +65,16 @@ Label and index dependencies
 
 **Host values read.** The ``filter`` subfield, for the single ``filters``
 entry in the metadata, which is empty when the host does not give a filter; and the
-four fields ``RIM``, ``MOD91``, ``MOD10`` and ``MOD8``, which together are the
-image's frame count. The host gives the first two as the
-``spacecraft_clock_start_count`` subfield, ``RRRRRRRR.MM`` as the PDS3 label
-writes it, and the two finer fields in ``dict`` under their own names, since
-no PDS3 item holds them.
+``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, and the
+three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+``exposure_end_sclk``, the clock readings at the exposure's start, midtime, and end.
+The host computes them from the exposure times, and leaves them out where the clock kernel
+does not cover a time.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
-publishes that count as ``start_time_sclk``: ``_sclk_count`` converts it to an
-exact number of RIM counts through
-:func:`~spindoctor.support.sclk.fractional_count`, with the
-moduli ``(16777215, 91, 10, 8)`` and offsets ``(0, 0, 0, 0)`` that the clock
-kernel ``mk00062a.tsc`` gives, so the count is
-``RIM + MOD91 / 91 + MOD10 / 910 + MOD8 / 7280``. The frame count comes a few
-seconds before the exposure and the label records no count at the end of the
-image, so ``midtime_sclk`` and ``end_time_sclk`` are always ``None``. When the
-host lacks any one of the four fields, no count is published:
-``start_time_sclk`` is ``None`` too.
+records all five as the host gives them, through
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+host is ``None``. The label's start count is the image's frame count, which comes a few
+seconds before the exposure, and the label has no count at the end of the image.
 
 **Index columns.** ``_INDEX_COLUMNS`` is ``FILE_SPECIFICATION_NAME``,
 ``_INDEX_CAMERA_COLUMNS`` is ``('INSTRUMENT_ID',)`` and ``_INDEX_CAMERA_MAP``
@@ -355,9 +349,9 @@ holdings were read and encode nothing rather than that nobody looked. Every
 candidate is ``UNCLASSIFIED`` and the tie-break falls through to the
 lexicographically greatest basename.
 
-**Deviations in segment construction.** None. The object is not in
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, so it would take the
-standard time-varying path.
+**Deviations in segment construction.** None. The host reports
+``spice_frame_is_frozen`` as false, so the object would take the standard
+time-varying path.
 
 **Rigid-rotation residual.** An exact rigid rotation is not exactly a uniform
 tangent-plane shift, and the difference is measured over a 17x17 grid across
@@ -658,8 +652,8 @@ and the 1990 cruise frames were taken with the cover on (see **Aperture cover** 
 .. _gossi-filter-wavelengths:
 
 **Filter wavelengths.** ``effective_wavelength_nm`` states each filter's center
-wavelength, used by the simulator to choose a body's measured Minnaert curve by the
-nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
+wavelength, used by the simulator to choose and weight a body's measured Minnaert curves
+by wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
 the instrument catalog of the volume GO_0001, ``CATALOG/INST.CAT``, whose "Filters"
 section gives each filter's ``MINIMUM_WAVELENGTH``, ``CENTER_FILTER_WAVELENGTH``, and
 ``MAXIMUM_WAVELENGTH`` in microns. The catalog spells four filters by their band, and
@@ -708,8 +702,9 @@ the entry's names are the label's ``FILTER_NAME`` spellings, matched here by wav
 The catalog lists only the center wavelength of each filter, not an effective
 wavelength. The catalog prints the lower limit of
 ``METHANE8890`` as 0.779, which is far below its center. Every filter of the table has a
-value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lies
-nearest the 633.8 nm curve of Saturn's row in the albedo table.
+value, and a scene without a filter takes the ``CLEAR`` value, 611 nm. A scene of Saturn
+at that wavelength takes 0.35 of the 568.2 nm curve of Saturn's row in the albedo table
+and 0.65 of its 633.8 nm curve.
 
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -788,6 +783,51 @@ study reads only frames calibrated to I/F (see :ref:`sim-realism-law-study`), so
 moons do not enter it. For this camera the body statistics (the limb peak, the rise
 width, the disc profile, and the law) are unchecked.
 
+.. _gossi-jupiter-curve:
+
+**Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on
+Galileo frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The
+measurement needs I/F. The archive holds only the Raw Experiment Data Records (REDR) of
+SSI, so a frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023
+list 1,568 frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame
+selection:
+
+- ``CLEAR``: 8 frames at 9.3 degrees of phase;
+- ``IR-7270``: 1 frame at 155.8 degrees;
+- ``IR-7560``: 24 frames at 79.6 to 156.1 degrees;
+- ``IR-8890``: 23 frames at 51.4 to 155.8 degrees;
+- ``VIOLET``: 21 frames at 143.8 to 156.0 degrees.
+
+A scene of Jupiter takes the two curves of the row that bracket its filter's wavelength,
+interpolated linearly in wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Wavelength (nm)
+     - Curves taken, with their weights
+   * - ``CLEAR``, or no filter
+     - 611
+     - 0.54 of the New Horizons LORRI curve (607.62 nm) and 0.46 of the Voyager
+       ``ORANGE`` curve (615 nm)
+   * - ``VIOLET``
+     - 404
+     - 0.80 of the Voyager ``VIOLET`` curve (400 nm) and 0.20 of the Cassini wide-angle
+       ``CL1+VIO`` curve (419.80 nm)
+   * - ``GREEN``
+     - 559
+     - 0.11 of the Voyager ``BLUE`` curve (480 nm) and 0.89 of the Cassini ``CL1+GRN``
+       curve (569.24 nm)
+
+Through ``RED`` (671 nm), ``IR-7560`` (756 nm), and ``IR-9680`` (986 nm), the scene takes
+the curve at 647.24 nm, measured on Cassini wide-angle ``CL1+RED`` frames, the
+longest-wavelength curve of the row. The entry lists ``IR-7270`` and ``IR-8890`` as
+methane-band filters (``methane_band_filters``), the filters named METHANE7270 and
+METHANE8890 in the instrument catalog of GO_0001. Through either, the scene takes
+Jupiter's only methane-band curve, the Voyager ``CH4_JS`` curve at 619 nm, and warns that
+the curve was measured in another band.
+
 Image library and test coverage
 ===============================
 
@@ -855,36 +895,37 @@ The scene loses whole bands of three slices on a 24-line grid instead, a random
 number of them with one expected, so some seeds lose none and some lose two. On the
 committed seed one band crosses the middle of the disc.
 
-The scene plants a 260 px offset and the camera's twist. The fused answer lands
-0.17 to 0.23 px off over 24 draws, all at medium confidence, toward the Sun, where
-the navigator's Lambert template meets the lunar-Lambert surface (see
-:ref:`sim-photometric-laws`). The disc correlation lands 0.21 to 0.24 px off and the
-limb fit 0.15 to 0.26 px off. The blob technique flags its answer on the draws whose
-band of lost slices crosses the disc, except the one whose band covers the bottom
-limb, where it lands 5.6 px off without flagging it. On the draws whose band misses
-the disc it lands 2.7 to 3.1 px off without flagging it.
+The scene plants a 260 px offset and the camera's twist. Over 24 draws the fused answer
+lands 0.45 to 0.50 px off, toward the Sun. It is at medium confidence on 23 draws. On
+random seed 1212, whose band of lost slices covers the bottom limb, it is at low
+confidence. The disc correlation lands 0.21 to 0.24 px off and the limb fit 0.61 to 0.74
+px off. A band of lost slices crosses the disc on 14 draws. The blob technique flags its
+answer on 13 of them, all but random seed 1212, where it lands 2.0 px off without
+flagging it. On the other 10 draws, where no band of lost slices crosses the disc, it
+lands 2.50 to 2.67 px off without flagging it.
 
-On a Lambert surface the fused answer lands 0.033 to 0.065 px off over the
-committed draw and its 15 other seeds, and at most 0.067 px off over the 8 draws of
-the noise alone. The disc correlation lands 0.020 to 0.039 px off on every draw,
-including the six seeds whose band of lost slices crosses the disc, so the slices
-leave the answer where it is. On the draw whose band covers the bottom limb, the
-limb fit flags its answer, and the fused answer rests on the disc correlation alone,
-at low confidence. The blob technique flags its answer on the draws whose band
-crosses the disc, except that one, where it lands 3.0 px off, and lands 0.13 to
-0.31 px off on the draws whose band misses the disc. The twist moves the answer by
-at most 0.02 px. The compression is realistic but moves the answer by at most
-0.01 px, so the scene shows that the navigator is unaffected by it.
+The scene's body is drawn with the lunar-Lambert law, and the navigator's body template
+is a Lambert surface (see :ref:`sim-photometric-laws`). A body drawn as a Lambert surface
+gives smaller errors over the same 24 draws. The fused answer lands 0.23 to 0.28 px off,
+0.18 to 0.26 px nearer than on the lunar-Lambert surface. It is at medium confidence on
+every draw. The disc correlation lands 0.02 to 0.08 px off on every draw, including the
+14 whose band of lost slices crosses the disc. The limb fit lands 0.51 to 0.54 px off,
+0.07 to 0.22 px nearer than on the lunar-Lambert surface. It does not flag its answer on
+any draw. The blob technique flags its answer on the same 13 draws, and lands 4.17 to
+5.13 px off without flagging it on the other 11.
+
+On the Lambert surface, taking the twist out of the scene moves the fused answer by at
+most 0.026 px, and taking the compression out moves it by at most 0.012 px. The twist
+and the compression account for only a few hundredths of a pixel of its 0.23 to 0.28 px
+error.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_galileo_ssi.py`` pins the
 star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in
 exposure, the shift of another gain state and of a filter, and ``-inf`` for a
 non-positive exposure. It pins the refusal of a filter that the camera block lacks,
 of a label without a known gain state or telemetry format, and of a camera block
-without star photometry, and it pins the star sigma. It also pins
-the published clock count: a fractional number of RIM counts with no midtime or
-end count, and no count at all when one of the finer fields is missing. It
-also pins an empty ``filters`` entry when the host does not give a filter.
+without star photometry, and it pins the star sigma. It also pins an empty ``filters``
+entry when the host does not give a filter.
 
 PDS4 hooks
 ==========

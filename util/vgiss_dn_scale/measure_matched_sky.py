@@ -262,6 +262,32 @@ def lit_pixels(
     return np.asarray(covered & lit)
 
 
+def sky_and_distance(
+    level_dn: np.ndarray, counts_geomed: np.ndarray, sky_dn: float, discs: np.ndarray | None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A frame's lit pixels, its sky pixels, and each pixel's distance from the nearest lit one.
+
+    Parameters:
+        level_dn: The frame in DN.
+        counts_geomed: The GEOMED counts, whose zero border is uncovered.
+        sky_dn: The frame's sky level in DN, its darkest quarter.
+        discs: The geometric discs of the bodies in view, or None without a verified
+            offset.
+
+    Returns:
+        The lit pixels (:func:`lit_pixels`), the covered pixels that are not lit, and each
+        pixel's distance from the nearest lit pixel in GEOMED pixels, infinite on a frame
+        without a lit pixel.
+    """
+    covered = covered_sky(counts_geomed)
+    lit = lit_pixels(level_dn, covered, sky_dn, discs)
+    if lit.any():
+        distance = np.asarray(ndimage.distance_transform_edt(~lit), dtype=float)
+    else:
+        distance = np.full(level_dn.shape, np.inf)
+    return lit, covered & ~lit, distance
+
+
 def body_discs(obs: ObsVoyagerISS, offset_vu: tuple[float, float]) -> np.ndarray:
     """The pixels on the geometric disc of any body in view at the verified offset."""
     backplane = offset_backplane(obs, offset_vu)
@@ -407,17 +433,11 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
 
     # Distance from lit pixels, and large-scale structure.
     level_dn = image_if * dn_per_if
-    covered = covered_sky(counts_geomed)
     offset_vu = job.get('offset_vu')
     discs = None if offset_vu is None else body_discs(obs, offset_vu)
     result['lit_from_geometry'] = discs is not None
-    lit = lit_pixels(level_dn, covered, result['realism_dq_dn'], discs)
+    lit, sky, distance = sky_and_distance(level_dn, counts_geomed, result['realism_dq_dn'], discs)
     result['lit_pixels'] = int(lit.sum())
-    if lit.any():
-        distance = ndimage.distance_transform_edt(~lit)
-    else:
-        distance = np.full(level_dn.shape, np.inf)
-    sky = covered & ~lit
     result['sky_pixels'] = int(sky.sum())
     result['sky_median_dn'] = float(np.median(level_dn[sky]))
     result['far_sky_dn'] = far_sky_level(level_dn, sky, distance)

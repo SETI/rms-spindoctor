@@ -49,7 +49,7 @@ import numpy as np
 from scipy import ndimage
 
 from spindoctor.sim.instruments.catalog import instrument_entry
-from spindoctor.sim.instruments.passbands import effective_wavelength_nm
+from spindoctor.sim.instruments.passbands import effective_wavelength_nm, is_methane_band
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     resolve_detector_defaults,
@@ -527,6 +527,9 @@ def place_scene_body(
         photometry=resolve_body_photometry(
             render_body,
             wavelength_nm=effective_wavelength_nm(scene.instrument, _scene_filter(scene)),
+            methane_band=is_methane_band(scene.instrument, _scene_filter(scene)),
+            instrument=scene.instrument,
+            filter_name=_scene_filter(scene),
         ),
         km_per_pixel=km_per_pixel / grid.factor,
     )

@@ -47,22 +47,53 @@ frame's fitted surface alone, and on surfaces drawn with the camera's spreads, `
 per frame at that frame's patch centers (``DRAW_SEED``), each coefficient drawn from a
 normal of zero mean and the term's spread.  The camera's value is the median over frames.
 
+Frames.  Each fitted frame is listed with its target and time from ``sky_frames.csv``, its
+patch count, its coefficient of ``v``, and its darkest-quarter offset.  Two summaries use
+the list.
+
+* Close pairs: over the pairs of frames of one camera taken at most 90 minutes apart
+  (``CLOSE_SEC``), the quartiles of the difference of their coefficients of ``v``, without
+  sign, and the median difference over the other pairs of one camera.
+* Moon frames: a frame whose target is a planet (``PLANETS``) or ends in ``RINGS`` is a
+  planet frame, and every other frame is a moon frame.  For each camera, the count and the
+  median darkest-quarter offset of each group, and a one-sided permutation test of whether
+  the moon frames' darkest quarter is shallower.  Frames of one sequence share their sky,
+  so the test runs on clusters.  A sequence is a chain of frames of one camera each taken
+  at most 90 minutes (``CLOSE_SEC``) after the one before.  Its moon frames form one
+  cluster and its planet frames another, and a cluster's offset is the median of its
+  frames'.  The statistic is the mean rank of the moon clusters' offsets less that of the
+  planet clusters'.  The ranks are over the camera's clusters, with each rank divided by
+  one more than the camera's number of clusters.  100,000 shuffles (``PERMUTATIONS``) of
+  the cluster labels within each camera (``PERMUTATION_SEED``) give each camera's p, and
+  the sum of the cameras' statistics gives the pooled p.  A shuffle keeps each sequence
+  whole: the two clusters of a sequence that holds both swap their labels with probability
+  one half, and the labels of the other clusters are permuted among themselves.
+
+The compared frames of the realism match are measured by ``measure_sky_pattern_matched.py``.
+
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``sky_pattern.json``.
 """
 
 from __future__ import annotations
 
+# The package applies its NumPy SIMD pin on import, so it comes before NumPy.
+import tests  # noqa: F401  # isort: skip
+
 import argparse
 import csv
 import json
+import math
 import multiprocessing
 import os
 from collections import defaultdict
+from datetime import UTC, datetime
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pdsparser
+from scipy import stats
 from util.vgiss_dn_scale.measure_dn_scale import REFERENCE_SUN_DISTANCE_AU, _load_rows, _read
 from util.vgiss_dn_scale.measure_sky import (
     GRID_PATCHES,
@@ -97,6 +128,19 @@ DRAW_SEED = 1
 
 #: The surfaces drawn per frame for the darkest-quarter check.
 DRAWS = 20
+
+#: The longest time, in seconds, between two frames of one camera taken close together.
+#: The coefficients of ``v`` of two frames differ by a median of 0.12 DN within 90
+#: minutes, 0.33 DN from 90 minutes to a day apart, and 0.61 DN over a day apart, about as
+#: much as any two frames (0.59 DN).
+CLOSE_SEC = 5400.0
+
+#: The targets, as the PDS3 index spells them, that are planets.
+PLANETS = frozenset({'JUPITER', 'SATURN', 'URANUS', 'NEPTUNE'})
+
+#: The label shuffles of the moon-frame test, and their seed.
+PERMUTATIONS = 100_000
+PERMUTATION_SEED = 2
 
 
 def pattern_basis(v: np.ndarray, u: np.ndarray) -> np.ndarray:
@@ -243,13 +287,31 @@ def drawn_darkest_quarter(corners_by_frame: list[np.ndarray], spreads: dict[str,
     medians = []
     for corners in corners_by_frame:
         v, u = patch_coordinates(corners)
-        basis = pattern_basis(v, u)[:, 1:]
-        offsets = [
-            darkest_quarter_offset(basis @ (sigma * rng.standard_normal(len(TERMS))))
-            for _ in range(DRAWS)
-        ]
-        medians.append(float(np.median(offsets)))
+        coefficients = rng.standard_normal((DRAWS, len(TERMS)))
+        values = drawn_values(pattern_basis(v, u)[:, 1:], sigma, coefficients)
+        medians.append(float(np.median(darkest_quarters(values) - np.median(values, axis=1))))
     return float(np.median(medians))
+
+
+def drawn_values(basis: np.ndarray, sigma: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
+    """The values of drawn surfaces at a set of positions.
+
+    Parameters:
+        basis: The five terms at each position, one row per position (the columns of
+            :func:`pattern_basis` after the constant).
+        sigma: Each term's spread, in DN.
+        coefficients: Standard normal coefficients, one row of five per surface.
+
+    Returns:
+        One row per surface and one column per position, in DN.
+    """
+    return np.asarray((sigma * coefficients) @ basis.T)
+
+
+def darkest_quarters(values: np.ndarray) -> np.ndarray:
+    """The median of each row's values at or below the row's 25th percentile."""
+    cutoff = np.quantile(values, 0.25, axis=1, keepdims=True)
+    return np.asarray(np.nanmedian(np.where(values <= cutoff, values, np.nan), axis=1))
 
 
 def frame_patches(
@@ -293,6 +355,8 @@ def _process(job: tuple[dict[str, Any], float]) -> dict[str, Any]:
     return {
         'camera': row['camera'],
         'frame': frame,
+        'target': row['target'],
+        'time_utc': row['time_utc'],
         'corners': corners.tolist(),
         'levels': levels.tolist(),
     }
@@ -337,6 +401,201 @@ def camera_summary(frames: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def frame_table(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each fitted frame's target, time, patch count, coefficient of ``v``, and offset.
+
+    Parameters:
+        frames: Each frame's ``camera``, ``frame``, ``target``, ``time_utc``,
+            ``corners``, and ``levels``; frames with fewer than ``MIN_PATCHES`` patches
+            are left out.
+
+    Returns:
+        One entry per fitted frame, ordered by camera and frame.
+    """
+    out = []
+    for f in sorted(frames, key=lambda f: (f['camera'], f['frame'])):
+        if len(f['levels']) < MIN_PATCHES:
+            continue
+        fit = fit_frame(np.asarray(f['corners'], dtype=int), np.asarray(f['levels'], dtype=float))
+        out.append(
+            {
+                **{key: f[key] for key in ('camera', 'frame', 'target', 'time_utc')},
+                'patches': len(f['levels']),
+                'line': fit['line'],
+                'darkest_quarter_dn': fit['darkest_quarter_dn'],
+            }
+        )
+    return out
+
+
+def close_pairs(table: list[dict[str, Any]]) -> dict[str, Any]:
+    """How closely the coefficients of ``v`` agree between frames taken close together.
+
+    Parameters:
+        table: The entries of :func:`frame_table`.
+
+    Returns:
+        The count of the pairs of one camera taken at most 90 minutes apart
+        (``CLOSE_SEC``), the quartiles of their difference of the coefficient of ``v``
+        without sign, and the count and the median difference of the other pairs of one
+        camera, in DN.
+    """
+    close: list[float] = []
+    other: list[float] = []
+    for first, second in combinations(table, 2):
+        if first['camera'] != second['camera']:
+            continue
+        gap = datetime.fromisoformat(first['time_utc']) - datetime.fromisoformat(second['time_utc'])
+        difference = abs(first['line'] - second['line'])
+        (close if abs(gap.total_seconds()) <= CLOSE_SEC else other).append(difference)
+    return {
+        'pairs': len(close),
+        'line_difference_dn': {
+            'p25': float(np.percentile(close, 25)),
+            'median': float(np.median(close)),
+            'p75': float(np.percentile(close, 75)),
+        },
+        'other_pairs': len(other),
+        'other_line_difference_dn_median': float(np.median(other)),
+    }
+
+
+def is_moon_target(target: str) -> bool:
+    """Whether a measured frame's target is a moon: a target other than a planet or rings."""
+    return target not in PLANETS and not target.endswith('RINGS')
+
+
+def moon_frames(table: list[dict[str, Any]]) -> dict[str, Any]:
+    """Whether the moon frames' darkest quarter is shallower than the planet frames'.
+
+    Frames of one sequence share their sky, so the test runs on clusters: the moon frames
+    of one sequence form one cluster and its planet frames another, and a cluster's offset
+    is the median of its frames'.  The shuffles of :func:`shuffled_labels` keep each
+    sequence whole.
+
+    Parameters:
+        table: The entries of :func:`frame_table`.
+
+    Returns:
+        For each camera, the count of the moon and of the planet frames, of their clusters,
+        and the median darkest-quarter offset of each group's frames, with the one-sided p
+        of the permutation test; and the pooled p.  See the module docstring.
+    """
+    rng = np.random.default_rng(PERMUTATION_SEED)
+    by_camera: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for entry in table:
+        by_camera[entry['camera']].append(entry)
+    cameras = {}
+    pooled_observed = 0.0
+    pooled_null = np.zeros(PERMUTATIONS)
+    for camera, entries in sorted(by_camera.items()):
+        offsets = np.array([e['darkest_quarter_dn'] for e in entries])
+        moon = np.array([is_moon_target(e['target']) for e in entries])
+        clusters = moon_clusters(entries)
+        cluster_offsets = np.array([np.median(offsets[members]) for members, _, _ in clusters])
+        cluster_moon = np.array([is_moon for _, is_moon, _ in clusters])
+        cluster_sequence = np.array([sequence for _, _, sequence in clusters])
+        ranks = stats.rankdata(cluster_offsets) / (len(clusters) + 1)
+        null = _rank_gap(ranks, shuffled_labels(rng, cluster_moon, cluster_sequence))
+        observed = float(_rank_gap(ranks, cluster_moon[np.newaxis, :])[0])
+        cameras[camera] = {
+            'moon_frames': int(moon.sum()),
+            'moon_clusters': int(cluster_moon.sum()),
+            'moon_darkest_quarter_dn': float(np.median(offsets[moon])),
+            'planet_frames': int((~moon).sum()),
+            'planet_clusters': int((~cluster_moon).sum()),
+            'planet_darkest_quarter_dn': float(np.median(offsets[~moon])),
+            'p_one_sided': float(np.mean(null >= observed - 1e-12)),
+        }
+        pooled_observed += observed
+        pooled_null += null
+    return {
+        'cameras': cameras,
+        'pooled_p_one_sided': float(np.mean(pooled_null >= pooled_observed - 1e-12)),
+    }
+
+
+def moon_clusters(entries: list[dict[str, Any]]) -> list[tuple[list[int], bool, int]]:
+    """Split one camera's frames into sequences, and each sequence into moon and planet frames.
+
+    Parameters:
+        entries: One camera's entries of :func:`frame_table`.
+
+    Returns:
+        Each cluster's indices into ``entries``, whether its frames are moon frames, and the
+        index of its sequence in time order.  A sequence of moon frames alone gives one
+        cluster, and a sequence that holds both gives one of each.
+    """
+    times = [{'frame': str(k), 'time_sec': _seconds(e['time_utc'])} for k, e in enumerate(entries)]
+    out = []
+    for sequence, group in enumerate(sequences(times)):
+        members = [int(k) for k in group]
+        for is_moon in (True, False):
+            chosen = [k for k in members if is_moon_target(entries[k]['target']) is is_moon]
+            if chosen:
+                out.append((chosen, is_moon, sequence))
+    return out
+
+
+def shuffled_labels(rng: np.random.Generator, moon: np.ndarray, sequence: np.ndarray) -> np.ndarray:
+    """Shuffles of one camera's cluster labels that keep each sequence whole.
+
+    The two clusters of a sequence that holds both moon and planet frames share their sky,
+    so their labels are swapped with each other, with probability one half.  The labels
+    of the clusters of single-target sequences are permuted among those clusters.
+
+    Parameters:
+        rng: The generator of the shuffles.
+        moon: Whether each cluster holds moon frames.
+        sequence: Each cluster's sequence index, as :func:`moon_clusters` gives it.
+
+    Returns:
+        One row of labels per shuffle, 100,000 rows (``PERMUTATIONS``), and one column per
+        cluster.
+    """
+    out = np.tile(moon, (PERMUTATIONS, 1))
+    clusters_in_sequence = np.bincount(sequence)[sequence]
+    single = clusters_in_sequence == 1
+    out[:, single] = rng.permuted(out[:, single], axis=1)
+    for mixed in np.unique(sequence[~single]):
+        pair = np.flatnonzero(sequence == mixed)
+        swap = rng.random(PERMUTATIONS) < 0.5
+        first, second = out[swap, pair[0]], out[swap, pair[1]]
+        out[swap, pair[0]], out[swap, pair[1]] = second, first
+    return out
+
+
+def _seconds(time_utc: str) -> float:
+    """A UTC time from ``sky_frames.csv``, in seconds from the Unix epoch."""
+    return datetime.fromisoformat(time_utc).replace(tzinfo=UTC).timestamp()
+
+
+def _rank_gap(ranks: np.ndarray, moon: np.ndarray) -> np.ndarray:
+    """The moon clusters' mean rank less the planet clusters', for each row of labels."""
+    count = moon.sum(axis=1)
+    return np.asarray((moon @ ranks) / count - ((~moon) @ ranks) / (moon.shape[1] - count))
+
+
+def sequences(frames: list[dict[str, Any]]) -> list[list[str]]:
+    """Chain one camera's frames into sequences by time.
+
+    Parameters:
+        frames: Each frame's ``frame`` and ``time_sec``.
+
+    Returns:
+        The frames of each sequence, in time order: a frame joins the sequence of the
+        frame before it when it is taken at most 90 minutes (``CLOSE_SEC``) later.
+    """
+    out: list[list[str]] = []
+    last = -math.inf
+    for f in sorted(frames, key=lambda f: f['time_sec']):
+        if f['time_sec'] - last > CLOSE_SEC:
+            out.append([])
+        out[-1].append(f['frame'])
+        last = f['time_sec']
+    return out
+
+
 def _jobs(holdings: Path, results: Path) -> list[tuple[dict[str, Any], float]]:
     """The lit frames used by ``measure_sky.py``, with their index rows and DN scales."""
     rows, _ = _load_rows(holdings)
@@ -350,6 +609,8 @@ def _jobs(holdings: Path, results: Path) -> list[tuple[dict[str, Any], float]]:
             row = {
                 **by_frame[(entry['volume'], entry['frame'])],
                 'camera': entry['camera'],
+                'target': entry['target'],
+                'time_utc': entry['time_utc'],
                 'sun_au': float(entry['sun_au']),
                 'exposure_sec': float(entry['exposure_sec']),
             }
@@ -369,7 +630,7 @@ def main() -> None:
     by_camera: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for frame in measured:
         by_camera[frame['camera']].append(frame)
-    summary = {
+    summary: dict[str, Any] = {
         'unit_notes': (
             'DN are calibrated DN: CALIB I/F times the frame DN per unit I/F of measure_sky.py. '
             'Coordinates v and u run from -1 to 1 across the raw frame lines and samples; the '
@@ -377,6 +638,10 @@ def main() -> None:
         ),
         'cameras': {camera: camera_summary(frames) for camera, frames in sorted(by_camera.items())},
     }
+    table = frame_table(measured)
+    summary['frames'] = table
+    summary['close_pairs'] = close_pairs(table)
+    summary['moon_frames'] = moon_frames(table)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     text = json.dumps(_json_ready(summary), indent=2, sort_keys=True, allow_nan=False) + '\n'
     (args.out_dir / 'sky_pattern.json').write_text(text)

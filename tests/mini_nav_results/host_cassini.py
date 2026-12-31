@@ -28,7 +28,7 @@ import numpy as np
 from filecache import FCPath
 
 from spindoctor.nav_orchestrator.nav_result import NavResult
-from spindoctor.obs.obs_inst_cassini_iss import _label_metadata, _published_sclk
+from spindoctor.obs.obs_inst_cassini_iss import _label_metadata
 from spindoctor.support.cmatrix import AttitudeBaseline
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayFloatType
@@ -38,6 +38,7 @@ from .shared import (
     elapsed_ticks,
     exposure_span,
     holdings_path,
+    published_clock,
     published_times,
     recorded_exposure,
     sclk_triple,
@@ -246,6 +247,8 @@ CASSINI_ISS = Host(
         for camera, frame_id in _CASSINI_CAMERA_FRAME_IDS.items()
     },
     ck_frame_id=-82000,
+    ck_sclk_id=-82,
+    spice_frame_is_frozen=False,
     oops_from_spice=_CASSINI_OOPS_FROM_SPICE,
     exposure_s=CASSINI_EXPOSURE_S,
     tick_s=_CASSINI_SCLK_TICK_S,
@@ -497,13 +500,12 @@ def cassini_public_metadata(
 ) -> dict[str, Any]:
     """Return what the Cassini ISS host publishes about one image.
 
-    The host converts the label's start and stop clock counts to seconds of the
-    clock and publishes them with their exact mean, through its own conversion,
-    which is used here too.  A fixture's clock strings are counted from its label's
-    reading at shutter open (see :func:`cassini_sclk_open`), so here the label's
-    counts are the recorded strings without their partition.  On a real image the
-    two can differ: the counts are the instrument's own, and the strings are SPICE's
-    conversion of the exposure epochs.
+    The host publishes the clock's readings at the exposure's start, midtime, and end,
+    and the label's start and stop counts as text.  A fixture's clock strings are
+    counted from its label's reading at shutter open (see :func:`cassini_sclk_open`),
+    so here the label's counts are the recorded strings without their partition.  On a
+    real image the two can differ: the counts are the instrument's own, and the strings
+    are SPICE's conversion of the exposure epochs.
 
     The metadata the host reads out of the image comes last, in a ``label_metadata``
     block under the Cassini data dictionary's own attribute names, from the label
@@ -544,8 +546,8 @@ def cassini_public_metadata(
         'instrument_host_lid': 'urn:nasa:pds:context:instrument_host:spacecraft.co',
         'instrument_lid': f'urn:nasa:pds:context:instrument:iss{camera[0].lower()}a.co',
         **published_times(exposure),
-        **_published_sclk(
-            exposure.sclk_start.partition('/')[2], exposure.sclk_stop.partition('/')[2]
+        **published_clock(
+            exposure, exposure.sclk_start.partition('/')[2], exposure.sclk_stop.partition('/')[2]
         ),
         'image_shape_xy': (image_shape[1], image_shape[0]),
         'camera': camera,

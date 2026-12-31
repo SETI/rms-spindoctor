@@ -78,18 +78,13 @@ Label and index dependencies
   The host spells them as the PDS3 label does, and computes both counts of an
   early cruise image, whose labels give a wrong start count, from the image
   number and the exposure, whichever file it reads.
-  A count is ``SECONDS.TICKS``: whole seconds, then the 1/256-second ticks
-  past them written as three digits. ``_sclk_count`` converts it to an exact
-  number of seconds through :func:`~spindoctor.support.sclk.fractional_count`,
-  with the moduli ``(4294967296, 256)`` and offsets ``(0, 0)`` that the clock
-  kernel ``cas00172.tsc`` gives, so ``1459229915.075`` is
-  ``1459229915 + 75 / 256``. A tick field of fewer than three digits has lost
-  its trailing zeros and is padded back on the right: ``1347929382.11`` is
-  ``1347929382.110``. The two counts mark the start and the end of the
-  exposure, so ``_published_sclk`` passes ``bracketed=True`` to
-  :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  their exact mean. A count not given by the host is published as ``None``,
-  and so is the mean.
+  They are recorded as the host gives them, through
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`.
+* The ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+  ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
+  midtime, and end. The host computes them from the exposure times through
+  the clock kernel, and leaves them out where the kernel does not cover a time.
+  They are recorded as the host gives them, without conversion.
 * The ``filter1`` and ``filter2`` subfields, for ``filters``. The host gives
   them only when the labels give both filters, and ``filters`` is otherwise
   empty.
@@ -1574,15 +1569,213 @@ calibrated frame through a combination without a polarizer divides by its own.
 .. _coiss-effective-wavelengths:
 
 **Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
-wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's passband
-table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
-(``coiss_wac``) of the Cassini ISS calibration volume, in ``COISS_0011/calib/efficiency``,
-to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` gives 633.82 nm
-for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
-gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
-simulator reads the wavelength to choose a body's measured Minnaert curve (see
-:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its camera's clear
-combination.
+wavelength of its passband
+(:attr:`~spindoctor.sim.instruments.passbands.Passband.effective_wavelength_nm`), from the
+entry's passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
+``wa_effwl.tab`` (``coiss_wac``) of the Cassini ISS calibration volume, in
+``COISS_0011/calib/efficiency``, to within 0.02 nm on the combinations used by the
+measured curves:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Combination
+     - Passband (nm)
+     - Calibration table (nm)
+   * - ``coiss_wac``
+     - ``CL1+CL2``
+     - 633.82
+     - 633.82
+   * - ``coiss_wac``
+     - ``CL1+GRN``
+     - 568.21
+     - 568.21
+   * - ``coiss_wac``
+     - ``CL1+BL1``
+     - 462.87
+     - 462.86
+   * - ``coiss_wac``
+     - ``CL1+RED``
+     - 647.24
+     - 647.24
+   * - ``coiss_wac``
+     - ``CL1+VIO``
+     - 419.80
+     - 419.82
+   * - ``coiss_nac``
+     - ``CL1+CL2``
+     - 651.06
+     - 651.06
+   * - ``coiss_nac``
+     - ``CL1+GRN``
+     - 569.24
+     - 569.24
+   * - ``coiss_nac``
+     - ``BL1+CL2``
+     - 455.47
+     - 455.47
+
+The calibrated entries share the raw entry's table. The simulator reads the wavelength to
+choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
+<sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
+of its combination on the first camera it lists. A scene through that combination on any
+camera listed by the curve takes the curve alone. A scene of a calibrated product matches
+a curve that lists its raw camera, so a ``coiss_calib_wac`` scene through ``CL1+GRN``
+takes the curve that lists ``coiss_wac`` and ``CL1+GRN``. A scene without a filter takes
+its camera's clear combination.
+
+.. _coiss-jupiter-frames:
+
+**Jupiter frames.** Jupiter's row in the albedo table carries five curves measured on
+Cassini frames of the 2000 flyby (see :ref:`the configuration guide
+<config-body-jupiter-curves>`). The Jupiter summary tables of COISS_1001 to COISS_1007
+list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11. The frame selection
+leaves out the 43 ``8LSB`` frames among them (below), and 17,172 of the other 19,716 meet
+its geometry rules, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase. The frame selection
+reads the usable epochs of the SPICE kernel set from the table
+``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from 1999-01-09 to
+2017-09-14. The window rests on a sample of 141 frames of both cameras, 110 of them from
+the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read with a backplane
+of its target, and none failed.
+
+Each camera and filter combination is a group of its own, because the passbands of the two
+cameras differ. The ``CL1+GRN`` passbands of the two cameras lie 1 nm apart, so the curve
+of that combination is fitted to the measured frames of both groups. The measurement reads
+the calibrated product, which the archive holds in its ``calibrated`` tree under the path
+of the raw product with ``_CALIB`` added to the file name. The calibrated product is in
+I/F, made by CISSCAL, and stores 0 at a missing pixel. Saturated pixels are found in the
+raw product, and each is grown into the four pixels beside it. A 12-bit frame
+(``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored, and a frame of 8-bit values
+(``TABLE``) is first decoded to 12-bit DN through the camera's inverse lookup table. A
+pixel is saturated at or above the level given by the raw camera block for the frame's
+gain state (above). The frames measured are at 12 and 29 e-/DN, where that level is 4095
+DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so a bright pixel wraps
+around to a low value, and the frame selection leaves the frame out. The nine broadband
+groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the
+narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and
+``CL1+VIO`` of the wide-angle camera. The narrow-band, methane, polarizing, and infrared
+combinations are not measured.
+
+All 838 frames measured were read, and 323 of them failed the limb fit. In the four
+wide-angle groups whose frames enter a curve, 359 frames kept fewer than 1,500 sampled
+pixels at the curve's exponent. In the 130 frames that meet the frame limits, a frame's
+phase differs from the summary table's phase at the planet's center by -0.02 to 0.26
+degrees (median 0.13). In the 101 frames of the curves, the limb margin is 3.0 pixels.
+Five curves are measured: the narrow-angle ``BL1+CL2``, the wide-angle ``CL1+BL1``,
+``CL1+RED``, and ``CL1+VIO``, and ``CL1+GRN`` on the frames of both cameras. The other
+three groups have no curve, because no frame of theirs below 120 degrees gives a free
+exponent. Every frame is first fitted at a starting exponent of 0.85, and this list gives
+the result of that fit. The phases in the list are those of the summary tables.
+
+- narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
+  these, 41 failed the limb fit, 3 kept fewer than 1,500 sampled pixels, and 5 met the
+  frame limits.
+- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. Of these, 43 failed the
+  limb fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
+- wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which failed the limb
+  fit.
+
+The five curves are listed below. The bins column gives the number of phase bins and the
+phases they span. The configuration guide gives the rule that chooses a curve's run of
+bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 20 8 20 8 16 28
+   :header-rows: 1
+
+   * - Combination
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - narrow-angle ``BL1+CL2``
+     - 0.99
+     - 7, 45 to 142.5 degrees
+     - 34
+     - 53.4 to 139.1
+     - 8.9 to 20.3 (2 bins)
+   * - wide-angle ``CL1+VIO``
+     - 0.99
+     - 2, 60 to 90 degrees
+     - 10
+     - 60.8 to 77.2
+     - none
+   * - wide-angle ``CL1+BL1``
+     - 1.01
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 90.6
+     - none
+   * - ``CL1+GRN``, both cameras
+     - 1.07
+     - 7, 45 to 142.5 degrees
+     - 32
+     - 53.4 to 139.0
+     - 17.5 to 20.3 (1 bin)
+   * - wide-angle ``CL1+RED``
+     - 1.12
+     - 2, 60 to 90 degrees
+     - 6
+     - 60.8 to 77.2
+     - none
+
+The curves cover 53.2 to 139.1 degrees of phase. The narrow-angle ``BL1+CL2`` curve is the
+longest, 53.4 to 139.1 degrees in 7 bins. The ``CL1+GRN`` curve covers 53.4 to 139.0
+degrees in 7 bins. The narrow-angle camera took 17 of its 32 frames: all 13 above 105
+degrees, and 4 of the 19 below. The wide-angle ``CL1+BL1`` curve ends at 90.6 degrees, and
+the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
+
+Each curve's wavelength is the effective wavelength of its first camera's combination
+from the passband table (see :ref:`the table above <coiss-effective-wavelengths>`). The
+``CL1+GRN`` curve lists the narrow-angle camera first, because it took most of the frames,
+so the curve lies at 569.24 nm. The curve lists the wide-angle camera too, so a
+wide-angle ``CL1+GRN`` scene, at 568.21 nm, takes the ``CL1+GRN`` curve alone. A scene of
+Jupiter through another combination
+takes the two curves of the row that bracket its effective wavelength, interpolated
+linearly in wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Combination
+     - Wavelength (nm)
+     - Curves taken, with their weights
+   * - narrow-angle ``CL1+BL2``
+     - 441.0
+     - 0.41 of the wide-angle ``CL1+VIO`` curve (419.80 nm) and 0.59 of the narrow-angle
+       ``BL1+CL2`` curve (455.47 nm)
+   * - narrow-angle ``RED+GRN``
+     - 601.0
+     - 0.29 of the Voyager ``GREEN`` curve (585 nm) and 0.71 of the New Horizons LORRI
+       curve (607.62 nm)
+   * - narrow-angle ``CL1+CB1``
+     - 619.3
+     - 0.87 of the Voyager ``ORANGE`` curve (615 nm) and 0.13 of the wide-angle
+       ``CL1+RED`` curve (647.24 nm)
+   * - wide-angle ``CL1+CL2``
+     - 633.82
+     - 0.42 of the Voyager ``ORANGE`` curve and 0.58 of the wide-angle ``CL1+RED`` curve
+
+Through every continuum combination above 647.24 nm, the narrow-angle clear combination
+(651.06 nm) among them, the scene takes the wide-angle ``CL1+RED`` curve, the
+longest-wavelength curve of the row. Through the ultraviolet combinations, 266.3 to 345.5
+nm, it takes the Voyager ``VIOLET`` curve, at 400 nm, the shortest. The :ref:`simulator
+report <sim-report-known-gaps>` gives the limits of these curves.
+
+The narrow-angle entry lists ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a
+methane absorption band (``methane_band_filters``). The wide-angle entry lists ``MT2`` and
+``MT3``. Their combinations with the clear element of the other wheel have effective
+wavelengths of 619.0, 727.4, and 889.2 nm on the narrow-angle camera and 728.6 and 890.3
+nm on the wide-angle camera. A scene through a combination with one of them takes a
+methane-band curve. Jupiter's only methane-band curve is the Voyager ``CH4_JS`` curve, at
+619 nm. Through ``MT1`` the scene takes it. Through ``MT2`` or ``MT3`` the scene takes it
+too, and warns that the curve was measured in another band. A methane-band scene of Saturn
+takes its continuum curves and warns. Through ``MT1`` it takes 0.23 of Saturn's 568.2 nm
+curve and 0.77 of its 633.8 nm curve. Through ``MT2`` or ``MT3`` it takes the 633.8 nm
+curve.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for
@@ -2004,12 +2197,18 @@ band cores.
 
 **Titan haze.** The simulated Titan haze (see :ref:`sim-atmosphere`) was compared
 with seven calibrated Titan frames from the cohort in ``util/titan_cohort``, each
-rendered in its own filter. Their geometry comes from the navigator's Titan model
-with each frame's committed offset, and each comparison render is Titan at that
-frame's own scale and phase, before the detector. All values are I/F. "Half max"
-is the altitude above the solid radius where the sunward profile falls to half its
-peak, and the peak altitude is negative where the sunward peak lies on the disc.
-The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there.
+rendered in its own filter. All values are I/F, and every row is measured by
+``util/titan_haze/limb_wedge_cassini.py``. It places Titan on the real frame from the
+navigator's Titan model and the frame's navigated offset, a correction relative to the
+SPICE kernels furnished when the frame was navigated. It also renders the frame's twin,
+which is Titan alone at the frame's own scale and phase, before the optics and the
+detector. On both it averages the I/F in radial bins of 0.25 px within plus or minus
+10 deg of the sunward direction. "Half max" is the altitude above the solid radius
+where that sunward profile, followed outward from its peak, falls to half the peak. The
+peak altitude is negative where the sunward peak lies on the disc. The disc center is
+the I/F of the pixel that holds Titan's center, and the anti-sunward peak is the
+brightest bin above the solid radius in the same wedge turned away from the Sun. The
+``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there.
 
 .. list-table::
    :header-rows: 1
@@ -2025,76 +2224,153 @@ The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there
    * - W1552216646
      - CL1, VIO
      - 60.6
-     - 0.039 / --
+     - 0.0401 / --
      - 0.094 / --
-     - -62 / --
-     - 347 / --
-     - 0.008 / --
+     - -69 / --
+     - 334 / --
+     - 0.0005 / --
    * - W1552216540
      - CL1, RED
      - 60.6
-     - 0.134 / 0.108
+     - 0.1369 / 0.1080
      - 0.266 / 0.216
-     - -321 / -20
-     - 260 / 193
-     - 0.020 / 0.023
+     - -278 / -21
+     - 255 / 197
+     - 0.0012 / 0.0000
    * - W1822132529
      - CL1, BL1
      - 63.1
-     - 0.062 / 0.067
+     - 0.0633 / 0.0670
      - 0.126 / 0.148
-     - -335 / 138
-     - 259 / 259
-     - 0.013 / 0.016
+     - -372 / 137
+     - 257 / 259
+     - 0.0007 / 0.0000
    * - N1634463227
      - CL1, CL2
      - 81.1
-     - 0.052 / 0.036
+     - 0.0504 / 0.0366
      - 0.224 / 0.209
-     - -250 / 30
-     - 222 / 195
-     - 0.002 / 0.001
+     - -247 / 27
+     - 237 / 203
+     - 0.0009 / 0.0000
    * - N1702239331
      - CL1, CL2
      - 107.1
-     - 0.0024 / 0.0016
-     - 0.287 / 0.240
-     - -43 / 89
-     - 232 / 207
-     - 0.001 / 0.000
+     - 0.0026 / 0.0016
+     - 0.288 / 0.240
+     - -41 / 90
+     - 224 / 213
+     - 0.0006 / 0.0000
    * - W1721822901
      - CL1, CL2
      - 149.2
-     - 0.005 / 0.000
-     - 0.847 / 0.665
-     - 217 / 202
-     - 326 / 259
-     - 0.028 / 0.000
+     - 0.0049 / 0.0000
+     - 0.851 / 0.679
+     - 206 / 200
+     - 321 / 259
+     - 0.0282 / 0.0001
    * - W1561790952
      - CL1, CL2
      - 166.5
-     - 0.102 / 0.000
-     - 2.693 / 2.436
-     - 310 / 242
-     - 399 / 297
-     - 0.321 / 0.429
+     - 0.1025 / 0.0000
+     - 2.702 / 2.435
+     - 295 / 244
+     - 386 / 297
+     - 0.3313 / 0.3681
 
-The 0.102 at the center of W1561790952 is scattered light from the bright ring
-around it. The real haze's limb stands higher in the violet: at 60.6 deg the
-``VIO`` frame's sunward edge falls to half its peak at 347 km, against 260 km in
-``RED``. From 60 to 107 deg the simulated disc runs 19% darker than the real one
-in ``RED``, 31 and 33% darker in the clear filters, and 8% brighter in ``BL1``,
-and the sunward peak runs 7 to 19% fainter, except in ``BL1``, where it is 17%
-brighter. At 149 and 167 deg the ring of light is 1.27 and 1.11 times fainter
-than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
-reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
-the anti-sunward side is a third brighter than the real one. The light the haze
-scatters more than once accounts for much of the disc and the ring at these
-phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same
-layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The
-renderer also leaves out that the haze's single-scattering albedo rises below 144 km
-(Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
-either.
+The 0.1025 at the center of W1561790952 is scattered light from the bright ring around it.
+The real haze's limb stands higher in the violet: at 60.6 deg the ``VIO`` frame's sunward
+edge falls to half its peak at 334 km, against 255 km in ``RED``. From 60 to 107 deg the
+simulated disc is 21% darker than the real one in ``RED``, 27% darker at 81.1 deg and 38%
+darker at 107.1 deg in the clear filters, and 6% brighter in ``BL1``. The simulated
+sunward peak is 7 to 19% fainter in the other filters, and 17% brighter in ``BL1``. At 149
+and 167 deg the real ring of light is 1.25 and 1.11 times as bright as the simulated one,
+and the simulated peak sits up to 51 km lower. At 149 deg the simulated anti-sunward side
+reaches only 0.0001, where the real frame shows 0.028, and at 167 deg the simulated
+anti-sunward side is 11% brighter than the real one. Light scattered more than once by the
+haze accounts for much of the disc and the ring at 149 and 167 deg. The simulator's
+plane-parallel solver for it agrees with a Monte Carlo simulation of the same layer
+(:ref:`sim-atmosphere`). Its tangent-column geometry is not settled. The renderer also
+leaves out that the haze's single-scattering albedo rises below 144 km (Tomasko et al.
+2008), and the methane absorption in the frames' passbands is not drawn either.
+
+.. _coiss-titan-limb:
+
+**Titan's limb in the clear filter.** The simulator report lists the difference in Titan's
+limb altitude as a known gap (:ref:`sim-report-known-gaps`). The difference between the
+clear and red limbs is measured on two wide angle frames taken 53.9 minutes apart:
+W1561790952 in ``CL1+CL2`` at 166.53 deg phase, and W1561794185 in ``CL1+RED`` at 166.56
+deg. The real limb sits 36.2 km higher in ``CL1+CL2`` than in ``CL1+RED``, and the
+simulated limb sits 4.0 km higher. Each altitude below is the sunward half maximum above
+the 2575 km solid radius, measured by the same tool and in the same way as the table
+above, on each frame and on its twin at the frame's own scale and phase. The scale is
+13.69 km per pixel on W1561790952 and 12.53 km per pixel on W1561794185. The averaged row
+comes from each twin as the simulator renders it, with the haze averaged over the
+passband, so its ``CL1+CL2`` value is the simulated W1561790952 half max in the table
+above. The summed row comes from rendering the haze separately in 16 wavelength bins, each
+holding close to a sixteenth of the passband's solar-weighted light (the tool's
+``--passband-bins`` option). Their I/F is added, each bin weighted by its own share of the
+light. The shares come to 0.057 to 0.067 in ``CL1+CL2`` and 0.048 to 0.072 in ``CL1+RED``,
+because the bin edges fall on the passband table's wavelengths. The simulator does not
+render this sum, and the tool renders it for this comparison. Each difference is taken
+before rounding.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Haze
+     - ``CL1+CL2`` (km)
+     - ``CL1+RED`` (km)
+     - ``CL1+CL2`` minus ``CL1+RED`` (km)
+   * - Averaged over the passband
+     - 296.6
+     - 292.7
+     - +4.0
+   * - Summed over 16 bins
+     - 302.3
+     - 293.9
+     - +8.3
+   * - Real frames
+     - 385.9
+     - 349.7
+     - +36.2
+
+The sum raises the ``CL1+CL2`` limb by 5.6 km and the ``CL1+RED`` limb by 1.3 km. The
+simulated difference grows to 8.3 km, 27.9 km short of the real one. The sum dims the
+``CL1+CL2`` sunward peak from 2.435 to 2.218 I/F, so the real W1561790952 peak of 2.702 is
+about 1.22 times the summed one, against 1.11 times the averaged one. Sixteen bins are
+enough. On both frames, and on the two narrow angle ``CL1+CL2`` frames in the table above
+at 81.1 and 107.1 deg, summing over eight bins moves the altitude by less than 0.3 km.
+
+The sum and the average differ little because the clear passband carries little light
+where the haze is deepest. The wide angle camera's ``CL1+CL2`` passband carries 1.1% of
+its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. An
+estimate from the optical depth alone gives the size of the effect. Far out on the limb,
+where the haze is thin, the altitude at which the optical depth falls to a given value
+goes as the scale height times the logarithm of the optical depth. For the summed haze
+that optical depth is the passband's mean. For the averaged haze it is the geometric mean,
+because the simulator averages the optical depth in its logarithm. Over the ``CL1+CL2``
+passband the two altitudes differ by 3.5 km on the wide angle camera and by 7.1 km on the
+narrow angle camera. The estimate leaves out the haze's albedo and phase function, which
+also vary across the passband and set the thin limb's brightness along with the optical
+depth, so the rendered sum and average can differ by more or less than it.
+
+One possible explanation of the larger real difference between the clear and red limbs is
+a haze that deepens toward short wavelengths more steeply than the published optical-depth
+law. At 60.6 deg the real ``VIO`` limb sits 79 km above the real ``RED`` limb (334 against
+255 km in the table above). The published law, with its exponent of -2.339 and the 45 km
+scale height, raises a surface of fixed optical depth by about 46 km from 650 to 420 nm.
+The 79 km and the 46 km are different quantities, so these frames cannot measure the
+law's steepness. Each half maximum is taken against its own frame's peak, and it depends
+on the haze's albedo and phase function in that filter as well as on its optical depth.
+The ``VIO`` frame has no simulated twin to separate them. The simulator evaluates the
+published law at every wavelength of a passband. Its table of the haze's albedo and phase
+function covers the Huygens wavelengths from 430 to 1078 nm, and below 430 nm it takes the
+values at 430 nm. A steeper law needs a published measurement. The simulator does not fit
+one to these frames, since that would tune it to the frames that check it.
+
+.. These measurements are from issue #1220. A published haze law below 430 nm belongs
+   with issue #1219.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg

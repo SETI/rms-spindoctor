@@ -32,6 +32,13 @@ any error in the cosines grows as the phase falls, and at zero phase the circle 
 defined.  Below :data:`LOW_PHASE_DEG` the pixels are binned by ``mu`` instead.
 :func:`profile_residual` compares two such profiles after scaling each to the same
 median, so only their shapes enter.
+
+**One planet frame.**  :func:`locate_disc_pixels` moves a calibrated frame onto its
+backplane by the limb's shift and selects the pixels of the fit, and :func:`fit_frame`
+fits them with Minnaert's law at a fixed exponent and with the exponent free.  The masks
+and limits (:data:`MAX_LIMB_MARGIN_PX`, :data:`MAX_FIT_RESIDUAL`,
+:data:`MIN_FRAME_PIXELS`) are those of the curves of Saturn's row, and
+:func:`frame_limit_reason` applies them.
 """
 
 from __future__ import annotations
@@ -42,6 +49,13 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.ndimage
+from scipy.ndimage import (
+    binary_dilation,
+    binary_erosion,
+    distance_transform_edt,
+    gaussian_filter,
+    map_coordinates,
+)
 
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -49,14 +63,24 @@ __all__ = [
     'DISC_CLEARANCE_PX',
     'EQUATOR_HALF_WIDTH_DEG',
     'LOW_PHASE_DEG',
+    'MAX_FIT_RESIDUAL',
+    'MAX_LIMB_MARGIN_PX',
     'MIN_DISC_COSINE',
     'MIN_FIT_PIXELS',
+    'MIN_FRAME_PIXELS',
+    'DiscPixels',
+    'FrameFit',
+    'LimbShift',
     'LunarLambertFit',
     'MinnaertFit',
     'equator_profile',
+    'fit_frame',
     'fit_lunar_lambert',
     'fit_minnaert',
     'fit_minnaert_paired',
+    'frame_limit_reason',
+    'limb_shift',
+    'locate_disc_pixels',
     'photometric_coordinates',
     'profile_residual',
     'select_disc_pixels',
@@ -433,3 +457,521 @@ def profile_residual(real: NDArrayFloatType, twin: NDArrayFloatType) -> float | 
     ratio = real[shared] / twin[shared]
     ratio = ratio / float(np.median(ratio))
     return float(np.sqrt(np.mean((ratio - 1.0) ** 2)))
+
+
+# The measurement of one planet frame.  These are the masks and limits of the Minnaert
+# curves of Saturn's row (PRs 1678 and 1692), and they apply to any planet's frame.
+
+MAX_LIMB_MARGIN_PX = 15.0
+"""The widest margin from the limb, in pixels, that may be left out of a frame's fit."""
+
+MAX_FIT_RESIDUAL = 0.25
+"""The largest standard deviation in ln I/F of a frame's pixels about its Minnaert fit."""
+
+MIN_FRAME_PIXELS = 1500
+"""The fewest sampled pixels needed for a frame's fit, sampling every third pixel in each
+direction."""
+
+_DECIMATION = 3
+_MAX_INCIDENCE_DEG = 85.0
+_MAX_EMISSION_DEG = 88.0
+_MASK_GROWTH_PX = 3
+_FRAME_CLIP_SIGMAS = 3.5
+_MIN_LIMB_POINTS = 40
+_MISSING_WEIGHT = 0.01
+_MISSING_CLEARANCE_SAMPLES = 4
+
+
+@dataclass(frozen=True)
+class LimbShift:
+    """The whole-frame shift of the image's limb from the backplane's limb.
+
+    Attributes:
+        ok: Whether a shift was found: enough limb points, with normals that resolve both
+            directions of the shift.
+        n: The number of limb points found.
+        n_used: The number of points kept by the shift's fit.
+        shift_u: The shift along the samples, in pixels.
+        shift_v: The shift along the lines, in pixels.
+        raw_rms: The rms of the kept points' offsets before the shift, in pixels.
+        resid_rms: The rms of the kept points' offsets after it, in pixels.
+        resid_p90: The 90th percentile of the kept points' absolute offsets after it, in
+            pixels.
+    """
+
+    ok: bool
+    n: int
+    n_used: int = 0
+    shift_u: float = 0.0
+    shift_v: float = 0.0
+    raw_rms: float = 0.0
+    resid_rms: float = 0.0
+    resid_p90: float = 0.0
+
+
+def limb_shift(
+    iof: NDArrayFloatType,
+    disc: NDArrayBoolType,
+    bad: NDArrayBoolType,
+    *,
+    half_window: float = 8.0,
+    sides: tuple[float, float] = (0.375, 0.75),
+    edge_skip: int = 12,
+    missing: NDArrayBoolType | None = None,
+    lit: NDArrayBoolType | None = None,
+) -> LimbShift:
+    """Find the shift of the image's limb from the backplane's, over the whole frame.
+
+    Along the normal at the edge pixels of the backplane's disc, the profile of the image
+    is sampled and its steepest drop going outward is the image's limb.  Each drop is
+    measured from the backplane's subpixel boundary, the zero of the smoothed signed
+    distance, not from the edge pixel's center.  The offsets fit a shift (``shift_u``,
+    ``shift_v``) with outliers rejected.
+
+    A missing pixel would read as a drop in brightness, so the samples of a profile that
+    draw on one are left out.  A pixel that is not finite counts as missing.  Every
+    missing pixel is set to 0, so that it cannot spread through the smoothing.  The image
+    is smoothed before it is sampled.  The mask of missing pixels is smoothed the same
+    way.  A smoothed pixel is tainted when more than 1 percent of its value comes from
+    missing pixels, and a sample interpolated from a tainted pixel is left out.  Each
+    level is the mean of the samples kept in its window, and a profile is skipped when
+    none of its samples in a window is kept.  The steepest drop is sought among the
+    samples at least 1 px from every one left out, and the samples each side of it must be
+    among those too, so a drop cut off by missing samples is not taken for the limb.
+
+    Only the lit limb is read.  On the night side the steepest drop going outward along a
+    profile is the terminator, so a limb point is taken only where the disc is lit.  When
+    the lit part along the normal is narrower than the inner window, that window would lie
+    on the night side.  The inner level is then the brightest sample between the limb and
+    the window's deep end.  The inner level is therefore found whenever the image's
+    crescent overlaps the span from the limb to the window's deep end.  This holds even
+    when the crescent is narrower than the window, or narrower than the shift being
+    sought.
+
+    Parameters:
+        iof: The image.
+        disc: The pixels placed on the planet by the backplane.
+        bad: Pixels that hide the limb.  A limb point within 12 px of one, counted in
+            steps along the rows and columns, is skipped.
+        half_window: How far each side of the backplane's limb the profile reaches, in
+            pixels.
+        sides: The fractions of ``half_window`` between which the inner and outer levels
+            are taken.
+        edge_skip: Limb points nearer than this many pixels to the frame's edge are
+            skipped.
+        missing: Pixels that hold the product's missing-data marker.  The default, None,
+            is a frame without missing pixels.
+        lit: The pixels of the disc lit by the Sun in the backplane.  The default, None,
+            is a disc lit everywhere.
+
+    Returns:
+        The shift, ``ok`` False when fewer than 40 limb points (:data:`_MIN_LIMB_POINTS`)
+        were found, when the rejection of outliers leaves fewer than that, or when the kept
+        points' normals leave one direction of the shift unresolved (the final solve has
+        rank under 2, as for a crescent whose limb normals are nearly parallel).  A point
+        whose profile reaches outside the frame is skipped, since the frame's boundary
+        would read as a drop in brightness.
+    """
+    height, width = iof.shape
+    signed = np.where(
+        disc, distance_transform_edt(disc) - 0.5, -(distance_transform_edt(~disc) - 0.5)
+    )
+    smooth = gaussian_filter(signed, 1.5)
+    grad_y, grad_x = np.gradient(smooth)
+    edge = disc & ~binary_erosion(disc)
+    rows, cols = np.nonzero(edge)
+    unread = ~np.isfinite(iof)
+    gaps = unread if missing is None else unread | missing
+    image = gaussian_filter(np.where(gaps, 0.0, iof), 0.8)
+    night = None if lit is None else (disc & ~lit).astype(float)
+    tainted = (
+        (gaussian_filter(gaps.astype(float), 0.8) > _MISSING_WEIGHT).astype(float)
+        if gaps.any()
+        else None
+    )
+    offsets: list[float] = []
+    normals_x: list[float] = []
+    normals_y: list[float] = []
+    steps = np.arange(-half_window, half_window + 0.01, 0.25)
+    near_bad = binary_dilation(bad, iterations=12)
+    for y, x in zip(rows[::3], cols[::3], strict=True):
+        if near_bad[y, x] or min(x, y, width - 1 - x, height - 1 - y) < edge_skip:
+            continue
+        if lit is not None and not lit[y, x]:
+            continue
+        normal = np.array([grad_x[y, x], grad_y[y, x]])
+        length = float(np.hypot(*normal))
+        if length < 1e-6:
+            continue
+        normal = -normal / length
+        # The predicted boundary lies this far outward of the pixel's center.
+        boundary = float(smooth[y, x]) / length
+        along_v = y + normal[1] * steps
+        along_u = x + normal[0] * steps
+        if (
+            along_v.min() < 0
+            or along_v.max() > height - 1
+            or along_u.min() < 0
+            or along_u.max() > width - 1
+        ):
+            continue
+        profile = map_coordinates(image, [along_v, along_u], order=1)
+        if tainted is None:
+            kept = np.ones(len(steps), dtype=bool)
+        else:
+            kept = map_coordinates(tainted, [along_v, along_u], order=1) == 0
+        inner_window = (steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)
+        brightest = False
+        if night is not None:
+            dark = (map_coordinates(night, [along_v, along_u], order=1) >= 0.5) & (steps < 0)
+            if dark.any() and -float(steps[dark].max()) < sides[1] * half_window:
+                # A crescent narrower than the window: brightest sample inside the limb.
+                inner_window = (steps >= -sides[1] * half_window) & (steps < 0)
+                brightest = True
+        outer_window = (steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)
+        if not (kept & inner_window).any() or not (kept & outer_window).any():
+            continue
+        inside = profile[kept & inner_window]
+        inner = float(np.max(inside)) if brightest else float(np.mean(inside))
+        outer = np.mean(profile[kept & outer_window])
+        if inner < 0.03 or outer > 0.35 * inner:
+            continue
+        slope = np.gradient(profile, steps)
+        clear = ~binary_dilation(~kept, iterations=_MISSING_CLEARANCE_SAMPLES)
+        slope = np.where(clear, slope, np.inf)
+        drop = int(np.argmin(slope))
+        if not 4 < drop < len(steps) - 5:
+            continue
+        before, here, after = slope[drop - 1], slope[drop], slope[drop + 1]
+        if not math.isfinite(before + after):
+            continue
+        denominator = before - 2 * here + after
+        refine = 0.5 * (before - after) / denominator if denominator != 0 else 0.0
+        offsets.append(float(steps[drop] + refine * 0.25 - boundary))
+        normals_x.append(float(normal[0]))
+        normals_y.append(float(normal[1]))
+    if len(offsets) < _MIN_LIMB_POINTS:
+        return LimbShift(ok=False, n=len(offsets))
+    off = np.array(offsets)
+    design = np.column_stack([normals_x, normals_y])
+    keep = np.ones(len(off), dtype=bool)
+    for _ in range(4):
+        shift, *_ = np.linalg.lstsq(design[keep], off[keep], rcond=0.15)
+        resid = off - design @ shift
+        sigma = 1.4826 * np.median(np.abs(resid[keep] - np.median(resid[keep])))
+        keep = np.abs(resid) < max(3 * sigma, 0.3)
+        if int(keep.sum()) < _MIN_LIMB_POINTS:
+            return LimbShift(ok=False, n=len(offsets))
+    shift, _sums, rank, _values = np.linalg.lstsq(design[keep], off[keep], rcond=0.15)
+    if rank < 2:
+        return LimbShift(ok=False, n=len(offsets))
+    resid = off - design @ shift
+    return LimbShift(
+        ok=True,
+        n=len(off),
+        n_used=int(keep.sum()),
+        shift_u=float(shift[0]),
+        shift_v=float(shift[1]),
+        raw_rms=float(np.sqrt(np.mean(off[keep] ** 2))),
+        resid_rms=float(np.sqrt(np.mean(resid[keep] ** 2))),
+        resid_p90=float(np.percentile(np.abs(resid[keep]), 90)),
+    )
+
+
+@dataclass(frozen=True)
+class DiscPixels:
+    """The pixels of one frame that enter its fit, after the limb shift and the masks.
+
+    Attributes:
+        limb: The limb shift found.
+        margin_px: The width from the limb, in pixels, left out of the fit.
+        n_disc: The number of pixels placed on the planet by the backplane.
+        n_valid: The pixels that pass every mask.
+        n_saturated: The planet pixels that are saturated.
+        inc: The incidence angle, in degrees, of every third valid pixel in each
+            direction (``_DECIMATION``).
+        em: Their emission angles, in degrees.
+        phase: Their phase angles, in degrees.
+        iof: Their I/F, from the image moved by the limb shift.
+    """
+
+    limb: LimbShift
+    margin_px: float
+    n_disc: int
+    n_valid: int
+    n_saturated: int
+    inc: NDArrayFloatType
+    em: NDArrayFloatType
+    phase: NDArrayFloatType
+    iof: NDArrayFloatType
+
+
+def _shifted(
+    image: NDArrayFloatType, shift_u: float, shift_v: float, order: int
+) -> NDArrayFloatType:
+    """The image sampled at the pixel centers moved by the shift, edges repeated."""
+    rows, cols = np.mgrid[0 : image.shape[0], 0 : image.shape[1]].astype(float)
+    return np.asarray(
+        map_coordinates(image, [rows + shift_v, cols + shift_u], order=order, mode='nearest')
+    )
+
+
+def locate_disc_pixels(
+    iof: NDArrayFloatType,
+    disc: NDArrayBoolType,
+    geometry: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+    *,
+    hidden: NDArrayBoolType,
+    shadowed: NDArrayBoolType,
+    saturated: NDArrayBoolType,
+    missing: NDArrayBoolType | None = None,
+) -> DiscPixels:
+    """Shift a frame onto its backplane and select the pixels of its fit.
+
+    The shift is found in two passes, because the pointing error before navigation is
+    several pixels.  The first pass looks 64 px each side of the limb and takes the far
+    ends of the profile as the inner and outer levels.  The second looks 8 px each side,
+    on the image shifted by the first.  Both passes read only the limb lit in the
+    backplane, where the incidence is under 90 degrees.  Where the lit crescent is
+    narrower than the inner window, the inner level is the brightest sample inside the
+    limb.  Both passes leave missing pixels out of their profiles, the second with the
+    missing pixels moved by the first pass's shift.  A pixel that is not finite counts as
+    missing.  Missing pixels are set to 0 before either pass, so the value held by a
+    missing pixel cannot change the shift.  When the second pass does not find a shift,
+    the first pass's shift is kept.  The limb margin, left out of the fit inside the limb,
+    is the larger of two widths: 3 px, and 1 px plus twice the 90th percentile of the
+    final offsets.  A pixel is kept when it is on the planet, beyond the margin, inside
+    the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated pixel.
+    It must also have a finite phase, an incidence under 85 degrees, and a positive I/F.
+    The shifted image is interpolated between pixels, and a missing pixel would dim an
+    interpolated value, so a kept pixel must not draw on a missing pixel.
+
+    Parameters:
+        iof: The image in I/F.
+        disc: The pixels placed on the planet by the backplane.
+        geometry: The incidence, emission, and phase angles at each pixel, in degrees, NaN
+            where the planet is not.
+        hidden: Pixels where a nearer body covers the planet, which also hide the limb.
+        shadowed: Pixels in the shadow of another body.
+        saturated: Pixels at the camera's full scale in the image's own frame.
+        missing: Pixels that hold the product's missing-data marker in the image's own
+            frame.  The default, None, is a frame without missing pixels.
+
+    Returns:
+        The selected pixels with the shift and the margin.
+    """
+    inc, em, phase = geometry
+    lit = disc & (inc < 90.0)
+    gaps = ~np.isfinite(iof) if missing is None else ~np.isfinite(iof) | missing
+    iof = np.where(gaps, 0.0, iof)
+    first = limb_shift(
+        iof,
+        disc,
+        hidden | saturated,
+        half_window=64.0,
+        sides=(0.8, 1.0),
+        edge_skip=40,
+        missing=gaps,
+        lit=lit,
+    )
+    shift = first
+    if first.ok:
+        moved = _shifted(iof, first.shift_u, first.shift_v, 1)
+        moved_sat = _shifted(saturated.astype(float), first.shift_u, first.shift_v, 0) > 0.5
+        moved_missing = _shifted(gaps.astype(float), first.shift_u, first.shift_v, 1) > 0
+        second = limb_shift(moved, disc, hidden | moved_sat, missing=moved_missing, lit=lit)
+        if second.ok:
+            shift = LimbShift(
+                ok=True,
+                n=second.n,
+                n_used=second.n_used,
+                shift_u=second.shift_u + first.shift_u,
+                shift_v=second.shift_v + first.shift_v,
+                raw_rms=second.raw_rms,
+                resid_rms=second.resid_rms,
+                resid_p90=second.resid_p90,
+            )
+    su, sv = (shift.shift_u, shift.shift_v) if shift.ok else (0.0, 0.0)
+    iof_c = _shifted(iof, su, sv, 1)
+    sat_c = _shifted(saturated.astype(float), su, sv, 1) > 0.02
+    # A sample interpolated from a missing pixel has a weight above 0 on it.
+    missing_c = _shifted(gaps.astype(float), su, sv, 1) > 0
+    rows, cols = np.mgrid[0 : iof.shape[0], 0 : iof.shape[1]].astype(float)
+    in_frame = (
+        (rows + sv >= 0)
+        & (rows + sv <= iof.shape[0] - 1)
+        & (cols + su >= 0)
+        & (cols + su <= iof.shape[1] - 1)
+    )
+    resid = shift.resid_p90 if shift.ok else 1.0
+    margin = float(max(3.0, 2.0 * resid + 1.0))
+    bad = binary_dilation(hidden | shadowed | sat_c, iterations=_MASK_GROWTH_PX)
+    valid = (
+        disc
+        & (distance_transform_edt(disc) > margin)
+        & in_frame
+        & ~bad
+        & ~missing_c
+        & (inc < _MAX_INCIDENCE_DEG)
+        & (iof_c > 0)
+        & np.isfinite(inc)
+        & np.isfinite(phase)
+    )
+    sub = np.zeros_like(valid)
+    sub[::_DECIMATION, ::_DECIMATION] = True
+    chosen = valid & sub
+    return DiscPixels(
+        limb=shift,
+        margin_px=margin,
+        n_disc=int(disc.sum()),
+        n_valid=int(valid.sum()),
+        n_saturated=int((sat_c & disc).sum()),
+        inc=inc[chosen],
+        em=em[chosen],
+        phase=phase[chosen],
+        iof=iof_c[chosen],
+    )
+
+
+@dataclass(frozen=True)
+class FrameFit:
+    """One frame's Minnaert coefficient at a fixed exponent, and its free fit.
+
+    Attributes:
+        k_fixed: The exponent used in the coefficient's fit.
+        coefficient: The coefficient K of ``I/F = K mu0**k mu**(k - 1)``, the exponential
+            of the clipped mean of ``ln(I/F / (mu0**k mu**(k - 1)))``.
+        rms: The standard deviation of that logarithm over the kept pixels.
+        free_coefficient: K from the fit with the exponent free.
+        free_k: The exponent of that fit.
+        x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the
+            pixels kept by the free fit, 0 when they have one value and the fit has no
+            slope.
+        free_n_pixels: The number of sampled pixels kept by the free fit after clipping.
+        phase_deg: The mean phase angle, in degrees, over the pixels kept by the
+            fixed-exponent fit.
+        inc_p5: The 5th percentile of the incidence in degrees.
+        inc_p95: The 95th percentile of the incidence in degrees.
+        n_pixels: The number of sampled pixels kept by the fixed-exponent fit after
+            clipping.
+    """
+
+    k_fixed: float
+    coefficient: float
+    rms: float
+    free_coefficient: float
+    free_k: float
+    x_span: float
+    free_n_pixels: int
+    phase_deg: float
+    inc_p5: float
+    inc_p95: float
+    n_pixels: int
+
+
+_FRAME_CLIP_FLOOR = 1e-9
+
+
+def _clip_mad(values: NDArrayFloatType) -> NDArrayBoolType:
+    """The values within 3.5 robust standard deviations of their median.
+
+    The standard deviation has a floor of :data:`_FRAME_CLIP_FLOOR`, so that values which
+    are all equal are kept and not rejected for a zero spread.
+    """
+    median = np.median(values)
+    mad = 1.4826 * np.median(np.abs(values - median))
+    return np.asarray(
+        np.abs(values - median) < _FRAME_CLIP_SIGMAS * max(mad, _FRAME_CLIP_FLOOR), dtype=bool
+    )
+
+
+def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
+    """Fit a frame's pixels with Minnaert's law at an exponent and with the exponent free.
+
+    The pixels are those with a positive I/F, an incidence under 85 degrees, and an
+    emission under 88.  The fixed-exponent coefficient is the exponential of the mean of
+    the logarithm of I/F over ``mu0**k * mu**(k - 1)`` after clipping at 3.5 robust
+    standard deviations, and the free fit is the line
+    ``ln(I/F) + ln(mu) = ln K + k ln(mu0 mu)`` with the same clip, repeated 5 times.  The
+    frame's phase is the mean over the pixels kept by the fixed-exponent fit.
+
+    Parameters:
+        pixels: The frame's selected pixels.
+        k: The exponent to fix.
+
+    Returns:
+        The fit, or None when fewer than 1,500 pixels (:data:`MIN_FRAME_PIXELS`) qualify
+        or the clip keeps fewer than that.
+    """
+    use = (pixels.iof > 0) & (pixels.inc < _MAX_INCIDENCE_DEG) & (pixels.em < _MAX_EMISSION_DEG)
+    if int(use.sum()) < MIN_FRAME_PIXELS:
+        return None
+    inc, em, iof = pixels.inc[use], pixels.em[use], pixels.iof[use]
+    phase = pixels.phase[use]
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    logs = np.log(iof / (mu0**k * mu ** (k - 1)))
+    keep = _clip_mad(logs)
+    if int(keep.sum()) < MIN_FRAME_PIXELS:
+        return None
+    x = np.log(mu0 * mu)
+    y = np.log(iof) + np.log(mu)
+    kept = np.ones(len(x), dtype=bool)
+    for _ in range(5):
+        coef = _line(x[kept], y[kept])
+        resid = y - coef[0] - coef[1] * x
+        spread = 1.4826 * np.median(np.abs(resid[kept]))
+        new_kept = np.abs(resid) < _FRAME_CLIP_SIGMAS * max(spread, _FRAME_CLIP_FLOOR)
+        if new_kept.sum() < 2:
+            break
+        kept = new_kept
+    coef = _line(x[kept], y[kept])
+    x_kept = x[kept]
+    ranked = bool(np.ptp(x_kept) > 0)
+    return FrameFit(
+        k_fixed=k,
+        coefficient=float(np.exp(np.mean(logs[keep]))),
+        rms=float(np.std(logs[keep])),
+        free_coefficient=float(np.exp(coef[0])),
+        free_k=float(coef[1]) if ranked else 0.0,
+        x_span=float(np.percentile(x_kept, 95) - np.percentile(x_kept, 5)) if ranked else 0.0,
+        free_n_pixels=int(kept.sum()),
+        phase_deg=float(np.mean(phase[keep])),
+        inc_p5=float(np.percentile(inc, 5)),
+        inc_p95=float(np.percentile(inc, 95)),
+        n_pixels=int(keep.sum()),
+    )
+
+
+def _line(x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayFloatType:
+    """The least-squares intercept and slope of ``y`` against ``x``."""
+    design = np.column_stack([np.ones(len(x)), x])
+    coef, *_ = np.linalg.lstsq(design, y, rcond=None)
+    return np.asarray(coef)
+
+
+def frame_limit_reason(pixels: DiscPixels, fit: FrameFit | None) -> str | None:
+    """Say why a measured frame does not enter a curve, or None when it does.
+
+    Parameters:
+        pixels: The frame's selected pixels.
+        fit: Its fit from :func:`fit_frame`.
+
+    Returns:
+        ``'limb_fit_failed'`` when no limb shift was found, ``'few_pixels'`` when under
+        1,500 pixels (:data:`MIN_FRAME_PIXELS`) qualify, ``'poor_fit'`` when the margin
+        exceeds 15 px (:data:`MAX_LIMB_MARGIN_PX`) or the residual exceeds 0.25 in ln I/F
+        (:data:`MAX_FIT_RESIDUAL`), ``'fit_failed'`` when a coefficient or the residual is
+        not finite, or None.
+    """
+    if not pixels.limb.ok:
+        return 'limb_fit_failed'
+    if fit is None:
+        return 'few_pixels'
+    if not all(
+        math.isfinite(value)
+        for value in (fit.coefficient, fit.free_coefficient, fit.free_k, fit.rms)
+    ):
+        return 'fit_failed'
+    if pixels.margin_px > MAX_LIMB_MARGIN_PX or fit.rms > MAX_FIT_RESIDUAL:
+        return 'poor_fit'
+    return None

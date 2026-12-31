@@ -21,9 +21,9 @@ detector:
 # scene measures.
 #
 # The body model emits the limb, the disc, and the blob.  Over the 24 draws sim_truth
-# describes, the limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and
-# the blob 0.68 to 0.75 px.  The fused answer is a medium-tier success 0.39 to 0.40 px
-# off at 0.99 confidence, 0.20 to 0.21 times its reported sigma.
+# describes, the limb fit lands 0.35 to 0.36 px off, the disc correlation 0.24 to 0.25
+# px, and the blob 0.30 to 0.36 px.  The fused answer is a medium-tier success 0.30 to
+# 0.31 px off at 0.99 confidence, 0.16 times its reported sigma.
 #
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
 # semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
@@ -62,6 +62,6 @@ expected:
   techniques:
     # The mesh's relief moves each fit from the predicted ellipsoid.
     fused:
-      known_error: {smallest: 0.388, largest: 0.397, margin: 0.05, low: 0.338, high: 0.447}
+      known_error: {smallest: 0.298, largest: 0.306, margin: 0.05, low: 0.247, high: 0.356}
     BodyLimbNav:
-      known_error: {smallest: 0.267, largest: 0.283, margin: 0.05, low: 0.217, high: 0.333}
+      known_error: {smallest: 0.352, largest: 0.361, margin: 0.05, low: 0.302, high: 0.411}

@@ -651,19 +651,19 @@ What it cannot do
   implement contributes nothing to any curve or fit. The main unmodeled axes
   today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
-- **Fix the gaps it exposes.** A known-error check is evidence, not
-  mitigation. Closing the gap it documents requires ensemble work (consuming
-  declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
-  population, with the body definitions stating under half the mesh's relief, it
-  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
-  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
-  confidence on every draw. When the scene states the relief, the body model emits the
-  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
-  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
-  7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
-  hazards under a known-error check (:ref:`sim-expected`) stand until their own
-  fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
+- **Fix the gaps exposed by the simulator.** A known-error check is evidence, not
+  mitigation. Closing the gap documented by a known-error check requires ensemble work
+  (consuming declared model-error bars, cross-technique vetoes). The body-witness veto
+  does not close the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it does not
+  decline any of the 325 frames over 25 noise draws. Seed 10 ends a disc-carried success
+  4.48 to 4.50 px wrong at 0.82 to 0.83 confidence on every draw. When the scene states
+  the relief, the body model emits the blob and a terminator arc on every frame, and no
+  frame reaches 0.6 confidence. It does not close the haze mode either: in
+  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to 7.43 px wrong on
+  14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other hazards
+  under a known-error check (:ref:`sim-expected`) stand until their own fixes land (see
+  the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
@@ -2119,6 +2119,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        of a camera without a filter table. It chooses a body's measured Minnaert curve
        for a camera whose ``filters`` has no passband table, and an entry with one
        leaves it out. A filter left out takes the default curve.
+   * - ``methane_band_filters``
+     - no
+     - The filter elements whose passband lies in a methane absorption band, in
+       canonical spelling. A scene through a combination with one of them takes a body's
+       methane-band Minnaert curve, and any other scene takes a continuum curve. Each
+       element must be an element of one of the camera's filters. Empty by default.
    * - ``realism_cohort``
      - no
      - The image library's ``{mission, camera}`` pairs, with an optional
@@ -2718,11 +2724,11 @@ other twelve:
   allows. No technique fits the roll. The fused answer is the blob's, stated with the
   roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
   0.31 times its reported sigma, as a success in the low confidence tier.
-- In ``roll_disc``, the limb fit reports a roll 0.52 degrees short of the planted one,
+- In ``roll_disc``, the limb fit reports a roll 0.56 degrees short of the planted one,
   with a sigma of 2.5 degrees. The disc correlation and the blob fit do not report an
   angle, so their shifts are stated with that short roll. Each also carries the roll's
-  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.36
-  to 2.82 px off, 0.36 to 0.40 times its reported sigma. It is a success with a
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.88
+  to 3.04 px off, 0.40 to 0.42 times its reported sigma. It is a success with a
   confidence of 0.99, in the low tier because its sigma is above the medium tier's
   limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
@@ -3486,6 +3492,34 @@ there on a coarser grid and interpolating would move a disc's light a few
 thousandths of a pixel away from the Sun, a shift the navigator's predicted body
 does not share.
 
+A detector pixel on the limb records the fraction of its area covered by the body. At
+oversample 1, with the default ``anti_aliasing`` of 1, each detector pixel takes that
+coverage from the 4 x 4 points of the supersample grid. On an oversampled grid, each
+render pixel crossed by the outline is sampled on 4 x 4 points spread over it in the same
+way, and every other render pixel by its center alone
+(:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.silhouette_coverage`). A render pixel
+counts as crossed when one of the eight pixels around it lies on the other side of the
+outline. The eight neighbors include pixels one step beyond the frame's edge, so a body
+that runs off the frame covers the frame's edge pixels as it would on a larger frame. At
+oversample 4 a detector pixel on the limb then takes its coverage from 16 x 16 points.
+Where the limb runs along a grid axis, each detector pixel's coverage lies within 1/32 of
+its true value. Sampled by the render pixels' centers alone, it would be off by up to 1/8.
+On the twin of a narrow-angle frame of Dione (see :ref:`sim-real-frame`), the limb is
+found where the image, interpolated between pixel centers, falls through half the disc's
+level. Where that limb runs along a grid axis, it lies within 0.035 pixels of the limb of
+oops's true pixel coverage, and within 0.135 pixels with the render pixels sampled by
+their centers alone. A crossed render pixel whose center lies outside the body takes the
+mean law shading of its neighbors whose centers lie inside
+(:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), because the
+law can give 0 on the limb itself. If a pixel on the frame's edge has neighbors inside the
+body only beyond the edge, it keeps the shading at its own center. The textures and
+transits are then applied at the pixel's own center, as at every other pixel, so a crossed
+pixel whose center lies in a moon's shadow renders dark. The sampling adds 1.1% to the
+single-core render time of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's
+relief taken out.
+
+.. The coverage of the render pixels crossed by the outline is #1684 (2026-12-29).
+
 Relief and craters are laid out on the *detector grid*, one point per detector
 pixel, and interpolated onto the working grid. The tilt the relief gives each normal
 is interpolated with a cubic spline, and the crater slopes bilinearly. Computing the
@@ -3559,14 +3593,15 @@ within a pixel. At 90 degrees of phase, the worst over 103 sub-pixel centers was
 0.068 px in the light and 4.7% in brightness at 4 px across, 0.043 px and 1.6% at
 8 px, and 0.024 px and 0.56% at 16 px.
 
-The navigator's predicted body is shaded on a grid four times finer than the
-detector's. A smooth body that states ``photometric_law: lambert`` and whose working
-grid has that same factor (oversample 4, the default for a scene with a point-spread
-function, or full anti-aliasing at oversample 1) is shaded exactly as the predicted
-body is, unless it is small enough to be drawn on a fine grid of its own. A scene that sets
-another oversample factor samples the body differently from the navigator. On
-the calibrated disc sweep, shading the smooth disc at detector resolution gave
-the disc correlation a steady error of about 0.015 px.
+The navigator's predicted body is shaded on a grid four times finer than the detector's. A
+smooth body that states ``photometric_law: lambert`` and whose working grid has that same
+factor (oversample 4, the default for a scene with a point-spread function, or full
+anti-aliasing at oversample 1) is shaded exactly as the predicted body is, unless it is
+small enough to be drawn on a fine grid of its own. At oversample 4 the two differ on the
+limb, where the render takes each detector pixel's coverage from 16 x 16 points and the
+predicted body from 4 x 4. A scene that sets another oversample factor samples the body
+differently from the navigator. On the calibrated disc sweep, shading the smooth disc at
+detector resolution gave the disc correlation a steady error of about 0.015 px.
 
 .. The working-grid shading of featured bodies and the zero-value and small-body
    measurements are #931 and #901 (2026-11-19).
@@ -3727,10 +3762,11 @@ and the opposition surge is left out. Above 120 degrees the disc is as bright as
 degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
 and the law sets its shape.
 
-The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
-Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
-albedo at every phase: Pallene, Epimetheus, Pan, Atlas, Prometheus, Calypso, Callirrhoe,
-Phoebe, Io, Europa, Ganymede, Callisto, and each body that is not a row of the table.
+The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn,
+Jupiter, Uranus, and Neptune have Minnaert curves (see the next paragraph). Every other
+body keeps its law with one normal albedo at every phase: Pallene, Epimetheus, Pan, Atlas,
+Prometheus, Calypso, Callirrhoe, Phoebe, Io, Europa, Ganymede, Callisto, and each body
+that is not a row of the table.
 
 .. _sim-minnaert-curves:
 
@@ -3739,49 +3775,96 @@ each of several passbands: one Minnaert exponent ``k`` and a coefficient ``K`` f
 of phase, fitted on frames of the body through one filter combination (see
 :ref:`config-body-albedo-table` for the list's keys). The law is the Minnaert law
 ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at normal incidence and
-emission. Each curve states the effective wavelength of the passband it was measured in and
-the cameras the frames come from.
+emission. Each curve states the filter through which its frames were taken and the cameras
+that took them. The curve lies at the effective wavelength of that filter on the first
+camera listed. A scene through a curve's filter on any camera listed by the curve takes
+that curve alone, with a weight of 1, as the curve's own frames do. The match reads the
+scene's filter as the camera's entry spells it, so ``cl1 + grn`` matches ``CL1+GRN``. It
+reads a calibrated product as the camera that took its frames, the entry's
+``detector_id``.
 
-*Which curve.*  The scene's camera and filter give an effective wavelength
+*Which curves.*  The scene's camera and filter give an effective wavelength
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
 passband table gives the solar-weighted mean wavelength of the scene's combination; the
-Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
-camera gives the wavelength stated by its entry for the filter, a published value given
-with its source in the camera's instrument chapter. A scene that
-names no filter takes its camera's clear combination. The curve whose wavelength is nearest
-applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve.
+Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any
+other camera gives the wavelength stated by its entry for the filter, a published value
+given with its source in the camera's instrument chapter. A scene that does not set a
+filter takes its camera's clear combination. A filter that passes a methane absorption
+band takes curves measured in a methane band, and any other filter takes continuum curves.
+Each camera's entry lists its methane-band filter elements (``methane_band_filters``), and
+a combination with one of them is a methane-band filter. When no curve lists the scene's
+camera and filter, the scene takes the two curves of its filter's kind whose wavelengths
+bracket its own. Each curve is read
+at the scene's phase (see *Phase* below). The coefficient and the exponent are then
+interpolated linearly in wavelength between the two curves. For example, Saturn's curves
+lie at 568.2 and 633.8 nm, so a scene at 600 nm takes 0.515 of the first and 0.485 of the
+second. A scene beyond the outermost curve of its kind takes that curve, and a kind with
+one curve gives that curve. A camera or filter that has no effective wavelength takes the
+row's default curve, which for Saturn is the CL1+CL2 curve and for Jupiter, Uranus, and
+Neptune the ``GREEN`` curve.
+
+The curves are interpolated because a planet's coefficient changes with wavelength between
+them. At 5 degrees of phase Jupiter's curves give 0.429 at 400 nm, 0.534 at 419.8 nm,
+0.646 at 455.5 nm, 0.628 at 462.9 nm, and 0.699 at 480 nm. The coefficient rises overall
+through the blue, as Jupiter's spectrum does. If a scene took only the nearest curve, its
+coefficient would jump from one curve's value to the next halfway between their
+wavelengths. The Cassini narrow-angle ``CL1+BL2`` combination, at 441.0 nm, would take the
+whole 455.5 nm curve. It takes 0.41 of the 419.8 nm curve and 0.59 of the 455.5 nm curve,
+which give 0.601 at 5 degrees.
+
+A methane-band filter on a body without a methane-band curve takes the continuum curves in
+the same way. The filters of a methane band lie within a few nm of each other, and the
+bands lie much farther apart. A methane-band curve more than 25 nm from the filter
+(:data:`~spindoctor.sim.shared.albedo.METHANE_BAND_MATCH_NM`) was therefore measured in
+another band. A continuum curve was always measured in another band. A scene through a
+methane-band filter issues one :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`
+(a ``UserWarning``) when its curves give the body's albedo and either of them was measured
+in another band. Two methane-band curves of the filter's band do not warn. A methane-band
+filter that has no effective wavelength takes the row's default curve, a continuum curve,
+so it warns too. The disc then has the brightness measured in another band. A continuum
+curve makes the disc too bright, because methane absorbs the light of the filter's band. A
+methane-band curve of another band gives the brightness of that band (see :ref:`the
+simulator report <sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
-exponent, and curve when the scene is composed, and the lit body carries the result. The
+exponent, and curves when the scene is composed, and the lit body carries the result. The
 renderer and the scene editor both read it. The rule is:
 
-* A key the body states (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is used as
-  stated.
+* A key stated by the body (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is
+  used as stated.
 * A body that leaves ``photometric_law`` out draws the Minnaert law, and one that leaves
-  ``minnaert_k`` out takes the curve's exponent. A row without curves gives the declared
-  defaults.
+  ``minnaert_k`` out takes the exponent interpolated between its curves. A row without
+  curves gives the declared defaults.
 * A body that leaves ``normal_albedo`` out and is drawn with the Minnaert law at the
-  curve's exponent takes the curve's ``K`` at the scene's phase, interpolated linearly in
-  phase between bin centers. A body drawn with another law or exponent takes the normal
-  albedo that the row's ``value`` gives under that law, as a row without curves does. A
-  mesh body is shaded with Lambert, so it takes that value too.
+  interpolated exponent takes the interpolated ``K`` at the scene's phase. A stated
+  ``minnaert_k`` within a relative 1e-9 of the interpolated exponent counts as that
+  exponent, because the weighted sum rounds in its last bits. For example, Uranus at 404
+  nm weighs exponents of 0.75 and 0.77 to 0.7509999999999999, so a stated 0.751 counts as
+  the interpolated exponent. Each curve's ``K`` is interpolated linearly in phase between
+  its bin centers. A body drawn with another law or exponent takes the normal albedo that
+  the row's ``value`` gives under that law, as a row without curves does. A mesh body is
+  shaded with Lambert, so it takes that value too.
 
-*Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value. A
-phase outside the measured range takes the value at the nearest end of that range, so ``K``
-is continuous there, and issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun
-distance table issues a ``SunDistanceTableWarning``. The warning is issued where the albedo
-is read, so it names a body that the renderer or the editor reads. A scene never refuses a
-disc for its phase or its filter. The suite turns warnings into errors, except that
-committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
-warning through.
+*Phase.*  Each curve is read at the scene's phase on its own. Beyond the centers of the
+first and last bins, a curve's ``K`` takes the end bin's value. At a phase outside the
+curve's measured range, its ``K`` follows the body's phase profile, scaled to the curve's
+value at the nearer end of the range, so ``K`` is continuous there. The phase profile
+joins the body's curves of one kind, continuum or methane band, where their measured
+ranges overlap. Its construction is in :ref:`the configuration guide
+<config-body-albedo-table>`. Beyond the profile's own range the profile holds its end
+value. Each curve whose measured range and the profile's range both leave out the scene's
+phase issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun distance table
+issues a ``SunDistanceTableWarning``. The warning is issued where the albedo is read, so
+its message refers only to a body read by the renderer or the editor. A scene never
+refuses a disc for its phase or its filter. The suite turns warnings into errors, except
+that committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml``
+lets that warning through.
 
-Saturn is the one body with curves, one for each of three passbands, the Cassini ISS
-CL1+GRN, CL1+CL2 (the default), and CL1+BL1. A Saturn that states the default law takes the
-geometric-albedo derivation of the published 0.499. Saturn's reflectance and limb darkening
-vary with wavelength, so each passband has its own exponent and coefficients, measured on
-Cassini ISS frames of the disc through that filter (the frame selection and masking are in
-the table's ``source`` text):
+Saturn has curves for three passbands, the Cassini ISS CL1+GRN, CL1+CL2 (the default),
+and CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of
+the published 0.499. Saturn's reflectance and limb darkening vary with wavelength, so each
+passband has its own exponent and coefficients, measured on Cassini ISS frames of the disc
+through that filter (the frame selection and masking are in the table's ``source`` text):
 
 .. list-table::
    :header-rows: 1
@@ -3795,31 +3878,65 @@ the table's ``source`` text):
      - Measured range
    * - ``CL1+GRN``
      - wide and narrow angle
-     - 568.21414 nm wide, 569.23560 nm narrow
+     - 568.21 nm wide, 569.24 nm narrow
      - 0.85
      - 14, from 0 to 162.5 degrees
      - 67
      - 3.6 to 160.4 degrees
    * - ``CL1+CL2``
      - wide angle
-     - 633.81717 nm wide, 651.05671 nm narrow
+     - 633.82 nm wide, 651.06 nm narrow
      - 0.88
      - 11, from 0 to 147.5 degrees
      - 48
      - 12.45 to 146.06 degrees
    * - ``CL1+BL1``
      - wide angle
-     - 462.86494 nm wide
+     - 462.87 nm wide
      - 0.75
      - 10, from 0 to 142.5 degrees
      - 49
      - 13.07 to 141.49 degrees
 
-Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
-combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-angle
-scene's wavelength is that of its own passband, and it picks the nearest curve: through
-``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
-and takes the CL1+GRN curve.
+Each curve lies at the wide-angle value, the effective wavelength of the combination from
+the wide-angle passband table (see :ref:`the Cassini ISS chapter
+<coiss-effective-wavelengths>`). A wide-angle scene through the combination takes the
+curve alone, because the curve lists that camera and filter. The CL1+GRN curve lists the
+wide-angle camera first, because it took 48 of the 67 frames, and lists the narrow-angle
+camera second. A narrow-angle scene through ``CL1+GRN`` therefore takes the curve alone,
+at its own passband's wavelength, 569.2 nm. Through the narrow-angle ``CL1+CL2``, a
+combination not listed by any curve, the scene's wavelength is 651.1 nm, beyond the
+CL1+CL2 curve, so the scene takes that curve.
+
+Jupiter, Uranus, and Neptune carry curves measured by the same method on the frames of
+several cameras. Each curve comes from the frames of one camera and filter, or from the
+frames of a filter on every camera of a mission that carries it. Each curve lies at the
+effective wavelength of its filter on the first camera listed. A scene through a curve's
+filter on a camera listed by the curve takes that curve alone. A scene that leaves out the
+filter is matched as a scene through its camera's clear combination. Any other scene takes
+the curves of its filter's kind that bracket its own wavelength, whichever cameras
+measured them. Each curve covers a short range of phase. A scene at a phase outside a
+curve's measured range takes the body's phase profile, scaled to the curve's value at the
+nearer end of that range. Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each
+Uranus and Neptune curve is a single bin, a constant, so the profiles of Uranus and
+Neptune are flat. The method is in :ref:`the configuration guide
+<config-body-jupiter-curves>`. Each camera's instrument chapter gives its curves, with
+their wavelengths and measured ranges, and the curves that bracket some of its filters'
+wavelengths.
+
+The figure below, drawn by ``util/sim_realism/plot_planet_curves.py``, plots the
+coefficient given to a scene of each giant planet by these curves and by Saturn's.
+
+.. figure:: ../simulator_report/_figures/giant_planet_minnaert_k.png
+   :width: 100%
+   :align: center
+
+   The Minnaert coefficient ``K`` of a continuum scene of each giant planet. The top row
+   plots ``K`` against phase for scenes at 380 to 680 nm. Each curve alone is drawn as a
+   pale band over its measured phase range, and the dashed line is a methane-band scene
+   at the wavelength of Jupiter's methane-band curve. The bottom row plots ``K`` against
+   wavelength at six phases. Each curve is a dot at its wavelength, filled when the phase
+   lies inside the curve's measured range, and a gray line marks each curve's wavelength.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
@@ -3896,36 +4013,46 @@ the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the pr
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
 Each vertex sits at radius ``1 + mesh_lumpiness * h(u)`` along its unit direction
 ``u``, floored at 0.2. The relief ``h`` is a random sum of real spherical
-harmonics of degrees 2 to 5, drawn from ``mesh_seed`` with the same synthesis the
+harmonics of degrees 3 to 5, drawn from ``mesh_seed`` with the same synthesis the
 limb-relief field uses (:mod:`spindoctor.sim.shared.spherical_harmonics`). Because ``h``
 is a function on the sphere, the surface is smooth everywhere, including at the
 mesh's poles, and raising ``mesh_n_lat`` and ``mesh_n_lon`` samples the same
 surface more finely.
 
-``h`` has no degree 0 or degree 1 content. Degree 0 would only change the body's
-size and degree 1 would only move its center, and neither is irregularity. The
-mean radius therefore stays 1 at every lumpiness, and the body's center stays
-put to first order. To second order a large lumpiness grows the volume slightly
-and shifts its centroid, both in proportion to the square of the lumpiness: at
-0.7 the volume-equivalent radius grows by about 1.1% and the volume centroid
-moves by about 1.1% of the radius (medians over 40 seeds). Degree 2 is an
-ellipsoid-like elongation on top of the scene's axes. Degrees 3 to 5 are the
-lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's draw is
-scaled so that this non-ellipsoidal part has an RMS of exactly
-``mesh_lumpiness / 8`` of the radius; the degree 2 part varies with the seed,
-at about two thirds of that on average. A lumpiness of 0.4
-therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
-seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
-times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
-octaves 6 (20 seeds) and 8 (10 seeds), so the lumpiness alone keeps every vertex
-within twice the body's semi-axes. The renderer sizes a small mesh's drawing box from
-its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
-and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
-at twice the body. The unit test repeats the check at octaves 0,
-2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+``h`` has no degree 0, 1, or 2 content. Degree 0 would only change the body's size,
+degree 1 would only move its center, and degree 2 would stretch and turn the body's
+best-fit ellipsoid away from the scene's semi-axes. The mean radius therefore stays
+1 at every lumpiness, the body's center stays put to first order, and the scene's
+semi-axes are the drawn body's best-fit ellipsoid, as the body-shape table's radii
+are for a real body. The navigator predicts that ellipsoid, and the lumps are its
+only mismatch with the drawn body. To second order a large lumpiness grows the
+volume slightly and shifts its centroid, both in proportion to the square of the
+lumpiness. At 0.7 the volume-equivalent radius grows by about 0.75% and the volume
+centroid moves by about 0.8% of the radius (medians over 40 seeds, the centroid up
+to 1.3%).
+
+Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's
+draw is scaled so that they have an RMS of exactly ``mesh_lumpiness / 8`` of the radius. A
+lumpiness of 0.4 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on
+every seed. On a body whose three semi-axes are not all equal, scaling the relief by the
+semi-axes adds a small ellipsoidal part. For the mesh scenes in the scene catalog, and for
+the 13 shapes at lumpiness 0.7 of the irregularity-population test
+(``test_sim_irregularity_population``), the best-fit ellipsoid of the drawn body differs
+from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in orientation. The
+surface's RMS distance from that ellipsoid is 1.00 to 1.04 times ``mesh_lumpiness / 8`` of
+the mean radius.
+
+A scene refuses a lumpiness above 1. At 1, on a mesh of 40 latitude bands and 80 longitude
+divisions, the farthest vertex measured 1.62 times the unit radius at detail octaves 0, 2,
+and 4 (200 seeds each), and 1.52 at octaves 6 (20 seeds) and 8 (10 seeds). The lumpiness
+alone therefore keeps every vertex within twice the body's semi-axes. The renderer sizes a
+small mesh's drawing box from its farthest vertex after limb relief, which can add up to a
+tenth of the radius RMS, and pads it to whole pixels, so the limit bounds the box's size
+rather than fixing it at twice the body. The unit test repeats the check at octaves 0, 2,
+and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
 
 The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
-(0.082, 0.092, 0.072, and 0.040 for degrees 2 to 5), are a convention for the
+(0.092, 0.072, and 0.040 for degrees 3 to 5), are a convention for the
 simulator's bodies. They aren't fitted to any real body's shape spectrum.
 
 ``mesh_seed`` selects a shape only through this synthesis: the same seed gives the
@@ -3936,7 +4063,7 @@ population's spread. Such a scene picks its seed by a rule fixed before it
 navigates and states the rule in the scene file, its single-seed assertions are
 a tripwire on that realization, and any property claimed for irregular bodies in
 general is asserted over a population of seeds, as ``test_sim_irregularity_population``
-does for the veto's behavior over mesh seeds 0 to 12 on five noise draws.
+does for the navigator's behavior over mesh seeds 0 to 12 on five noise draws.
 
 Faceting is a sampling effect. At the default 16 by 32 tessellation a large body
 shows rings of flat-shaded quadrilaterals around the mesh pole and a polygonal
@@ -3959,7 +4086,7 @@ prediction consumes:
   difference is visible.
 - ``mesh_detail_octaves`` (truth) adds bands of higher harmonic degrees to
   the base relief (0 = base only). Octave ``k`` covers degrees ``5 * 2**(k-1) + 1``
-  to ``5 * 2**k`` at an RMS of ``0.5**k`` times the base's non-ellipsoidal RMS, so
+  to ``5 * 2**k`` at an RMS of ``0.5**k`` times the base relief's RMS, so
   ``mesh_n_lon`` should be at least ``20 * 2**k``.
 - ``limb_relief_rms`` / ``limb_relief_corr_deg`` (truth) apply the same relief
   machinery as a per-vertex radial perturbation of the unit mesh, sampled in
@@ -3997,8 +4124,9 @@ keys ``shading``, ``mesh_detail_octaves``, ``pose_euler_deg``, and
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
 grays them out on an ellipsoid body, with the mesh's shape keys.
 
-Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
-paths (an oversampled scene already resolves the limb on its own grid).
+A mesh body uses its silhouette ``anti_aliasing`` at oversample 1 only. An ellipsoid
+body also uses it on an oversampled grid, where it sets how many points sample each render
+pixel crossed by the outline (see :ref:`sim-shading-grids`).
 
 Mutual events
 -------------
@@ -4250,7 +4378,8 @@ more than 0.6%.
 Compared with real frames of Titan, the rendered disc comes out darker at low and
 moderate phase in some filters, and the forward ring of light somewhat fainter at
 high phase. The instrument chapters give the comparison for their cameras, and the
-published parameters are not adjusted to close it.
+published parameters are not adjusted to close it. The limb's altitude differs too, and
+the simulator report lists that difference as a known gap (:ref:`sim-report-known-gaps`).
 
 Four consequences follow:
 
@@ -6437,11 +6566,10 @@ catalog.
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
-within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
-points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
-8 x 8 points per pixel, the 4 x 4 sampling moves the limb by up to about 0.15 pixels
-around the disc with a mean near zero, and the center and size fitted to the limb agree
-within about 0.02 pixels.
+within 0.049 pixels of the limb in oops's pixel coverage, sampled on the same 16 x 16
+points per pixel and measured the same way. Against oops's true pixel coverage,
+sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all around the
+disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then
@@ -6591,8 +6719,9 @@ also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: 
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys, star color, and the PSF do not depend on the
 filter. A filter changes a body's photometry only by choosing, for a body whose
-albedo-table row holds measured Minnaert curves at several wavelengths, the curve nearest
-the filter's wavelength (see :ref:`the Minnaert curves <sim-minnaert-curves>`).
+albedo-table row holds measured Minnaert curves at several wavelengths, the curves of the
+filter's kind (continuum or methane band) that bracket the filter's wavelength (see
+:ref:`the Minnaert curves <sim-minnaert-curves>`).
 
 ``optics_cover`` closes the camera's protective optics cover, false by default. A camera
 whose entry states ``filters.optics_cover_factor`` takes it, with the factor's source in
@@ -7705,6 +7834,16 @@ instrument, on seven figures of merit:
    ``calibrated_sky_dn``, in raw DN.  Each is null when the matched scene does not state
    it.
 
+   A camera whose entry draws a large-scale sky pattern gives each matched frame a
+   surface of its own.  The real frames of one sequence, a run of frames of one camera
+   taken close together in time, share their sky.  A camera's real sky levels can
+   therefore rest on fewer independent skies than the number of frames.  The uniform
+   patches, from which the darkest quarter is taken, can also cover more of a frame than
+   the patches on which the instrument page measures the pattern.  A drawn pattern then
+   puts the darkest quarter deeper on the uniform patches than on the measured ones.  The
+   instrument page of a camera that draws a pattern (:doc:`instruments/instruments`)
+   gives the measurement for that camera.
+
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
    than the darkest quarter.  A frame can therefore add that statistic even when
@@ -7741,9 +7880,10 @@ instrument, on seven figures of merit:
    of the body the matched frame renders, so that every real width has a
    simulated width of the same body beside it, and a real width is left out
    when its profile runs onto anything other than its body and the sky.  The
-   matched body is lit from the real body's direction, and its widths are taken
-   only near the directions of the real widths from the body's center (see
-   :ref:`sim-realism-limb-peak`).  The same limbs also give the
+   widths of a body whose disc is clipped at the camera's full scale are left out
+   as well.  The matched body is lit from the real body's direction, and its widths
+   are taken only near the directions of the real widths from the body's center
+   (see :ref:`sim-realism-limb-peak`).  The same limbs also give the
    position of each limb's gradient peak relative to the body's silhouette,
    described under :ref:`sim-realism-limb-peak` below.  Every resolved moon of a
    calibrated frame also enters the photometric-law study, which compares how
@@ -8401,17 +8541,19 @@ correlation (on Rhea in N1489603610, 0.942 real and 0.942 matched).  Every limb
 refused on either side is listed in the record's ``limb_peak_refusals`` with its
 reason.
 
-**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat
-level over its brightest part, so its limb rises to a plateau and its I/F is the
-clip level.  A disc counts as clipped when at least 1% of its interior pixels read
-the full scale.  For a calibrated Cassini frame the test reads the raw product beside
-the calibrated one, at DN 255 for a frame sent through the 12-to-8-bit table and DN
-4095 for a 12-bit frame, because calibration rescales each pixel and the flat top no
-longer reads one value.  On a raw-DN cohort the test reads the frame itself, at the
-camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the
-26 Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have
-one, with 51% to 93% of their disc interior at DN 255, while no other frame has more
-than 0.07% of its disc at full scale.
+**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat level
+over its brightest part, so its limb rises to a plateau and its I/F is the clip level.  A
+disc counts as clipped when at least 1% of its interior pixels read the full scale.  For a
+calibrated Cassini frame the test reads the raw product beside the calibrated one, at DN
+255 for a frame sent through the 12-to-8-bit table and DN 4095 for a 12-bit frame, because
+calibration rescales each pixel and spreads the flat top over several values.  On a raw-DN
+cohort the test reads the frame itself, at the camera's saturation level.  A clipped
+disc's rise width measures where the detector saturated, and not how sharply the body
+ends.  Its limb is left out of the rise widths, the limb profile, and the gradient peak,
+and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 25
+Cassini frames whose matched frame renders a body (24 NAC and 1 WAC), three have a clipped
+disc, with 50% to 93% of their disc interior at DN 255, while no other frame has more than
+0.0011% of its disc at full scale.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The
@@ -8459,9 +8601,12 @@ I/F before the albedo is measured.  The value includes the surface's darkening w
 since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
 filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
-matched body white.  The same measurement made on the matched frame gives back the albedo
-it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
-take an albedo, it comes back within 1.6%, least closely on small discs and at high phase.
+matched body white.  Of the 24 NAC body frames, 21 take an albedo, all but the 3 with a
+clipped disc.  The same measurement made on the matched frame gives back the albedo it was
+given to 0.4% on the 7 NAC bodies over 400 px across.  Of the 21 frames, 19 come back
+within 3.1%, least closely on small discs.  The other 2, taken through a polarizer and a
+methane-band filter (P0+MT2 and P120+MT2), come back at 41% and 43% of their albedo: 0.053
+for 0.130, and 0.062 for 0.145.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
@@ -8526,7 +8671,7 @@ more than half the limb, and the real limb counts a vertex there as lit, while t
 matched limb counts only the half its direction leans toward the light.
 
 The three matched bodies whose real disc is clipped render white and overflow the full
-well; their limbs are not compared.  Of the 23 others, one still overflows before the
+well; their limbs are not compared.  Of the 22 others, one overflows before the
 detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo comes from
 the disc interior, and the law brightens toward the sunlit limb above that, to 1.13
 times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
@@ -8597,16 +8742,26 @@ published values:
      - 0.84
      - one WAC frame, 1.8 km per pixel
 
-With the published values, every resolved moon's twin comes within about 0.4 px of its
-real median width, and the pooled limb widths of the co-populated strata match with a
-W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
-WAC (0.77 smooth).  On the cohort's moons seen at 7 km per pixel or coarser, the
-roughness spans under a tenth of a pixel and moves the measured width by 0.01 px or less;
-under a twentieth of a pixel the body is drawn smooth.  Two kinds of NAC limb stay
-wider than their twins with or without it: small moons, 50 to 90 px across, at low phase
-in the ring frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs
-above 120 degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The
-photometric-law study's twins stay smooth.
+With the published values, the pooled limb widths of the co-populated strata match with a
+W1/IQR of 0.225 on the calibrated NAC and 0.438 on the calibrated WAC.  These figures and
+the NAC widths below were measured with the realism match's own functions, which leave
+clipped discs out of the limb widths (see :ref:`sim-realism-limb-peak`).  On the cohort's
+moons seen at 7 km per pixel or coarser, the roughness spans under a tenth of a pixel and
+moves the measured width by 0.01 px or less; under a twentieth of a pixel the body is
+drawn smooth.  The NAC's two limbs above 120 degrees phase match their twins to within 0.1
+px: 1.75 and 1.75 px real against 1.66 and 1.75 px.  Two kinds of NAC limb differ from
+their twins.
+
+- The twins of bodies over 400 px across are wider than the real limbs.  Below 60 degrees
+  phase the median width is 3.46 px on the twins against 3.09 px real, a W1/IQR of 0.549.
+  From 60 to 120 degrees it is 3.09 px against 2.58 px, a W1/IQR of 0.787.
+- The twins of small moons, 50 to 90 px across at low phase in the ring frames, are
+  narrower than the real limbs.  Three such moons in the NAC cohort have clipped discs,
+  and their limbs are left out.  On two others, a Tethys 64 px across and a Mimas 52 px
+  across, the twins measure 0.28 px narrower: 2.72 and 3.50 px real against 2.44 and 3.22
+  px.  Their stratum has a W1/IQR of 0.255.
+
+The photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 

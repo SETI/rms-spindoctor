@@ -189,6 +189,8 @@ def _pointing(
     camera_frame: str,
     camera_frame_id: int,
     ck_frame_id: int,
+    ck_sclk_id: int,
+    spice_frame_is_frozen: bool,
     oops_from_spice: NDArrayFloatType,
     midtime_et: float,
     exposure_s: float,
@@ -202,6 +204,8 @@ def _pointing(
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of that frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's time tags.
+        spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: Constant rotation between the two frame conventions.
         midtime_et: Exposure midtime, which is also the image's epoch.
         exposure_s: Exposure duration in seconds.
@@ -220,6 +224,10 @@ def _pointing(
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=ck_frame_id,
+        ck_sclk_id=ck_sclk_id,
+        spice_frame_is_frozen=spice_frame_is_frozen,
+        clock_count_sclk=sclk[2] if spice_frame_is_frozen else None,
+        ck_tolerance_ticks=20 if spice_frame_is_frozen else None,
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime_et,
@@ -341,6 +349,8 @@ class Host:
         camera_frames: The SPICE name and id of each camera's frame, keyed by the
             camera.
         ck_frame_id: The SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: The SPICE id of the spacecraft clock used to encode that object's time tags.
+        spice_frame_is_frozen: Whether the host freezes the frame from one lookup.
         oops_from_spice: The constant rotation between the oops and SPICE camera
             frames.
         exposure_s: The exposure the host's images were taken with, in seconds.
@@ -350,6 +360,8 @@ class Host:
 
     camera_frames: Mapping[str, tuple[str, int]]
     ck_frame_id: int
+    ck_sclk_id: int
+    spice_frame_is_frozen: bool
     oops_from_spice: NDArrayFloatType
     exposure_s: float
     tick_s: float
@@ -517,7 +529,7 @@ def recorded_exposure(result: NavResult) -> AttitudeBaseline:
 
 
 def published_times(exposure: AttitudeBaseline) -> dict[str, Any]:
-    """Return the start, midtime and end a spacecraft host publishes, in UTC and ET.
+    """Return the start, midtime, and end published by a spacecraft host, in UTC and ET.
 
     Parameters:
         exposure: The recorded exposure.
@@ -532,6 +544,29 @@ def published_times(exposure: AttitudeBaseline) -> dict[str, Any]:
         'start_time_et': exposure.start_et,
         'midtime_et': exposure.midtime_et,
         'end_time_et': exposure.stop_et,
+    }
+
+
+def published_clock(
+    exposure: AttitudeBaseline, start_count: str, stop_count: str
+) -> dict[str, Any]:
+    """Return the clock facts a spacecraft host publishes for one exposure.
+
+    Parameters:
+        exposure: The recorded exposure, whose clock strings are the host's readings at the
+            exposure's start, midtime, and end.
+        start_count: The label's ``SPACECRAFT_CLOCK_START_COUNT``.
+        stop_count: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``.
+
+    Returns:
+        The five clock fields, in the hosts' own order.
+    """
+    return {
+        'exposure_start_sclk': exposure.sclk_start,
+        'exposure_midtime_sclk': exposure.sclk_midtime,
+        'exposure_end_sclk': exposure.sclk_stop,
+        'spacecraft_clock_start_count': start_count,
+        'spacecraft_clock_stop_count': stop_count,
     }
 
 
@@ -590,6 +625,8 @@ def with_pointing(
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=host.ck_frame_id,
+        ck_sclk_id=host.ck_sclk_id,
+        spice_frame_is_frozen=host.spice_frame_is_frozen,
         oops_from_spice=host.oops_from_spice,
         midtime_et=midtime_et,
         exposure_s=host.exposure_s,

@@ -1,7 +1,6 @@
 import math
 import re
 from collections.abc import Mapping
-from fractions import Fraction
 from typing import Any
 
 import host_voyager
@@ -9,10 +8,10 @@ import numpy as np
 from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayFloatType, PathLike
 
+from .obs_inst import host_clock_facts
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
 _READOUT_MODE = 'ALL'
@@ -25,58 +24,6 @@ _LAB03_GAIN_RE = re.compile(r'\b(?P<gain>LO|HI) GAIN\b')
 _GAIN_STATES = {'LO': 'LOW', 'HI': 'HIGH'}
 """The gain state for each ``LAB03`` spelling, spelled the way the PDS3 label's
 ``GAIN_MODE_ID`` spells it."""
-
-# SCLK01_MODULI_31/_32 and SCLK01_OFFSETS_31/_32 of the Voyager 1 and 2 spacecraft clock
-# kernels, $OOPS_RESOURCES/SPICE/Voyager/SCLK/vg100042.tsc and vg200041.tsc, which give both
-# clocks the same three fields: a leading count of 48-minute units, the first five digits
-# of an image number; the 60 frames of 48 seconds in one of them; and the 800 lines of
-# 60 milliseconds in a frame, counted from 1.
-_SCLK_MODULI = (65536, 60, 800)
-_SCLK_OFFSETS = (0, 0, 1)
-
-
-def _sclk_count(count: str) -> Fraction:
-    """Return a Voyager spacecraft clock count as a number of the clock's leading units.
-
-    A count is ``LEADING:FRAME:LINE``: the leading field counts 48-minute units, the frame
-    field the 60 frames of 48 seconds in one, and the line field the 800 lines of 60
-    milliseconds in a frame, counted from 1.  So ``34461:39:672`` is
-    ``34461 + 39 / 60 + (672 - 1) / (60 * 800)``.
-
-    Parameters:
-        count: The count as text.
-
-    Returns:
-        The count in the clock's leading units, exactly, the frame and the line as a
-        fraction of one.
-    """
-    return fractional_count(
-        tuple(int(field) for field in count.strip().split(':')), _SCLK_MODULI, _SCLK_OFFSETS
-    )
-
-
-def _published_sclk(start: str | None, stop: str | None) -> dict[str, float | None]:
-    """Return the spacecraft clock counts Voyager ISS publishes for one image.
-
-    A Voyager label's start count lies near the shutter opening, but its stop count is
-    the count of the frame the image was read out in, with the line field 001, which can
-    come minutes after the shutter closed.  The two do not bracket the exposure, so no
-    midtime count is published.
-
-    Parameters:
-        start: The label's ``SPACECRAFT_CLOCK_START_COUNT``, or None when it carries none.
-        stop: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``, or None when it carries none.
-
-    Returns:
-        ``start_time_sclk`` and ``end_time_sclk``, the two counts in the clock's leading
-        units, each None when the label does not carry it, and ``midtime_sclk``, always
-        None.
-    """
-    return exposure_counts(
-        None if start is None else _sclk_count(start),
-        None if stop is None else _sclk_count(stop),
-        bracketed=False,
-    )
 
 
 def _if_data(data: NDArrayAnyType, subfields: Mapping[str, Any]) -> NDArrayFloatType:
@@ -330,10 +277,12 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
     def get_public_metadata(self) -> dict[str, Any]:
         """Returns the public metadata for Voyager ISS.
 
-        The spacecraft clock counts are the host's ``spacecraft_clock_start_count`` and
-        ``spacecraft_clock_stop_count``, in the clock's leading units.  Each is None when
-        no label gives it, and the midtime count is always None.  The filters are the
-        host's ``filter``, or none when no label gives it.
+        The spacecraft clock facts are the host's ``exposure_start_sclk``,
+        ``exposure_midtime_sclk``, and ``exposure_end_sclk``, the clock text at the
+        exposure's start, midtime, and end, and its ``spacecraft_clock_start_count`` and
+        ``spacecraft_clock_stop_count``, the label's two counts as text.  Each is recorded
+        as the host gives it, and is None when the host does not give that subfield.  The
+        filters are the host's ``filter``, or none when no label gives it.
 
         Returns:
             A dictionary containing the public metadata for Voyager ISS.
@@ -364,10 +313,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
             'start_time_et': self.time[0],
             'midtime_et': self.midtime,
             'end_time_et': self.time[1],
-            **_published_sclk(
-                self.subfields.get('spacecraft_clock_start_count'),
-                self.subfields.get('spacecraft_clock_stop_count'),
-            ),
+            **host_clock_facts(self.subfields),
             'image_shape_xy': self.data_shape_uv,
             'camera': self.camera,
             'exposure_time': self.texp,

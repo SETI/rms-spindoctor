@@ -787,6 +787,11 @@ The rows and their sources are as follows. Every value is a geometric albedo.
 - **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
   Table 7, with the wavelength from their Table 1. The row also carries a Minnaert curve
   measured on Cassini frames (see below), which a simulated Saturn disc takes.
+- **Jupiter** 0.538, **Uranus** 0.488, and **Neptune** 0.442, in V (0.549 um): Mallama,
+  Krobusek, and Pavlov (2017, Icarus), Table 7, with the wavelength from their Table 1.
+  Each row also carries measured Minnaert curves (see :ref:`below
+  <config-body-jupiter-curves>`), and a simulated disc of the planet takes the two that
+  bracket its filter's wavelength.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
   the Hubble Space Telescope at true opposition. That paper is the primary source and was
@@ -846,17 +851,76 @@ only at zero phase.
 curve. A row carries one or the other. The list has one
 :class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve` for each passband. A curve's
 keys are the Minnaert exponent ``minnaert_k``, a list of phase bins, the smallest and largest
-phase the frames measured, the band, the effective wavelength ``wavelength_nm`` of the
-passband the frames were taken in, the ``cameras`` the frames come from, the citation, and
-``default``. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at normal
-incidence and emission, the law's coefficient), and the number of frames behind it. A load
-refuses a list with no curve, a curve with no bin, a bin whose lower edge is not below its
-upper edge, bins that overlap, a measured range that does not lie in the first and last bins,
-two curves of one wavelength, and a list in which the number of curves that set ``default`` is
-not one. A scene takes the curve whose ``wavelength_nm`` is nearest the effective wavelength
-of its camera and filter, and the default curve when its camera or filter has none (see the
-:ref:`simulator guide <sim-minnaert-curves>`). The ``cameras`` key records provenance and
-does not choose the curve.
+phase the frames measured, the band, the ``cameras`` the frames come from, the ``filter``
+of the frames, the citation, ``default``, and ``methane_band``. A curve sets
+``methane_band`` when its frames were taken through a filter that passes a methane
+absorption band. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at
+normal incidence and emission, the law's coefficient), and the number of frames behind it.
+A load refuses:
+
+- a list that has no curve;
+- a curve that states both ``filter`` and ``wavelength_nm``, or only its other keys;
+- a curve that has no bin;
+- a bin whose lower edge is not below its upper edge;
+- bins that overlap;
+- a measured range that does not lie in the first and last bins;
+- two curves that list the same camera and filter, or state the same ``wavelength_nm``;
+- a list in which the number of curves that set ``default`` is not one; and
+- a default curve that sets ``methane_band``.
+
+A curve's ``filter`` is spelled as the simulator's entry for its first camera spells it.
+The curve lies at the effective wavelength of that filter on that camera
+(:func:`~spindoctor.sim.instruments.passbands.minnaert_curve_wavelength_nm`). A curve
+measured on two cameras whose passbands differ lists first the camera that took most of
+its frames. A scene through a curve's filter on any camera listed by the curve takes that
+curve alone, as the curve's own frames do, so the load refuses two curves of a row that
+list the same camera and filter. A curve measured through a filter not modeled by the
+simulator states the wavelength of its passband in ``wavelength_nm`` in place of
+``filter``.
+
+When no curve lists the scene's camera and filter, the scene takes the curves of its
+filter's kind: methane-band curves through a methane-band filter, and continuum curves
+through any other filter. Of those, the scene
+takes the two whose wavelengths bracket the effective wavelength of its camera and filter.
+The two curves' exponents and coefficients are interpolated linearly in wavelength. For
+example, a scene at 600 nm takes 0.515 of Saturn's 568.2 nm curve and 0.485 of its 633.8
+nm curve. A scene beyond the outermost curve of its kind takes that curve, and a kind with
+one curve gives that curve. A methane-band scene of a body without a methane-band curve
+takes the continuum curves in the same way. The rows of Saturn, Uranus, and Neptune have
+no methane-band curve. A methane-band scene issues one warning when one of its curves was
+measured outside the filter's band. Such a curve is a continuum curve, or a methane-band
+curve more than 25 nm from the filter's wavelength. A scene whose camera or filter has no
+effective wavelength takes the default curve. The :ref:`simulator guide
+<sim-minnaert-curves>` describes the choice, the reason for interpolating, and the
+warning.
+
+A curve gives its own bins' values inside its measured range. Outside that range it
+follows the body's phase profile, scaled to the curve's value at the nearer end of the
+range, so the coefficient is continuous there. The phase profile is built from the body's
+curves of one kind, continuum or methane band, when a scene first reads it. The table
+stores only the curves.
+
+The profile is a chain of the curves, sampled at a set of phases. The sample phases are
+the ends of each chained curve's measured range and the centers of its bins. A curve's
+value at a sample phase is interpolated linearly between the centers of its bins, and held
+at the end bin's value beyond them. The chain is built in steps:
+
+1. The chain starts as the curve with the widest measured range.
+2. Next, the remaining curve whose measured range has the largest overlap with the
+   chain's range joins the chain. It is scaled so that the mean of its values at the
+   sample phases in the overlap equals the mean of the chain's values at those phases.
+3. The chain's value at each sample phase is the median of the scaled curves measured at
+   that phase.
+4. Steps 2 and 3 repeat until no remaining curve overlaps the chain. A curve that never
+   overlaps the chain stays out of it. Outside its measured range, such a curve follows
+   the profile.
+
+The profile covers the phases from the smallest to the largest measured phase of its
+chained curves. Between two sample phases the profile is interpolated linearly. Beyond its
+range the profile holds its end value. At a phase outside both a curve's measured range
+and the profile's range, the scene takes that curve's coefficient at the profile's nearer
+end. It issues the phase warning of the :ref:`simulator guide <sim-minnaert-curves>`.
+Each curve keeps its own exponent.
 
 Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
 of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
@@ -942,6 +1006,106 @@ frame of the 0 to 15 degree bin has 70 percent of its disc saturated. The measur
 3.6 to 160.4 degrees. The summary tables list no frame above 163.7 degrees with a pixel lit
 under 85 degrees of incidence, and the frames from 161 to 163.7 degrees gave no measurement,
 because their crescent is too thin, saturates, or lost its limb fit.
+
+.. _config-body-jupiter-curves:
+
+.. Issue 1680 measured these curves, as issues 1672 and 1679 measured Saturn's.
+
+**Jupiter, Uranus, and Neptune curves.** The three rows carry Minnaert curves measured on
+Voyager ISS frames, and Jupiter's row also carries curves measured by the same method on
+New Horizons LORRI and Cassini ISS frames. The frames are measured in groups. A group
+holds the frames of one camera and filter, or of one filter on every camera of a mission
+that carries it. A group gives a curve when enough of its frames meet the limits below.
+Jupiter's Cassini ISS ``CL1+GRN`` curve is fitted to the measured frames of both cameras,
+whose passbands lie 1 nm apart. The frames of each camera are chosen and ranked on their
+own. When two frames in a bin have equal rank, the one ranked in the lower bin is taken
+first, and then the one with the lower identifier. Each instrument chapter gives its
+groups, the calibration, the frames, the wavelengths, and the measured curves:
+:ref:`Voyager ISS <vgiss-giant-planet-photometry>`, :ref:`New Horizons LORRI
+<nhlorri-jupiter-curve>`, and :ref:`Cassini ISS <coiss-jupiter-frames>`.
+
+The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
+The phase bins are the same, and a phase bin takes at most 5 frames. A pooled bin (below)
+holds the frames of all the bins pooled into it. The frames of a bin are preferably at
+least 10 minutes apart in exposure start. Frames are picked in turn, and a frame within 10
+minutes of an earlier pick is passed over. A bin left short is filled with the frames
+passed over. The limits and masks are also Saturn's:
+
+- a limb margin of at most 15 px (the width inside the limb left out of the fit);
+- at least 1,500 sampled pixels (every third pixel in each direction) kept after the fit's
+  clipping;
+- a Minnaert fit residual of at most 0.25 in ln I/F;
+- saturated pixels masked;
+- pixels masked where the image, moved by the limb shift, is interpolated from a missing
+  pixel;
+- the planet's configured satellites and their shadows masked.
+
+A frame is left out when the mask of a moon that could cover or shadow its disc cannot be
+calculated. A frame is also left out when its limb fit cannot resolve both coordinates of
+the shift. A limb that crosses the frame in a nearly straight arc fixes the shift across
+the arc and not along it. The limb fit leaves the missing pixels out of the brightness
+profiles read across the limb, since a missing pixel would read as the limb's drop in
+brightness. It reads only the part of the limb that is lit in the backplane, because on
+the night side the steepest drop in brightness going outward is the terminator. Each
+profile compares a level inside the limb with one outside it. Where the lit crescent is
+narrower than the depth at which the fit reads the inside level, the inside level is the
+brightest point between the limb and that depth.
+
+A curve holds the longest run of consecutive bins that each have 3 or more usable frames.
+Its measured range is from the smallest to the largest phase of the frames in that run.
+The albedo table gives each measured range to 0.01 degree, with the smallest phase rounded
+down and the largest rounded up, so every frame of the curve lies inside it. The tables of
+curves in the instrument chapters round the frames' phases to 0.1 degree. A run whose
+frames span less than 15 degrees of phase (the width of a bin below 135 degrees) is pooled
+into a single bin. The edges of that bin are the smallest and largest phase of its frames,
+rounded outward to 0.1 degree, and the curve is a constant. A scene chooses among these
+curves by the rule given above for every row, and each row's default is the ``GREEN``
+curve. Jupiter's ``CH4_JS`` curve is its only methane-band curve. Each camera's instrument
+chapter gives the effective wavelengths of its filters. It also gives the curves of
+Jupiter's row that bracket some of those wavelengths, with their weights.
+
+A frame's free exponent is the ``k`` of its Minnaert fit with ``k`` left free. Every frame
+is first fitted at a starting exponent of 0.85. Each curve's exponent ``k`` is the median
+free exponent of every frame measured for the curve at a phase below 120 degrees, whether
+or not it lies in the curve's run. A frame counts when it meets the limits above in its
+fit at 0.85, its free exponent is positive, and its free fit keeps at least 1,500 sampled
+pixels. The pixels kept by the free fit must also span at least 1 in ``ln(mu0 mu)``
+between the 5th and 95th percentiles. The row's source text gives the count of these
+frames and the 16 to 84 percent range of their exponents. Each bin's coefficient is then
+fitted at the curve's exponent ``k``. Each camera's instrument chapter lists its curves,
+with the exponent, the bins, the frames, the measured range, and the runs measured and
+left out of each.
+
+Jupiter's continuum profile covers 12.47 to 149.22 degrees. Each Uranus and Neptune curve
+is a single bin, so each of those planets has a flat profile, and its curves are constants
+at every phase. Saturn's continuum profile covers 3.6 to 160.4 degrees, the range of its
+CL1+GRN curve. Neighboring curves can disagree by more than 20 percent: at 140 degrees,
+Jupiter's 462.9 nm curve gives 1.412 and its 480 nm curve gives 1.731. The :ref:`simulator
+report <sim-report-known-gaps>` describes the limits of the curves and their
+interpolation, and lists the pairs of neighboring curves whose coefficient falls with
+wavelength.
+
+These notes apply to the curves:
+
+- A frame's phase is the mean over the pixels kept by its fit. It can differ from the
+  summary table's phase at the planet's center, and each camera's instrument chapter gives
+  the difference in its frames. Frames are chosen by the table's phase but binned by their
+  measured phase, so a run of bins is often shorter than the table's phases suggest.
+- The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
+
+No curve is measured on Galileo SSI frames of Jupiter. The :ref:`Galileo SSI chapter
+<gossi-jupiter-curve>` gives the reason.
+
+The record ``util/sim_realism/realism_results/planet_curves.json`` holds one entry for
+each planet and filter measured. An entry lists the frames attempted and the frames
+measured. For a curve, it gives the exponent, the bins, and the frames of each bin, from
+which the albedo table's rows can be rebuilt. For a group without a curve, it gives the
+reason, the median free exponent of its frames, and the limit failed by each frame at that
+exponent. When no frame of a group gives a free exponent, its entry gives the limit failed
+by each frame at the starting exponent of 0.85. An entry is keyed by planet and filter:
+the Voyager ISS filter, ``PANCHROMATIC`` for LORRI, or the Cassini ISS camera and
+combination, such as ``ISSNA BL1+CL2``. Jupiter's ``CL1+GRN`` curve is fitted to the
+frames of both Cassini ISS cameras, and its key is ``ISSNA+ISSWA CL1+GRN``.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the
