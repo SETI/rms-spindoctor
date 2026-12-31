@@ -847,9 +847,9 @@ less its real one, without sign.
 
 At the median, a camera's simulated darkest quarter lies 0.16 to 0.36 DN from its real one
 (last column). On three cameras the simulated darkest quarter lies about twice as far
-below the far-sky level as the real one. The drawn pattern sets most of that offset: on
-the patches of the measurement, the darkest quarter of the drawn surfaces lies 0.24 to
-0.30 DN below their median (see Sky pattern below).
+below the far-sky level as the real one. The drawn pattern sets most of the simulated
+offset (see below). Rendered without the pattern, the compared frames' twins put the
+darkest quarter a median of 0.03 DN below the far-sky level, from the noise alone.
 
 Three frames, one from ``vgiss_1_wac`` and two from ``vgiss_2_wac``, lie outside these
 two causes.
@@ -887,6 +887,145 @@ Ganymede's disc on C1640315. The measurement script is
 ``util/vgiss_dn_scale/measure_matched_sky.py``, and its results are in
 ``util/vgiss_dn_scale/results/matched_sky.json``. The sky noise differences are stated
 above.
+
+The pattern's spreads are measured on the dark patches of other frames (see Sky pattern
+below), and the realism match reads the darkest quarter on its own tiles. A measurement
+of 2026-12-29 on the compared frames went from the pattern measurement to the realism
+match one change at a time, and recorded what each change does to the darkest quarter.
+Every step uses the same statistic: the median of the levels at or below their 25th
+percentile, less the median of all the levels. The pattern measurement uses it too.
+
+* The outlier limit and the resample to the GEOMED grid do not move the darkest quarter.
+  A dark patch's level leaves out the pixels beyond its outlier limit. On each real frame,
+  the statistic of its dark patches read on CALIB changes by at most 0.003 DN when every
+  pixel of each patch enters its mean. It changes by at most 0.006 DN more when each patch
+  is then read on the GEOMED pixels that map into it through the frame's tiepoints. On
+  each matched frame's twin, the statistic of the real frame's dark patches is the same,
+  within 0.003 DN, on the twin's GEOMED pixels and on the twin carried back onto the raw
+  grid through the camera's raw-grid map (see Raw grid below).
+* The tile size does not move it. Replacing each patch's GEOMED pixels by a 32 by 32
+  GEOMED tile centered on the patch changes the statistic by at most 0.020 DN.
+* The realism match's tiles cover more of the frame than the dark patches, so a drawn
+  surface's darkest quarter lies deeper on them. The camera medians of the counts are
+  about 820 to 840 uniform tiles on a twin, 790 to 820 on a real frame, and 140 to 180
+  dark patches on a real frame. Surfaces are drawn with each camera's spreads and read at
+  three sets of positions: the frame's dark patches, its twin's tiles, and the real
+  frame's tiles. At each set, a frame's value is the median offset of the darkest quarter
+  over 4000 draws, and the table gives the median over the frames. At both sets of tile
+  positions, the darkest quarter lies 0.06 to 0.08 DN deeper than at the dark patches.
+* The reference level does not move it. The real offset is taken from the far-sky level,
+  the median of the frame's sky pixels at least 40 pixels from every lit pixel. The
+  simulated offset is taken from the level stated by the matched scene, which is the mean
+  of the drawn surface over the field. On each frame, the same 4000 surfaces are read at
+  the tiles and at the frame's far-sky pixels. Taking the tiles' darkest quarter from the
+  surfaces' median over the far-sky pixels, in place of their level, changes a camera's
+  median offset by at most 0.013 DN.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - Compared frames
+     - Drawn surfaces, dark patches (DN)
+     - Drawn surfaces, twin tiles (DN)
+     - Drawn surfaces, real tiles (DN)
+     - Real frames, dark patches (DN)
+     - Real frames, realism (DN)
+   * - ``vgiss_1_nac``
+     - 4
+     - -0.28
+     - -0.36
+     - -0.35
+     - -0.12
+     - -0.18
+   * - ``vgiss_1_wac``
+     - 8
+     - -0.29
+     - -0.37
+     - -0.37
+     - -0.18
+     - -0.18
+   * - ``vgiss_2_nac``
+     - 8
+     - -0.25
+     - -0.31
+     - -0.31
+     - -0.16
+     - -0.17
+   * - ``vgiss_2_wac``
+     - 8 (6 with dark patches)
+     - -0.27
+     - -0.32
+     - -0.32
+     - -0.37
+     - -0.36
+
+The last column is the realism match's offset, the darkest quarter less the far-sky level.
+On ``vgiss_2_wac``, C1036959 has no dark patches and C1137515 has 12, too few for the
+pattern measurement, so the dark-patch columns of that camera use the other 6 frames.
+
+A matched frame's simulated offset is measured from the level stated by the matched
+scene. Measured the same way, the drawn surfaces put the darkest quarter of the twins'
+tiles 0.32 to 0.37 DN below that level. Each matched frame draws one surface, so a
+camera's median offset scatters about that value. In 20000 simulated sets of the compared
+frames, each surface is added to the tiles of its frame's twin rendered without the
+pattern, and the darkest quarter is taken on the sums as the realism match takes it. Over
+the 20000 sets, each camera's simulated median centers on 0.37, 0.38, 0.32, and 0.30 DN,
+in the order of the table, and the middle 68 percent of each camera's sets lies within
+0.23 to 0.50 DN. The twins rendered by the measurement give median offsets of 0.35, 0.42,
+0.36, and 0.26 DN, each within the middle 68 percent of its camera's simulated medians.
+
+The realism table above gives the same medians on the first three cameras, and 0.32 DN
+on ``vgiss_2_wac``. The two differ on one frame, C1137515. In the realism table, its
+twin's darkest quarter lies 0.62 DN below the far-sky level, with Neptune's disc drawn at
+the frame's center. The measurement's twin draws the disc where the real one lies, as
+described among the three frames outside the two causes above. Its darkest quarter lies
+0.28 DN above the far-sky level.
+
+The real offsets of ``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` are smaller
+because their compared frames come from a few sequences with small patterns. Frames of one
+sequence share their pattern (see Sky pattern below), while each matched frame draws its
+own. A sequence here is a run of compared frames of one camera, each taken at most 90
+minutes after the one before. Of the 28 compared frames, 17 are of star fields or empty
+sky, and every frame of the pattern measurement has a planet, Saturn's rings, or a moon as
+its target.
+
+* Three of the four compared ``vgiss_1_nac`` frames are the Taurus frames C1737332 to
+  C1737348. Their gradients down the lines (the coefficient of ``v``) are -0.20 to -0.22
+  DN, and their darkest quarter on the dark patches is 0.11 to 0.15 DN deep. Of the frames
+  of the pattern measurement, 74 to 87 percent have a deeper one.
+* Four of the eight ``vgiss_1_wac`` frames are the Taurus frames C1737237 to C1737343,
+  with gradients of -0.03 to 0.07 DN. Of the frames of the pattern measurement, 88 to 93
+  percent have a deeper darkest quarter.
+* Five of the eight ``vgiss_2_nac`` frames are the Pleiades and Orion frames C1205021 to
+  C1205245. Four of them have gradients of 0.18 to 0.25 DN, and 70 to 83 percent of the
+  frames of the pattern measurement have a deeper darkest quarter. C1205021 has a gradient
+  of 0.46 DN, and 28 percent have a deeper one.
+* On ``vgiss_2_wac``, the two Pleiades frames C1205026 and C1205207 have gradients of 0.96
+  and 0.84 DN, and only 12 and 13 percent of the frames of the pattern measurement have a
+  deeper darkest quarter.
+
+Each of the first three cameras' real median is set by its largest sequence. When the
+matched frames of each sequence share one drawn surface, the real median of
+``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` lies shallower than 89, 97, and 88
+percent of 20000 simulated medians, and that of ``vgiss_2_wac`` shallower than 29 percent.
+
+The outlier limit, the resample, the tile size, and the reference level each move the
+darkest quarter by at most 0.020 DN. The tiles' coverage deepens a drawn surface's
+darkest quarter by 0.06 to 0.08 DN, and by the same amount, within 0.006 DN, at the real
+frames' tile positions as at the twins'. The spreads measured on dark patches therefore
+serve the realism match, and a measurement of the pattern on GEOMED tiles is not needed.
+
+The measurement script for the compared frames is
+``util/vgiss_dn_scale/measure_sky_pattern_matched.py``, and its results are in
+``util/vgiss_dn_scale/results/sky_pattern_matched.json``. These two commands reproduce
+every value of the measurement, including the noise offset of the twins rendered without
+the pattern. The first writes the pattern's results, which the second reads.
+
+.. code-block:: bash
+
+   python -m util.vgiss_dn_scale.measure_sky_pattern
+   python -m util.vgiss_dn_scale.measure_sky_pattern_matched
 
 .. The read noise match is tracked as issue #1700.
 
@@ -2290,6 +2429,58 @@ averages over two random halves of the frames correlate at 0.49, 0.07, 0.63,
 and 0.31 on the four cameras. A fixed pattern would give a correlation near 1 and a spread
 near that of one frame's residuals. The simulator therefore draws a new surface on every
 frame.
+
+Frames taken close together share their pattern. Over the 78 pairs of frames of one camera
+taken at most 90 minutes apart, the gradients down the lines differ by a median of 0.12 DN
+(quartiles 0.04 and 0.22 DN), against 0.59 DN between the other pairs. The compared frames
+of the realism match show the same within their sequences (see Realism match above).
+
+The frames whose target in the PDS3 index is a moon have a shallower darkest quarter than
+those whose target is a planet or Saturn's rings. Each frame's value is the offset of its
+dark patches' darkest quarter below their median. The table gives the median of those
+values over each group.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - Moon frames
+     - Darkest quarter (DN)
+     - Planet and ring frames
+     - Darkest quarter (DN)
+   * - ``vgiss_1_nac``
+     - 6
+     - -0.21
+     - 63
+     - -0.24
+   * - ``vgiss_1_wac``
+     - 16
+     - -0.28
+     - 68
+     - -0.33
+   * - ``vgiss_2_nac``
+     - 15
+     - -0.13
+     - 54
+     - -0.26
+   * - ``vgiss_2_wac``
+     - 9
+     - -0.25
+     - 73
+     - -0.29
+
+A sequence is a run of frames of one camera, each taken at most 90 minutes after the one
+before. Frames of one sequence share their sky, so the test counts the moon frames of one
+sequence as one observation and its planet frames as another, each at the median offset of
+its frames. A permutation test of the two groups' mean ranks over these observations,
+within each camera, gives a one-sided p of 0.0009 pooled over the four cameras. A sequence
+that has both moon and planet frames gives two observations. Each shuffle either swaps
+their two labels or leaves them, and permutes the labels of the other observations among
+themselves. The p is below 0.001 on ``vgiss_2_nac``, 0.02 on ``vgiss_2_wac``, 0.23 on
+``vgiss_1_nac``, and 0.36 on ``vgiss_1_wac``. The measurement does not include a frame of
+a star field or of empty sky. The frames, the pairs, and the test are in
+``sky_pattern.json`` (``frames``, ``close_pairs``, and ``moon_frames``), from the same
+script.
 
 The surfaces drawn this way reproduce the darkest quarter. For each frame, 20 surfaces
 are drawn at that frame's patches, and the frame's value is the median offset of their
