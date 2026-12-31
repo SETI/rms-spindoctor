@@ -570,7 +570,7 @@ def test_validation_leaves_the_warning_filters_alone(
 
 def test_every_configured_moon_of_a_table_planet_resolves() -> None:
     """Each moon in the satellite config of a planet with a row takes the planet's row."""
-    rows = {'SATURN', 'JUPITER', 'PLUTO'}
+    rows = {'SATURN', 'JUPITER', 'URANUS', 'NEPTUNE', 'PLUTO'}
     for planet, moons in DEFAULT_CONFIG.sky.satellites.items():
         if planet in rows:
             for moon in moons:

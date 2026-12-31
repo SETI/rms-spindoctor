@@ -27,3 +27,8 @@ expected:
   techniques_must_run:
   - BodyTerminatorNav
   techniques_must_skip: []
+
+known_failure:
+  issue: 1786
+  reason: 'ends conflicted; its pin expects a terminator-led success on Prometheus, whose terminator is left out as a highly irregular body'
+  checks: [status]

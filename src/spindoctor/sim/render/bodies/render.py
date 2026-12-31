@@ -596,10 +596,8 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         semi_c_px=semi_c_px,
         illumination_angle=float(np.radians(body.illumination_angle)),
         phase_angle=float(np.radians(body.phase_angle)),
-        # Silhouette anti-aliasing is consumed only on the detector grid, matching the
-        # ellipsoid renderer: a finer render grid resolves the limb on its own, and
-        # supersampling the mesh rasterizer on top of it would multiply the render cost
-        # for no rendered difference worth having.
+        # The mesh rasterizer's silhouette anti-aliasing is used only on the detector grid,
+        # because supersampling it on a finer render grid would multiply the render cost.
         anti_aliasing=(
             value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
         ),

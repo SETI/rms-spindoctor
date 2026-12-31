@@ -157,7 +157,7 @@ def voyager_index(voyager_clocks: None) -> CkIndex:
     Returns:
         The index of every C-kernel in the directory.
     """
-    return build_ck_index([_VOYAGER_CK_DIR])
+    return build_ck_index([_VOYAGER_CK_DIR], frozen_objects=frozenset({_PLATFORM_ID}))
 
 
 def test_the_index_reads_a_real_kernel_directory(voyager_index: CkIndex) -> None:
@@ -223,7 +223,7 @@ def new_horizons_index(new_horizons_clocks: None) -> CkIndex:
     Returns:
         The index of every C-kernel in the directory.
     """
-    return build_ck_index([_NEW_HORIZONS_CK_DIR])
+    return build_ck_index([_NEW_HORIZONS_CK_DIR], frozen_objects=frozenset())
 
 
 def test_a_real_directory_holding_an_object_with_no_clock_indexes(

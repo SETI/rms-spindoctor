@@ -20,7 +20,7 @@ Pipeline support
 * **Navigation** -- supported, both spacecraft and both cameras.
 * **Corrected-pointing C-kernels** -- supported, as ``sd_create_ck vgiss``
   (see :doc:`/user_guide/user_guide_ck_kernels`). The segments carry one
-  constant attitude, and the reader that loads Voyager images does not see
+  constant attitude, and the reader that loads Voyager images sees
   them: see `Corrected-pointing C-kernels`_.
 * **Backplanes** -- supported.
 * **Mosaics** -- supported, body and ring.
@@ -274,31 +274,28 @@ the method, and the figures.
 Metadata fields
 ===============
 
-Beyond the keys every instrument writes -- image path and name, the start,
-midtime, and end of the exposure in UTC and in TDB seconds, the image shape,
-the camera, the exposure time, and the instrument host and instrument LIDs --
-a Voyager ISS record carries one filter entry in ``filters``. Its
-``instrument`` is ``vgiss`` and its ``camera`` is ``NAC`` or ``WAC``. It writes
-no ``shutter_mode``, since its labels carry none.
+Every instrument writes the image path and name, the start, midtime, and end of
+the exposure in UTC and in TDB seconds, the image shape, and the exposure time.
+A Voyager ISS record also carries these fields:
 
-It writes the spacecraft-clock fields ``start_time_sclk`` and ``end_time_sclk``
-from the start and stop counts of the PDS3 label beside the image. The start
-count lies near the shutter opening, but the stop count is the count of the
-frame the image was read out in, which can come minutes after the shutter
-closed. The two do not bracket the exposure, so ``midtime_sclk`` is null. Both
-are counts of the clock's leading field, the first five digits of the image
-number: one unit is 48 minutes, 60 frames of 48 seconds, each 800 lines of 60
-milliseconds, and the frame and the line are a fraction of it. The ``times``
-block's clock strings are computed from the exposure times and can differ from
-these counts by minutes. It writes none of ``sampling``, ``gain_mode``,
-``description``, or ``observation_id``.
-
-The two LIDs vary by spacecraft and camera, and are the one place the metadata
-distinguishes the two spacecraft. The instrument host LID is
-``...:instrument_host:spacecraft.vg1`` or ``...:spacecraft.vg2``, and the
-instrument LID is ``...:instrument:vg1.issn``, ``vg1.issw``, ``vg2.issn``, or
-``vg2.issw``. Which spacecraft took a frame is read from the instrument host
-given in its own labels, not from the volume it sits in.
+* ``instrument`` and ``camera`` -- ``vgiss``, and ``NAC`` or ``WAC``.
+* ``instrument_host_lid`` and ``instrument_lid`` --
+  ``...:instrument_host:spacecraft.vg1`` or ``...:spacecraft.vg2``, and
+  ``...:instrument:vg1.issn``, ``vg1.issw``, ``vg2.issn``, or ``vg2.issw``. They
+  are the one place the metadata distinguishes the two spacecraft. Which
+  spacecraft took a frame is read from the instrument host given in its own
+  labels, not from the volume it sits in.
+* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk`` --
+  the spacecraft clock readings at the start, middle, and end of the exposure,
+  computed from the exposure times, with the clock partition first.
+* ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count`` -- the
+  label's counts, as text in the form ``LEADING:FRAME:LINE``. The start count lies
+  near the shutter opening. The stop count is that of the frame in which the image
+  was read out, which can come minutes after the shutter closed, so it can differ
+  from ``exposure_end_sclk`` by minutes. An image read without its PDS3 label
+  carries the stop count alone, from its own header.
+* ``filters`` -- one entry, the filter, or no entries when the labels do not
+  give one.
 
 Corrected-pointing C-kernels
 ============================
@@ -310,22 +307,21 @@ fabricated and no frame kernel has to change. Segment time tags are encoded
 against spacecraft clock **-31** or **-32** respectively; the clock is not
 derivable from the object by arithmetic, and each object states its own.
 
-**The image reader does not see the corrections.** The reader that loads a
-Voyager image, the rms-host-voyager package, looks up the scan platform's
-pointing at the image's own clock count, the one in its file name, and accepts
-only a record within 1.2 seconds of it. That count is the frame the image was
-read out in, which can come minutes after the shutter closed. A corrected
-segment covers the exposure itself, from the shutter opening to its closing, so
-an image loaded with corrected kernels furnished gets its original pointing
-whenever that count lies outside the exposure and more than 1.2 seconds from
-the end of a corrected segment. Within 1.2 seconds of a segment's end, the
-lookup can still select the corrected record. The
-corrections serve a consumer that evaluates the scan platform's attitude itself
-at the exposure midtime. A consumer that loads images through the reader needs
-the recorded pointing applied afterward. SpinDoctor's backplane stage and mosaic
-programs apply the recorded corrected C-matrix first, and apply the pixel offset in
-the metadata document only when the record's C-matrix is unusable or refused. The offset is relative to the SPICE kernels that were
-furnished when the image was navigated.
+**The image reader sees the corrections.** The reader that loads a Voyager
+image, the rms-host-voyager package, looks up the scan platform's pointing at the
+image's own clock count, the one in its file name, and accepts only a record
+within 1.2 seconds of it. That count is the frame the image was read out in,
+which can come minutes after the shutter closed. A corrected segment therefore
+carries a record at that count as well as at the exposure, with the same
+corrected attitude, so an image loaded with corrected kernels furnished gets its
+corrected pointing. The image's metadata document records the count the reader looked up. An image
+whose metadata document records none gets no segment, and the run stops. The segment does not cover the minutes between the exposure and the count,
+where the original records of other images lie. A consumer that evaluates the
+scan platform's attitude itself at the exposure midtime reads the exposure
+records. SpinDoctor's backplane stage and mosaic programs apply the recorded
+corrected C-matrix first, and apply the pixel offset in the metadata document
+only when the record's C-matrix is unusable or refused. The offset is relative
+to the SPICE kernels that were furnished when the image was navigated.
 
 The camera frames the correction is measured in are ``VG1_ISSNA``,
 ``VG1_ISSWA``, ``VG2_ISSNA``, and ``VG2_ISSWA``. One ``sd_create_ck vgiss`` run
@@ -383,16 +379,16 @@ frozen segment never reads the baseline at its record epochs.
 
 **A case that produces** ``no_reproducing_baseline``. The reader finds an image's
 pointing record at the image's own clock count, within 1.2 seconds, and carries nothing
-from one image to the next. The check that picks a baseline kernel looks up the
-pointing near the exposure midtime instead. Where no record it finds there has the
-attitude the navigation recorded, as when the only one is another image's with a
-different attitude, no kernel reproduces that attitude, and the image is refused
-rather than corrected against a baseline it did not use.
+from one image to the next. The check that picks a baseline kernel makes the same lookup.
+Where the records near that count have another attitude than the one the navigation
+recorded, or none is there, as when the furnished kernel is not the one navigation
+read, no kernel reproduces that attitude, and the image is refused rather than
+corrected against a baseline it did not use.
 Its pixel offset in the metadata is unaffected.
 
 **Interpolation error.** None, for the reason above. A Voyager segment
 reproduces its corrected attitude exactly at every epoch it covers, not only at
-its record epochs.
+its record epochs, and the exposure and the clock count are the two intervals it covers.
 
 Known limitations
 =================

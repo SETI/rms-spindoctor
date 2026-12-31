@@ -15,6 +15,7 @@ from util.sim_realism.sim_realism import (
     discover_cohort,
 )
 from util.sim_realism.sim_realism_frames_voyager import (
+    voyager_clipped_pixels,
     voyager_frame_settings,
     voyager_raw_dark_level_dn,
 )
@@ -26,6 +27,8 @@ _NEPTUNE_AU = 30.0
 _EXPOSURE_SEC = 0.48
 _LEVEL_DN = 24.0
 _MODULE = 'util.sim_realism.sim_realism_frames_voyager'
+_FRAME_SHAPE_VU = (10, 12)
+_GEOMED_SHAPE_VU = (1000, 1000)
 
 
 @pytest.fixture(autouse=True)
@@ -44,10 +47,31 @@ def dark_levels(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return scales
 
 
+@pytest.fixture(autouse=True)
+def clipped_reads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, float, tuple[int, int]]]:
+    """Stand in for the products: each frame's clipped pixels are its first pixel.
+
+    Returns the path, the full scale, and the shape passed to each reading.
+    """
+    calls: list[tuple[Any, float, tuple[int, int]]] = []
+
+    def clipped(image_path: Any, *, full_scale_dn: float, shape_vu: tuple[int, int]) -> np.ndarray:
+        calls.append((image_path, full_scale_dn, shape_vu))
+        mask = np.zeros(shape_vu, dtype=bool)
+        mask[0, 0] = True
+        return mask
+
+    monkeypatch.setattr(f'{_MODULE}.voyager_clipped_pixels', clipped)
+    return calls
+
+
 def _settings(label_filter: str | None, instrument: str = 'vgiss_2_nac') -> FrameSettings:
     subfields = {} if label_filter is None else {'filter': label_filter}
     obs = SimpleNamespace(
-        subfields=subfields, sun_distance_au=lambda: _NEPTUNE_AU, texp=_EXPOSURE_SEC
+        subfields=subfields,
+        sun_distance_au=lambda: _NEPTUNE_AU,
+        texp=_EXPOSURE_SEC,
+        data=np.zeros(_FRAME_SHAPE_VU),
     )
     return voyager_frame_settings(obs, image_id='C1205021', instrument=instrument, image_path=None)
 
@@ -179,6 +203,100 @@ def test_a_frame_without_enough_dark_sky_keeps_the_camera_bias(
         lambda directory, frame, *, dn_per_if: {'status': 'rejected: 0 dark patches'},
     )
     assert voyager_raw_dark_level_dn(_products(tmp_path), dn_per_if=100.0) is None
+
+
+def test_a_voyager_frame_states_its_clipped_pixels(
+    clipped_reads: list[tuple[Any, float, tuple[int, int]]],
+) -> None:
+    """The settings carry the clipped pixels, read at the full scale of 255 DN.
+
+    The mask has the frame's shape.
+    """
+    settings = _settings('GREEN')
+    assert settings.clipped is not None
+    assert np.argwhere(settings.clipped).tolist() == [[0, 0]]
+    assert clipped_reads == [(None, 255.0, _FRAME_SHAPE_VU)]
+
+
+def _clipped_products(
+    directory: Path, monkeypatch: pytest.MonkeyPatch, raw: np.ndarray
+) -> np.ndarray:
+    """Stand in for the RAW product and tiepoints of C1205021.  Return the clipped mask.
+
+    The tiepoints map a 1-based CALIB position to the 1-based GEOMED position 1.25 times
+    it plus (2, -3).  The pixel indices in the tests below are 0-based.
+    """
+    for name in ('RAW.LBL', 'RAW.IMG', 'GEOMA.TAB'):
+        (directory / f'C1205021_{name}').touch()
+    lines, samples = np.meshgrid(np.linspace(1, 800, 9), np.linspace(1, 800, 9), indexing='ij')
+    calib = np.column_stack([lines.ravel(), samples.ravel()])
+    tiepoints = np.column_stack([1.25 * calib + np.array([2.0, -3.0]), calib])
+    monkeypatch.setattr(f'{_MODULE}._read', lambda d, frame, kind: raw)
+    monkeypatch.setattr(f'{_MODULE}.read_tiepoints', lambda d, frame: tiepoints)
+    return voyager_clipped_pixels(
+        directory / 'C1205021_GEOMED.IMG', full_scale_dn=255.0, shape_vu=_GEOMED_SHAPE_VU
+    )
+
+
+def test_a_pixel_weighing_a_full_scale_raw_pixel_is_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every GEOMED pixel whose bilinear interpolation weighs the full-scale pixel counts.
+
+    The full-scale RAW pixel (401, 301) has a weight in the GEOMED rows whose CALIB line
+    lies within one pixel of 401, rows 503 and 504, and likewise in the columns 373 and
+    374.
+    """
+    raw = np.full((800, 800), 40, dtype=np.uint8)
+    raw[401, 301] = 255
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert np.argwhere(mask).tolist() == [[503, 373], [503, 374], [504, 373], [504, 374]]
+
+
+def test_a_pixel_at_a_raw_pixel_center_leaves_its_neighbor_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A neighbor whose only weight, 5.7e-14, comes from roundoff does not count.
+
+    The GEOMED row 401 lands on the CALIB line 319, so the full-scale RAW pixel (318, 347)
+    has a weight only in the GEOMED rows 399 and 400.
+    """
+    raw = np.full((800, 800), 40, dtype=np.uint8)
+    raw[318, 347] = 255
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    expected = [[row, col] for row in (399, 400) for col in (430, 431, 432)]
+    assert np.argwhere(mask).tolist() == expected
+
+
+def test_a_pixel_carried_off_the_raw_frame_is_not_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pixel carried past the edge of a RAW frame clipped throughout does not count.
+
+    The tiepoints carry the GEOMED grid onto 800 CALIB lines and samples.  That is past
+    the edge of a 700-pixel RAW frame, as a real frame's tiepoints carry its border past
+    its RAW frame.  The RAW frame's last line and sample are reached at the GEOMED row 876
+    and column 871.
+    """
+    raw = np.full((700, 700), 255, dtype=np.uint8)
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert not mask[877:].any()
+    assert not mask[:, 872:].any()
+    assert mask[3:877, :872].all()
+
+
+def test_a_pixel_outside_the_tiepoints_is_not_clipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a RAW frame at full scale throughout, only pixels in the tiepoints' hull count.
+
+    The tiepoints' hull covers the GEOMED rows from 3 and the columns up to 996.
+    """
+    raw = np.full((800, 800), 255, dtype=np.uint8)
+    mask = _clipped_products(tmp_path, monkeypatch, raw)
+    assert not mask[:3].any()
+    assert not mask[:, 997:].any()
+    assert mask[3:, :997].all()
 
 
 def test_the_matched_scene_states_the_frames_bias() -> None:

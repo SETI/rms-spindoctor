@@ -201,26 +201,25 @@ method, and the figures.
 Metadata fields
 ===============
 
-Beyond the keys every instrument writes -- image path and name, the start,
-midtime, and end of the exposure in UTC and in TDB seconds, the image shape, the
-camera, the exposure time, and the instrument host and instrument LIDs -- a
-New Horizons LORRI record carries the spacecraft clock counts described below.
-``filters`` is present and **empty**: the camera is panchromatic and has no
-filter wheel, so there is no filter name to record. Its ``instrument`` is
-``nhlorri`` and its ``camera`` is ``LORRI``. It writes no ``shutter_mode``,
-since its labels carry none.
+Every instrument writes the image path and name, the start, midtime, and end of
+the exposure in UTC and in TDB seconds, the image shape, and the exposure time.
+A New Horizons LORRI record also carries these fields:
 
-It writes the spacecraft-clock fields ``start_time_sclk`` and ``end_time_sclk``
-from the start and stop counts of the PDS3 label beside the image, which mark
-the start and the end of the exposure, in seconds of the clock with the
-1/50000-second ticks as a fraction, and ``midtime_sclk`` as the count exactly
-halfway between them. The ``times`` block's clock strings are computed from the
-exposure times and can differ from these counts by a fraction of a second. It
-writes none of ``sampling``, ``gain_mode``,
-``description``, or ``observation_id``. The instrument host LID is
-``...:instrument_host:spacecraft.nh`` and the instrument LID is
-``...:instrument:nh.lorri``, with no camera component, since there is one
-camera.
+* ``instrument`` and ``camera`` -- ``nhlorri`` and ``LORRI``.
+* ``instrument_host_lid`` and ``instrument_lid`` --
+  ``...:instrument_host:spacecraft.nh`` and ``...:instrument:nh.lorri``, with no
+  camera component, since there is one camera.
+* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk`` --
+  the spacecraft clock readings at the start, middle, and end of the exposure,
+  computed from the exposure times, with the clock partition first.
+* ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count`` -- the
+  counts at the start and the end of the exposure, as text in the form
+  ``SECONDS:TICKS``, with the 1/50000-second ticks after the colon. They come from
+  the PDS3 label beside the image, or from the image's own FITS header when it is
+  read without a label. They can differ from the exposure's clock readings by a
+  fraction of a second.
+* ``filters`` -- always empty: the camera is panchromatic and has no filter
+  wheel.
 
 Corrected-pointing C-kernels
 ============================

@@ -221,6 +221,11 @@ gossi:
     IR-8890: 887.0
     IR-9680: 986.0
 
+  # The filters that pass a methane absorption band, METHANE7270 (IR-7270) and
+  # METHANE8890 (IR-8890) in the instrument catalog above.  A frame through one of them
+  # takes a body's methane-band photometry.
+  methane_band_filters: [IR-7270, IR-8890]
+
   artifact_modes:
     offered:
       - missing_lines

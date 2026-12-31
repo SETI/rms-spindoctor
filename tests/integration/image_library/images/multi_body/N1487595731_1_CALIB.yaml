@@ -31,11 +31,13 @@ ground_truth:
     high inlier fraction on the wrong answer, so it is confidently wrong
     rather than merely wrong.
 
-    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). BodyTerminatorNav emits no result on this frame, so the agreeing BodyDiscCorrelateNav + BodyLimbNav pair carries the fuse to the operator offset at medium tier.
+    BodyTerminatorNav does not emit a result on this frame. StarRefineNav leads,
+    and the agreeing BodyDiscCorrelateNav and BodyLimbNav pair joins it in
+    the fuse to the operator offset at medium tier.
 
 expected:
   status: success
   confidence_tier: medium
-  primary_technique: BodyDiscCorrelateNav
+  primary_technique: StarRefineNav
   techniques_must_run: [BodyDiscCorrelateNav, BodyLimbNav]
   techniques_must_skip: []

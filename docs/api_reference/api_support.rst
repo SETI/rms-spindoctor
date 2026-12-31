@@ -108,11 +108,6 @@ spindoctor.support
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.support.sclk
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.support.stable_math
    :members:
    :undoc-members:

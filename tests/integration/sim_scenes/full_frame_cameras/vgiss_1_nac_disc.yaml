@@ -31,8 +31,8 @@ exposure_sec: 0.24
 # albedo as the realism match measures it is not available, because the match
 # does not measure this frame; both frames are in I/F, so the image alone
 # gives the brightness.  At a normal albedo of 1 the disc peaked at I/F 1.56,
-# three times the real frame's 0.5; it peaks at 0.430, below the 0.709 I/F of
-# the camera's 255 DN clip at this scale (255 less the 20 DN bias, over 333.5 DN
+# three times the real frame's 0.5; it peaks at 0.430, below the 0.733 I/F of
+# the camera's 255 DN clip at this scale (255 less the 12 DN bias, over 333.5 DN
 # per I/F, plus the 0.0045 I/F sky residual).
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
@@ -46,23 +46,23 @@ exposure_sec: 0.24
 # Voyager 1 wide angle star frames is +0.450 deg.  Roll fitting is off, as the
 # camera ships.
 #
-# The fused answer lands 0.05 to 0.60 px off over 24 distinct draws, from the disc
-# correlation (0.04 to 0.63 px off), the limb fit (0.21 to 0.54 px), and the blob
-# (0.22 to 0.89 px).  On 20 draws the disc and limb answers fuse at confidence 0.99,
+# The fused answer lands 0.06 to 0.60 px off over 24 distinct draws, from the disc
+# correlation (0.04 to 0.63 px off), the limb fit (0.17 to 0.54 px), and the blob
+# (0.23 to 0.89 px).  On 20 draws the disc and limb answers fuse at confidence 0.99,
 # at medium tier.  On the other 4 the fused answer is the disc correlation's own, at
 # confidence 0.78 to 0.81.  It is at medium tier on 2 of them, the committed draw among
 # them, and at low tier on 2.  On the committed draw the sky pattern moves the disc answer
-# by 0.008 px and the limb answer by 0.003 px, and without the pattern they fuse at
+# by 0.011 px and the limb answer by less than 0.001 px, and without the pattern they fuse at
 # 0.99.  The pattern moves the blob's answer by 0.01 px, and the ensemble drops the
-# blob either way.  On a Lambert surface the answer lands 0.08 to 0.49 px off, the
-# disc 0.04 to 0.49, the limb 0.11 to 0.52, and the blob 0.98 to 1.53.  The
+# blob either way.  On a Lambert surface the answer lands 0.07 to 0.49 px off, the
+# disc 0.04 to 0.49, the limb 0.05 to 0.53, and the blob 0.98 to 1.53.  The
 # navigator's template is a Lambert disc (#1110).  On each draw the
-# lunar-Lambert body puts the answer 0.38 to 0.45 px from where a Lambert body puts it.
-# That shift is less than the 0.55 px scatter over the draws.  The random_seed draws
-# spread far wider (0.55 px) than the noise_seed draws (0.02 px), so the spread comes
+# lunar-Lambert body puts the answer 0.37 to 0.45 px from where a Lambert body puts it.
+# That shift is less than the 0.54 px scatter over the draws.  The random_seed draws
+# spread far wider (0.54 px) than the noise_seed draws (0.03 px), so the spread comes
 # from the streams reached only by random_seed.  The committed draw lands 0.42 px off
 # without the roll and
-# 0.38 px with it, and on a Lambert surface 0.04 px without the roll and 0.12 px
+# 0.39 px with it, and on a Lambert surface 0.04 px without the roll and 0.12 px
 # with it.  The disc correlation searches the
 # camera's 400 px window, so the frame takes about 45 s to render and navigate
 # on a quiet machine and about 140 s on a busy one.
@@ -86,6 +86,6 @@ expected:
   status: success
   # The band holds the fused error over the 24 distinct draws, measured as
   # sim_truth.py describes.  Its low end lies below zero, because the random_seed
-  # draws spread the answer by 0.55 px.
-  known_offset_error_px: 0.328
-  known_offset_error_tol_px: 0.384
+  # draws spread the answer by 0.54 px.
+  known_offset_error_px: 0.3335
+  known_offset_error_tol_px: 0.3765

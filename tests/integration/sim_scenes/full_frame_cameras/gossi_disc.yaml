@@ -49,9 +49,9 @@ offset_rotation_deg: -0.0526
 expected:
   status: success
   # The planted roll stays in the translation, because roll fitting is off, and it
-  # moves the answer.  The fused answer lands 0.23 to 0.24 px off over 24 draws, at
+  # moves the answer.  The fused answer lands 0.23 to 0.25 px off over 24 draws, at
   # medium tier.  Without the roll the committed draw lands 0.11 px off.  A Lambert
-  # surface moves the answer to 0.25 to 0.26 px off, and to 0.18 px off without the
+  # surface moves the answer to 0.24 to 0.26 px off, and to 0.17 px off without the
   # roll.
   # The band holds the fused error over the seeds, measured as sim_truth.py
   # describes.

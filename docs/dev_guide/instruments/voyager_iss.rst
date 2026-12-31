@@ -88,21 +88,15 @@ Label and index dependencies
 * ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` -- the
   clock counts, spelled as the PDS3 label spells them. The VICAR header gives
   only the stop count, so the start count comes from the label.
-  A count is ``LEADING:FRAME:LINE``: the leading field counts 48-minute units,
-  the frame field the 60 frames of 48 seconds in one, and the line field,
-  counted from 1, the 800 lines of 60 milliseconds in a frame. ``_sclk_count``
-  converts it to an exact number of leading units through
-  :func:`~spindoctor.support.sclk.fractional_count`, with the moduli
-  ``(65536, 60, 800)`` and offsets ``(0, 0, 1)`` that the two spacecraft's
-  clock kernels, ``vg100042.tsc`` and ``vg200041.tsc``, both give, so
-  ``34461:39:672`` is ``34461 + 39 / 60 + (672 - 1) / (60 * 800)``. The start
-  count lies near the shutter opening, but the stop count is that of the frame
-  the image was read out in, with the line field ``001``, which can come
-  minutes after the shutter closed. The two do not bracket the exposure, so
-  ``_published_sclk`` passes ``bracketed=False`` to
-  :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  always ``None``. Where the host does not give such a count, the count is published as
-  ``None``.
+  The start count lies near the shutter opening, but the stop count is that of
+  the frame in which the image was read out, with the line field ``001``, which can
+  come minutes after the shutter closed.
+* The ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+  ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
+  midtime, and end. The host computes them from the exposure times. All five
+  clock subfields are recorded as the host gives them, as text, through
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+  host is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.get_public_metadata`
 refuses a detector that is neither ``NAC`` nor ``WAC``, because the instrument
@@ -367,9 +361,7 @@ the host against what ``ckmeta`` resolves for the object, so a wrong pairing is
 refused instead of producing a self-consistent wrong one. The clock is **not
 derivable by arithmetic**: ``-31100 // 1000`` is -32 in Python, which is the
 other spacecraft. The C-kernel writer, which reads navigation records rather
-than observations, keeps the same pairs in
-:data:`~spindoctor.spice_ids.VOYAGER_CK_OBJECT_ID` and
-:data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`.
+than observations, reads the same pair from each image's ``pointing`` block.
 
 **The oops-from-SPICE flip.** The identity, by construction rather than by
 measurement, for the reason in the next paragraph.
@@ -379,25 +371,27 @@ observation frame from a frame chain. It builds it as
 
 .. code-block:: text
 
-   P . ckgp(ck_id, ticks(clock_stop_count), 20, 'J2000')
+   P . ckgp(ck_id, ticks(clock_count_sclk), 20, 'J2000')
    P = pxform('VGn_SCAN_PLATFORM', camera_frame, 0)
 
 -- a single **tolerance-snapped** pointing lookup, frozen and
 time-independent, composed with a constant rotation read at epoch zero. The
-host looks the record up at the image's own clock stop count, the FDS count in
-its name, within 20 ticks (1.2 s): the archive's C kernels stamp each image's
-record at that count, which can fall whole FDS minutes after the shutter
-closed. A ``pxform`` at the exposure midtime does not reproduce the frame, and
-in fact does not resolve at all, which an integration test pins.
+host looks the record up at the image's own clock count within a tolerance of
+20 ticks (1.2 s): the archive's C kernels stamp each image's record at that
+count, which can fall whole FDS minutes after the shutter closed. The host
+publishes the ticks it looks at as the ``clock_count_sclk`` subfield, in SPICE's
+``scdecd`` text with the partition included, and its tolerance as the
+``ck_tolerance_ticks`` subfield, in ticks of 60 ms. It gives both whenever the
+count falls in exactly one imaging-period partition; without the count it marks
+the frame as not frozen. A ``pxform`` at the exposure midtime does not
+reproduce the frame, and in fact does not resolve at all, which an integration test pins.
 
-.. Issue #1085: the CK writer still reproduces the lookup at the exposure midtime.
-
-The C-kernel steps below still reproduce the lookup at the exposure midtime,
-with a tolerance of ``800 + texp/48`` ticks, and stamp the corrected records at
-the exposure start, midtime, and stop. The host looks at the clock stop count
-instead, so a corrected kernel written for a Voyager image changes the frame built by
-the host only when that count falls within 20 ticks (1.2 s) of a corrected record,
-which happens only near the end of the corrected segment.
+The C-kernel steps below read ``clock_count_sclk`` from the metadata document's
+pointing block, encode it with ``scencd`` against the recorded ``ck_sclk_id``,
+and make the host's lookup at those ticks within the recorded
+``ck_tolerance_ticks``. A corrected segment stamps a record at those ticks as
+well as at the exposure
+start, midtime, and stop, so a corrected kernel changes the frame the host builds.
 
 Everything downstream follows from that. The host sets the
 ``spice_frame_is_frozen`` subfield to ``True`` for such a frame, so
@@ -405,8 +399,7 @@ Everything downstream follows from that. The host sets the
 ``_attitude_baseline`` takes the frozen branch: ``cmatrix_original`` is the observation frame's own attitude, the flip
 is the identity by construction, and neither the flip check nor the
 across-the-exposure constancy check runs, because there is nothing evaluated to
-compare. In the C-kernel steps' midtime lookup, the tick conversion is
-``sce2t``, not ``sce2c``; the two differ.
+compare.
 
 **Per-spacecraft variation.** Two spacecraft, two CK objects, two clocks, four
 camera frames -- all derived per image from one label character. Nothing in
@@ -433,8 +426,8 @@ C-kernel specifics
 but a corrected segment does not compose onto them; it takes the frozen path
 below.
 
-**Segment construction: the frozen path.** The CK objects are the members of
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, and
+**Segment construction: the frozen path.** The CK objects are those whose images record
+``spice_frame_is_frozen`` as true, and
 :func:`~spindoctor.cli.ck.segment.build_segment` branches on that. A frozen
 segment carries the corrected midtime attitude repeated at every record epoch,
 with an angular velocity of exactly zero and ``avflag = 1``. It **never reads
@@ -454,29 +447,22 @@ Three consequences follow that are easy to get wrong:
   of the nine -31100 and -32100 segments in the local baselines carries angular
   velocity, and that changes nothing.
 
-**Reproduction path.** Also the frozen one, and it is made twice.
-:mod:`spindoctor.cli.ck.assignment` reproduces the observation frame with a
-lookup at the exposure midtime -- ``ckgp`` at a snapped tick, then
-``pxform(object_frame, camera_frame, 0.0)`` for the fixed rotation -- at two
-tolerances in turn:
+**Reproduction path.** Also the frozen one, and it makes the host's lookup.
+:mod:`spindoctor.cli.ck.assignment` encodes the recorded ``clock_count_sclk`` with
+``scencd`` against the recorded clock, makes one ``ckgp`` at those ticks within
+the recorded ``ck_tolerance_ticks`` (20 ticks), and
+composes it with ``pxform(object_frame, camera_frame, 0.0)`` for the fixed
+rotation. The judgment compares attitudes, not record identities: a candidate
+reproduces an image when that lookup gives an attitude within
+``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the recorded ``cmatrix_original``. An image
+is omitted as ``no_reproducing_baseline`` when no record within the recorded
+tolerance of its clock count has that attitude.
 
-* ``sce2t(sclk_id, midtime_et)`` at ``800 + texp/48`` ticks;
-* ``sce2c(sclk_id, midtime_et)`` at
-  :data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks).
-
-The host's own lookup is neither of these: it is at the image's clock stop
-count, within 20 ticks (see "Frame evaluation" above). The judgment compares
-attitudes, not record identities: a candidate reproduces an image when one of
-its lookups gives an attitude within ``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the
-recorded ``cmatrix_original``. An image is omitted as
-``no_reproducing_baseline`` when no midtime lookup finds a record whose attitude
-matches the one at its clock count.
-
-The index widens a frozen-attitude object's coverage by that same wider
-tolerance, read from the same constant rather than restated, so that every
-image the lookup can serve survives the coverage filter and reaches the
-reproduction step. Widening by less would drop the only candidate that
-reproduces and report the image as having no baseline.
+The index widens a frozen-attitude object's coverage by
+:data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks), because
+the clock count can lie minutes from the exposure the coverage filter measures
+from, so that every image the lookup can serve survives the filter and reaches
+the reproduction step.
 
 **Rigid-rotation residual.** An exact rigid rotation is not exactly a uniform
 tangent-plane shift, and the difference is measured over a 17x17 grid across
@@ -486,13 +472,13 @@ which is 1.64e-3 pixels both in the tangent plane and in pixel space. It is
 linear in the offset, so quoting it without the offset it was measured at means
 nothing. The wide angle camera has no such measurement.
 
-**Where the reader and the writer's lookups part.** The host makes one lookup, at
-the image's clock stop count within 20 ticks, and builds an unregistered
-``Cmatrix`` from the record it finds. When the C kernels lack a record there it
-returns the camera's ``SpiceFrame``, which raises when used, and the image does
-not load. Nothing is cached across images. The writer's two midtime lookups are
-its own, so an image is reported as ``no_reproducing_baseline`` when no midtime lookup
-finds a record whose attitude matches the one at its clock count, rather than
+**Where the reader and the writer's lookups meet.** The host makes one lookup, at
+the image's clock count within 20 ticks, and builds an unregistered ``Cmatrix``
+from the record it finds. When the C kernels lack a record there it returns the
+camera's ``SpiceFrame``, which raises when used, and the image does not load.
+No lookup is cached across images. The writer makes the same lookup at the same
+ticks, so an image is reported as ``no_reproducing_baseline`` when no record
+within 20 ticks of its clock count has the attitude it recorded, rather than
 corrected against a baseline it did not use.
 
 **Kernel-name class rules.** None. This mission is listed in
@@ -540,22 +526,23 @@ so a simulated frame is in I/F.
 out the one Titan frame. Its matched scene would draw Titan as a hard-limbed body, and the
 production body model leaves Titan out. Each matched scene sets its frame's own Sun
 distance, and the vidicon DN scale follows it. It also sets its frame's raw dark level
-(the raw DN of its dark sky) as its bias, and the wide angle cameras' noise follows it
-(see Read noise below). The level is measured on the frame's RAW, CLEANED, and CALIB
-products, by the same dark-patch estimator used for the noise fit (see Read noise). The
-level is the median of the patches' raw medians, so it can fall on a half DN. The 8-bit
-chain rounds the bias with the signal, while the calibration subtracts the bias as given.
-The level is therefore rounded to a whole DN, with a half DN rounded up. Two frames,
-C1638927 and C1036959, have too few dark patches for it, and their matched scenes take the
-camera's bias. Each matched scene also sets its frame's own calibrated sky level
-(``detector.calibrated_sky_dn``). The level is the frame's far-sky level, the median sky
-at least 40 pixels from every lit pixel. ``util/vgiss_dn_scale/measure_matched_sky.py``
-measures it (``far_sky_dn`` in ``util/vgiss_dn_scale/results/matched_sky.json``). Light
-near a limb ends by 40 pixels on the matched Saturn frames (see the measurements below).
-The ``vgiss_1_nac`` frame C3494034 lacks the measurement, and its matched scene draws its
-level as any scene with the camera's noise does. The record's entry for each frame in the
-sky comparison gives the bias and the sky level stated by its matched scene (``bias_dn``
-and ``calibrated_sky_dn``).
+(the raw DN of its dark sky) as its bias, and the noise of the wide angle cameras and of
+the Voyager 1 narrow angle camera follows it (see Read noise below). The level is measured
+on the frame's RAW, CLEANED, and CALIB products, by the same dark-patch estimator used for
+the noise fit (see Read noise). The level is the median of the patches' raw medians, so it
+can fall on a half DN. The 8-bit chain rounds the bias with the signal, while the
+calibration subtracts the bias as given. The level is therefore rounded to a whole DN,
+with a half DN rounded up. Two frames, C1638927 and C1036959, have too few dark patches
+for it, and their matched scenes take the camera's bias. Each matched scene also sets its
+frame's own calibrated sky level (``detector.calibrated_sky_dn``). The level is the
+frame's far-sky level, the median sky at least 40 pixels from every lit pixel.
+``util/vgiss_dn_scale/measure_matched_sky.py`` measures it (``far_sky_dn`` in
+``util/vgiss_dn_scale/results/matched_sky.json``). Light near a limb ends by 40 pixels on
+the matched Saturn frames (see the measurements below). The ``vgiss_1_nac`` frame C3494034
+lacks the measurement, and its matched scene draws its level as any scene with the
+camera's noise does. The record's entry for each frame in the sky comparison gives the
+bias and the sky level stated by its matched scene (``bias_dn`` and
+``calibrated_sky_dn``).
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
@@ -765,12 +752,12 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
 The real frames' median sky noise differs by camera by a factor of about 30 (see the
 table).
 The read noise of each simulated camera is measured on that camera's own frames (see
-Read noise below). The realism match sets each frame's bias, which moves a wide angle
-camera's pixel noise along its noise law. The real frames are resampled
-from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
-neighboring pixels. The simulator draws the matched scenes as full frames on the raw grid
-and resamples them the same way (see Raw grid). The paired-difference estimate of the sky
-noise therefore reads the correlated noise on both sides.
+Read noise below). The realism match sets each frame's bias, which moves the pixel noise
+of a wide angle camera or of the Voyager 1 narrow angle camera along its noise law. The
+real frames are resampled from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid,
+which correlates neighboring pixels. The simulator draws the matched scenes as full frames
+on the raw grid and resamples them the same way (see Raw grid). The paired-difference
+estimate of the sky noise therefore reads the correlated noise on both sides.
 
 The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken
 over the covered pixels of each frame, on the real and the simulated frames alike. The
@@ -854,9 +841,9 @@ less its real one, without sign.
 
 At the median, a camera's simulated darkest quarter lies 0.16 to 0.36 DN from its real one
 (last column). On three cameras the simulated darkest quarter lies about twice as far
-below the far-sky level as the real one. The drawn pattern sets most of that offset: on
-the patches of the measurement, the darkest quarter of the drawn surfaces lies 0.24 to
-0.30 DN below their median (see Sky pattern below).
+below the far-sky level as the real one. The drawn pattern sets most of the simulated
+offset (see below). Rendered without the pattern, the compared frames' twins put the
+darkest quarter a median of 0.03 DN below the far-sky level, from the noise alone.
 
 Three frames, one from ``vgiss_1_wac`` and two from ``vgiss_2_wac``, lie outside these
 two causes.
@@ -895,7 +882,195 @@ Ganymede's disc on C1640315. The measurement script is
 ``util/vgiss_dn_scale/results/matched_sky.json``. The sky noise differences are stated
 above.
 
+The pattern's spreads are measured on the dark patches of other frames (see Sky pattern
+below), and the realism match reads the darkest quarter on its own tiles. A measurement
+of 2026-12-29 on the compared frames went from the pattern measurement to the realism
+match one change at a time, and recorded what each change does to the darkest quarter.
+Every step uses the same statistic: the median of the levels at or below their 25th
+percentile, less the median of all the levels. The pattern measurement uses it too.
+
+* The outlier limit and the resample to the GEOMED grid do not move the darkest quarter.
+  A dark patch's level leaves out the pixels beyond its outlier limit. On each real frame,
+  the statistic of its dark patches read on CALIB changes by at most 0.003 DN when every
+  pixel of each patch enters its mean. It changes by at most 0.006 DN more when each patch
+  is then read on the GEOMED pixels that map into it through the frame's tiepoints. On
+  each matched frame's twin, the statistic of the real frame's dark patches is the same,
+  within 0.003 DN, on the twin's GEOMED pixels and on the twin carried back onto the raw
+  grid through the camera's raw-grid map (see Raw grid below).
+* The tile size does not move it. Replacing each patch's GEOMED pixels by a 32 by 32
+  GEOMED tile centered on the patch changes the statistic by at most 0.020 DN.
+* The realism match's tiles cover more of the frame than the dark patches, so a drawn
+  surface's darkest quarter lies deeper on them. The camera medians of the counts are
+  about 820 to 840 uniform tiles on a twin, 790 to 820 on a real frame, and 140 to 180
+  dark patches on a real frame. Surfaces are drawn with each camera's spreads and read at
+  three sets of positions: the frame's dark patches, its twin's tiles, and the real
+  frame's tiles. At each set, a frame's value is the median offset of the darkest quarter
+  over 4000 draws, and the table gives the median over the frames. At both sets of tile
+  positions, the darkest quarter lies 0.06 to 0.08 DN deeper than at the dark patches.
+* The reference level does not move it. The real offset is taken from the far-sky level,
+  the median of the frame's sky pixels at least 40 pixels from every lit pixel. The
+  simulated offset is taken from the level stated by the matched scene, which is the mean
+  of the drawn surface over the field. On each frame, the same 4000 surfaces are read at
+  the tiles and at the frame's far-sky pixels. Taking the tiles' darkest quarter from the
+  surfaces' median over the far-sky pixels, in place of their level, changes a camera's
+  median offset by at most 0.013 DN.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - Compared frames
+     - Drawn surfaces, dark patches (DN)
+     - Drawn surfaces, twin tiles (DN)
+     - Drawn surfaces, real tiles (DN)
+     - Real frames, dark patches (DN)
+     - Real frames, realism (DN)
+   * - ``vgiss_1_nac``
+     - 4
+     - -0.28
+     - -0.36
+     - -0.35
+     - -0.12
+     - -0.18
+   * - ``vgiss_1_wac``
+     - 8
+     - -0.29
+     - -0.37
+     - -0.37
+     - -0.18
+     - -0.18
+   * - ``vgiss_2_nac``
+     - 8
+     - -0.25
+     - -0.31
+     - -0.31
+     - -0.16
+     - -0.17
+   * - ``vgiss_2_wac``
+     - 8 (6 with dark patches)
+     - -0.27
+     - -0.32
+     - -0.32
+     - -0.37
+     - -0.36
+
+The last column is the realism match's offset, the darkest quarter less the far-sky level.
+On ``vgiss_2_wac``, C1036959 has no dark patches and C1137515 has 12, too few for the
+pattern measurement, so the dark-patch columns of that camera use the other 6 frames.
+
+A matched frame's simulated offset is measured from the level stated by the matched
+scene. Measured the same way, the drawn surfaces put the darkest quarter of the twins'
+tiles 0.32 to 0.37 DN below that level. Each matched frame draws one surface, so a
+camera's median offset scatters about that value. In 20000 simulated sets of the compared
+frames, each surface is added to the tiles of its frame's twin rendered without the
+pattern, and the darkest quarter is taken on the sums as the realism match takes it. Over
+the 20000 sets, each camera's simulated median centers on 0.37, 0.38, 0.32, and 0.30 DN,
+in the order of the table, and the middle 68 percent of each camera's sets lies within
+0.23 to 0.50 DN. The twins rendered by the measurement give median offsets of 0.35, 0.42,
+0.36, and 0.26 DN, each within the middle 68 percent of its camera's simulated medians.
+
+The realism table above gives the same medians on the first three cameras, and 0.32 DN
+on ``vgiss_2_wac``. The two differ on one frame, C1137515. In the realism table, its
+twin's darkest quarter lies 0.62 DN below the far-sky level, with Neptune's disc drawn at
+the frame's center. The measurement's twin draws the disc where the real one lies, as
+described among the three frames outside the two causes above. Its darkest quarter lies
+0.28 DN above the far-sky level.
+
+The real offsets of ``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` are smaller
+because their compared frames come from a few sequences with small patterns. Frames of one
+sequence share their pattern (see Sky pattern below), while each matched frame draws its
+own. A sequence here is a run of compared frames of one camera, each taken at most 90
+minutes after the one before. Of the 28 compared frames, 17 are of star fields or empty
+sky, and every frame of the pattern measurement has a planet, Saturn's rings, or a moon as
+its target.
+
+* Three of the four compared ``vgiss_1_nac`` frames are the Taurus frames C1737332 to
+  C1737348. Their gradients down the lines (the coefficient of ``v``) are -0.20 to -0.22
+  DN, and their darkest quarter on the dark patches is 0.11 to 0.15 DN deep. Of the frames
+  of the pattern measurement, 74 to 87 percent have a deeper one.
+* Four of the eight ``vgiss_1_wac`` frames are the Taurus frames C1737237 to C1737343,
+  with gradients of -0.03 to 0.07 DN. Of the frames of the pattern measurement, 88 to 93
+  percent have a deeper darkest quarter.
+* Five of the eight ``vgiss_2_nac`` frames are the Pleiades and Orion frames C1205021 to
+  C1205245. Four of them have gradients of 0.18 to 0.25 DN, and 70 to 83 percent of the
+  frames of the pattern measurement have a deeper darkest quarter. C1205021 has a gradient
+  of 0.46 DN, and 28 percent have a deeper one.
+* On ``vgiss_2_wac``, the two Pleiades frames C1205026 and C1205207 have gradients of 0.96
+  and 0.84 DN, and only 12 and 13 percent of the frames of the pattern measurement have a
+  deeper darkest quarter.
+
+Each of the first three cameras' real median is set by its largest sequence. When the
+matched frames of each sequence share one drawn surface, the real median of
+``vgiss_1_nac``, ``vgiss_1_wac``, and ``vgiss_2_nac`` lies shallower than 89, 97, and 88
+percent of 20000 simulated medians, and that of ``vgiss_2_wac`` shallower than 29 percent.
+
+The outlier limit, the resample, the tile size, and the reference level each move the
+darkest quarter by at most 0.020 DN. The tiles' coverage deepens a drawn surface's
+darkest quarter by 0.06 to 0.08 DN, and by the same amount, within 0.006 DN, at the real
+frames' tile positions as at the twins'. The spreads measured on dark patches therefore
+serve the realism match, and a measurement of the pattern on GEOMED tiles is not needed.
+
+The measurement script for the compared frames is
+``util/vgiss_dn_scale/measure_sky_pattern_matched.py``, and its results are in
+``util/vgiss_dn_scale/results/sky_pattern_matched.json``. These two commands reproduce
+every value of the measurement, including the noise offset of the twins rendered without
+the pattern. The first writes the pattern's results, which the second reads.
+
+.. code-block:: bash
+
+   python -m util.vgiss_dn_scale.measure_sky_pattern
+   python -m util.vgiss_dn_scale.measure_sky_pattern_matched
+
 .. The read noise match is tracked as issue #1700.
+
+**Clipped pixels in the realism match.** The match leaves a real frame's clipped pixels
+out of its disc fits. A disc with at least 1% of its interior clipped is left out of the
+photometric-law study, the limb statistics, and the albedo measurement (see
+:ref:`sim-realism-limb-peak`). The GEOMED product is calibrated and resampled, so its
+clipped pixels do not share a single value and cannot be found from their GEOMED values.
+The frame's RAW product reads 255 DN, the camera's full scale, at every clipped pixel.
+The RAW product shares the CALIB product's grid. The frame's ``*_GEOMA.TAB`` tiepoints
+carry each GEOMED pixel to a point on that grid, and the GEOMED pixel is the bilinear
+interpolation of the four pixels around that point. A GEOMED pixel counts as clipped when
+any of those four pixels that has a nonzero weight reads 255 DN on the RAW product. Its
+value then includes a clipped count. Roundoff in the tiepoint interpolation can leave a
+point that should land on a RAW pixel center slightly off it, which gives the next pixel
+a tiny weight. A point within a millionth of a pixel of a RAW pixel center is therefore
+moved onto that center. On the match's 30 Voyager frames, the tiepoints carry the GEOMED
+frame's border up to 10.7 pixels past the edge of the RAW frame. A pixel carried outside
+the RAW frame does not count as clipped. The reader of the frame's settings
+(``util/sim_realism/sim_realism_frames_voyager.py``) gives these pixels to the match.
+
+A twin in the photometric-law study counts a pixel as clipped when the pixel's value lies
+within 4 standard deviations of its noise below the camera's full scale. The twin is
+drawn on the RAW grid and resampled to the GEOMED grid by bilinear interpolation, as the
+archive does. The Ganymede disc of C1640315 and the Callisto disc of C1642205 each give
+three twins, under the Lambert, Lommel-Seeliger, and lunar-Lambert laws. Five of these
+six twins have clipped pixels. In each of the five, every pixel counted as clipped has a
+RAW pixel at the full scale among the four in its interpolation. A rule that takes only
+the nearest RAW pixel misses up to 121 of a twin's clipped pixels. It also counts as
+clipped up to 500 pixels left unclipped by the twin.
+
+The rule gives these counts on the two discs, over the pixels selected for the law
+study's fits and over the interior read by the 1% test above:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Disc
+     - Clipped pixels among those selected
+     - Clipped share of the interior
+   * - C1640315
+     - Ganymede
+     - 3,906 of 46,285
+     - 6.5%
+   * - C1642205
+     - Callisto
+     - 11,146 of 49,808
+     - 18.0%
+
+Both discs therefore count as clipped.
 
 **Star zero points.** The Voyager 2 zero points are measured on each camera's own
 star frames. Each frame is pointed by its own stars, and each star's raw DN is
@@ -1290,8 +1465,8 @@ scales are not interchangeable.
 .. _vgiss-filter-wavelengths:
 
 **Filter wavelengths.** Each camera's entry states ``effective_wavelength_nm`` for each
-filter of its DN scale table, used by the simulator to choose a body's measured
-Minnaert curve by the nearest wavelength (see :ref:`the simulator guide
+filter of its DN scale table, used by the simulator to choose and weight a body's
+measured Minnaert curves by wavelength (see :ref:`the simulator guide
 <sim-minnaert-curves>`). The values are the center wavelengths of the filter
 descriptions carried by the four re-calibrated volumes: VGISS_5101, VGISS_6101,
 VGISS_7201, and VGISS_8201, in ``DOCUMENT/FILTERS/VG1_NA_<filter>.HTM``,
@@ -1350,9 +1525,23 @@ one.
      - ``vgiss_1_wac``
 
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
-which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every filter
-of each camera's DN scale table has a published value. A filter that has none keeps the
-curve of a scene without a wavelength, which is the clear one.
+which lies below the 462.9 nm curve, the shortest-wavelength curve of Saturn's row in the
+albedo table, so a scene of Saturn takes that curve. In Jupiter's row 460 nm lies between
+the 455.5 nm curve, measured on Cassini narrow-angle ``BL1+CL2`` frames, and the 462.9 nm
+curve, measured on Cassini wide-angle ``CL1+BL1`` frames. A scene of Jupiter takes 0.39 of
+the first and 0.61 of the second. Every filter of each camera's DN scale table has a
+published value.
+
+Both wide-angle entries list ``CH4_JS`` as a filter that passes a methane absorption band
+(``methane_band_filters``), and the ``vgiss_2_wac`` entry also lists ``CH4_U``. A scene
+through one of these filters takes a methane-band curve. A scene of Jupiter through
+``CH4_JS`` takes Jupiter's ``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through
+``CH4_U``, at 540 nm, takes the same curve, 79 nm away, and warns that the curve was
+measured in another band. A methane-band scene of Saturn, Uranus, or Neptune takes the
+planet's continuum curves and warns. Through ``CH4_U`` a scene of Saturn takes 0.27 of its
+462.9 nm curve and 0.73 of its 568.2 nm curve. Scenes of Uranus and Neptune through
+``CH4_U`` take 0.43 of their ``BLUE`` curve, at 480 nm, and 0.57 of their ``GREEN`` curve,
+at 585 nm.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
@@ -2297,6 +2486,58 @@ and 0.31 on the four cameras. A fixed pattern would give a correlation near 1 an
 near that of one frame's residuals. The simulator therefore draws a new surface on every
 frame.
 
+Frames taken close together share their pattern. Over the 78 pairs of frames of one camera
+taken at most 90 minutes apart, the gradients down the lines differ by a median of 0.12 DN
+(quartiles 0.04 and 0.22 DN), against 0.59 DN between the other pairs. The compared frames
+of the realism match show the same within their sequences (see Realism match above).
+
+The frames whose target in the PDS3 index is a moon have a shallower darkest quarter than
+those whose target is a planet or Saturn's rings. Each frame's value is the offset of its
+dark patches' darkest quarter below their median. The table gives the median of those
+values over each group.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - Moon frames
+     - Darkest quarter (DN)
+     - Planet and ring frames
+     - Darkest quarter (DN)
+   * - ``vgiss_1_nac``
+     - 6
+     - -0.21
+     - 63
+     - -0.24
+   * - ``vgiss_1_wac``
+     - 16
+     - -0.28
+     - 68
+     - -0.33
+   * - ``vgiss_2_nac``
+     - 15
+     - -0.13
+     - 54
+     - -0.26
+   * - ``vgiss_2_wac``
+     - 9
+     - -0.25
+     - 73
+     - -0.29
+
+A sequence is a run of frames of one camera, each taken at most 90 minutes after the one
+before. Frames of one sequence share their sky, so the test counts the moon frames of one
+sequence as one observation and its planet frames as another, each at the median offset of
+its frames. A permutation test of the two groups' mean ranks over these observations,
+within each camera, gives a one-sided p of 0.0009 pooled over the four cameras. A sequence
+that has both moon and planet frames gives two observations. Each shuffle either swaps
+their two labels or leaves them, and permutes the labels of the other observations among
+themselves. The p is below 0.001 on ``vgiss_2_nac``, 0.02 on ``vgiss_2_wac``, 0.23 on
+``vgiss_1_nac``, and 0.36 on ``vgiss_1_wac``. The measurement does not include a frame of
+a star field or of empty sky. The frames, the pairs, and the test are in
+``sky_pattern.json`` (``frames``, ``close_pairs``, and ``moon_frames``), from the same
+script.
+
 The surfaces drawn this way reproduce the darkest quarter. For each frame, 20 surfaces
 are drawn at that frame's patches, and the frame's value is the median offset of their
 darkest quarter below their median. The table gives the median of those values over the
@@ -2328,11 +2569,11 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
 
 On three of the four Voyager catalog scenes, the drawn pattern moves the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
-give the same answers with and without the pattern, to within 0.008 px. The blob centroid
+give the same answers with and without the pattern, to within 0.011 px. The blob centroid
 moves by 0.01 px, and the ensemble drops it either way, because the disc and limb answers
 supersede it. With the pattern, the fused answer is the disc correlation's alone, at
-confidence 0.81, and lands 0.38 px off. Without it, the disc and limb answers fuse at
-0.99, and the answer lands 0.36 px off, 0.02 px from the answer with the pattern.
+confidence 0.81, and lands 0.39 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.37 px off, 0.03 px from the answer with the pattern.
 Drawing the pattern on the raw grid's 800 by 800 pixels takes 1.6 ms, and a whole render
 of the ``vgiss_1_wac_saturn`` catalog scene takes 3.2 s with it or without it (medians of
 7 interleaved renders each, 2026-12-28).
@@ -2546,22 +2787,23 @@ The noise within one frame's dark sky is higher than the frame-to-frame value, a
 archive's calibration removes the excess. ``util/vgiss_dn_scale/measure_noise_split.py``
 (results in ``util/vgiss_dn_scale/results/noise_split.json``) runs two estimators on the
 same 32 by 32 dark patches of the read-noise pairs (see Sky level for the patches): the
-frame-to-frame difference above, and the difference of horizontally adjacent pixels
-inside one frame, which cancels the level, the line offset, and the gradient of the
-frame. The single-frame value also holds a pixel pattern that the two frames of a pair
-share. That pattern's variance grows with the raw dark level. The correlation of the
-horizontal differences of frames months or years apart is about half that of the two
-frames of a pair (0.14 against 0.28 on ``vgiss_1_nac``). On the dark patches of the sky
-measurement's lit frames, the single-frame estimator reads less on the CALIB product
-than on the RAW product. The CALIB value is in calibrated DN with the raw rounding
-removed. One raw DN is carried into calibrated DN through the frame's own DN per unit
-I/F, fitted on its lit pixels by the DN-scale measurement, so a lit frame without that
-fit is left out: 18, 9, 19, and 31 frames on the four cameras in the table's order. The
-simulator emulates the calibrated product. On the narrow angle cameras the CALIB value
-lies within 0.03 DN of the frame-to-frame value, so the narrow angle entries take the
-frame-to-frame value. On the wide angle cameras the CALIB value lies 0.08 DN above it
-and rises with the frame's raw dark level, so the wide angle entries take their pixel
-noise from the CALIB values (see the noise law below).
+frame-to-frame difference above, and the difference of horizontally adjacent pixels inside
+one frame, which cancels the level, the line offset, and the gradient of the frame. The
+single-frame value also holds a pixel pattern that the two frames of a pair share. That
+pattern's variance grows with the raw dark level. The correlation of the horizontal
+differences of frames months or years apart is about half that of the two frames of a pair
+(0.14 against 0.28 on ``vgiss_1_nac``). On the dark patches of the sky measurement's lit
+frames, the single-frame estimator reads less on the CALIB product than on the RAW
+product. The CALIB value is in calibrated DN with the raw rounding removed. One raw DN is
+carried into calibrated DN through the frame's own DN per unit I/F, fitted on its lit
+pixels by the DN-scale measurement, so a lit frame without that fit is left out: 18, 9,
+19, and 31 frames on the four cameras in the table's order. The simulator emulates the
+calibrated product. On the narrow angle cameras the CALIB value lies within 0.03 DN of the
+frame-to-frame value, so the narrow angle entries take the frame-to-frame value. On
+``vgiss_1_nac`` that value is also the noise law's sigma at the camera's bias (see the
+noise law below). On the wide angle cameras the CALIB value lies 0.08 DN above the
+frame-to-frame value and rises with the frame's raw dark level, so the wide angle entries
+take their pixel noise from the CALIB values (see the noise law below).
 
 .. list-table::
    :header-rows: 1
@@ -2623,22 +2865,24 @@ of the lit frames by raw sky level, split at its terciles (the 33.3rd and 66.7th
 percentiles), with a frame on a split in the upper bin. The level spans 7 to 27, 13 to
 58, 10 to 36, and 10 to 42 DN on the four cameras in the table's order.
 
-*Noise law of the wide angle cameras.* The rank correlation of the calibrated noise with
-the raw dark level is 0.54, 0.77, 0.30, and 0.76 on the four cameras in the table's order.
-On the wide angle cameras the noise follows the raw dark level more closely than the
-exposure or the calibrated sky level. The rank correlation of the calibrated noise with
-the exposure is 0.17 and 0.27 there, and with the calibrated sky level 0.03 and 0.20.
+*Noise law.* The rank correlation of the calibrated noise with the raw dark level is 0.54,
+0.77, 0.30, and 0.76 on the four cameras in the table's order. On the wide angle cameras
+the noise follows the raw dark level more closely than the exposure or the calibrated sky
+level. The rank correlation of the calibrated noise with the exposure is 0.17 and 0.27
+there, and with the calibrated sky level 0.03 and 0.20.
 
-The wide angle entries draw this rise of the noise with the level. A Theil-Sen line is
-fitted to the frames' calibrated variances against their raw dark levels. Its slope is the
-median of the slopes between every two frames. A few frames far from the trend do not move
-such a line. The measurement, the fit, and each camera's median level are in
-``util/vgiss_dn_scale/results/noise_split.json``.
+The wide angle entries and the ``vgiss_1_nac`` entry draw this rise of the noise with the
+level. A Theil-Sen line is fitted to the frames' calibrated variances against their raw
+dark levels. Its slope is the median of the slopes between every two frames. A few frames
+far from the trend do not move such a line. The measurement, the fit, and each camera's
+median level are in ``util/vgiss_dn_scale/results/noise_split.json``.
 
-A vidicon frame's bias is its raw dark level. Each wide angle entry's bias (``bias_dn``)
-is the median level of the camera's lit frames in the table, rounded to a whole DN for the
-reason given under Realism match above. The medians are 26.0 DN on ``vgiss_1_wac`` and
-25.5 DN on ``vgiss_2_wac``, so both entries' bias is 26 DN. The entry's pixel noise
+A vidicon frame's bias is its raw dark level. The bias (``bias_dn``) of each entry is the
+median level of the camera's lit frames in the table, rounded to a whole DN for the reason
+given under Realism match above. The medians are 12.0 DN on ``vgiss_1_nac``, 26.0 DN on
+``vgiss_1_wac``, 23.0 DN on ``vgiss_2_nac``, and 25.5 DN on ``vgiss_2_wac``, so the
+entries' biases are 12, 26, 23, and 26 DN. The quartiles of the ``vgiss_1_nac`` levels are
+10 and 17.75 DN. In an entry that draws the rise, the pixel noise
 (``read_noise_pixel_dn``) is the line's sigma at that bias. The line's slope
 (``read_noise_pixel_dn2_per_bias_dn``) is added to a frame's pixel noise variance for each
 DN of its bias above the entry's bias, and subtracted for each DN below. A scene that sets
@@ -2663,6 +2907,15 @@ out the exposure.
      - Median level of each third (DN)
      - CALIB by raw level (DN)
      - Line by raw level (DN)
+   * - ``vgiss_1_nac``
+     - 0.118
+     - 0.0127
+     - 0.0075 to 0.0180
+     - 12.0
+     - 0.52
+     - 9, 12, 18
+     - 0.48, 0.55, 0.59
+     - 0.48, 0.52, 0.59
    * - ``vgiss_1_wac``
      - 0.032
      - 0.0131
@@ -2685,10 +2938,22 @@ out the exposure.
 The thirds are those of the table above. The last column gives the line's sigma at each
 third's median level.
 
-The narrow angle entries draw one pixel value at every bias. Their bias, 20 DN, is not
-measured. The same fit gives a slope of 0.0127 DN\ :sup:`2` per DN on ``vgiss_1_nac``
-(95% interval 0.0075 to 0.0180, levels 7 to 27 DN) and 0.0045 on ``vgiss_2_nac`` (0.0007
-to 0.0077, levels 10 to 36 DN).
+On ``vgiss_1_nac`` the rank correlation of the calibrated noise with the exposure is 0.43
+and with the calibrated sky level 0.25, against 0.54 with the raw dark level. The
+residuals about the line are flat across the levels. Their rank correlation with the level
+is 0.01, and with the distance from the median level -0.08. Their rank correlation with
+the exposure is 0.22. A second-degree term fitted beside the line is insignificant (p =
+0.55).
+
+The ``vgiss_2_nac`` entry draws one pixel value at every bias. The same fit gives a slope
+of 0.0045 DN\ :sup:`2` per DN there (95% interval 0.0007 to 0.0077), at levels of 10 to 36
+DN with a median of 23 DN. The line does not describe the camera's noise. The median CALIB
+noise is 0.62 DN in the 45 frames from 10 to 25.5 DN, and 0.68 DN in the 8 frames above.
+The values run from 0.24 to 0.71 DN in the first group and from 0.50 to 0.93 DN in the
+second. The residuals about the line rise with the distance from the median level (rank
+correlation 0.43), and a second-degree term fitted beside the line is significant (p below
+0.001). Without the one frame farthest from the line (C2602422, whose noise is 0.93 DN at
+34 DN), the slope's interval, -0.0002 to 0.0068, includes 0.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -2916,8 +3181,8 @@ factor of the camera's zero point. The discs, rings, and sky of a scene are exte
 sources and are not touched. The Voyager 1 cameras have no measured point-source response,
 so their entries leave out the broadening and their stars keep the kernel's width.
 
-On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 204 and
-114 DN above the sky, against the real frame's 167 and 115 DN.
+On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 206 and
+130 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product, from which the
 calibrated and GEOMED products are made. ``PROCESSING.TXT`` of the volumes describes the
@@ -3041,9 +3306,227 @@ verdict for any Voyager camera, because no bin holds three of its limbs.
 Three of the discs' twins reach the camera's ceiling (see :ref:`sim-realism-law-study`).
 Each twin takes its real frame's raw dark level as its bias: 20 DN on the Voyager 2
 narrow angle Triton frame, 15 DN on the Voyager 1 wide angle Ganymede frame, and 19 DN on
-the Voyager 1 wide angle Callisto frame. On the two Voyager 1 wide angle frames the bias
-lies below the camera's entry value of 26 DN. The lower bias leaves room for more signal
-below the ceiling.
+the Voyager 1 wide angle Callisto frame. On each of the three frames, the bias lies below
+the camera's entry value: 23 DN on the Voyager 2 narrow angle camera and 26 DN on the
+Voyager 1 wide angle camera. The lower bias leaves room for more signal below the ceiling.
+
+.. _vgiss-giant-planet-photometry:
+
+**Giant-planet photometry.** The Minnaert curves of Jupiter, Uranus, and Neptune in the
+albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are
+measured on GEOMED products, read through
+:class:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS`. The class converts a product
+to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label, or by the factor in the VICAR
+header when the label is not read. It raises ``ValueError`` only when the label and the
+header both lack the factor, and the measurement leaves such a frame out. The factor is
+1.0e-4 for some frames and 1.0e-5 for others, because the archive chose it from each
+frame's expected range (see ``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as
+a 16-bit integer, so a frame with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc
+of Jupiter, Uranus, or Neptune is brighter than that in the clear, violet, blue, green,
+and orange filters. The measurement masks every pixel at the clip, so a frame whose disc
+is clipped has too few pixels left to fit.
+
+In the RAW product a saturated pixel reads 255 DN, the camera's full scale. The
+measurement masks these pixels too, after a dilation of one pixel. The RAW frame is 800 by
+800 pixels and keeps the camera's geometric distortion, so its mask is moved onto the
+GEOMED grid by the frame's ``*_GEOMA.TAB`` tiepoints. Each tiepoint is a reseau mark,
+given by its place in the RAW frame and its place in the GEOMED frame. The label describes
+the GEOMED coordinates as scaled from the 800 pixel frame, but they are 1-based GEOMED
+pixels. The marks cover 92% of the frame. A pixel between marks is placed by linear
+interpolation, and a pixel beyond them takes the nearest mark. On one Jupiter frame, this
+mapping carries the CALIB image onto its GEOMED product with a median ratio of 1.000 and a
+root-mean-square difference of 0.6%. Both figures are over the pixels that are unclipped
+and moderately bright in the two images.
+
+A GEOMED product stores 0, the missing-data marker, at a lost pixel and in its resample
+border. The measurement moves the image by the limb shift, a fraction of a pixel, and
+interpolates each moved pixel from its neighbors. A neighbor at 0 would dim the moved
+pixel, so the measurement leaves out every moved pixel interpolated from a 0. A 0 would
+also read as a drop in brightness at the limb, so both passes of the limb fit leave out
+the samples of their brightness profiles that draw on a 0.
+
+The frame selection spaces the frames of a phase bin by the start of each exposure. The
+PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
+less the exposure.
+
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 4.48 pixels (median
+0.43) over the 172 frames of the three planets' curves. In those frames the limb margin is
+3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It fails when the limb
+normals leave one coordinate of the shift unresolved, as for a limb that crosses the frame
+in a nearly straight arc, and when too little of the lit limb lies clear of saturated
+pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised an error because the
+kernel set has no pointing of the spacecraft at their time. Of the 1,119 frames measured,
+493 failed the limb fit. The moon test looks up each satellite at two times: when the
+frame's light arrives, for a moon in front of the disc, and when that light left the
+planet, one planet-to-spacecraft light time earlier, for a moon's shadow. In all 1,119
+measured frames the kernels give every satellite's position at both times. A frame's phase
+is the mean over the pixels kept by its fit. Among the frames that meet the limits, a
+frame's phase differs from the summary table's phase at the planet's center by -0.3 to 4.4
+degrees for Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for
+Neptune.
+
+The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
+every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
+measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter below 120
+degrees gives a free exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that
+meet the frame limits. In three groups, most of the frames were left out, as follows.
+
+- Jupiter ``CLEAR``: of the 22 frames attempted below 120 degrees, 3 raised an error, 18
+  failed the limb fit, and 1 kept fewer than 1,500 sampled pixels.
+- Uranus ``CLEAR``: of the 108 frames measured, 94 failed the limb fit, and in 35 of these
+  over half the disc's pixels are saturated. Of the other 14, 12 kept fewer than 1,500
+  sampled pixels, 1 exceeded the limb margin, and 1 met the limits.
+- Jupiter ``BLUE``: of the 69 frames measured below 120 degrees, 56 failed a limit. Of
+  these, 26 failed the limb fit, and 30 failed both the limb margin and the residual limit
+  of 0.25 in ln I/F.
+
+The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter descriptions
+of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 460 nm,
+``BLUE`` 480 nm, ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS``
+619 nm. Only the two wide-angle cameras carry ``CH4_JS``. Each camera that carries a
+filter has the same center wavelength for it, on both spacecraft, so each curve pools the
+frames of every camera that carries its filter.
+
+The curves measured on these frames are listed below. The bins column gives the number of
+phase bins and the phases they span. The configuration guide gives the rule that chooses a
+curve's run of bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 10 12 8 20 8 14 28
+   :header-rows: 1
+
+   * - Planet
+     - Filter
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - Jupiter
+     - ``BLUE``
+     - 1.00
+     - 4, 120 to 152.5 degrees
+     - 18
+     - 123.1 to 149.2
+     - 1.0 to 12.4 (1 bin), 48.1 to 54.1 (1 bin)
+   * - Jupiter
+     - ``VIOLET``
+     - 0.89
+     - 5, 105 to 152.5 degrees
+     - 22
+     - 116.0 to 148.5
+     - 12.4 to 54.2 (4 bins)
+   * - Jupiter
+     - ``GREEN``
+     - 0.99
+     - 4, 0 to 60 degrees
+     - 20
+     - 12.5 to 54.3
+     - 120.3 to 146.6 (3 bins)
+   * - Jupiter
+     - ``ORANGE``
+     - 1.01
+     - 4, 0 to 60 degrees
+     - 19
+     - 12.5 to 54.0
+     - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
+   * - Jupiter
+     - ``CH4_JS``
+     - 1.00
+     - 4, 0 to 60 degrees
+     - 18
+     - 12.5 to 52.0
+     - 123.1 to 146.5 (3 bins)
+   * - Uranus
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``VIOLET``
+     - 0.75
+     - 1
+     - 5
+     - 15.7 to 19.1
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``GREEN``
+     - 0.78
+     - 1
+     - 5
+     - 15.4 to 19.0
+     - 145.2 (1 bin), 152.8 to 157.4 (1 bin)
+   * - Uranus
+     - ``ORANGE``
+     - 0.78
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Neptune
+     - ``CLEAR``
+     - 0.75
+     - 1
+     - 7
+     - 13.9 to 15.1
+     - none
+   * - Neptune
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 10
+     - 14.0 to 15.1
+     - 136.3 to 137.6 (1 bin)
+   * - Neptune
+     - ``VIOLET``
+     - 0.77
+     - 1
+     - 10
+     - 14.1 to 15.1
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``GREEN``
+     - 0.71
+     - 1
+     - 10
+     - 13.8 to 15.0
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``ORANGE``
+     - 0.66
+     - 1
+     - 10
+     - 13.9 to 15.3
+     - 136.3 to 137.5 (1 bin)
+
+- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
+  runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
+  runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
+  bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
+  the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
+  degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
+  12.4 and 48.1 to 54.1 degrees).
+- Uranus's curves lie within 13.7 to 19.1 degrees, the phases of the approach. That span
+  is under 15 degrees, so each curve is a single bin of the filter's 5 to 9 frames, and so
+  is a constant. The frames near 145 degrees (the departure) form runs of one bin, and so
+  do the ``GREEN`` frames at 152.8 to 157.4 degrees. The curves leave these runs out.
+- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
+  curve of each of Neptune's five filters is a single bin between 13.8 and 15.3 degrees,
+  with the filter's 7 to 10 frames in it, and so is a constant. For four of the filters,
+  the frames near 137 degrees form a second run of one bin, and the curves leave it out.
+
+A scene of Jupiter through ``BLUE``, ``VIOLET``, ``GREEN``, or ``ORANGE`` takes its
+filter's curve alone. A scene through another filter takes the two curves of Jupiter's
+row that bracket the filter's wavelength, interpolated linearly in wavelength. Through
+``CLEAR``, at 460 nm, it takes 0.39 of the 455.5 nm curve, measured on Cassini
+narrow-angle ``BL1+CL2`` frames, and 0.61 of the 462.9 nm curve, measured on Cassini
+wide-angle ``CL1+BL1`` frames. Through ``SODIUM``, at 589 nm, it takes 0.82 of the
+``GREEN`` curve and 0.18 of the New Horizons LORRI curve, at 607.62 nm. Through ``UV``,
+at 325 nm, it takes the ``VIOLET`` curve, the shortest-wavelength curve of the row. The
+:ref:`simulator report <sim-report-known-gaps>` gives the limits of these curves.
 
 Image library and test coverage
 ===============================
@@ -3102,26 +3585,26 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
-  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.60 px off over 24
+  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.06 to 0.60 px off over 24
   draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence.
   On 4 it is the disc correlation's alone, at medium confidence on 2 and low on 2. On a
-  Lambert surface it lands 0.08 to 0.49 px off. The navigator's template is a Lambert disc
+  Lambert surface it lands 0.07 to 0.49 px off. The navigator's template is a Lambert disc
   (see :ref:`sim-photometric-laws`). On each draw, the lunar-Lambert surface puts the
-  answer 0.38 to 0.45 px from where a Lambert surface puts it. That shift is less than the
-  0.55 px scatter over the draws.
+  answer 0.37 to 0.45 px from where a Lambert surface puts it. That shift is less than the
+  0.54 px scatter over the draws.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6
   degrees, after two library frames at 7.68 s, offset 32 px. The scale, the ring radii,
   and the ring brightness follow the real frame, and the planet's disc follows the real
   frame's flatter limb with a Minnaert law. The real frames navigate on the planet, and
   the navigator models the rings only as an annulus, which it flags spurious, so the scene
   marks no ring navigable. As on the real frame, the disc correlation passes its quality
-  threshold and the limb fit runs. Over 24 draws the answer lands 0.16 to 0.61 px off, at
+  threshold and the limb fit runs. Over 24 draws the answer lands 0.15 to 0.61 px off, at
   medium confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at 0.48 s,
   offset 49 px. With the camera's measured star zero point, the star-field fit locks on 6
   of 12 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
   and the answer lands 0.02 to 0.28 px off over 24 draws, at high confidence.
-  The two brightest stars peak at about 204 and 114 DN above the sky, against the 167 and
+  The two brightest stars peak at about 206 and 130 DN above the sky, against the 167 and
   115 raw DN of the real frame. The scene turns on the despike. The brighter star reaches
   the vidicon's full scale on the raw grid after the core broadening (see Core broadening
   of bright stars), so it peaks above the real one.
@@ -3145,9 +3628,8 @@ I/F scaling by the host's factor alone and the refusal of a product lacking an
 I/F factor; the spacecraft digit; each camera's star limit at 1 s through CLEAR at low
 gain and its shifts with exposure, gain state, and filter, ``-inf`` for a non-positive
 exposure, the refusal of a filter that the camera's block lacks and of a label without
-a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and the
-published clock counts: fractional leading units with no midtime count, with no start
-count when the label was not read.
+a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and, on a
+real image, the five clock subfields recorded in the observation block.
 
 PDS4 hooks
 ==========
@@ -3258,10 +3740,10 @@ Open items
   follow the filter.
 * The sky pattern drawn has five terms, and the real sky scatters about them by 0.08 to
   0.10 DN on smaller scales, which the simulator does not draw (see Sky pattern).
-* The narrow angle entries draw one pixel noise at every raw dark level, and their bias
-  is not measured. On both narrow angle cameras the slope's 95% interval excludes 0 (see
-  Read noise). Measure each narrow angle camera's bias and decide whether its entry
-  draws the rise.
+* The ``vgiss_2_nac`` entry draws one pixel noise value at every raw dark level. The
+  camera's median CALIB noise is 0.62 DN up to 25.5 DN and 0.68 DN in the 8 frames above
+  (see Read noise). Measure more of the camera's frames at high raw levels, and decide
+  whether the entry draws a rise there.
 * The Voyager 1 narrow angle camera has no twist or distortion measurement: its four
   star frames lock, but the centroid search keeps fewer than four stars on each. The
   Voyager 1 wide angle twist and distortion rest on four frames of one sequence.

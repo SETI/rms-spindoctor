@@ -17,6 +17,7 @@ from util.star_photometry.frame_measure import FrameInput
 from util.star_photometry.star_field import KernelStarFit, fit_kernel_star, kernel_star_image
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
+    _in_spice_window,
     _priority,
     _raw_cutouts_guarded,
     cleaned_cores,
@@ -441,3 +442,20 @@ def test_a_strict_fix_star_is_checked_at_its_prediction() -> None:
     star = {'v': 10.0, 'u': 20.0, 'psf': {'center_v': 12.0, 'center_u': 21.0}}
     positions = voyager_iss_star_limits._core_positions([star], width_stars=False)
     assert positions.tolist() == [[10.0, 20.0]]
+
+
+def test_the_last_day_with_pointing_for_the_neptune_encounter_is_in_the_spice_window() -> None:
+    """The window ends on 1989 September 18, the last day on which all the frames load."""
+    assert _in_spice_window('1989-09-18T23:59:59')
+
+
+def test_the_first_day_without_pointing_for_the_neptune_encounter_is_out_of_the_spice_window() -> (
+    None
+):
+    """The frames of 1989 September 19 mostly fail on missing pointing."""
+    assert not _in_spice_window('1989-09-19T00:00:00')
+
+
+def test_a_time_between_the_jupiter_and_saturn_encounters_is_out_of_the_spice_window() -> None:
+    """The archive has no frame between 1979 July 16 and 1980 August 23."""
+    assert not _in_spice_window('1979-08-01T00:00:00')

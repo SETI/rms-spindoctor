@@ -23,7 +23,7 @@ too, so each is written once.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
@@ -51,6 +51,7 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
+from spindoctor.sim.shared.albedo import MinnaertPhaseProfile, WeightedMinnaertCurves
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
@@ -58,9 +59,6 @@ from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
 )
-
-if TYPE_CHECKING:
-    from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
     'DEFAULT_ANTI_ALIASING',
@@ -637,9 +635,10 @@ class Body(IdealizedBody):
     )
     anti_aliasing: Unit | None = optional(
         'truth',
-        "How finely the body's limb is supersampled when the render does not "
-        'oversample: up to 4 times along each axis at 1, and not at all at 0. The '
-        "navigator's template is always drawn at full anti-aliasing.",
+        "How finely the body's limb is supersampled: up to 4 times along each axis at 1, "
+        'and not at all at 0. When the render oversamples, each render pixel on the limb of '
+        'an ellipsoid body is sampled this finely. A mesh body is then not supersampled. '
+        "The navigator's template is always drawn at full anti-aliasing.",
         default=DEFAULT_ANTI_ALIASING,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
         label='Anti-aliasing',
@@ -679,15 +678,16 @@ class Body(IdealizedBody):
     photometric_law: PhotometricLaw | None = optional(
         'truth',
         "An ellipsoid body's surface scattering law. A body named in a row of the albedo "
-        "table that carries a Minnaert curve (Saturn) takes that row's law when this key is "
-        "left out. The navigator's template is always shaded with the Lambert law.",
+        'table that carries Minnaert curves takes the Minnaert law when this key is left '
+        "out. The navigator's template is always shaded with the Lambert law.",
         default=DEFAULT_PHOTOMETRIC_LAW,
     )
     minnaert_k: MinnaertK | None = optional(
         'truth',
         'The Minnaert exponent, which only the ``minnaert`` law reads. A body whose row of '
-        "the albedo table carries a Minnaert curve takes the curve's exponent when this key "
-        'is left out.',
+        'the albedo table carries Minnaert curves takes the exponent interpolated in '
+        "wavelength between the curves that bracket the scene's wavelength when this key is "
+        'left out.',
         default=DEFAULT_MINNAERT_K,
         editor=EditorHint(minimum=0.001, maximum=MAX_MINNAERT_K, decimals=3, step=0.05),
         label='Minnaert k',
@@ -853,6 +853,23 @@ class Body(IdealizedBody):
                 reads=('crater_min_radius', 'crater_max_radius'),
             )
 
+    def navigator_name(self, index: int) -> str | None:
+        """The body's name as given to the navigator.
+
+        Parameters:
+            index: The body's position in the scene's list.
+
+        Returns:
+            None for a body withheld from the navigator.  For any other body, the name
+            given by its ``nav_override`` when it sets one, or else its name in the scene.
+        """
+        if self.navigable is False:
+            return None
+        override = self.nav_override
+        if override is not None and override.name is not None:
+            return override.name
+        return self.name_at(index)
+
     def limb_roughness(self) -> float:
         """The body's limb roughness, a fraction of the radius, with the published default.
 
@@ -871,15 +888,18 @@ class BodyPhotometry:
         law: The photometric law, one of :data:`PHOTOMETRIC_LAWS`.
         minnaert_k: The Minnaert exponent, which only the Minnaert law reads.
         normal_albedo: The normal albedo the body states, or None when it states none.
-        curve: The measured Minnaert curve of the body's row that gives its normal albedo at
-            the scene's phase, or None when the body states a normal albedo or is not drawn
-            with the curve's law and exponent.
+        curves: The measured Minnaert curves of the body's row that give its normal albedo
+            at the scene's phase, each with its weight, or None when the body states a
+            normal albedo or is not drawn with the curves' law and weighted exponent.
+        phase_profile: The phase profile followed by ``curves`` outside their measured
+            ranges, or None when ``curves`` is None.
     """
 
     law: str
     minnaert_k: float
     normal_albedo: float | None
-    curve: AlbedoMinnaertCurve | None
+    curves: WeightedMinnaertCurves | None
+    phase_profile: MinnaertPhaseProfile | None
 
 
 @dataclass(frozen=True, kw_only=True)

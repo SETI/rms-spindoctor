@@ -20,7 +20,7 @@ exposure_sec: 0.48
 # grid, with the raw kernel, the read noise, the reseau scars, and the archive's
 # despike, and resamples it to the GEOMED grid by bilinear interpolation, the
 # archive's own.  The two brightest stars in the frame, V 3.86 and V 4.28, peak
-# about 204 and 114 DN above the simulated sky (the sky's median, at the scene's
+# about 206 and 130 DN above the simulated sky (the sky's median, at the scene's
 # 31.0 raw DN per unit I/F), against the 167 and 115 raw DN of the real frame.
 # The scene turns on the despike (the camera's measured rule).  The chain
 # broadens a bright star's core with its brightness and keeps the star's light

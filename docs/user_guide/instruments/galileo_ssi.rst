@@ -177,28 +177,27 @@ method, and the figures.
 Metadata fields
 ===============
 
-Beyond the keys every instrument writes -- image path and name, the start,
-midtime, and end of the exposure in UTC and in TDB seconds, the image shape,
-the camera, the exposure time, and the instrument host and instrument LIDs --
-a Galileo SSI record carries one filter entry in ``filters``. Its
-``instrument`` is ``gossi`` and its ``camera`` is ``SSI``. It writes no
-``shutter_mode``, since its labels carry none.
+Every instrument writes the image path and name, the start, midtime, and end of
+the exposure in UTC and in TDB seconds, the image shape, and the exposure time.
+A Galileo SSI record also carries these fields:
+
+* ``instrument`` and ``camera`` -- ``gossi`` and ``SSI``.
+* ``instrument_host_lid`` and ``instrument_lid`` --
+  ``...:instrument_host:spacecraft.go`` and ``...:instrument:go.ssi``, with no
+  camera component, since there is one camera.
+* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk`` --
+  the spacecraft clock readings at the start, middle, and end of the exposure,
+  computed from the exposure times, with the clock partition first.
+* ``spacecraft_clock_start_count`` -- the image's frame count as the label
+  records it, as text. It comes a few seconds before the exposure, so it differs
+  from ``exposure_start_sclk`` by seconds.
+* ``filters`` -- one entry, the filter, or no entries when the labels do not
+  give one.
 
 The exposure is centered on the label's ``IMAGE_TIME``: it starts half the exposure
 time before and ends half the exposure time after. Some frames on volumes GO_0002 and
 GO_0003 have no ``IMAGE_TIME``. Their times come from the spacecraft clock count
 instead, which places the exposure within a few seconds of its true time.
-
-It writes ``start_time_sclk``, the image's frame count as the label records
-it, which comes a few seconds before the exposure, as a count of the clock's
-leading field, the RIM count, with its three finer fields as a fraction of one.
-The ``times`` block's clock strings are computed from the exposure times and
-differ from it by seconds. ``midtime_sclk`` and ``end_time_sclk`` are always
-null, because a Galileo SSI label records no count at the end of the image. It
-writes none of ``sampling``, ``gain_mode``, ``description``, or
-``observation_id``. The instrument host LID is
-``...:instrument_host:spacecraft.go`` and the instrument LID is
-``...:instrument:go.ssi``, with no camera component, since there is one camera.
 
 Corrected-pointing C-kernels
 ============================

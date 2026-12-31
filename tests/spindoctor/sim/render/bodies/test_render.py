@@ -467,7 +467,7 @@ def test_the_perspective_limb_normal_tilts_toward_the_camera() -> None:
     limb_px = focal * radius / math.sqrt(focal**2 - radius**2)
     v_px = np.array([limb_px, 0.0])
     u_px = np.array([0.0, limb_px])
-    v_rot, u_rot, e2 = view_sight_points(
+    v_rot, u_rot, e2, _limb = view_sight_points(
         v_px, u_px, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0
     )
     kwargs: dict[str, Any] = {'geometry': geometry, 'cos_rz': 1.0, 'sin_rz': 0.0, 'view': view}
@@ -493,7 +493,7 @@ def test_the_perspective_limb_normal_of_a_scaled_layer_tilts_by_its_own_angle() 
     limb_px = focal * scale * radius / math.sqrt(focal**2 - (scale * radius) ** 2)
     v_px = np.array([limb_px])
     u_px = np.array([0.0])
-    v_rot, u_rot, e2 = view_sight_points(
+    v_rot, u_rot, e2, _limb = view_sight_points(
         v_px, u_px, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0
     )
     incidence = haze_geometry.limb_incidence(

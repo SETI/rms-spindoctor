@@ -180,6 +180,35 @@ class Expected:
 
 
 @dataclass(frozen=True)
+class KnownFailure:
+    """A frame the navigator is known to get wrong, with the issue that tracks it.
+
+    The per-image regression test evaluates every check of a frame carrying one. It
+    reports the frame as xfailed when exactly the checks listed in ``checks`` fail. It
+    fails the run when the frame passes, so the block can be removed, and when any other
+    set of checks fails, so an exception or a different failure is reported.
+    """
+
+    issue: int
+    reason: str
+    checks: tuple[str, ...]
+
+
+KNOWN_FAILURE_CHECKS: tuple[str, ...] = (
+    'status',
+    'dv',
+    'du',
+    'edge_normal',
+    'confidence_tier',
+    'status_reason',
+    'primary_technique',
+    'techniques_must_run',
+    'techniques_must_skip',
+)
+"""The names of the per-image checks a ``known_failure.checks`` entry may list."""
+
+
+@dataclass(frozen=True)
 class CameraRotationExpected:
     """Optional expected camera-rotation for fit_camera_rotation runs."""
 
@@ -209,6 +238,7 @@ class Sidecar:
     image_datetime_utc: str | None = None
     camera_rotation_expected: CameraRotationExpected | None = None
     spacecraft: str | None = None
+    known_failure: KnownFailure | None = None
 
     @property
     def primary_scene_tag(self) -> str:
@@ -287,6 +317,7 @@ def _validate_sidecar(raw: dict[str, Any], *, path: Path) -> Sidecar:
     )
     exposure_time_sec = _validate_optional_exposure(raw.get('exposure_time_sec'), path=path)
     image_datetime_utc = _validate_optional_datetime(raw.get('image_datetime_utc'), path=path)
+    known_failure = _validate_known_failure(raw.get('known_failure'), path=path)
 
     return Sidecar(
         path=path,
@@ -303,7 +334,40 @@ def _validate_sidecar(raw: dict[str, Any], *, path: Path) -> Sidecar:
         image_datetime_utc=image_datetime_utc,
         camera_rotation_expected=camera_rotation_expected,
         spacecraft=spacecraft,
+        known_failure=known_failure,
     )
+
+
+def _validate_known_failure(raw: Any, *, path: Path) -> KnownFailure | None:
+    """Validate the optional ``known_failure`` block (``issue``, ``reason``, ``checks``)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SidecarValidationError(f'{path}: known_failure must be a mapping when present')
+    issue = raw.get('issue')
+    if isinstance(issue, bool) or not isinstance(issue, int) or issue <= 0:
+        raise SidecarValidationError(
+            f'{path}: known_failure.issue must be a positive int, got {issue!r}'
+        )
+    reason = raw.get('reason')
+    if not isinstance(reason, str) or not reason.strip():
+        raise SidecarValidationError(
+            f'{path}: known_failure.reason must be a non-empty string, got {reason!r}'
+        )
+    checks = raw.get('checks')
+    if not isinstance(checks, list) or not checks:
+        raise SidecarValidationError(
+            f'{path}: known_failure.checks must be a non-empty list, got {checks!r}'
+        )
+    for check in checks:
+        if check not in KNOWN_FAILURE_CHECKS:
+            raise SidecarValidationError(
+                f'{path}: known_failure.checks entry {check!r} is not one of '
+                f'{list(KNOWN_FAILURE_CHECKS)}'
+            )
+    if len(set(checks)) != len(checks):
+        raise SidecarValidationError(f'{path}: known_failure.checks has duplicates: {checks!r}')
+    return KnownFailure(issue=issue, reason=reason, checks=tuple(checks))
 
 
 def _validate_optional_datetime(raw: Any, *, path: Path) -> str | None:

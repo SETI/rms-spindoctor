@@ -18,9 +18,11 @@
     "start_time_et": 169999999.77,
     "midtime_et": 170000000.0,
     "end_time_et": 170000000.23,
-    "start_time_sclk": 1294561202.3007812,
-    "midtime_sclk": 1294561202.53125,
-    "end_time_sclk": 1294561202.7617188,
+    "exposure_start_sclk": "1/1294561202.077",
+    "exposure_midtime_sclk": "1/1294561202.136",
+    "exposure_end_sclk": "1/1294561202.195",
+    "spacecraft_clock_start_count": "1294561202.077",
+    "spacecraft_clock_stop_count": "1294561202.195",
     "exposure_time": 0.46,
     "filters": [
       "CL1",
@@ -463,7 +465,11 @@
       ],
       "camera_frame": "CASSINI_ISS_NAC",
       "camera_frame_id": -82360,
-      "ck_frame_id": -82000
+      "ck_frame_id": -82000,
+      "ck_sclk_id": -82,
+      "spice_frame_is_frozen": false,
+      "clock_count_sclk": null,
+      "ck_tolerance_ticks": null
     },
     "times": {
       "start_et": 169999999.77,

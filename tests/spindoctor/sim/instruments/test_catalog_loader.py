@@ -154,7 +154,9 @@ _BASE = keyed(
         (_AS_VIDICON, 'star_flux'),
         (_AS_VIDICON_STARS, 'filters'),
         (
-            _AS_VIDICON_STARS + 'filters: null\npsf: {filter_kernels: null, filter_law: null}\n',
+            _AS_VIDICON_STARS
+            + 'filters: null\nmethane_band_filters: []\n'
+            + 'psf: {filter_kernels: null, filter_law: null}\n',
             'artifact_modes.offered',
         ),
         (
