@@ -623,7 +623,8 @@ cosmic ray or hot pixel and is passed over, since no star concentrates its light
 much; otherwise such a spike can outshine a star whose image is sharper than that
 footprint, as the instrument chapters describe. A source whose brightest pixel is
 saturated has a true peak higher than the recorded value, so it is passed over only when
-the light its four neighbors hold above the background is within the noise of that sum.
+the summed light of its four neighbors above the background is within the noise of that
+sum.
 The test for a lone star keeps the ratio test for such a source.
 
 When no two stars agree on an offset, the technique looks for a single star. The offset
