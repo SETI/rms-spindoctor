@@ -831,8 +831,8 @@ def test_a_star_with_one_unread_neighbor_is_not_too_sharp() -> None:
 def test_a_clipped_peak_with_light_in_its_neighbors_is_not_too_sharp() -> None:
     """A saturated pixel whose neighbors share its light is a star's clipped core.
 
-    The clipped value understates the peak, so the ratio of its excess to theirs alone would
-    call it a spike.
+    The clipped value understates the peak, so a ratio test alone would wrongly call it a
+    spike.
     """
     image = _spike_box()
     for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
@@ -844,7 +844,7 @@ def test_a_clipped_peak_with_light_in_its_neighbors_is_not_too_sharp() -> None:
 
 
 def test_a_clipped_peak_with_dark_neighbors_is_too_sharp() -> None:
-    """A saturated pixel whose neighbors hold only background is a hit, not a star."""
+    """A saturated pixel whose neighbors hold only background is passed over as a spike."""
     image = _spike_box()
     unread = np.zeros(image.shape, dtype=bool)
     saturated = np.zeros(image.shape, dtype=bool)

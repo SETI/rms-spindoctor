@@ -622,8 +622,8 @@ brightest pixel stands far above its four neighbors, more than
 cosmic ray or hot pixel and is passed over, since no star concentrates its light that
 much; otherwise such a spike can outshine a star whose image is sharper than that
 footprint, as the instrument chapters describe. A source whose brightest pixel is
-saturated has a peak larger than the saturated value shows, so it is passed over only when
-its neighbors hold no light above the noise.
+saturated has a true peak higher than the recorded value, so it is passed over only when
+its neighbors are no brighter than the noise.
 
 When no two stars agree on an offset, the technique looks for a single star. The offset
 window often holds point sources that are not stars: cosmic-ray hits, stars too faint for

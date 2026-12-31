@@ -462,11 +462,11 @@ def too_sharp(
     difference.  A pixel on the image's edge has no complete set of neighbors and is
     never judged too sharp.
 
-    A brightest pixel that ``saturated_mask_ext`` marks is clipped, so its excess is only
+    A brightest pixel marked in ``saturated_mask_ext`` is clipped, so its excess is only
     a lower bound and the ratio cannot show a spike.  Such a pixel is too sharp only when
-    its neighbors show no light: the sum of their excess over the background does not
-    exceed ``detection_sigma`` times the noise of one pixel, as with a cosmic ray or hot
-    pixel, and unlike the wings of a saturated star.
+    the sum of its neighbors' excess over the background does not exceed
+    ``detection_sigma`` times the noise of one pixel.  A cosmic ray or hot pixel leaves
+    the neighbors dark, and the wings of a saturated star do not.
 
     No unread pixel is read.  A candidate whose own pixel is unread is never a
     candidate.  When some of the brightest pixel's four neighbors are unread, the
