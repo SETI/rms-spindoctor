@@ -152,6 +152,10 @@ relative to ``sim/render/``):
        polyhedral-mesh renderer. The relief field (``bodies/relief.py``), the search
        along each line of sight for its terrain (``bodies/relief_sight.py``), and the
        photometric laws (``bodies/photometry.py``) sit beside them.
+   * - ``bodies/planetshine.py``
+     - The light of the scene's planet on the other bodies: its direction, size, and
+       irradiance at each body, and the scale of a body drawn in that light (see
+       :ref:`sim-planetshine`).
    * - ``bodies/translate.py``
      - Moves a body drawn at a reference position into place by linear
        interpolation, resampling only the box the body covers. The drawing can be the
@@ -3961,9 +3965,10 @@ centers while the coefficient rises steeply with phase there.
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1
 brightens everywhere it lies, until the detector saturates. None of the laws has a
-night-side term, so a body's night side renders black, as a real airless body's
-does; the body's silhouette is drawn separately, so a black pixel inside the body
-still occludes what lies behind it.
+night-side term. A body's night side renders black, as a real airless body's does, except
+where the light of the scene's planet reaches it (see :ref:`sim-planetshine`). The body's
+silhouette is drawn separately, so a black pixel inside the body still occludes what lies
+behind it.
 
 Surface texture and transits
 -----------------------------
@@ -4180,6 +4185,116 @@ toward hidden-arc lock-on fails loudly.
 .. The deep scene's crescent is issue 1050; the template bias is issue 1110.
 
 .. The deep scene's disc correlation error is tracked in issue 1050.
+
+.. _sim-planetshine:
+
+Planetshine
+-----------
+
+A giant planet's sunlit disc lights the hemisphere of each moon that faces it, the moon's
+night side included. A scene states the planet with its top-level ``planet`` key (truth),
+which gives the name of one of its bodies, in the frame or outside it. Every other body
+then takes the planet's light on top of the Sun's (``bodies/planetshine.py``). A scene
+without the key draws every night side black. The planet must be the ring system's planet
+and the frame's ``closest_planet`` when the scene states either.
+
+The planet stands where the camera puts its center, along the line through its pixel
+position at its range, and so does each lit body. A planet outside the frame therefore
+lies within 90 degrees of the boresight, as a planet a pixel position can hold. From the
+two centers the renderer takes the planet's direction from the body, its angular radius
+``theta``, its phase as the body sees it (the Sun-planet-body angle ``beta``), and the
+planet-body-observer angle ``alpha_p``. The planet's direction is turned into the body's
+own view as the Sun's is. The planet's radius is the geometric mean of its semi-axes, the
+radius of the sphere of its volume. For Saturn that radius is 58232 km, and its square is
+3.5 percent larger than the equatorial cross-section a moon in the ring plane sees.
+
+The planet's irradiance on a surface facing it, over the Sun's on a surface facing the
+Sun, is the mean I/F of the planet's disc at ``beta`` times ``sin(theta)**2``. The disc's
+mean I/F is the planet as the simulator draws it: its law and the normal albedo of its row
+of the albedo table at ``beta`` (see :ref:`sim-photometric-laws`), integrated over a
+sphere's disc. For Saturn the measured Minnaert curves give it. The moon reflects the
+light by its own law at ``alpha_p``, with its normal albedo at ``alpha_p``, so a moon with
+a phase curve takes the curve's value there. The planet is treated as a uniformly bright
+sphere: the incidence cosine is the configuration factor of a sphere seen from a tilted
+surface element, which equals the cosine of the angle ``psi`` from the planet's center
+while the whole planet lies above the element's horizon and falls smoothly to 0 at ``psi``
+of 90 degrees plus ``theta``. The terrain does not cast a shadow in the planet's light,
+since the planet spans many degrees. A polyhedral mesh is shaded with the planet as a
+point source at its center, since the mesh shader takes a point light.
+
+The irradiance at a few Saturn phases, for the narrow-angle camera's CL1+CL2 and the
+moons' mean orbital distances, is the night side's brightness at the point below the
+planet over the dayside's at the point below the Sun, both seen head-on, for one law and
+one albedo:
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``beta`` (degrees)
+     - Saturn's disc I/F
+     - Mimas
+     - Enceladus
+     - Tethys
+     - Dione
+     - Rhea
+     - Titan
+     - Iapetus
+   * - 0
+     - 0.4605
+     - 4.54%
+     - 2.76%
+     - 1.80%
+     - 1.10%
+     - 0.56%
+     - 0.11%
+     - 0.012%
+   * - 40
+     - 0.3172
+     - 3.13%
+     - 1.90%
+     - 1.24%
+     - 0.76%
+     - 0.39%
+     - 0.072%
+     - 0.008%
+   * - 90
+     - 0.1263
+     - 1.24%
+     - 0.76%
+     - 0.49%
+     - 0.30%
+     - 0.15%
+     - 0.029%
+     - 0.003%
+   * - 120
+     - 0.0553
+     - 0.55%
+     - 0.33%
+     - 0.22%
+     - 0.13%
+     - 0.068%
+     - 0.013%
+     - 0.001%
+
+On two calibrated narrow-angle CL1+CL2 frames of Enceladus's night side, at ``beta`` of
+39.0 and 49.7 degrees, the measured I/F where ``cos(psi)`` lies between 0.7 and 0.9 is
+0.73 and 0.71 of the model's, with a statistical error under 1 percent. Moving each frame
+by the shift that best matches the model's pattern gives 0.73 and 0.76. Toward the
+planet's horizon the measured light falls faster than the model's: where ``cos(psi)`` lies
+between 0 and 0.4 the ratio is 0.35 to 0.44 on the first frame and 0.08 to 0.20 on the
+second, which the pointing moves most. Around the planet's horizon, where ``cos(psi)``
+lies between -0.3 and 0, the frames read 2.0e-4 to 2.5e-4 against the model's 4.5e-4 to
+8.0e-4. The model is therefore brighter than these frames by about a third on the
+hemisphere that faces Saturn. Two terms of the real light are missing from the model: the
+rings' shadow on Saturn's disc, which the frames behind Saturn's Minnaert curves leave out
+of the fit, and the rings' own light on the moons. How much of the difference each
+accounts for was not measured.
+
+Several effects are left out. A body in the planet's shadow takes the Sun's light all the
+same. The planet does not take light from its moons, so of Pluto and Charon, the body that
+the scene states as its planet lights the other. A body's haze takes the Sun alone. The
+navigator's predicted body takes the Sun alone, so a moon's planet-facing night side is a
+brightness the navigator's model leaves out.
 
 .. _sim-atmosphere:
 
@@ -6543,20 +6658,21 @@ body on the boresight (``sun_angles_deg``); each body's own angles follow from i
 position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
 each body's orientation set from its body frame, its sub-solar point is the real one to
 within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
-cannot state a light that differs between bodies other than by their position in the
-frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
-moon's night side are left out. For a camera whose surface scale follows the Sun
-distance, the scene's ``sun.distance_au`` is the same body's distance from the Sun, so a
-frame of Jupiter's system takes Jupiter's light whatever the camera's primary target. The
-scene of any other camera cannot state a Sun distance and leaves it out. Brightness is left to the defaults that follow
-the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
-that the albedo table does not list is drawn with the default albedo and law, and the
-generator's notes name it; in the image library these are Titan and Iapetus, which the
-table leaves out for the reasons its notes give. A body whose shape class is irregular is drawn as
-the ellipsoid of its radii, and the notes name it. The simulator carries no published
-shape model of a moon, so the twin of an irregular moon leaves out the navigator's error
-from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
-pole and a constant spin as placeholders, while the moon tumbles.
+cannot state a body's shadow on another or the planet's shadow on a moon, so the twin
+leaves them out. The generator writes the scene without a ``planet`` key, so a twin draws
+its moons' night sides black (see :ref:`sim-planetshine`). For a camera whose surface
+scale follows the Sun distance, the scene's ``sun.distance_au`` is the same body's
+distance from the Sun, so a frame of Jupiter's system takes Jupiter's light whatever the
+camera's primary target. The scene of any other camera cannot state a Sun distance and
+leaves it out. Brightness is left to the defaults that follow the body's name: the albedo
+table's albedo and phase law, and Saturn's disc law. A body that the albedo table does not
+list is drawn with the default albedo and law, and the generator's notes name it; in the
+image library these are Titan and Iapetus, which the table leaves out for the reasons its
+notes give. A body whose shape class is irregular is drawn as the ellipsoid of its radii,
+and the notes name it. The simulator carries no published shape model of a moon, so the
+twin of an irregular moon leaves out the navigator's error from the moon's real shape.
+Hyperion's orientation is also unknown: the kernels give it a fixed pole and a constant
+spin as placeholders, while the moon tumbles.
 
 Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
