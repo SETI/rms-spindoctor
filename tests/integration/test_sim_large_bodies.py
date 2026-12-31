@@ -2,10 +2,10 @@
 
 Each scene in ``sim_scenes/large_bodies/`` draws one moon on a full Cassini NAC frame at
 the size, position, and lighting of an image library frame: a moon that fills most of
-the frame with its whole limb inside, one that runs off the frame's edge, one of which
-less than a third is in view, and a crescent whose terminator takes up most of its
-outline.  The limb, the terminator, and the disc reach the frame's edges or come close
-to them, which the small catalog scenes do not test.
+the frame with its lit limb inside, one that runs off the frame's edge, one with less
+than a third of its disc in view, and a crescent whose terminator takes up most of its
+outline.  The small catalog scenes do not test a limb, terminator, or disc that reaches
+the frame's edges or comes close to them.
 
 A full-size frame costs far more to navigate than the small catalog scenes, so this
 module navigates each scene once per run and applies every check of

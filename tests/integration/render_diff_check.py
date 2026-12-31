@@ -61,8 +61,9 @@ RENDER_DIFF_PARTS: dict[str, tuple[str, ...]] = {
         'smear_sweep',
         'star_confounder',
     ),
-    # About 268 s in CI (scaled from 362 s measured here).  The class's large discs make
-    # it the slowest directory to render, so it has a part of its own.
+    # About 268 s in CI (scaled from 362 s measured here).  The large_bodies scenes' discs,
+    # up to 1,601 px across, make it the slowest directory to render, so it has a part of
+    # its own.
     '5': ('large_bodies',),
 }
 

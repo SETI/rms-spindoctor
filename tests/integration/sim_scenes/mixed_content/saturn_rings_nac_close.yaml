@@ -5,47 +5,47 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 0.26
-# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
-# full-resolution NAC frame of Saturn and its rings at about 159 km per pixel. The window
-# is a factor of 2 in pixel scale, among frames whose ring summary reaches inside 70,000 km
-# and beyond 122,000 km, so that the planet's edge and the A ring are both in view. Among
-# 4,035 real frames in that window (Cassini ISS PDS3 index tables, gain state 2), all taken
-# on the approach to Saturn at ring openings of 16.32 to 16.35 degrees, CL1 + CL2 is the
-# most common broadband combination (430 frames) and 0.26 s is the exposure of every one
-# of them.
+# The scene is shot through CL1 + CL2 for 0.26 s, the most common broadband filter pair,
+# and its exposure, among full-resolution NAC frames of Saturn and its rings near
+# N1462940456's pixel scale.  That frame's PDS3 index gives 158.7 km per pixel, measured
+# at the point on Saturn below the spacecraft.  The frames compared are the gain state 2
+# frames in the Cassini ISS PDS3 index tables within a factor of 2 of that pixel scale,
+# whose ring summary reaches inside 70,000 km and beyond 122,000 km, so that the planet's
+# edge and the A ring are both in view.  There are 4,035 such frames, all taken on the
+# approach to Saturn at ring openings of 16.32 to 16.35 degrees.  CL1 + CL2 is the most
+# common broadband pair, on 430 of them, and all 430 were exposed for 0.26 s.
 #
 # A raw Cassini NAC frame of one ansa of Saturn's rings, with the planet at the frame's
 # right edge and its shadow across the rings behind it, drawn at the position, range, and
-# lighting of N1462940456, one of the window's CL1 + CL2 frames.  Saturn's center, (500.5,
-# 1167.0) px, beyond the right edge, and its range, 26,667,547.8 km (158.7 km/px), come
-# from that frame's SPICE geometry, read through oops.  The ring opening toward the
-# observer, -16.334 degrees, the Sun's elevation, -24.832 degrees, and the phase, 67.158
-# degrees, come from the frame's rows in the COISS_2002 PDS3 index and ring summary
-# tables: the observer and the Sun see the rings' south face.  The illumination angle,
-# 110.5739 degrees, is the one that puts the Sun at that elevation at that phase.  The
-# scene draws the ring plane's node along u, and it does not draw the real frame's node
-# angle.
+# lighting of N1462940456.  Saturn's center, (500.5, 1167.0) px, beyond the right edge,
+# and its range, 26,667,547.8 km, come from that frame's SPICE geometry, read through
+# oops.  At the NAC's 6.000 microradians per pixel that range gives 160.0 km per pixel at
+# Saturn's center.  The ring opening toward the observer, -16.334 degrees, the Sun's
+# elevation, -24.832 degrees, and the phase angle at the ring center, 67.158 degrees, come
+# from the frame's rows in the COISS_2002 PDS3 index and ring summary tables.  Both the
+# observer and the Sun see the rings' south face.  The illumination angle, 110.5739
+# degrees, is the one that puts the Sun at that elevation at that phase.  The scene draws
+# the ring plane's node along u, and it does not draw the real frame's node angle.
 #
 # The rings are those of saturn_rings_wac: the C, B, and A rings as ringlets at the radii
-# given there, the B and A rings navigable.  At 158.7 km/px the navigator's production ring
-# model sends the whole system to the annulus correlation, and it hides the rings behind
-# the planet and removes the planet's shadow from the annulus template.  The real frame
-# shows the Cassini Division's and the A and B rings' structure, which the scene does not
-# draw.  Through CL1 + CL2 for 0.26 s the brightest simulated pixel reads 1,245 DN, below
-# the 4,095 DN ceiling.
+# given there, the B and A rings navigable.  At this scale the annulus correlation
+# navigates the rings, with the planet and its shadow covering part of them.  The real
+# frame shows structure in the A and B rings and in the Cassini Division.  The scene does
+# not draw it.  Through CL1 + CL2 for 0.26 s the brightest simulated pixel reads 1,245 DN,
+# below the 4,095 DN ceiling.
 #
-# The planted offset is the operator-verified offset of N1447064164, the image library's
-# NAC frame of Saturn and its rings, 6.8 px, and the twist is the NAC's measured 0.0115
-# degrees, unfit, as the camera ships.  instrument_defaults turns on the camera's whole raw
-# chain.
+# The planted offset, 6.8 px, is the operator-verified offset of N1447064164, the image
+# library's NAC frame of Saturn and its rings.  The roll is the NAC's measured twist,
+# 0.0115 degrees, planted with roll fitting off, as the camera ships.  instrument_defaults
+# turns on the camera's whole raw chain.
 #
 # Measured outcome over 24 draws: success, at high tier and confidence 0.96 on 22 draws
 # and at medium tier and confidence 0.67 on two.  The annulus correlation carries the
-# answer, 0.197 to 0.200 px off; the fused answer lands 0.199 to 0.203 px off, at 1.42 to
+# answer, 0.197 to 0.200 px off.  The fused answer lands 0.199 to 0.203 px off, at 1.42 to
 # 1.46 times the reported sigma.  On the 22 high-tier draws the terminator fit joins the
-# consensus at confidence 0.07, 2.61 to 2.67 px off; on the other two it does not run.  The
-# limb fit lands 71 to 120 px off, flagged spurious on 22 draws and at confidence 0.03 to
-# 0.06 on the other two.
+# consensus at confidence 0.07, 2.61 to 2.67 px off.  On the other two it does not run.
+# The limb fit lands 71 to 120 px off, flagged spurious on 22 draws and at confidence 0.03
+# to 0.06 on the other two.
 artifacts:
   instrument_defaults: true
 detector:

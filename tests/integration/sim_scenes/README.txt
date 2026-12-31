@@ -70,17 +70,18 @@ Scene classes
                                 and applies all of its checks
   mixed_content               - two kinds of navigable content on one realistic
                                 frame, whose answers the navigator has to
-                                reconcile: stars with a body whose predicted
-                                position is wrong, stars with a crescent, a moon
-                                in front of a ring sheet, a distant Saturn
-                                with its rings, and a nearer Saturn whose
-                                shadow crosses the rings at one ansa; each
-                                uses its camera's real frame size or a real
-                                binned readout, its detector chain, a pointing
-                                error the size real frames carry, and the
-                                camera's measured twist with roll fitting off;
-                                test_sim_mixed_content.py navigates each scene
-                                once and applies all of its checks
+                                reconcile.  The scenes show stars with a body
+                                whose predicted position is wrong, stars with a
+                                crescent, a moon in front of a ring sheet, a
+                                distant Saturn with its rings, and a nearer
+                                Saturn whose shadow crosses the rings at one
+                                ansa.  Each uses its camera's real frame size
+                                or a real binned readout, its detector chain, a
+                                pointing error as large as those of real
+                                frames, and the camera's measured twist with
+                                roll fitting off.  test_sim_mixed_content.py
+                                navigates each scene once and applies all of
+                                its checks
   dense_rings                 - Saturn's main rings at real scale on full-size
                                 narrow-angle frames: the cataloged edges at
                                 their measured radii, the navigator told only
@@ -115,13 +116,14 @@ Scene classes
   large_bodies                - one moon hundreds of pixels across on a
                                 full-size NAC frame, drawn at the size,
                                 position, and lighting of an image library
-                                frame: a moon that fills most of the frame
-                                with its lit limb inside, one that runs off
-                                the frame's edge, one with less than a third
-                                of its disc in view, and a crescent whose
-                                terminator takes up most of its outline; its
-                                own test module navigates each scene once and
-                                applies all of its checks
+                                frame.  The four scenes show a moon that
+                                fills most of the frame with its lit limb
+                                inside, one that runs off the frame's edge,
+                                one with less than a third of its disc in
+                                view, and a crescent whose terminator takes up
+                                most of its outline.  Its own test module
+                                navigates each scene once and applies all of
+                                its checks
 
 Image library coverage
 ----------------------
@@ -129,10 +131,14 @@ Image library coverage
 The image library (tests/integration/image_library/images/) groups its real
 frames, each with operator-verified pointing, into classes by content.  Each
 class below lists the validation scenes that show the same kind of content,
-and what the catalog lacks for the rest of the class.  A scene can replace a
-library frame only after two more pieces of work: scenes drawn from real
-frames' geometry (#918), and a measurement showing that a scene's error
-predicts the matching real frame's error (#903).  Every class waits on both.
+and the content of the class that no scene shows.  A scene can replace a
+library frame only after two more pieces of work.  The first is twins (#918).
+The large_bodies scenes and saturn_rings_nac_close copy a few numbers from a
+real frame: a body's center, range, and lighting.  A twin is rendered from the
+real observation itself, its label and SPICE geometry, with the frame's pole
+orientations, ring plane, and star field, and is navigated through the
+camera's own observation class as a real frame is.  The second is a measurement showing that a scene's error predicts
+the matching real frame's error (#903).  Every class waits on both.
 
   star_dominated (22 frames: Cassini NAC and WAC, LORRI, Voyager NA and WA)
       the full_frame_cameras star field of every camera, each at the
@@ -153,7 +159,7 @@ predicts the matching real frame's error (#903).  Every class waits on both.
   body_mostly_offscreen (1: Cassini NAC)
       tethys_mostly_offscreen.  The real frame fails because the limb fit
       locks onto crater rims inside the limb.  The simulated moon has a
-      smooth surface, so the scene navigates.
+      smooth surface, so the navigator succeeds on the scene.
   high_phase_terminator (3: Cassini NAC)
       enceladus_crescent_full_frame and crescent_stars
   body_irregular (8: Cassini NAC)
@@ -163,15 +169,15 @@ predicts the matching real frame's error (#903).  Every class waits on both.
   multi_body (3: Cassini NAC)
       two_moons, unknown_moon_beside_body, the mutual_event scenes, and
       roll_limb_terminator
-  ring_only_curved (2) and ring_only_flat (3: Cassini NAC)
+  ring_only_curved (2) and ring_only_flat (3), all Cassini NAC
       the ring_system and dense_rings scenes, roll_ring_edges,
       planted_offset_ring, and planted_rank1_ring_flat
-  ring_plus_body (11: Cassini NAC)
+  ring_plus_body (11: Cassini NAC; ten moons beside ring edges, one Saturn)
       moon_over_ring_sheet, saturn_rings_wac, saturn_ring_shadow_wac,
       saturn_rings_nac_close, and vgiss_1_wac_saturn
   scattered_light (4: Galileo, Voyager WA)
-      gossi_star_field and gossi_disc, at pointing errors the size these
-      frames carry; lacking a scene that draws their stray-light gradient
+      gossi_star_field and gossi_disc, at pointing errors as large as these
+      frames' errors; lacking a scene that draws their stray-light gradient
   negative_cases (7: Galileo, Cassini NAC)
       overwhelming_clutter and wrong_catalog, on small Cassini NAC frames;
       lacking a Galileo scene

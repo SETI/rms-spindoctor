@@ -2888,18 +2888,18 @@ of real frames:
   a crescent whose terminator takes up most of its outline.
 
 Each moon's center, range, phase angle, and direction of light come from the SPICE
-geometry of a real frame, and each scene's offset, 11 to 32 px, comes from that frame's
+geometry of a real frame. Each scene's offset, 11 to 32 px, comes from that frame's
 operator-verified offset. Each renders through the real frame's filter and exposure
 with the camera's calibrated detector chain, and plants the camera's measured twist
-with roll fitting off. Each moon is seen equator-on and has a smooth surface, so the
-scenes do not draw the real frames' craters, ridges, or pole orientations.
+with roll fitting off. Each moon is seen equator-on and has a smooth surface. The scenes
+do not draw the real frames' craters, ridges, or pole orientations.
 
 Over 24 draws each scene is a success at low tier every time. ``BodyLimbNav`` takes
-part in every answer, alone on the crescent and on Tethys and beside
-``BodyDiscCorrelateNav`` on the other two, and the fused answers land 0.47 to 0.73 px
-off. Each reported sigma is 2.3 to 2.6 px, more than three times the error, and it holds
-the tier low. Rendered with the Lambert law instead of the lunar-Lambert law, the fused
-error falls by a third on ``enceladus_fills_frame`` and by half on
+part in every answer. It answers alone on the crescent and on Tethys, and beside
+``BodyDiscCorrelateNav`` on the other two. The fused answers land 0.47 to 0.73 px off.
+Each reported sigma is 2.3 to 2.6 px, more than three times the error, and it holds the
+tier low. When the scenes are rendered with the Lambert law instead of the lunar-Lambert
+law, the fused error falls by a third on ``enceladus_fills_frame`` and by half on
 ``tethys_mostly_offscreen``, and it moves by under 0.01 px on the other two. The
 navigator's Lambert template causes that part of the error. On ``rhea_overflows_frame``
 and ``tethys_mostly_offscreen``, ``BodyDiscCorrelateNav`` lands on a half pixel on both
@@ -5102,9 +5102,10 @@ samples for the edge fit are trimmed only where the planet hides them. Edges ins
 shadow stay in that fit.
 
 ``mixed_content/saturn_rings_nac_close`` shows one ansa of the C, B, and A rings on a
-raw NAC frame at 158.7 km/px, with the planet at the frame's edge and its shadow across
-the B ring behind it. The observer and the Sun both see the rings' south face, 16 and 25
-degrees below the ring plane, at a phase of 67 degrees. Over 24 draws it is a success
+raw NAC frame at 160.0 km/px at Saturn's center, with the planet at the frame's edge and
+its shadow across the B ring behind it. The observer is 16 degrees and the Sun 25
+degrees below the ring plane, so both see the rings' south face, with a phase angle of
+67 degrees at the ring center. Over 24 draws it is a success
 every time, at high tier on 22 draws and at medium tier on two. ``RingAnnulusNav``
 carries the answer, 0.197 to 0.200 px off, and the fused answer lands 0.199 to 0.203 px
 off. ``BodyTerminatorNav`` joins the consensus on the high-tier draws at confidence 0.07,
@@ -5441,23 +5442,16 @@ camera's offered modes are in :mod:`spindoctor.sim.scene.rules_detector`. The ma
 stays the scene's saved form: a key the scene leaves out stays out, and is None in the
 typed scene.
 
-The scene classes (for example ``algorithmic_invariants``,
-``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
-``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
-``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``,
-``large_bodies``) scope what each scene is testing and are enforced by the structural
-test. The scene README at
-``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
-code.
+The scene classes, listed in the scene README at
+``tests/integration/sim_scenes/README.txt``, scope what each scene is testing and are
+enforced by the structural test. The README documents the schema alongside the code.
 
-The ``mixed_content`` scenes put two kinds of content in one realistic frame, as
-many real frames do: stars with a body whose predicted position is wrong, stars
-with a crescent, a moon in front of a ring sheet, a distant Saturn with its
-rings, and a nearer Saturn whose shadow crosses its rings at one ansa. Each kind of
-content gets its own answer from its own techniques, and the navigator then has to
-reconcile those answers. Reconciling answers from different
-kinds of content is the main job of the step that combines the techniques'
+The ``mixed_content`` scenes put two kinds of content in one realistic frame, as many real
+frames do: stars with a body whose predicted position is wrong, stars with a crescent, a
+moon in front of a ring sheet, a distant Saturn with its rings, and a nearer Saturn whose
+shadow crosses its rings at one ansa. Each kind of content gets its own answer from its
+own techniques, and the navigator then has to reconcile those answers. Reconciling answers
+from different kinds of content is the main job of the step that combines the techniques'
 results.
 
 A complete YAML scene reads as follows. It is a noisy Cassini NAC frame with the A ring

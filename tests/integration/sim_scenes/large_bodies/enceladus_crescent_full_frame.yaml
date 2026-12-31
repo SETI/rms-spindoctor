@@ -5,32 +5,36 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 2.6
-# A calibrated Cassini NAC frame of an Enceladus crescent whose terminator takes up most of
-# its outline, drawn at the size, position, and lighting of the image library's
-# high_phase_terminator frame N1858933303.  That frame was taken through CL1 + IR3 for
-# 2.6 s at gain state 2, and the scene renders through the same filter and exposure.
+# A calibrated Cassini NAC frame of an Enceladus crescent whose terminator takes up most
+# of its outline, drawn at the size, position, and lighting of the image library's
+# high_phase_terminator frame N1858933303.  That frame was taken through CL1 + IR3 for 2.6
+# s at gain state 2, and the scene renders through the same filter and exposure.
 # instrument_defaults turns on the CALIB chain: shot, read, and readout-dark noise, the
 # calibration residual, cosmic rays, the calibrated hot-pixel population, and the fitted
 # PSF and distortion residual.
 #
-# The moon's predicted center, (561.8, 455.3) px, its range, 131,659.4 km, and its phase of
-# 117.03 degrees come from the frame's SPICE geometry, read through oops.  The direction of
-# the light, 269.5 degrees, is a fit of a sphere's incidence angles to the frame's over the
-# disc, so the light comes from the left.  At that range the body-shape table's radii make
-# the disc 650 px across and 629 px tall (0.790 km/px), and the planted offset puts its
-# center at (576.1, 439.4) px, wholly inside the frame.
+# The moon's predicted center, (561.8, 455.3) px, its range, 131,659.4 km, and its phase
+# of 117.03 degrees come from the frame's SPICE geometry, read through oops.  The
+# direction of the light, 269.5 degrees, is fitted so that a sphere's incidence angles
+# match the real frame's incidence angles over the disc, so the light comes from the
+# left.  At that range the body-shape table's radii make the disc 650 px across and 629 px
+# tall (0.790 km/px), and the planted offset puts its center at (576.1, 439.4) px, wholly
+# inside the frame.
 #
-# The moon is seen equator-on, with its pole along v, and its surface is smooth.  The scene
-# does not draw the real frame's pole orientation, ridges, or the stars beside the moon.
+# The moon is seen equator-on, with its pole along v, and its surface is smooth.  The
+# scene does not draw the real frame's pole orientation, ridges, or the stars beside the
+# moon.
 #
-# The planted offset is N1858933303's operator-verified offset, 21.3 px, and the roll is
-# the NAC's measured twist, 0.0115 degrees, unfit, as the camera ships.
+# The planted offset is N1858933303's operator-verified offset, 21.3 px.  The roll is the
+# NAC's measured twist, 0.0115 degrees, planted with roll fitting off, as the camera
+# ships.
 #
 # Measured outcome over 24 draws: success at low tier, at confidence 0.81.  The limb fit
-# carries the answer alone, 0.562 to 0.572 px off, at 0.22 times the reported sigma of
-# 2.6 px.  Rendered with the Lambert law, the frame's answer moves by under 0.001 px, so
-# the Lambert template bias (#1110) does not cause this error.  The blob lands 91.5 px off
-# at confidence 0.4 and is not flagged spurious (#975).  The terminator fit does not run.
+# carries the answer alone, 0.562 to 0.572 px off, at 0.22 times the reported sigma of 2.6
+# px.  When the scene is rendered with the Lambert law, the fused answer moves by under
+# 0.001 px, so the Lambert template bias (#1110) does not cause this error.  The blob
+# lands 91.5 px off at confidence 0.4 and is not flagged spurious (#975).  The terminator
+# fit does not run.
 artifacts:
   instrument_defaults: true
 detector:
