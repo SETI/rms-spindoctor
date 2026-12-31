@@ -349,9 +349,9 @@ holdings were read and encode nothing rather than that nobody looked. Every
 candidate is ``UNCLASSIFIED`` and the tie-break falls through to the
 lexicographically greatest basename.
 
-**Deviations in segment construction.** None. The object is not in
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, so it would take the
-standard time-varying path.
+**Deviations in segment construction.** None. The host reports
+``spice_frame_is_frozen`` as false, so the object would take the standard
+time-varying path.
 
 **Rigid-rotation residual.** An exact rigid rotation is not exactly a uniform
 tangent-plane shift, and the difference is measured over a 17x17 grid across

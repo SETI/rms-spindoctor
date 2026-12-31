@@ -310,8 +310,8 @@ the skipped objects, so a kernel set genuinely missing a clock still says so;
 an image that actually corrected such an object is refused with the missing
 clock named.
 
-**Deviations in segment construction.** None. The object is not in
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, so it takes the standard
+**Deviations in segment construction.** None. The host reports
+``spice_frame_is_frozen`` as false, so the object takes the standard
 time-varying path: records at start, midtime and stop plus a 1 s cadence past
 10 s, the baseline's angular-velocity vectors copied bit-identically, and
 ``avflag = 1``.

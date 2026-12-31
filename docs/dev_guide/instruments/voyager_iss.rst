@@ -361,9 +361,7 @@ the host against what ``ckmeta`` resolves for the object, so a wrong pairing is
 refused instead of producing a self-consistent wrong one. The clock is **not
 derivable by arithmetic**: ``-31100 // 1000`` is -32 in Python, which is the
 other spacecraft. The C-kernel writer, which reads navigation records rather
-than observations, keeps the same pairs in
-:data:`~spindoctor.spice_ids.VOYAGER_CK_OBJECT_ID` and
-:data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`.
+than observations, reads the same pair from each image's ``pointing`` block.
 
 **The oops-from-SPICE flip.** The identity, by construction rather than by
 measurement, for the reason in the next paragraph.
@@ -427,8 +425,8 @@ C-kernel specifics
 but a corrected segment does not compose onto them; it takes the frozen path
 below.
 
-**Segment construction: the frozen path.** The CK objects are the members of
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, and
+**Segment construction: the frozen path.** The CK objects are those whose images record
+``spice_frame_is_frozen`` as true, and
 :func:`~spindoctor.cli.ck.segment.build_segment` branches on that. A frozen
 segment carries the corrected midtime attitude repeated at every record epoch,
 with an angular velocity of exactly zero and ``avflag = 1``. It **never reads

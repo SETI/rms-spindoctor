@@ -28,6 +28,8 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     baseline_angular_velocity,
     baseline_attitude,
     baseline_segment,
+    host_frozen,
+    host_sclk_id,
     rotation_angle_between,
     sweeping_attitude,
     write_baseline_ck,
@@ -129,7 +131,7 @@ def _build_case(
     Returns:
         The case.
     """
-    sclk_id = resolve_sclk_id(ck_frame_id)
+    sclk_id = resolve_sclk_id(ck_frame_id, host_sclk_id(ck_frame_id))
     epochs = [ET0 + step * _BASELINE_STEP_S for step in range(baseline_records)]
     baseline_path = pool.root / 'baseline.bc'
     write_baseline_ck(
@@ -152,6 +154,8 @@ def _build_case(
         cmatrix_original=camera_from_ck @ attitude(midtime),
         camera_frame=camera_frame,
         ck_frame_id=ck_frame_id,
+        ck_sclk_id=host_sclk_id(ck_frame_id),
+        spice_frame_is_frozen=host_frozen(ck_frame_id),
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime,
@@ -360,7 +364,7 @@ def test_angular_velocity_missing_from_part_of_the_exposure_is_refused(
     platform the baseline never measured, and declaring none would withhold the
     correction from ``sxform``, so the image is refused instead.
     """
-    sclk_id = resolve_sclk_id(CASSINI_CK_FRAME_ID)
+    sclk_id = resolve_sclk_id(CASSINI_CK_FRAME_ID, host_sclk_id(CASSINI_CK_FRAME_ID))
     baseline_path = pool.root / 'baseline.bc'
     write_ck(
         baseline_path,
@@ -396,6 +400,8 @@ def test_angular_velocity_missing_from_part_of_the_exposure_is_refused(
         cmatrix_original=camera_from_ck @ baseline_attitude(midtime),
         camera_frame=CASSINI_CAMERA_FRAME,
         ck_frame_id=CASSINI_CK_FRAME_ID,
+        ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+        spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=midtime,
@@ -464,7 +470,7 @@ def test_a_record_epoch_that_is_not_a_time_is_refused(
     epoch, so a tag that is not a time would otherwise be read as a coverage
     gap and quietly omit the image.
     """
-    sclk_id = resolve_sclk_id(CASSINI_CK_FRAME_ID)
+    sclk_id = resolve_sclk_id(CASSINI_CK_FRAME_ID, host_sclk_id(CASSINI_CK_FRAME_ID))
     baseline_path = pool.root / 'baseline.bc'
     write_baseline_ck(
         baseline_path,
@@ -486,6 +492,8 @@ def test_a_record_epoch_that_is_not_a_time_is_refused(
         cmatrix_original=camera_from_ck @ baseline_attitude(midtime),
         camera_frame=CASSINI_CAMERA_FRAME,
         ck_frame_id=CASSINI_CK_FRAME_ID,
+        ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+        spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=midtime,
@@ -512,6 +520,8 @@ def test_no_baseline_furnished_at_all_is_not_a_coverage_gap(pool: KernelPool) ->
         cmatrix_original=np.eye(3),
         camera_frame=CASSINI_CAMERA_FRAME,
         ck_frame_id=CASSINI_CK_FRAME_ID,
+        ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+        spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=(_START_ET + _STOP_ET) / 2.0,
@@ -529,6 +539,8 @@ def test_a_ck_object_with_no_frame_name_is_refused(pool: KernelPool) -> None:
         cmatrix_original=np.eye(3),
         camera_frame=CASSINI_CAMERA_FRAME,
         ck_frame_id=CASSINI_CK_FRAME_ID,
+        ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+        spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=(_START_ET + _STOP_ET) / 2.0,
@@ -722,33 +734,33 @@ def test_frozen_attitude_ignores_the_baseline_time_variation(pool: KernelPool) -
     ids=['cassini', 'galileo', 'new-horizons', 'voyager-1', 'voyager-2'],
 )
 def test_resolve_sclk_id(ck_frame_id: int, sclk_id: int) -> None:
-    """Each CK object resolves to its own spacecraft clock.
+    """Each CK object resolves to the spacecraft clock recorded in its metadata.
 
     Voyager 1 is the case integer division gets wrong: ``-31100 // 1000`` is
     -32 in Python, which is the other spacecraft.
 
     Parameters:
         ck_frame_id: SPICE id of the object a corrected kernel targets.
-        sclk_id: Spacecraft clock that object's time tags are encoded against.
+        sclk_id: Spacecraft clock used to encode that object's time tags.
     """
-    assert resolve_sclk_id(ck_frame_id) == sclk_id
+    assert resolve_sclk_id(ck_frame_id, sclk_id) == sclk_id
 
 
-def test_resolve_sclk_id_refuses_an_unknown_object() -> None:
-    """An object outside the known set is refused rather than looked up."""
-    with pytest.raises(ValueError, match='CK object -999999 is not one this writer knows'):
-        resolve_sclk_id(-999999)
-
-
-def test_resolve_sclk_id_refuses_a_clock_that_is_not_the_expected_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The resolved clock is checked, not trusted; a wrong one is silent otherwise."""
-    monkeypatch.setattr(cspyce, 'ckmeta', lambda ckid, meta: -99)
+def test_resolve_sclk_id_refuses_a_recorded_clock_that_ckmeta_does_not_resolve() -> None:
+    """A record of another spacecraft's clock is refused instead of trusted."""
     with pytest.raises(
-        ValueError, match='CK object -82000 resolves to spacecraft clock -99, not the expected -82'
+        ValueError, match='CK object -82000 resolves to spacecraft clock -82, not the recorded -31'
     ):
-        resolve_sclk_id(CASSINI_CK_FRAME_ID)
+        resolve_sclk_id(CASSINI_CK_FRAME_ID, -31)
+
+
+def test_resolve_sclk_id_refuses_a_nonexistent_object_whose_clock_ckmeta_invents() -> None:
+    """``ckmeta`` answers for an object that does not exist.  The record is the check."""
+    with pytest.raises(
+        ValueError,
+        match='CK object -999999 resolves to spacecraft clock -999, not the recorded -82',
+    ):
+        resolve_sclk_id(-999999, -82)
 
 
 def test_segment_refuses_repeated_time_tags() -> None:

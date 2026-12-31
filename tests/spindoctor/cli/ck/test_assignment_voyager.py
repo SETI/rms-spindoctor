@@ -70,7 +70,7 @@ def test_a_frozen_baseline_reproduces_through_the_snapped_lookup(
         ck_frame_id=VOYAGER_CK_FRAME_ID,
         sclk_id=VOYAGER_SCLK_ID,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     entry = image_entry(
         cmatrix_original=voyager_recorded(snapped_et(VOYAGER_MIDTIME_ET)),
         kernels=(VOYAGER_KERNEL_NAME,),
@@ -102,7 +102,7 @@ def test_a_frozen_baseline_read_at_the_midtime_reproduces_through_the_wider_look
         ck_frame_id=VOYAGER_CK_FRAME_ID,
         sclk_id=VOYAGER_SCLK_ID,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     entry = image_entry(
         cmatrix_original=voyager_recorded(VOYAGER_MIDTIME_ET),
         kernels=(VOYAGER_KERNEL_NAME,),
@@ -128,7 +128,7 @@ def test_a_frozen_baseline_holding_another_attitude_does_not_reproduce(
         sclk_id=VOYAGER_SCLK_ID,
         attitude=turned(WRONG_RAD),
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     entry = image_entry(
         cmatrix_original=voyager_recorded(snapped_et(VOYAGER_MIDTIME_ET)),
         kernels=(VOYAGER_KERNEL_NAME,),
@@ -159,7 +159,7 @@ def test_a_frozen_baseline_outside_the_first_tolerance_reproduces_at_the_second(
         sclk_id=VOYAGER_SCLK_ID,
         start_et=ET0 + 10.0,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     entry = image_entry(
         cmatrix_original=voyager_recorded(ET0 + 10.0),
         kernels=(VOYAGER_KERNEL_NAME,),
@@ -207,7 +207,7 @@ def test_a_discrete_baseline_reproduces_within_the_base_tolerance(
         offset_ticks=_INSIDE_BASE_TOLERANCE_TICKS,
         midtime_et=VOYAGER_MIDTIME_ET,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([discrete_entry(_INSIDE_BASE_TOLERANCE_TICKS)], index)
     assert assignments[0].baseline is not None
     assert assignments[0].baseline.basename == VOYAGER_KERNEL_NAME
@@ -295,7 +295,7 @@ def test_an_image_at_the_edge_of_the_snapped_lookup_is_still_assigned(
         offset_ticks=offset_ticks,
         midtime_et=VOYAGER_MIDTIME_ET,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assignments = assign_images([discrete_entry(offset_ticks)], index)
     assert assignments[0].baseline is not None
     assert assignments[0].baseline.basename == VOYAGER_KERNEL_NAME

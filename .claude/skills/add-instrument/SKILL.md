@@ -58,10 +58,9 @@ instrument is registered under one lower-case name (`coiss`, `gossi`, `nhlorri`,
    the subfields `spice_frame_name`, `spice_to_frame`, `ck_object_id`, `ck_sclk_id`,
    and `spice_frame_is_frozen`, which `src/spindoctor/support/cmatrix.py` reads.
    Without them no image of that instrument records a corrected attitude. The
-   C-kernel writer never loads an observation, so it also needs a clock row for the
-   new CK object in `CK_OBJECT_SCLK_ID` in `src/spindoctor/spice_ids.py` (and an
-   entry in `VOYAGER_CK_OBJECT_ID` if the instrument is a Voyager camera), and the
-   mission name added to `MISSIONS` in `src/spindoctor/cli/sd_create_ck.py`.
+   C-kernel writer never loads an observation: it reads the same three values from
+   each image's recorded `pointing` block. It needs the mission name added to
+   `MISSIONS` in `src/spindoctor/cli/sd_create_ck.py`.
 5. Add the mission name to the other per-mission lists. The statistics report keeps
    its choices in `src/spindoctor/cli/stats/report.py`, a stem rule in
    `report_common.py`, a section name in `report_sections.py`, and a chart color

@@ -106,7 +106,7 @@ def test_build_ck_index_records_the_object_and_its_coverage(
     """A scanned kernel reports which object it describes and over what epochs."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert len(index.files) == 1
     assert index.files[0].coverage[0].ck_frame_id == CASSINI_CK_FRAME_ID
     assert index.files[0].coverage[0].start_et == pytest.approx(ET0, abs=1e-6)
@@ -122,7 +122,7 @@ def test_build_ck_index_takes_the_class_from_the_basename(pool: KernelPool, tmp_
     root = tmp_path / 'CK'
     for name in (_RECONSTRUCTED_NAME, _GAPFILL_NAME, _PREDICTED_NAME):
         _write_ck(root, name)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     classes = {ck_file.basename: ck_file.kernel_class for ck_file in index.files}
     assert classes[_RECONSTRUCTED_NAME] is KernelClass.RECONSTRUCTED
     assert classes[_GAPFILL_NAME] is KernelClass.GAPFILL
@@ -135,7 +135,7 @@ def test_build_ck_index_ignores_a_directory_naming_another_class(
     """A directory whose name contradicts the file in it does not decide the class."""
     root = tmp_path / 'CK-predicted'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.files[0].kernel_class is KernelClass.RECONSTRUCTED
 
 
@@ -145,7 +145,7 @@ def test_build_ck_index_indexes_the_other_kernel_extension(
     """A C-kernel stored under the .ck extension is indexed like a .bc one."""
     root = tmp_path / 'CK'
     _write_ck(root, 'V1SAT_VERSION2_TYPE3_UVS_SEDR.ck')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.files[0].basename == 'V1SAT_VERSION2_TYPE3_UVS_SEDR.ck'
 
 
@@ -154,7 +154,7 @@ def test_build_ck_index_skips_files_that_are_not_kernels(pool: KernelPool, tmp_p
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
     (root / '03236_04002ra.lbl').write_text('PDS_VERSION_ID = PDS3\n')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert [ck_file.basename for ck_file in index.files] == [_RECONSTRUCTED_NAME]
 
 
@@ -162,7 +162,7 @@ def test_candidates_keep_a_file_covering_the_midtime(pool: KernelPool, tmp_path:
     """A kernel named by the metadata that covers the epoch is a candidate."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_RECONSTRUCTED_NAME], ck_frame_id=CASSINI_CK_FRAME_ID, et=ET0 + 2.0
     )
@@ -175,7 +175,7 @@ def test_candidates_drop_a_file_that_does_not_cover_the_midtime(
     """Coverage is checked before any kernel is furnished."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_RECONSTRUCTED_NAME],
         ck_frame_id=CASSINI_CK_FRAME_ID,
@@ -188,7 +188,7 @@ def test_candidates_drop_a_file_describing_another_object(pool: KernelPool, tmp_
     """A kernel for a different spacecraft cannot have supplied the baseline."""
     root = tmp_path / 'CK'
     _write_ck(root, 'vgr1_super.bc', ck_frame_id=VOYAGER_CK_FRAME_ID, sclk_id=_VOYAGER_SCLK_ID)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=['vgr1_super.bc'], ck_frame_id=CASSINI_CK_FRAME_ID, et=ET0 + 2.0
     )
@@ -201,7 +201,7 @@ def test_candidates_ignore_a_basename_the_metadata_never_named(
     """The metadata's kernel list is what limits the candidates."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=['04002_04009ra.bc'], ck_frame_id=CASSINI_CK_FRAME_ID, et=ET0 + 2.0
     )
@@ -216,7 +216,7 @@ def test_candidates_offer_each_directory_holding_the_same_basename(
     second = tmp_path / 'CK-gapfill'
     _write_ck(first, _RECONSTRUCTED_NAME)
     _write_ck(second, _RECONSTRUCTED_NAME)
-    index = build_ck_index([first, second])
+    index = build_ck_index([first, second], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_RECONSTRUCTED_NAME], ck_frame_id=CASSINI_CK_FRAME_ID, et=ET0 + 2.0
     )
@@ -235,7 +235,7 @@ def test_candidates_are_ordered_by_kernel_class(pool: KernelPool, tmp_path: Path
     root = tmp_path / 'CK'
     for name in (_PREDICTED_NAME, _GAPFILL_NAME, _RECONSTRUCTED_NAME):
         _write_ck(root, name)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_PREDICTED_NAME, _GAPFILL_NAME, _RECONSTRUCTED_NAME],
         ck_frame_id=CASSINI_CK_FRAME_ID,
@@ -255,7 +255,7 @@ def test_candidates_of_one_class_are_ordered_by_greatest_basename(
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, '04002_04009ra.bc')
     _write_ck(root, '03236_04002ra.bc')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=['03236_04002ra.bc', '04002_04009ra.bc'],
         ck_frame_id=CASSINI_CK_FRAME_ID,
@@ -281,8 +281,22 @@ def test_frozen_object_coverage_admits_an_epoch_the_snapped_lookup_reaches(
         sclk_id=_VOYAGER_SCLK_ID,
         start_et=ET0 + 100.0,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     assert index.files[0].covers(VOYAGER_CK_FRAME_ID, ET0) is True
+
+
+def test_an_object_not_declared_frozen_is_not_widened(pool: KernelPool, tmp_path: Path) -> None:
+    """Which objects are widened is the caller's set, not a property of the kernel."""
+    root = tmp_path / 'CK'
+    _write_ck(
+        root,
+        'vg1_sat_version1_type1_iss_sedr.bc',
+        ck_frame_id=VOYAGER_CK_FRAME_ID,
+        sclk_id=_VOYAGER_SCLK_ID,
+        start_et=ET0 + 100.0,
+    )
+    index = build_ck_index([root], frozen_objects=frozenset())
+    assert index.files[0].covers(VOYAGER_CK_FRAME_ID, ET0) is False
 
 
 def test_evaluated_object_coverage_stops_at_the_segment_window(
@@ -291,7 +305,7 @@ def test_evaluated_object_coverage_stops_at_the_segment_window(
     """An object read by evaluating a frame chain is covered only where it is covered."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME, start_et=ET0 + 100.0)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.files[0].covers(CASSINI_CK_FRAME_ID, ET0) is False
 
 
@@ -595,7 +609,7 @@ def test_kernel_class_declines_to_guess_at_a_name_off_the_convention(basename: s
 def test_build_ck_index_refuses_no_directories() -> None:
     """Scanning nothing would report every image as unreproducible."""
     with pytest.raises(ValueError, match='no kernel directory to scan'):
-        build_ck_index([])
+        build_ck_index([], frozen_objects=frozenset())
 
 
 def test_build_ck_index_refuses_a_repeated_directory(tmp_path: Path) -> None:
@@ -603,13 +617,13 @@ def test_build_ck_index_refuses_a_repeated_directory(tmp_path: Path) -> None:
     root = tmp_path / 'CK-reconstructed'
     root.mkdir()
     with pytest.raises(ValueError, match='named more than once'):
-        build_ck_index([root, root])
+        build_ck_index([root, root], frozen_objects=frozenset())
 
 
 def test_build_ck_index_refuses_a_missing_directory(tmp_path: Path) -> None:
     """A mistyped kernel root is refused rather than silently indexed as empty."""
     with pytest.raises(ValueError, match='does not exist or is not a directory'):
-        build_ck_index([tmp_path / 'CK-reconstructed'])
+        build_ck_index([tmp_path / 'CK-reconstructed'], frozen_objects=frozenset())
 
 
 def test_build_ck_index_refuses_a_file_named_as_a_directory(tmp_path: Path) -> None:
@@ -617,7 +631,7 @@ def test_build_ck_index_refuses_a_file_named_as_a_directory(tmp_path: Path) -> N
     path = tmp_path / 'CK-reconstructed'
     path.write_text('not a directory')
     with pytest.raises(ValueError, match='does not exist or is not a directory'):
-        build_ck_index([path])
+        build_ck_index([path], frozen_objects=frozenset())
 
 
 def test_build_ck_index_refuses_finding_no_kernels(tmp_path: Path) -> None:
@@ -625,7 +639,7 @@ def test_build_ck_index_refuses_finding_no_kernels(tmp_path: Path) -> None:
     root = tmp_path / 'CK-reconstructed'
     root.mkdir()
     with pytest.raises(ValueError, match='no C-kernel found under'):
-        build_ck_index([root])
+        build_ck_index([root], frozen_objects=frozenset())
 
 
 def test_ck_index_refuses_the_same_path_twice() -> None:
@@ -650,7 +664,7 @@ def test_build_ck_index_skips_a_corrected_kernel(pool: KernelPool, tmp_path: Pat
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
     _write_ck(root, '03236_04002ra_nav.bc')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert [ck_file.basename for ck_file in index.files] == [_RECONSTRUCTED_NAME]
 
 
@@ -666,7 +680,7 @@ def test_build_ck_index_skips_an_upper_cased_corrected_kernel(
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
     _write_ck(root, '03236_04002RA_NAV.BC')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert [ck_file.basename for ck_file in index.files] == [_RECONSTRUCTED_NAME]
 
 
@@ -683,7 +697,7 @@ def test_build_ck_index_refuses_a_file_that_is_not_a_kernel(
     _write_ck(root, _RECONSTRUCTED_NAME)
     (root / 'x.bc').write_text('this is not a kernel\n')
     with pytest.raises(OSError, match='must be a binary CK file'):
-        build_ck_index([root])
+        build_ck_index([root], frozen_objects=frozenset())
 
 
 def test_build_ck_index_refuses_a_directory_named_twice_by_different_paths(
@@ -693,7 +707,10 @@ def test_build_ck_index_refuses_a_directory_named_twice_by_different_paths(
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
     with pytest.raises(ValueError, match='named more than once'):
-        build_ck_index([root, tmp_path / 'CK-reconstructed' / '..' / 'CK-reconstructed'])
+        build_ck_index(
+            [root, tmp_path / 'CK-reconstructed' / '..' / 'CK-reconstructed'],
+            frozen_objects=frozenset(),
+        )
 
 
 def test_build_ck_index_refuses_a_symlinked_duplicate(pool: KernelPool, tmp_path: Path) -> None:
@@ -703,7 +720,7 @@ def test_build_ck_index_refuses_a_symlinked_duplicate(pool: KernelPool, tmp_path
     link = tmp_path / 'CK-reconstructed-link'
     link.symlink_to(root, target_is_directory=True)
     with pytest.raises(ValueError, match='named more than once'):
-        build_ck_index([root, link])
+        build_ck_index([root, link], frozen_objects=frozenset())
 
 
 def test_build_ck_index_classifies_a_symlinked_directory_by_the_basenames(
@@ -719,7 +736,7 @@ def test_build_ck_index_classifies_a_symlinked_directory_by_the_basenames(
     _write_ck(actual, _GAPFILL_NAME)
     link = tmp_path / 'CK-reconstructed'
     link.symlink_to(actual, target_is_directory=True)
-    index = build_ck_index([link])
+    index = build_ck_index([link], frozen_objects=frozenset())
     assert index.files[0].kernel_class is KernelClass.GAPFILL
 
 
@@ -733,7 +750,7 @@ def test_a_kernel_naming_no_class_is_offered_last(pool: KernelPool, tmp_path: Pa
     root = tmp_path / 'CK'
     _write_ck(root, _PREDICTED_NAME)
     _write_ck(root, _UNCLASSIFIED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_PREDICTED_NAME, _UNCLASSIFIED_NAME],
         ck_frame_id=CASSINI_CK_FRAME_ID,
@@ -757,7 +774,7 @@ def test_one_basename_in_two_directories_of_a_class_is_ordered_by_path(
     second = tmp_path / 'b-CK-reconstructed'
     _write_ck(first, _RECONSTRUCTED_NAME)
     _write_ck(second, _RECONSTRUCTED_NAME)
-    index = build_ck_index([first, second])
+    index = build_ck_index([first, second], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_RECONSTRUCTED_NAME], ck_frame_id=CASSINI_CK_FRAME_ID, et=ET0 + 2.0
     )
@@ -778,7 +795,7 @@ def test_build_ck_index_normalizes_the_root_it_is_given(
     """
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([as_type(str(root))])
+    index = build_ck_index([as_type(str(root))], frozen_objects=frozenset())
     assert index.files[0].basename == _RECONSTRUCTED_NAME
 
 
@@ -790,7 +807,7 @@ def test_an_indexed_file_keeps_a_path_that_can_be_remote(pool: KernelPool, tmp_p
     """
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert isinstance(index.files[0].path, FCPath)
 
 
@@ -817,7 +834,7 @@ def test_the_coverage_filter_admits_every_epoch_the_snapped_lookup_reaches(
         attitude=baseline_attitude,
         sclk_id=_VOYAGER_SCLK_ID,
     )
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
     furthest_et = float(cspyce.sct2e(_VOYAGER_SCLK_ID, tick + SNAPPED_LOOKUP_TOL_TICKS))
     assert index.files[0].covers(VOYAGER_CK_FRAME_ID, furthest_et) is True
 
@@ -876,7 +893,7 @@ def test_an_object_with_no_clock_is_recorded_rather_than_stopping_the_scan(
     """
     root = tmp_path / 'CK-reconstructed'
     _write_ck_naming_a_clockless_object(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.files[0].unreadable_objects == (_CLOCKLESS_OBJECT_ID,)
 
 
@@ -886,7 +903,7 @@ def test_the_readable_object_of_that_file_is_still_covered(
     """The objects whose clock is furnished keep their coverage."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck_naming_a_clockless_object(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     covered = {interval.ck_frame_id for interval in index.files[0].coverage}
     assert covered == {CASSINI_CK_FRAME_ID}
 
@@ -895,7 +912,7 @@ def test_an_unreadable_object_is_offered_as_no_candidate(pool: KernelPool, tmp_p
     """A file offers no coverage for an object whose window it could not read."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck_naming_a_clockless_object(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     candidates = index.candidates(
         basenames=[_RECONSTRUCTED_NAME], ck_frame_id=_CLOCKLESS_OBJECT_ID, et=ET0
     )
@@ -907,7 +924,7 @@ def test_the_index_gathers_every_unreadable_object_it_met(pool: KernelPool, tmp_
     root = tmp_path / 'CK-reconstructed'
     _write_ck_naming_a_clockless_object(root, _RECONSTRUCTED_NAME)
     _write_ck(root, _GAPFILL_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.unreadable_objects == frozenset({_CLOCKLESS_OBJECT_ID})
 
 
@@ -917,7 +934,7 @@ def test_an_index_of_readable_files_reports_no_unreadable_object(
     """Nothing is reported unreadable when every object's clock is furnished."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.unreadable_objects == frozenset()
 
 
@@ -960,7 +977,7 @@ def test_a_file_of_only_unclockable_objects_does_not_stop_the_scan(
     root = tmp_path / 'CK-reconstructed'
     _write_ck(root, _RECONSTRUCTED_NAME)
     _write_ck_of_only_a_clockless_object(root, 'merged_clockless_v001.bc')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     found = sorted(ck_file.basename for ck_file in index.files)
     assert found == [_RECONSTRUCTED_NAME, 'merged_clockless_v001.bc']
 
@@ -971,6 +988,6 @@ def test_a_file_of_only_unclockable_objects_contributes_no_coverage(
     """It stays in the index but offers nothing, so it is never a baseline."""
     root = tmp_path / 'CK-reconstructed'
     _write_ck_of_only_a_clockless_object(root, 'merged_clockless_v001.bc')
-    index = build_ck_index([root])
+    index = build_ck_index([root], frozen_objects=frozenset())
     assert index.files[0].coverage == ()
     assert index.files[0].unreadable_objects == (_CLOCKLESS_OBJECT_ID,)

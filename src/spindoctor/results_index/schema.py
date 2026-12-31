@@ -287,6 +287,12 @@ IMAGES = sqlalchemy.Table(
     sqlalchemy.Column('camera_frame', sqlalchemy.Text),
     sqlalchemy.Column('camera_frame_id', sqlalchemy.Integer),
     sqlalchemy.Column('ck_frame_id', sqlalchemy.Integer),
+    # The spacecraft clock used to encode that object's time tags, and whether the
+    # host froze the observation frame from one pointing lookup, so that the frame
+    # keeps one attitude across the exposure.  Both are the host's own facts,
+    # recorded so that a kernel writer need not load an observation to know them.
+    sqlalchemy.Column('ck_sclk_id', sqlalchemy.Integer),
+    sqlalchemy.Column('spice_frame_is_frozen', sqlalchemy.Boolean),
     sqlalchemy.Column('cmatrix', _EXACT_JSON),
     sqlalchemy.Column('cmatrix_original', _EXACT_JSON),
     # File provenance.  mtime_ns and size_bytes drive the incremental skip, and
