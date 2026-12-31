@@ -46,6 +46,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'sky_counts': {'galactic_latitude_deg': 45.0, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
     'noise': {'poisson': True, 'read_noise_dn': 4.0},
     'oversample': 4,
+    'planet': 'SATURN',
     'optics': {
         'psf': {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.02, 'r0': 2.0, 'n': 3.0},
         'smear': [{'dv_px': 1.5, 'du_px': 0.0, 'object_class': 'all'}],

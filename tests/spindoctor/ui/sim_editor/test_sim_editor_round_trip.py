@@ -782,7 +782,8 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
     This inventories the controls and their writers.  It sets each row directly, so it
     does not show that a control is enabled for the operator in this scene.
 
-    The scene has a body, a ring feature, and a star.  Every artifact mode and camera
+    The scene has a body, a ring feature, and a star, and the panels show it.  Every
+    artifact mode and camera
     default group is turned on, and every row of every panel is set, with an entry added
     to each entry list and a declaration added by the General tab's add button.  A mode
     whose fixed count replaces its expected events keeps one of the two, so the other is
@@ -793,6 +794,9 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
     model.object_tabs.add_body()
     model.object_tabs.add_ring()
     model.object_tabs.add_star()
+    # The General tab offers the scene's bodies for the lighting planet once it shows the
+    # scene with its body.
+    model.display.update_image()
     artifacts = model._artifacts_panel
     for check in artifacts.default_group_checks.values():
         check.setChecked(True)

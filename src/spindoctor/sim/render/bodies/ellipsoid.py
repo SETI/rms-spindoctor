@@ -111,6 +111,7 @@ from spindoctor.sim.shared.ellipsoid import (
     project_ellipsoid,
     supersampling_scale,
 )
+from spindoctor.sim.shared.lighting import extended_source_cosine
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -140,6 +141,11 @@ class EllipsoidBodySpec:
             the observer.
         illumination_angle: In-plane light direction, radians (0 = top).
         phase_angle: Phase angle in radians (0 fully lit, pi backlit).
+        light_angular_radius: The light's angular radius seen from the body, in radians.
+            0 is a point source, the Sun.  A light of finite size is a uniformly bright
+            sphere: the surface takes its extended-source incidence cosine
+            (:func:`~spindoctor.sim.shared.lighting.extended_source_cosine`), and the
+            relief casts no shadow in its light.
         crater_fill: Approximate crater coverage fraction (0 = none).
         crater_min_radius: Minimum crater radius as a fraction of ``semi_a_px``.
         crater_max_radius: Maximum crater radius as a fraction of ``semi_a_px``.
@@ -183,6 +189,7 @@ class EllipsoidBodySpec:
     sub_observer_lon: float = 0.0
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    light_angular_radius: float = 0.0
     crater_fill: float = 0.0
     crater_min_radius: float = 0.05
     crater_max_radius: float = 0.25
@@ -638,6 +645,29 @@ def _apply_law(
     )
 
 
+def _lit_cosines(
+    cos_i: NDArrayFloatType, shadowed: NDArrayBoolType | None, spec: EllipsoidBodySpec
+) -> NDArrayFloatType:
+    """The incidence cosines the law shades with: relief-shadowed, or of a large light.
+
+    Parameters:
+        cos_i: The cosine of the angle between each normal and the light's direction.  It
+            is updated in place for a point source.
+        shadowed: The pixels the relief shadows from the light, or None for a smooth body.
+        spec: The body spec (the light's angular radius is read).
+
+    Returns:
+        ``cos_i`` with -1 at each shadowed pixel for a point source, whose cast shadow is
+        night like the far side of the terminator.  For a light of finite size, the
+        extended-source cosines, without cast shadows.
+    """
+    if spec.light_angular_radius > 0.0:
+        return extended_source_cosine(cos_i, spec.light_angular_radius)
+    if shadowed is not None:
+        np.copyto(cos_i, -1.0, where=shadowed)
+    return cos_i
+
+
 def _shade_disc(
     grid: EllipsoidProjection,
     spec: EllipsoidBodySpec,
@@ -702,10 +732,7 @@ def _shade_disc(
         illumination_angle=spec.illumination_angle,
         phase_angle=spec.phase_angle,
     )
-    if shadowed is not None:
-        # A cast shadow is night: the law renders it black like the far side of
-        # the terminator.
-        np.copyto(cos_i, -1.0, where=shadowed)
+    cos_i = _lit_cosines(cos_i, shadowed, spec)
     intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
     light_crossed_pixels(intensity, inside, edge)
     factor = _texture_factor(grid, spec, scale=scale)
@@ -810,8 +837,7 @@ def _shade_disc_with_detector_detail(
         illumination_angle=spec.illumination_angle,
         phase_angle=spec.phase_angle,
     )
-    if band_shadowed is not None:
-        np.copyto(cos_i, -1.0, where=band_shadowed)
+    cos_i = _lit_cosines(cos_i, band_shadowed, spec)
     intensity = _apply_law(
         cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
     )

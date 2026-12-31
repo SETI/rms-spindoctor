@@ -57,6 +57,7 @@ from spindoctor.ui.sim_editor.block_controls import InheritedTable
 from spindoctor.ui.sim_editor.detector import PLATE_SCALE_KEY
 from spindoctor.ui.sim_editor.field_control import field_control
 from spindoctor.ui.sim_editor.field_row import FieldRow
+from spindoctor.ui.sim_editor.ring import ring_planet_choices
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource, TopLevelPanel
 
 # The seed given by the editor to a new scene.
@@ -77,6 +78,7 @@ GENERAL_KEYS = (
     'star_smear',
     'fit_camera_rotation',
     'closest_planet',
+    'planet',
     'time',
     'ring_epoch',
     'camera_projection',
@@ -337,7 +339,11 @@ def build_general_panel(
         scene=scene,
         on_edit=on_edit,
         title='Frame',
-        choices={'instrument': instrument_choices, 'closest_planet': lambda _scene: _PLANETS},
+        choices={
+            'instrument': instrument_choices,
+            'closest_planet': lambda _scene: _PLANETS,
+            'planet': ring_planet_choices,
+        },
     )
 
 

@@ -44,6 +44,7 @@ from spindoctor.sim.render.bodies.placement import (
     composite_body,
     place_single_body,
 )
+from spindoctor.sim.render.bodies.planetshine import planetshine_surface
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
 from spindoctor.sim.render.bodies.supersample import budgeted_anti_aliasing
 from spindoctor.sim.render.stages import RenderGrid
@@ -375,43 +376,59 @@ def place_mesh_body(
         if canvas.on_frame and not box_drawing
         else _render_large_mesh_cached
     )
-    body_render = draw(
-        canvas.shape,
-        canvas.center,
-        semi_a_px,
-        semi_b_px=semi_b_px,
-        semi_c_px=semi_c_px,
-        spec=streams.mesh,
-        illumination_angle=illumination_angle,
+
+    def lit_by(light_illumination: float, light_phase: float) -> MeshBodyRender:
+        """The mesh drawn at unit albedo in a point light at these angles, in radians."""
+        return draw(
+            canvas.shape,
+            canvas.center,
+            semi_a_px,
+            semi_b_px=semi_b_px,
+            semi_c_px=semi_c_px,
+            spec=streams.mesh,
+            illumination_angle=light_illumination,
+            phase_angle=light_phase,
+            anti_aliasing=anti_aliasing,
+            shading=value_or(body.shading, DEFAULT_SHADING),
+            relief_rms=relief_rms,
+            relief_corr_deg=relief_corr_deg,
+            relief_seed=streams.relief_seed,
+            view=view,
+        )
+
+    body_render = lit_by(illumination_angle, phase_angle)
+    surface = scale_by_normal_albedo(
+        body_render.intensity,
+        body,
         phase_angle=phase_angle,
-        anti_aliasing=anti_aliasing,
-        shading=value_or(body.shading, DEFAULT_SHADING),
-        relief_rms=relief_rms,
-        relief_corr_deg=relief_corr_deg,
-        relief_seed=streams.relief_seed,
-        view=view,
+        law='lambert',
+        disc_mean=lambda: _mesh_disc_mean(
+            streams.mesh,
+            reach=reach,
+            semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
+            illumination_angle=illumination_angle,
+            phase_angle=phase_angle,
+            anti_aliasing=anti_aliasing,
+            shading=value_or(body.shading, DEFAULT_SHADING),
+            relief_rms=relief_rms,
+            relief_corr_deg=relief_corr_deg,
+            relief_seed=streams.relief_seed,
+            center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
+        ),
     )
+    if body.planetshine is not None:
+        # The mesh shader takes a point source: the planet's light comes from its center.
+        light = body.planetshine.light
+        surface = surface + planetshine_surface(
+            lit_by(
+                math.radians(light.illumination_angle), math.radians(light.phase_angle)
+            ).intensity,
+            body,
+            law='lambert',
+        )
     placed = place_single_body(
         image_shape,
-        scale_by_normal_albedo(
-            body_render.intensity,
-            body,
-            phase_angle=phase_angle,
-            law='lambert',
-            disc_mean=lambda: _mesh_disc_mean(
-                streams.mesh,
-                reach=reach,
-                semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
-                illumination_angle=illumination_angle,
-                phase_angle=phase_angle,
-                anti_aliasing=anti_aliasing,
-                shading=value_or(body.shading, DEFAULT_SHADING),
-                relief_rms=relief_rms,
-                relief_corr_deg=relief_corr_deg,
-                relief_seed=streams.relief_seed,
-                center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
-            ),
-        ),
+        surface,
         body_render.coverage,
         center_v=center_v,
         center_u=center_u,

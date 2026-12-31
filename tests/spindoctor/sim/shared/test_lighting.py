@@ -8,14 +8,18 @@ for a forward scatterer, and holds its denominator at a caller's floor.
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
 from spindoctor.sim.shared.lighting import (
+    FramePlace,
     body_light,
     camera_frame_light,
+    extended_source_cosine,
     henyey_greenstein_phase,
     illumination_vector,
+    planet_light,
 )
 
 
@@ -121,3 +125,69 @@ def test_camera_frame_light_on_the_boresight_is_the_light() -> None:
     )
     result = camera_frame_light(40.0, 35.0, offset_v_px=0.0, offset_u_px=0.0, rad_per_px=1e-3)
     assert result == pytest.approx(expected, abs=1e-12)
+
+
+def _sphere_view_cosine(psi_deg: float, angular_radius: float) -> float:
+    """The irradiance of a uniform sphere on a tilted element, by direct quadrature.
+
+    The sphere's disc is integrated in rings and azimuths about its center, each direction
+    weighted by its solid angle and its cosine to the normal, and the sum is divided by
+    ``pi sin(theta)**2``, the irradiance on an element facing the sphere.
+    """
+    count = 1000
+    ring = (np.arange(count) + 0.5) * (angular_radius / count)
+    azimuth = (np.arange(4 * count) + 0.5) * (2.0 * math.pi / (4 * count))
+    off, around = np.meshgrid(ring, azimuth, indexing='ij')
+    psi = math.radians(psi_deg)
+    cosine = np.sin(off) * np.cos(around) * math.sin(psi) + np.cos(off) * math.cos(psi)
+    solid_angle = np.sin(off) * (angular_radius / count) * (2.0 * math.pi / (4 * count))
+    total = float(np.sum(np.maximum(cosine, 0.0) * solid_angle))
+    return total / (math.pi * math.sin(angular_radius) ** 2)
+
+
+@pytest.mark.parametrize('psi_deg', [60.0, 80.0, 90.0, 100.0])
+def test_extended_source_cosine_matches_quadrature(psi_deg: float) -> None:
+    """A sphere of 19 degrees, Saturn from Mimas, lights a tilted element as the integral
+    gives."""
+    angular_radius = math.radians(19.0)
+    value = extended_source_cosine(np.array([math.cos(math.radians(psi_deg))]), angular_radius)
+    assert float(value[0]) == pytest.approx(_sphere_view_cosine(psi_deg, angular_radius), abs=1e-5)
+
+
+def test_planet_light_to_the_right_of_a_boresight_body() -> None:
+    """A planet to the right of a boresight body, at its range, lights it from +u."""
+    light = planet_light(
+        0.0,
+        0.0,
+        body=FramePlace(0.0, 0.0, 1.0e6),
+        planet=FramePlace(0.0, 1.0e5, 1.0e6),
+        planet_radius_km=1.0e4,
+        rad_per_px=1.0e-6,
+    )
+    assert light.illumination_angle == pytest.approx(90.0)
+
+
+def test_planet_light_angular_radius() -> None:
+    """The planet's angular radius is the arcsine of its radius over its distance."""
+    light = planet_light(
+        0.0,
+        0.0,
+        body=FramePlace(0.0, 0.0, 1.0e6),
+        planet=FramePlace(0.0, 0.0, 1.2e6),
+        planet_radius_km=1.0e5,
+        rad_per_px=1.0e-6,
+    )
+    assert light.angular_radius == pytest.approx(math.asin(0.5))
+
+
+def test_planet_light_inside_the_planet_is_refused() -> None:
+    """A body whose center lies inside the planet has no planetshine."""
+    with pytest.raises(ValueError, match='lies inside the planet'):
+        planet_light(
+            0.0,
+            0.0,
+            body=FramePlace(0.0, 0.0, 1.0e6),
+            planet=FramePlace(0.0, 0.0, 1.01e6),
+            planet_radius_km=1.0e5,
+            rad_per_px=1.0e-6,
+        )

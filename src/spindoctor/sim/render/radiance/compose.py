@@ -57,6 +57,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_star_flux_zero_point,
 )
 from spindoctor.sim.render.bodies.photometry import resolve_body_photometry
+from spindoctor.sim.render.bodies.planetshine import scene_planetshine
 from spindoctor.sim.render.bodies.render import perspective_view, resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
     Composite,
@@ -532,6 +533,16 @@ def place_scene_body(
             filter_name=_scene_filter(scene),
         ),
         km_per_pixel=km_per_pixel / grid.factor,
+    )
+    render_body = replace(
+        render_body,
+        planetshine=scene_planetshine(
+            scene,
+            body_number,
+            rad_per_px=frame_rad_per_px(scene, readout),
+            roll_deg=pointing.roll_deg,
+            filter_name=_scene_filter(scene),
+        ),
     )
     # The camera stands one focal length from the body's center, along the line of
     # sight through the stated center turned by the roll.  The planted offset and the

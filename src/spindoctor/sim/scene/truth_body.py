@@ -53,6 +53,7 @@ from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.albedo import MinnaertPhaseProfile, WeightedMinnaertCurves
 from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.lighting import PlanetLight
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -103,6 +104,7 @@ __all__ = [
     'LitBody',
     'MeshShading',
     'PhotometricLaw',
+    'Planetshine',
     'ShapeModel',
 ]
 
@@ -902,6 +904,21 @@ class BodyPhotometry:
     phase_profile: MinnaertPhaseProfile | None
 
 
+@dataclass(frozen=True)
+class Planetshine:
+    """The sunlight a scene's planet reflects onto a body, as the renderer adds it.
+
+    Parameters:
+        light: The planet's direction, phase, and angular size seen from the body.
+        irradiance: The planet's irradiance on a surface facing it, over the Sun's on a
+            surface facing the Sun: the mean I/F of the planet's disc at its phase seen
+            from the body, times the square of the sine of its angular radius.
+    """
+
+    light: PlanetLight
+    irradiance: float
+
+
 @dataclass(frozen=True, kw_only=True)
 class LitBody(Body):
     """A scene body with the light of the scene's Sun on it, as the renderer draws it.
@@ -918,6 +935,8 @@ class LitBody(Body):
             orthographic view.
         km_per_pixel: The km spanned by one pixel of the render grid at the body, which turns
             the body's km semi-axes into its drawn size in pixels.
+        planetshine: The light of the scene's planet on the body, or None for the planet
+            itself and for a scene that does not state one.
     """
 
     illumination_angle: float = 0.0
@@ -925,6 +944,7 @@ class LitBody(Body):
     photometry: BodyPhotometry
     view: BodyView | None = None
     km_per_pixel: float
+    planetshine: Planetshine | None = None
 
     @classmethod
     def lit(
@@ -947,7 +967,7 @@ class LitBody(Body):
 
         Returns:
             The body, with every key of ``body``, the two angles, the photometry, and the
-            scale, and with the view left out.
+            scale, and with the view and the planetshine left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
         return cls(

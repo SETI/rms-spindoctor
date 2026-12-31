@@ -49,7 +49,8 @@ signature.  It is 1 at opposition, so a scene far from opposition renders
 darker by ``1 / (1 + amplitude)``.
 
 None of the laws has a night-side term, so the night side of the visible
-hemisphere renders black, as does the far hemisphere.
+hemisphere renders black, as does the far hemisphere, except where a scene's planet lights
+it (:mod:`spindoctor.sim.render.bodies.planetshine`).
 
 :func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
@@ -118,6 +119,7 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'disc_reflectance',
     'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
@@ -573,6 +575,41 @@ def effective_normal_albedo(
     if table_albedo is None:
         table_albedo = table_normal_albedo(body, law=law)
     return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+
+
+def disc_reflectance(body: LitBody, *, phase_angle: float) -> float:
+    """The mean I/F over a body's projected disc at a phase, as the renderer shades it.
+
+    The disc is a sphere's, shaded by the body's own law with its surge (Lambert for a
+    mesh), and scaled by the normal albedo the body renders with at that phase
+    (:func:`effective_normal_albedo`, with a sphere's disc mean).  For a body whose
+    albedo-table row has a published phase curve, the result is the curve's reflectance.
+
+    Parameters:
+        body: The body (its resolved photometry, name, shape model, and surge are read).
+        phase_angle: The phase angle, in radians.
+
+    Returns:
+        The disc's mean I/F, 0 at a phase of pi, where no part of the disc is sunlit.
+    """
+    if phase_angle >= math.pi:
+        return 0.0
+    law = _shading_law(body, None)
+    surge = body.opposition_surge
+    mean = _disc_mean_of_law(
+        law,
+        phase_angle,
+        body.photometry.minnaert_k,
+        0.0 if surge is None else value_or(surge.amplitude, 0.0),
+        DEFAULT_SURGE_WIDTH_DEG
+        if surge is None
+        else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
+    )
+    if mean <= 0.0:
+        return 0.0
+    return mean * effective_normal_albedo(
+        body, phase_angle=phase_angle, law=None if law == body.photometry.law else law
+    )
 
 
 def scale_by_normal_albedo(

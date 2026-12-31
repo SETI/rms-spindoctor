@@ -635,8 +635,18 @@ def test_renaming_the_ring_planet_carries_the_reference(model: Any) -> None:
     scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
     names_before = ring_planet_choices(scene)
     scene['bodies'][1]['name'] = 'TITAN'
-    model.object_tabs._follow_ring_planet(names_before, None)
+    model.object_tabs._follow_planets(names_before, None)
     assert scene['ring_system']['planet'] == 'TITAN'
+
+
+def test_renaming_the_lighting_planet_carries_the_reference(model: Any) -> None:
+    """Renaming the body that lights the others moves ``planet`` to the new name."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    scene['planet'] = 'SIM-BODY-2'
+    names_before = ring_planet_choices(scene)
+    scene['bodies'][1]['name'] = 'TITAN'
+    model.object_tabs._follow_planets(names_before, None)
+    assert scene['planet'] == 'TITAN'
 
 
 def test_renaming_the_ring_planet_refreshes_the_planet_row_and_survives_a_ring_edit(
