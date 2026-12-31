@@ -6649,9 +6649,6 @@ and to the node axis. The generator inverts that construction:
   The generator undoes that lift before it reads the node angle. This step matters when
   the planet is far from the optical axis.
 
-A test builds poles with the renderer's construction at centers up to 2.2e5 pixels off
-the axis. It recovers the opening and node angles of each.
-
 **The plane fit.** The ring plane is the plane through oops's own ring points. It
 therefore carries the aberration and light time applied by oops to the navigator's ring
 model. The fit works in four steps:
@@ -6672,15 +6669,13 @@ each point.
 
 **The planet.** The twin adds the planet as a body whenever it draws the rings. It does so
 even when the planet is far off the detector, because the ring system needs the planet for
-the ring plane and for the planet's shadow. A test scene whose planet is 6e4 pixels in
-radius and centered 2e5 pixels away passes validation and renders.
+the ring plane and for the planet's shadow.
 
 The scene requires the ring planet to share the ring system's center, range, and latitude
 (see *The planet (idealized)* in :ref:`sim-ring-system`). The planet's entry therefore
-takes these values from the ring plane. Its latitude is the opening angle. On
-``N1867601758``, a test finds it within 5 millidegrees of the latitude from the planet's
-own frame. The entry leaves ``rotation_z`` out, and the planet is drawn with the
-perspective value described in *The planet (idealized)*.
+takes these values from the ring plane. Its latitude is the opening angle. The entry
+leaves ``rotation_z`` out, and the planet is drawn with the perspective value described
+in *The planet (idealized)*.
 
 The ring structure
 ^^^^^^^^^^^^^^^^^^
@@ -6703,8 +6698,7 @@ two of the profiles, one of the rings' lit side and one of their unlit side:
 
 Both profiles are sampled every 4 km. The table covers the radii they share, 74,000 to
 138,700 km.
-``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume. An
-integration test rebuilds it and compares it with the packaged file.
+``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume.
 
 One brightness profile cannot give the rings as seen from the other side. The unlit side's
 mean I/F is 1.2 times the lit side's in the C ring, and 0.03 times in the B ring. The
@@ -6788,8 +6782,7 @@ feature at most (:func:`~spindoctor.sim.twin_rings.ring_features_for_view`):
   puts it at every longitude, with the ring on one side and the band on the other.
 - A catalog ringlet inside a band splits the band's interior, and it is drawn between its
   own two edges. The packaged catalog has 20 bands, and 7 ringlets lie inside 6 of its
-  gaps. A test checks that the bands nest one level deep and that their windows do not
-  overlap.
+  gaps. The bands nest one level deep, and their windows do not overlap.
 
 Each piece takes its optical depth and albedo from the table:
 
@@ -6901,12 +6894,8 @@ When no sample sees the main rings, the crossings alone set the radii covered, a
 generator does not measure any region. Every region then takes a factor of 1, the table's
 albedo as it is. A region out of view does not need a measured factor. Its light does not
 reach the frame, and its shadow depends only on its optical depth. A note in the
-generator's output says that the rings are drawn for their shadow alone. On
-``N1485648039``, which shows Saturn's northern hemisphere while every main ring lies
-outside the frame, the sunlight reaching the lit surface crosses the ring plane from
-97,000 to 141,000 km. An integration test renders the twin with and without its rings.
-Over the planet's lit pixels, the twin with its rings is 0.22 times as bright as the twin
-without them, in the median.
+generator's output says that the rings are drawn for their shadow alone. Their shadow
+dims the planet's lit surface.
 
 **One-sided edges.** Some catalog edges have one side only, such as the A ring's inner
 edge. The table alone draws such an edge, at the table's radius. The generator's notes
@@ -6916,15 +6905,13 @@ list each one-sided edge in the view and in the main rings.
 ring frame, the ring plane's ascending node on the J2000 equator. The production ring
 model reads them there. The scene counts longitude from a different line: where the ring
 plane meets the plane perpendicular to the line of sight to the ring center. The angle
-between the two origins is fixed for a frame. It is 46.3 degrees on ``N1867601758``, 12.7
-degrees on ``N1747232897``, and 19.3 degrees on ``N1467344214``.
+between the two origins is fixed for a frame.
 
 The ring plane carries that angle (``catalog_longitude_deg``). The generator subtracts it
 from each pericenter longitude, from the pericenter longitude of each radial mode whose
 number is not 0, and from the node of each inclination mode. A breathing mode, whose
 number is 0, has a phase in time, and the generator leaves that phase as it is. An
-eccentric or perturbed edge then lies where the production model puts it. *Placement
-accuracy* below describes the test of an eccentric edge.
+eccentric or perturbed edge then lies where the production model puts it.
 
 **Orbit time.** The production ring model advances each catalog orbit from the catalog's
 epoch to the light's departure from each ring point in the frame. The scene's renderer
@@ -7063,9 +7050,7 @@ factor is positive.
 measured on the frame (``stand_in_factors``). When the frame has no measured region, every
 region is drawn at a factor of 1. The twin's notes give each such region, the reason given
 by the fit, and the factor drawn. A ring in front of the planet's disc has no clean pixel,
-because the planet's light behind it does not scale with the ring's albedo. On
-``N1632165444``, the A ring crosses the disc and has no clean pixel. No other region is in
-view, so the A ring is drawn at a factor of 1.
+because the planet's light behind it does not scale with the ring's albedo.
 
 **Known biases.**
 
@@ -7164,28 +7149,8 @@ offset from a navigation record.
 Placement accuracy
 ^^^^^^^^^^^^^^^^^^
 
-A catalog edge drawn by the twin lies where the production ring model puts it on the real
-frame. Three integration tests render a twin with every region at a factor of 1, without
-stars, PSF, or noise. For each row, they find where an edge crosses its half level. They
-read oops's ring radius there on the real frame. They convert its difference from the
-catalog radius to pixels with the local radial gradient. Each test requires the median to
-lie within 0.1 px:
-
-- Both edges of the Encke gap on ``N1867601758``, at 0.44 km per pixel. The medians are
-  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest residual in a
-  single row is 0.12 px.
-- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test draws the
-  sheet and the gap's side ringlets at one level, so the table's structure beside the gap
-  does not move the measured edge. At the frame's exposure of 0.22 s, the flat sheet
-  stands 5.6 DN above the gap, and rounding to whole DN limits the measurement of an edge
-  to about 0.1 px. The test therefore draws the frame at 100 times its exposure.
-- The inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km per pixel radially.
-  The edge is eccentric by 18.9 km. The test reads the production model's radius with the
-  edge's eccentricity. It also requires 90 percent of the rows to lie within 0.3 px.
-
-Another test plants an offset of (5, -3) px in the twin of ``N1867601758``. It navigates
-the twin with every model and technique, and it requires the recovered offset to lie
-within 1 px of the planted one. It recovers the offset to 0.43 px.
+A catalog edge drawn by the twin, circular or eccentric, lies where the production ring
+model puts it on the real frame, within 0.1 px in the median along the edge.
 
 What a twin leaves out
 ^^^^^^^^^^^^^^^^^^^^^^
