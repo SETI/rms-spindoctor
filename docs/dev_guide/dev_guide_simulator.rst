@@ -652,10 +652,12 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the extreme lumpiness of the
-  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
-  with the ``body_shape_lock_suspect`` reason, but some of the others end
-  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it
+  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
+  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
+  confidence on every draw. When the scene states the relief, the body model emits the
+  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -2716,15 +2718,15 @@ other twelve:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
-  alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
+  alone. Its limb uncertainty of 5.26 px would also exceed the 3 px that the emission rule
   allows. No technique fits the roll. The fused answer is the blob's, stated with the
   roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
   0.31 times its reported sigma, as a success in the low confidence tier.
-- In ``roll_disc``, the limb fit reports a roll 0.57 degrees short of the planted one,
-  with a sigma of 2.7 degrees. The disc correlation and the blob fit do not report an
+- In ``roll_disc``, the limb fit reports a roll 0.52 degrees short of the planted one,
+  with a sigma of 2.5 degrees. The disc correlation and the blob fit do not report an
   angle, so their shifts are stated with that short roll. Each also carries the roll's
-  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.78
-  to 2.89 px off, 0.62 to 0.63 times its reported sigma. It is a success with a
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.36
+  to 2.82 px off, 0.36 to 0.40 times its reported sigma. It is a success with a
   confidence of 0.99, in the low tier because its sigma is above the medium tier's
   limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
@@ -4334,7 +4336,8 @@ more than 0.6%.
 Compared with real frames of Titan, the rendered disc comes out darker at low and
 moderate phase in some filters, and the forward ring of light somewhat fainter at
 high phase. The instrument chapters give the comparison for their cameras, and the
-published parameters are not adjusted to close it.
+published parameters are not adjusted to close it. The limb's altitude differs too, and
+the simulator report lists that difference as a known gap (:ref:`sim-report-known-gaps`).
 
 Four consequences follow:
 
@@ -7810,9 +7813,10 @@ instrument, on seven figures of merit:
    of the body the matched frame renders, so that every real width has a
    simulated width of the same body beside it, and a real width is left out
    when its profile runs onto anything other than its body and the sky.  The
-   matched body is lit from the real body's direction, and its widths are taken
-   only near the directions of the real widths from the body's center (see
-   :ref:`sim-realism-limb-peak`).  The same limbs also give the
+   widths of a body whose disc is clipped at the camera's full scale are left out
+   as well.  The matched body is lit from the real body's direction, and its widths
+   are taken only near the directions of the real widths from the body's center
+   (see :ref:`sim-realism-limb-peak`).  The same limbs also give the
    position of each limb's gradient peak relative to the body's silhouette,
    described under :ref:`sim-realism-limb-peak` below.  Every resolved moon of a
    calibrated frame also enters the photometric-law study, which compares how
@@ -7862,6 +7866,19 @@ as the real body's light (the scene's ``illumination_angle``). A scene states th
 Sun angles for a body on the boresight, and the renderer turns them by each body's angle
 off the boresight. The scene's Sun angles are therefore chosen so that, after that turn,
 the matched body takes the real body's phase angle and light direction.
+
+A ring-plus-body frame's matched body is placed and lit in the same way. Its rings are up
+to three catalog ringlets around Saturn. They are seen at the class's opening angle of 12
+degrees, near an ansa (the point where a ring reaches farthest from the planet in the
+image). The scene chooses one anchor ringlet at random and picks the other ringlets
+nearest it. The rings are placed beside the matched body. Their anchor point, on the ansa
+at the mean radius of the chosen ringlets, lies off to one side of the body, along the
+direction in which the ring radius grows in the image. Every ring edge lies at least 10 px
+outside the body's limb in the renderer's perspective view. The distance is measured to
+each edge as it is drawn, with its eccentricity and modes. Saturn lies outside the frame.
+Both edges of the anchor ringlet cross the frame. The body's position, size, and lighting
+come from the real frame, and so does its brightness where the real disc's brightness can
+be measured. The rings come from the ring catalog.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
@@ -8457,17 +8474,19 @@ correlation (on Rhea in N1489603610, 0.942 real and 0.942 matched).  Every limb
 refused on either side is listed in the record's ``limb_peak_refusals`` with its
 reason.
 
-**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat
-level over its brightest part, so its limb rises to a plateau and its I/F is the
-clip level.  A disc counts as clipped when at least 1% of its interior pixels read
-the full scale.  For a calibrated Cassini frame the test reads the raw product beside
-the calibrated one, at DN 255 for a frame sent through the 12-to-8-bit table and DN
-4095 for a 12-bit frame, because calibration rescales each pixel and the flat top no
-longer reads one value.  On a raw-DN cohort the test reads the frame itself, at the
-camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the
-26 Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have
-one, with 51% to 93% of their disc interior at DN 255, while no other frame has more
-than 0.07% of its disc at full scale.
+**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat level
+over its brightest part, so its limb rises to a plateau and its I/F is the clip level.  A
+disc counts as clipped when at least 1% of its interior pixels read the full scale.  For a
+calibrated Cassini frame the test reads the raw product beside the calibrated one, at DN
+255 for a frame sent through the 12-to-8-bit table and DN 4095 for a 12-bit frame, because
+calibration rescales each pixel and spreads the flat top over several values.  On a raw-DN
+cohort the test reads the frame itself, at the camera's saturation level.  A clipped
+disc's rise width measures where the detector saturated, and not how sharply the body
+ends.  Its limb is left out of the rise widths, the limb profile, and the gradient peak,
+and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 25
+Cassini frames whose matched frame renders a body (24 NAC and 1 WAC), three have a clipped
+disc, with 50% to 93% of their disc interior at DN 255, while no other frame has more than
+0.0011% of its disc at full scale.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The
@@ -8515,9 +8534,12 @@ I/F before the albedo is measured.  The value includes the surface's darkening w
 since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
 filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
-matched body white.  The same measurement made on the matched frame gives back the albedo
-it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
-take an albedo, it comes back within 1.6%, least closely on small discs and at high phase.
+matched body white.  Of the 24 NAC body frames, 21 take an albedo, all but the 3 with a
+clipped disc.  The same measurement made on the matched frame gives back the albedo it was
+given to 0.4% on the 7 NAC bodies over 400 px across.  Of the 21 frames, 19 come back
+within 3.1%, least closely on small discs.  The other 2, taken through a polarizer and a
+methane-band filter (P0+MT2 and P120+MT2), come back at 41% and 43% of their albedo: 0.053
+for 0.130, and 0.062 for 0.145.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
@@ -8582,7 +8604,7 @@ more than half the limb, and the real limb counts a vertex there as lit, while t
 matched limb counts only the half its direction leans toward the light.
 
 The three matched bodies whose real disc is clipped render white and overflow the full
-well; their limbs are not compared.  Of the 23 others, one still overflows before the
+well; their limbs are not compared.  Of the 22 others, one overflows before the
 detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo comes from
 the disc interior, and the law brightens toward the sunlit limb above that, to 1.13
 times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
@@ -8653,16 +8675,26 @@ published values:
      - 0.84
      - one WAC frame, 1.8 km per pixel
 
-With the published values, every resolved moon's twin comes within about 0.4 px of its
-real median width, and the pooled limb widths of the co-populated strata match with a
-W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
-WAC (0.77 smooth).  On the cohort's moons seen at 7 km per pixel or coarser, the
-roughness spans under a tenth of a pixel and moves the measured width by 0.01 px or less;
-under a twentieth of a pixel the body is drawn smooth.  Two kinds of NAC limb stay
-wider than their twins with or without it: small moons, 50 to 90 px across, at low phase
-in the ring frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs
-above 120 degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The
-photometric-law study's twins stay smooth.
+With the published values, the pooled limb widths of the co-populated strata match with a
+W1/IQR of 0.225 on the calibrated NAC and 0.438 on the calibrated WAC.  These figures and
+the NAC widths below were measured with the realism match's own functions, which leave
+clipped discs out of the limb widths (see :ref:`sim-realism-limb-peak`).  On the cohort's
+moons seen at 7 km per pixel or coarser, the roughness spans under a tenth of a pixel and
+moves the measured width by 0.01 px or less; under a twentieth of a pixel the body is
+drawn smooth.  The NAC's two limbs above 120 degrees phase match their twins to within 0.1
+px: 1.75 and 1.75 px real against 1.66 and 1.75 px.  Two kinds of NAC limb differ from
+their twins.
+
+- The twins of bodies over 400 px across are wider than the real limbs.  Below 60 degrees
+  phase the median width is 3.46 px on the twins against 3.09 px real, a W1/IQR of 0.549.
+  From 60 to 120 degrees it is 3.09 px against 2.58 px, a W1/IQR of 0.787.
+- The twins of small moons, 50 to 90 px across at low phase in the ring frames, are
+  narrower than the real limbs.  Three such moons in the NAC cohort have clipped discs,
+  and their limbs are left out.  On two others, a Tethys 64 px across and a Mimas 52 px
+  across, the twins measure 0.28 px narrower: 2.72 and 3.50 px real against 2.44 and 3.22
+  px.  Their stratum has a W1/IQR of 0.255.
+
+The photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 

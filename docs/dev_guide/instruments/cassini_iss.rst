@@ -2202,12 +2202,18 @@ band cores.
 
 **Titan haze.** The simulated Titan haze (see :ref:`sim-atmosphere`) was compared
 with seven calibrated Titan frames from the cohort in ``util/titan_cohort``, each
-rendered in its own filter. Their geometry comes from the navigator's Titan model
-with each frame's committed offset, and each comparison render is Titan at that
-frame's own scale and phase, before the detector. All values are I/F. "Half max"
-is the altitude above the solid radius where the sunward profile falls to half its
-peak, and the peak altitude is negative where the sunward peak lies on the disc.
-The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there.
+rendered in its own filter. All values are I/F, and every row is measured by
+``util/titan_haze/limb_wedge_cassini.py``. It places Titan on the real frame from the
+navigator's Titan model and the frame's navigated offset, a correction relative to the
+SPICE kernels furnished when the frame was navigated. It also renders the frame's twin,
+which is Titan alone at the frame's own scale and phase, before the optics and the
+detector. On both it averages the I/F in radial bins of 0.25 px within plus or minus
+10 deg of the sunward direction. "Half max" is the altitude above the solid radius
+where that sunward profile, followed outward from its peak, falls to half the peak. The
+peak altitude is negative where the sunward peak lies on the disc. The disc center is
+the I/F of the pixel that holds Titan's center, and the anti-sunward peak is the
+brightest bin above the solid radius in the same wedge turned away from the Sun. The
+``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there.
 
 .. list-table::
    :header-rows: 1
@@ -2223,76 +2229,153 @@ The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there
    * - W1552216646
      - CL1, VIO
      - 60.6
-     - 0.039 / --
+     - 0.0401 / --
      - 0.094 / --
-     - -62 / --
-     - 347 / --
-     - 0.008 / --
+     - -69 / --
+     - 334 / --
+     - 0.0005 / --
    * - W1552216540
      - CL1, RED
      - 60.6
-     - 0.134 / 0.108
+     - 0.1369 / 0.1080
      - 0.266 / 0.216
-     - -321 / -20
-     - 260 / 193
-     - 0.020 / 0.023
+     - -278 / -21
+     - 255 / 197
+     - 0.0012 / 0.0000
    * - W1822132529
      - CL1, BL1
      - 63.1
-     - 0.062 / 0.067
+     - 0.0633 / 0.0670
      - 0.126 / 0.148
-     - -335 / 138
-     - 259 / 259
-     - 0.013 / 0.016
+     - -372 / 137
+     - 257 / 259
+     - 0.0007 / 0.0000
    * - N1634463227
      - CL1, CL2
      - 81.1
-     - 0.052 / 0.036
+     - 0.0504 / 0.0366
      - 0.224 / 0.209
-     - -250 / 30
-     - 222 / 195
-     - 0.002 / 0.001
+     - -247 / 27
+     - 237 / 203
+     - 0.0009 / 0.0000
    * - N1702239331
      - CL1, CL2
      - 107.1
-     - 0.0024 / 0.0016
-     - 0.287 / 0.240
-     - -43 / 89
-     - 232 / 207
-     - 0.001 / 0.000
+     - 0.0026 / 0.0016
+     - 0.288 / 0.240
+     - -41 / 90
+     - 224 / 213
+     - 0.0006 / 0.0000
    * - W1721822901
      - CL1, CL2
      - 149.2
-     - 0.005 / 0.000
-     - 0.847 / 0.665
-     - 217 / 202
-     - 326 / 259
-     - 0.028 / 0.000
+     - 0.0049 / 0.0000
+     - 0.851 / 0.679
+     - 206 / 200
+     - 321 / 259
+     - 0.0282 / 0.0001
    * - W1561790952
      - CL1, CL2
      - 166.5
-     - 0.102 / 0.000
-     - 2.693 / 2.436
-     - 310 / 242
-     - 399 / 297
-     - 0.321 / 0.429
+     - 0.1025 / 0.0000
+     - 2.702 / 2.435
+     - 295 / 244
+     - 386 / 297
+     - 0.3313 / 0.3681
 
-The 0.102 at the center of W1561790952 is scattered light from the bright ring
-around it. The real haze's limb stands higher in the violet: at 60.6 deg the
-``VIO`` frame's sunward edge falls to half its peak at 347 km, against 260 km in
-``RED``. From 60 to 107 deg the simulated disc runs 19% darker than the real one
-in ``RED``, 31 and 33% darker in the clear filters, and 8% brighter in ``BL1``,
-and the sunward peak runs 7 to 19% fainter, except in ``BL1``, where it is 17%
-brighter. At 149 and 167 deg the ring of light is 1.27 and 1.11 times fainter
-than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
-reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
-the anti-sunward side is a third brighter than the real one. The light the haze
-scatters more than once accounts for much of the disc and the ring at these
-phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same
-layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The
-renderer also leaves out that the haze's single-scattering albedo rises below 144 km
-(Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
-either.
+The 0.1025 at the center of W1561790952 is scattered light from the bright ring around it.
+The real haze's limb stands higher in the violet: at 60.6 deg the ``VIO`` frame's sunward
+edge falls to half its peak at 334 km, against 255 km in ``RED``. From 60 to 107 deg the
+simulated disc is 21% darker than the real one in ``RED``, 27% darker at 81.1 deg and 38%
+darker at 107.1 deg in the clear filters, and 6% brighter in ``BL1``. The simulated
+sunward peak is 7 to 19% fainter in the other filters, and 17% brighter in ``BL1``. At 149
+and 167 deg the real ring of light is 1.25 and 1.11 times as bright as the simulated one,
+and the simulated peak sits up to 51 km lower. At 149 deg the simulated anti-sunward side
+reaches only 0.0001, where the real frame shows 0.028, and at 167 deg the simulated
+anti-sunward side is 11% brighter than the real one. Light scattered more than once by the
+haze accounts for much of the disc and the ring at 149 and 167 deg. The simulator's
+plane-parallel solver for it agrees with a Monte Carlo simulation of the same layer
+(:ref:`sim-atmosphere`). Its tangent-column geometry is not settled. The renderer also
+leaves out that the haze's single-scattering albedo rises below 144 km (Tomasko et al.
+2008), and the methane absorption in the frames' passbands is not drawn either.
+
+.. _coiss-titan-limb:
+
+**Titan's limb in the clear filter.** The simulator report lists the difference in Titan's
+limb altitude as a known gap (:ref:`sim-report-known-gaps`). The difference between the
+clear and red limbs is measured on two wide angle frames taken 53.9 minutes apart:
+W1561790952 in ``CL1+CL2`` at 166.53 deg phase, and W1561794185 in ``CL1+RED`` at 166.56
+deg. The real limb sits 36.2 km higher in ``CL1+CL2`` than in ``CL1+RED``, and the
+simulated limb sits 4.0 km higher. Each altitude below is the sunward half maximum above
+the 2575 km solid radius, measured by the same tool and in the same way as the table
+above, on each frame and on its twin at the frame's own scale and phase. The scale is
+13.69 km per pixel on W1561790952 and 12.53 km per pixel on W1561794185. The averaged row
+comes from each twin as the simulator renders it, with the haze averaged over the
+passband, so its ``CL1+CL2`` value is the simulated W1561790952 half max in the table
+above. The summed row comes from rendering the haze separately in 16 wavelength bins, each
+holding close to a sixteenth of the passband's solar-weighted light (the tool's
+``--passband-bins`` option). Their I/F is added, each bin weighted by its own share of the
+light. The shares come to 0.057 to 0.067 in ``CL1+CL2`` and 0.048 to 0.072 in ``CL1+RED``,
+because the bin edges fall on the passband table's wavelengths. The simulator does not
+render this sum, and the tool renders it for this comparison. Each difference is taken
+before rounding.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Haze
+     - ``CL1+CL2`` (km)
+     - ``CL1+RED`` (km)
+     - ``CL1+CL2`` minus ``CL1+RED`` (km)
+   * - Averaged over the passband
+     - 296.6
+     - 292.7
+     - +4.0
+   * - Summed over 16 bins
+     - 302.3
+     - 293.9
+     - +8.3
+   * - Real frames
+     - 385.9
+     - 349.7
+     - +36.2
+
+The sum raises the ``CL1+CL2`` limb by 5.6 km and the ``CL1+RED`` limb by 1.3 km. The
+simulated difference grows to 8.3 km, 27.9 km short of the real one. The sum dims the
+``CL1+CL2`` sunward peak from 2.435 to 2.218 I/F, so the real W1561790952 peak of 2.702 is
+about 1.22 times the summed one, against 1.11 times the averaged one. Sixteen bins are
+enough. On both frames, and on the two narrow angle ``CL1+CL2`` frames in the table above
+at 81.1 and 107.1 deg, summing over eight bins moves the altitude by less than 0.3 km.
+
+The sum and the average differ little because the clear passband carries little light
+where the haze is deepest. The wide angle camera's ``CL1+CL2`` passband carries 1.1% of
+its solar-weighted light below 430 nm, and the narrow angle camera's carries 5.8%. An
+estimate from the optical depth alone gives the size of the effect. Far out on the limb,
+where the haze is thin, the altitude at which the optical depth falls to a given value
+goes as the scale height times the logarithm of the optical depth. For the summed haze
+that optical depth is the passband's mean. For the averaged haze it is the geometric mean,
+because the simulator averages the optical depth in its logarithm. Over the ``CL1+CL2``
+passband the two altitudes differ by 3.5 km on the wide angle camera and by 7.1 km on the
+narrow angle camera. The estimate leaves out the haze's albedo and phase function, which
+also vary across the passband and set the thin limb's brightness along with the optical
+depth, so the rendered sum and average can differ by more or less than it.
+
+One possible explanation of the larger real difference between the clear and red limbs is
+a haze that deepens toward short wavelengths more steeply than the published optical-depth
+law. At 60.6 deg the real ``VIO`` limb sits 79 km above the real ``RED`` limb (334 against
+255 km in the table above). The published law, with its exponent of -2.339 and the 45 km
+scale height, raises a surface of fixed optical depth by about 46 km from 650 to 420 nm.
+The 79 km and the 46 km are different quantities, so these frames cannot measure the
+law's steepness. Each half maximum is taken against its own frame's peak, and it depends
+on the haze's albedo and phase function in that filter as well as on its optical depth.
+The ``VIO`` frame has no simulated twin to separate them. The simulator evaluates the
+published law at every wavelength of a passband. Its table of the haze's albedo and phase
+function covers the Huygens wavelengths from 430 to 1078 nm, and below 430 nm it takes the
+values at 430 nm. A steeper law needs a published measurement. The simulator does not fit
+one to these frames, since that would tune it to the frames that check it.
+
+.. These measurements are from issue #1220. A published haze law below 430 nm belongs
+   with issue #1219.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg

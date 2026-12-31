@@ -61,7 +61,10 @@ def quantize_dn(
         # posterizing an 8-bit word to multiples of contour_step reproduces the
         # visible contouring of a smooth low-contrast scene.
         clipped = np.clip(np.rint(dn), 0.0, 255.0)
-        return np.clip(np.round(clipped / contour_step) * contour_step, 0.0, 255.0)
+        posterized: NDArrayFloatType = np.clip(
+            np.round(clipped / contour_step) * contour_step, 0.0, 255.0
+        )
+        return posterized
     if mode == '8bit':
         # An 8-bit output word: integer DN clipped at the 255 code ceiling.
         # The ceiling is the word width, not the scene's saturation_dn, so an

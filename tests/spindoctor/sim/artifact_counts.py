@@ -182,7 +182,7 @@ def measured_missing_blocks(
     if block_lines <= 0:
         raise ValueError(f'block_lines must be positive; got {block_lines}')
     mask = marker_mask(image, marker_value)
-    full_rows = mask.all(axis=1)
+    full_rows = np.asarray(mask.all(axis=1))
     size_v = full_rows.shape[0]
     count = 0
     for start in range(0, size_v, block_lines):
@@ -209,8 +209,8 @@ def measured_pixel_dropouts(image: NDArrayFloatType, *, marker_value: float = 0.
     mask = marker_mask(image, marker_value)
     if not mask.any():
         return 0
-    full_rows = mask.all(axis=1)
-    full_cols = mask.all(axis=0)
+    full_rows = np.asarray(mask.all(axis=1))
+    full_cols = np.asarray(mask.all(axis=0))
     isolated = mask & ~full_rows[:, None] & ~full_cols[None, :]
     return int(isolated.sum())
 

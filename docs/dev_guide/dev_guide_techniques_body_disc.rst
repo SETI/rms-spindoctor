@@ -381,7 +381,7 @@ Restrictions and assumptions
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus five
+The reported covariance is a matched-filter (peak-curvature) statistical term plus six
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned
@@ -396,8 +396,8 @@ samples.
 
 On a well-matched template that statistical term is far smaller than the true registration
 error, which is dominated by silhouette / photometric model error rather than photon noise.
-Four model-error terms restore calibration so the reported sigma **tracks** the error across
-body size and resolution instead of pinning to a constant floor:
+The model-error terms below restore calibration so the reported sigma **tracks** the error
+across body size and resolution instead of pinning to a constant floor:
 
 - a **localization-spread** term ``(localization_uncertainty_scale * consistency)**2``, where
   ``consistency`` is the inter-pyramid-level peak migration in pixels -- a peak that walks
@@ -405,6 +405,13 @@ body size and resolution instead of pinning to a constant floor:
 - a **silhouette** term ``(model_error_size_frac * body_diameter_px)**2`` -- a coherent shape
   mismatch displaces the peak by a roughly fixed fraction of the body's extent, so a large
   body's uncertainty is larger in absolute pixels than a small body's;
+- a **body-shape** term, the position covariance attached to the disc feature by the body
+  model: the body's ellipsoid residual in pixels, scaled by the blob's phase factor, then
+  squared (see :doc:`dev_guide_navigation_models_body`). A body that departs from its
+  ellipsoid moves the correlation peak as it moves the centroid. The silhouette term is
+  the same for a smooth body and a lumpy one, so it does not cover this. With several
+  bodies in the template, the largest term among the discs read at the measured offset
+  is added;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
   camera distortion, sub-pixel interpolation);
 - a **window-stop** term, 0.25 px² (the half-width of the refinement's window squared) on

@@ -182,7 +182,12 @@ reported sigma. Three shared corrections restore calibration:
     times the template extent -- a coherent shape mismatch displaces the
     peak by a roughly fixed fraction of the extent) and a
     localization-ambiguity term, both added in quadrature. The blob's
-    centroid analog scales with body extent for the same reason.
+    centroid analog scales with body extent for the same reason. The disc
+    correlation also adds a body-shape term, attached to its feature by the body
+    model: the body's ellipsoid residual in pixels, scaled by phase. The blob
+    feature carries the same term, but
+    :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` does not
+    include it in its reported covariance.
 
 **Ring orbit inflation.**
     Both ring techniques

@@ -10,7 +10,8 @@ what makes the FOM 5 strata and the FOM 3 bins compare the forward model
 rather than what the spacecraft happened to point at.  A matched body is as
 bright as the real one: its normal albedo is measured from the real disc's
 I/F where the real product is calibrated and its disc is not clipped, and it
-is white otherwise.
+is white otherwise.  A ring-plus-body frame's body is placed and lit as a limb frame's
+is, and its rings lie off to one side of the body.
 
 A ring frame keeps its class's opening angle, whatever the navigator does with it: the
 scale is the only thing drawn to let the production ring model emit edges, and a frame that
@@ -37,7 +38,6 @@ from typing import Any
 import numpy as np
 from util.ring_frame import (
     PLANET,
-    RingletEntry,
     add_saturn,
     anchor_crosses_frame,
     anchor_edges_resolved,
@@ -324,27 +324,66 @@ def limb_scene(
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
+    _add_matched_body(
+        scene,
+        center_vu,
+        diameter_px=diameter_px,
+        phase_angle_deg=phase_angle_deg,
+        normal_albedo=normal_albedo,
+        illumination_deg=illumination_deg,
+    )
+    scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.0, vmag_step=0.5)
+    return scene
+
+
+def _add_matched_body(
+    scene: dict[str, Any],
+    center_vu: tuple[float, float] | None,
+    *,
+    diameter_px: float,
+    phase_angle_deg: float,
+    normal_albedo: float | None,
+    illumination_deg: float,
+) -> None:
+    """Set a scene's matched body, and a Sun that lights it at the real body's angles.
+
+    The scene states the Sun as a body on the optical axis sees it, and the renderer turns
+    it by each body's offset from the axis.  So the direction to the Sun, as seen from the
+    real body, is turned back into the camera frame, where it is the direction seen by a
+    body on the optical axis.  The scene's Sun angles are read from that direction, as the
+    twin generator reads a real frame's Sun (:func:`~spindoctor.sim.twin.sun_angles_deg`).
+    The renderer then lights the body at its position, at the real body's phase angle, with
+    its light coming from the same direction in the image as the real body's.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument``, its frame's size, and the
+            frame's detector.  Its ``bodies`` and ``sun`` are replaced.
+        center_vu: The real body's center in the image, as a pixel-corner position; None
+            centers the body in the frame.
+        diameter_px: The real body's predicted apparent diameter, in pixels.  The sphere is
+            drawn at least 40 px across.
+        phase_angle_deg: The real body's phase angle, in degrees.
+        normal_albedo: The real body's normal albedo, measured from its disc's I/F; None
+            leaves the body white (normal albedo 1).
+        illumination_deg: The direction in the image from which the real body's light comes,
+            in degrees (0 from the top of the image, 90 from the right).
+    """
+    size_v, size_u = scene['size_v'], scene['size_u']
+    center_v, center_u = (size_v / 2.0, size_u / 2.0) if center_vu is None else center_vu
     # The sphere's radius is half the apparent diameter in pixels, so that it renders a
     # silhouette of that diameter.
     semi_px = max(40.0, float(diameter_px)) / 2.0
-    center_v, center_u = (size_vu[0] / 2.0, size_vu[1] / 2.0) if center_vu is None else center_vu
     scene['bodies'] = [_matched_body(scene, center_v=center_v, center_u=center_u, semi_px=semi_px)]
-    # The scene states the Sun as a body on the optical axis sees it, and the renderer
-    # turns it by the body's offset from the axis.  The real body's light is therefore
-    # turned back into the camera frame, and its angles are read there as the twin
-    # generator reads a real frame's Sun (sun_angles_deg).
     light_v, light_u, light_z = camera_frame_light(
         float(illumination_deg),
         float(min(max(phase_angle_deg, 0.0), 179.0)),
-        offset_v_px=center_v - size_vu[0] / 2.0,
-        offset_u_px=center_u - size_vu[1] / 2.0,
+        offset_v_px=center_v - size_v / 2.0,
+        offset_u_px=center_u - size_u / 2.0,
         rad_per_px=frame_rad_per_px(scene),
     )
     sun_illumination, sun_phase = sun_angles_deg(np.array([light_u, light_v, -light_z]))
     scene['sun'] = {'illumination_angle': sun_illumination, 'phase_angle': sun_phase}
     _set_normal_albedo(scene, normal_albedo)
-    scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.0, vmag_step=0.5)
-    return scene
 
 
 def _set_normal_albedo(scene: dict[str, Any], normal_albedo: float | None) -> None:
@@ -400,6 +439,7 @@ def ring_scene(
     phase_angle_deg: float = 45.0,
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
+    body_center_vu: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
     """A matched ring frame: up to three sharp-edged catalog ringlets around Saturn.
 
@@ -425,63 +465,52 @@ def ring_scene(
         curved: True for a shallow opening at the ansa, where each edge is a hairpin.  False
             for a steep opening at the end of the minor axis, where the edges cross the
             frame nearly straight.
-        with_body: Add a body at the frame center, with the rings off to one side of it
-            (the ring_plus_body class).
+        with_body: Add a body, with the rings off to one side of it (the ring_plus_body
+            class).
         diameter_px: The real body's predicted apparent diameter for the
             ``with_body`` case.  The cohort's ring_plus_body frames carry
             small moons at every phase, and a fixed-size body would place
             the sim widths in a different FOM 3 stratum than the matched
             real body's.
-        phase_angle_deg: The real frame's phase angle for the ``with_body``
-            case (same stratification argument).
+        phase_angle_deg: The real body's phase angle, in degrees, for the ``with_body``
+            case.  It puts the sim widths in the same FOM 3 phase stratum as the matched real
+            body's.  The default, 45, applies when the caller does not pass the real angle.
         normal_albedo: The real body's normal albedo for the ``with_body`` case;
             None leaves the body white.
-        illumination_deg: The in-image direction the real body's light comes from, for
-            the ``with_body`` case.
+        illumination_deg: The direction in the image from which the real body's light
+            comes, for the ``with_body`` case, in degrees (0 from the top of the image, 90
+            from the right).
+        body_center_vu: The real body's center in the image for the ``with_body`` case, as
+            a pixel-corner position; None centers the body in the frame.
 
     Returns:
-        The scene mapping.
+        The scene mapping.  With a body, its Sun angles are stated for a body on the optical
+        axis, as :func:`limb_scene` states them.
 
     Raises:
         RingPlacementError: If no draw keeps Saturn out of the frame and the rings clear, at a
             scale below the edge limit or in the coarser sequence above it.
     """
     seed = _seed_for(image_id)
-    rng = random.Random(seed)
-    fallback: dict[str, Any] | None = None
-    for _ in range(_RING_DRAWS):
-        scene, geometric = _ring_scene_draw(
-            rng,
-            image_id,
-            instrument,
-            exposure_sec,
-            size_vu,
-            seed=seed,
-            curved=curved,
-            with_body=with_body,
+    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
+    if with_body:
+        _add_matched_body(
+            base,
+            body_center_vu,
             diameter_px=diameter_px,
             phase_angle_deg=phase_angle_deg,
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
         )
+    rng = random.Random(seed)
+    fallback: dict[str, Any] | None = None
+    for _ in range(_RING_DRAWS):
+        scene, geometric = _ring_scene_draw(rng, base, curved=curved)
         if scene is not None:
             return scene
         fallback = fallback or geometric
     if fallback is None:
-        fallback = _ring_scene_coarser(
-            random.Random(seed),
-            image_id,
-            instrument,
-            exposure_sec,
-            size_vu,
-            seed=seed,
-            curved=curved,
-            with_body=with_body,
-            diameter_px=diameter_px,
-            phase_angle_deg=phase_angle_deg,
-            normal_albedo=normal_albedo,
-            illumination_deg=illumination_deg,
-        )
+        fallback = _ring_scene_coarser(random.Random(seed), base, curved=curved)
     if fallback is None:
         raise RingPlacementError(
             f'no ring frame of {image_id} keeps the rings clear in {_RING_DRAWS} draws, or at '
@@ -491,19 +520,7 @@ def ring_scene(
 
 
 def _ring_scene_coarser(
-    rng: random.Random,
-    image_id: str,
-    instrument: str,
-    exposure_sec: float,
-    size_vu: tuple[int, int],
-    *,
-    seed: int,
-    curved: bool,
-    with_body: bool,
-    diameter_px: float,
-    phase_angle_deg: float,
-    normal_albedo: float | None,
-    illumination_deg: float,
+    rng: random.Random, base: dict[str, Any], *, curved: bool
 ) -> dict[str, Any] | None:
     """The first ring scene above the edge limit that keeps Saturn out and the rings clear.
 
@@ -519,40 +536,23 @@ def _ring_scene_coarser(
 
     Parameters:
         rng: The generator the anchor ringlet is drawn from.
-        image_id: The matched real frame's image_id.
-        instrument: Sim instrument name.
-        exposure_sec: The real frame's exposure.
-        size_vu: The real frame's (v, u) shape.
-        seed: The frame's seed.
+        base: The scene without a ring system, holding the matched body when there is one.
         curved: True for the shallow opening at the ansa.
-        with_body: Whether a body sits at the frame center.
-        diameter_px: The real body's predicted apparent diameter.
-        phase_angle_deg: The real frame's phase angle.
-        normal_albedo: The real body's normal albedo, or None.
-        illumination_deg: The in-image direction the real body's light comes from.
 
     Returns:
         The scene, or None when no scale of the sequence has a placement that shows the
         anchor ringlet.
     """
-    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     limit = edge_scale_limit_km_per_px()
     for step in range(1, _RING_COARSE_STEPS + 1):
         placed = _ring_scene_at(
             base,
             rng,
             limit * _RING_COARSE_FACTOR**step,
-            seed=seed,
-            size_vu=size_vu,
             curved=curved,
-            with_body=with_body,
-            diameter_px=diameter_px,
-            phase_angle_deg=phase_angle_deg,
-            normal_albedo=normal_albedo,
-            illumination_deg=illumination_deg,
             min_width_px=feature_min_width_px(),
         )
-        if placed is not None and anchor_crosses_frame(*placed):
+        if placed is not None:
             return placed[0]
     return None
 
@@ -560,32 +560,35 @@ def _ring_scene_coarser(
 def _body_offset_point(
     lon_deg: float,
     radius_km: float,
-    near: list[RingletEntry],
+    features: list[dict[str, Any]],
     *,
     km_per_px: float,
     rad_per_px: float,
     opening: float,
     frame_center: tuple[float, float],
+    body_vu: tuple[float, float],
     body_semi_px: float,
     minimum_offset_px: float,
 ) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """The anchor point and ring center that keep the rings clear of a body at the frame center.
+    """The anchor point and ring center that keep the rings clear of a body.
 
     The rings lie off to one side of the body, along the direction in which the ring radius
     grows on the sky.  The first offset is the one in the orthographic view.  The renderer's
-    perspective view moves the edges, so each pass measures the gap in that view and moves the
-    point out by the shortfall.
+    perspective view moves the edges, so each pass measures the gap to the drawn edges in that
+    view and moves the point out by the shortfall plus a 2 px margin.
 
     Parameters:
         lon_deg: The anchor point's ring-plane longitude, in degrees.
         radius_km: The anchor point's ring-plane radius, in km.
-        near: The ringlets whose edges are drawn.
+        features: The scene's ringlets, from :func:`~util.ring_frame.catalog_ringlet`.
         km_per_px: The ring-plane scale at the ring center.
         rad_per_px: The angle one pixel spans, in radians.
         opening: The observer's ring opening angle, in degrees.
-        frame_center: The image position of the frame center, the body, and the optical axis.
+        frame_center: The image position of the frame center and the optical axis.
+        body_vu: The image position of the body's center.
         body_semi_px: The body's radius, in pixels.
-        minimum_offset_px: The least distance of the anchor point from the frame center.
+        minimum_offset_px: The least distance of the anchor point from the body's center,
+            in pixels.
 
     Returns:
         The anchor point and the ring center, or None when no pass clears the body.
@@ -600,14 +603,13 @@ def _body_offset_point(
     # by step / km_per_px pixels.
     px_per_px = step / km_per_px
     # The innermost selected edge lies this far inward of the anchor point, on the sky.
-    inner_km = min(ringlet.inner_km for ringlet in near)
+    inner_km = min(feature['orbit']['a_km'] for feature in features)
     inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
     offset = max(minimum_offset_px, body_semi_px + inner_reach_px + _RING_BODY_CLEARANCE_PX)
-    edge_radii = [km for ringlet in near for km in (ringlet.inner_km, ringlet.outer_km)]
     for _ in range(_RING_CLEARANCE_PASSES):
         point = (
-            frame_center[0] + offset * dv_out / step,
-            frame_center[1] + offset * du_out / step,
+            body_vu[0] + offset * dv_out / step,
+            body_vu[1] + offset * du_out / step,
         )
         center = ring_center_under(
             point,
@@ -621,10 +623,10 @@ def _body_offset_point(
         )
         gap = (
             ring_clearance_px(
-                frame_center,
+                body_vu,
                 center,
                 frame_center_vu=frame_center,
-                radii_km=edge_radii,
+                ringlets=features,
                 km_per_px=km_per_px,
                 rad_per_px=rad_per_px,
                 opening_deg_obs=opening,
@@ -643,14 +645,7 @@ def _ring_scene_at(
     rng: random.Random,
     km_per_px: float,
     *,
-    seed: int,
-    size_vu: tuple[int, int],
     curved: bool,
-    with_body: bool,
-    diameter_px: float,
-    phase_angle_deg: float,
-    normal_albedo: float | None,
-    illumination_deg: float,
     min_width_px: float = _RING_MIN_WIDTH_PX,
 ) -> tuple[dict[str, Any], str] | None:
     """The ring scene of one scale, at its class's opening, and its anchor ringlet's key.
@@ -659,26 +654,21 @@ def _ring_scene_at(
     the scale, and the ring features are the ringlets nearest it.
 
     Parameters:
-        base: The scene without a ring system.
+        base: The scene without a ring system, holding the matched body when there is one.
         rng: The generator the anchor ringlet is drawn from.
         km_per_px: The ring-plane scale at the ring center.
-        seed: The frame's seed.
-        size_vu: The real frame's (v, u) shape.
         curved: True for the shallow opening at the ansa.
-        with_body: Whether a body sits at the frame center.
-        diameter_px: The real body's predicted apparent diameter.
-        phase_angle_deg: The real frame's phase angle.
-        normal_albedo: The real body's normal albedo, or None.
-        illumination_deg: The in-image direction the real body's light comes from.
         min_width_px: The narrowest ringlet, in pixels at the scale, that the anchor and the
             other ring features may be.
 
     Returns:
-        The scene and the upper-cased key of its anchor ringlet, or None when no catalog
-        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame and
-        the rings clear of the body.
+        The scene and the upper-cased key of its anchor ringlet.  None when no catalog
+        ringlet is wide enough, or when no placement meets all three conditions: Saturn
+        outside the frame, the rings clear of the body, and both edges of the anchor ringlet
+        within the frame (:func:`~util.ring_frame.anchor_crosses_frame`).
     """
     scene = copy.deepcopy(base)
+    size_vu = (scene['size_v'], scene['size_u'])
     rad_per_px = frame_rad_per_px(scene)
     opening, first_lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
     ringlets = [
@@ -702,32 +692,34 @@ def _ring_scene_at(
     frame_center = (size_vu[0] / 2.0, size_vu[1] / 2.0)
     radius_km = float(np.mean([ringlet.mid_km for ringlet in near]))
     half_diagonal_px = 0.5 * math.hypot(*size_vu)
-    semi_px = max(40.0, float(diameter_px)) / 2.0
+    body = scene['bodies'][0] if scene['bodies'] else None
     # The rings lie at the far side of the planet at the first longitude, where Saturn can
     # cover the whole frame in perspective.  The longitude on the near side then keeps them
     # in view.  The perspective test is the one the renderer's pinhole camera implies, and it
-    # holds the planet out of the frame at either longitude.
-    center: tuple[float, float] | None = None
+    # holds the planet out of the frame at either longitude.  Beside an off-center body, the
+    # rings at one longitude can miss the detector while those at the other cross it.
+    pin_ring_epoch(scene)
     for lon_deg in dict.fromkeys((first_lon_deg, (180.0 + first_lon_deg) % 360.0)):
-        if with_body:
-            # The body sits at the frame center and the rings lie off to the side of it.  The
-            # compositor refuses a ring system that overlaps a body that lacks a range.
+        if body is not None:
+            # The rings lie off to the side of the body, with every drawn edge at least
+            # _RING_BODY_CLEARANCE_PX off its limb.
             placed = _body_offset_point(
                 lon_deg,
                 radius_km,
-                near,
+                scene['ring_system']['features'],
                 km_per_px=km_per_px,
                 rad_per_px=rad_per_px,
                 opening=opening,
                 frame_center=frame_center,
-                body_semi_px=semi_px,
+                body_vu=(body['center_v'], body['center_u']),
+                body_semi_px=body['semi_a_km'] / _BODY_KM_PER_PX,
                 minimum_offset_px=150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE,
             )
             if placed is None:
                 continue
-            candidate = placed[1]
+            center = placed[1]
         else:
-            candidate = ring_center_under(
+            center = ring_center_under(
                 frame_center,
                 frame_center,
                 radius_km=radius_km,
@@ -737,9 +729,9 @@ def _ring_scene_at(
                 opening_deg_obs=opening,
                 node_deg=0.0,
             )
-        if not planet_covers_point(
+        if planet_covers_point(
             frame_center,
-            candidate,
+            center,
             frame_center_vu=frame_center,
             rad_per_px=rad_per_px,
             km_per_px=km_per_px,
@@ -747,41 +739,19 @@ def _ring_scene_at(
             node_deg=0.0,
             margin_px=half_diagonal_px,
         ):
-            center = candidate
-            break
-    if center is None:
-        return None
-    if with_body:
-        scene['bodies'] = [
-            _matched_body(
-                scene, center_v=frame_center[0], center_u=frame_center[1], semi_px=semi_px
+            continue
+        placed_scene = copy.deepcopy(scene)
+        add_saturn(placed_scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
+        if anchor_crosses_frame(placed_scene, anchor.key):
+            placed_scene['stars'] = _star_list(
+                placed_scene['random_seed'], 5, size_vu, vmag_bright=9.5, vmag_step=0.5
             )
-        ]
-        scene['sun'] = {
-            'illumination_angle': float(illumination_deg),
-            'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
-        }
-        _set_normal_albedo(scene, normal_albedo)
-    pin_ring_epoch(scene)
-    add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
-    scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
-    return scene, anchor.key.upper()
+            return placed_scene, anchor.key.upper()
+    return None
 
 
 def _ring_scene_draw(
-    rng: random.Random,
-    image_id: str,
-    instrument: str,
-    exposure_sec: float,
-    size_vu: tuple[int, int],
-    *,
-    seed: int,
-    curved: bool,
-    with_body: bool,
-    diameter_px: float,
-    phase_angle_deg: float,
-    normal_albedo: float | None,
-    illumination_deg: float,
+    rng: random.Random, base: dict[str, Any], *, curved: bool
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """One draw of :func:`ring_scene`.
 
@@ -794,17 +764,8 @@ def _ring_scene_draw(
 
     Parameters:
         rng: The generator the draws come from.
-        image_id: The matched real frame's image_id.
-        instrument: Sim instrument name.
-        exposure_sec: The real frame's exposure.
-        size_vu: The real frame's (v, u) shape.
-        seed: The frame's seed.
+        base: The scene without a ring system, holding the matched body when there is one.
         curved: True for the shallow opening at the ansa.
-        with_body: Whether a body sits at the frame center.
-        diameter_px: The real body's predicted apparent diameter.
-        phase_angle_deg: The real frame's phase angle.
-        normal_albedo: The real body's normal albedo, or None.
-        illumination_deg: The in-image direction the real body's light comes from.
 
     Returns:
         The scene whose anchor edge the production ring model emits, or None; and the first
@@ -812,24 +773,11 @@ def _ring_scene_draw(
         anchor ringlet crosses the detector, or None when the first scale has no such
         placement.
     """
-    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     floor = ring_scale_floor_km_per_px(frame_rad_per_px(base))
     upper = edge_scale_limit_km_per_px()
 
     def at(km_per_px: float) -> tuple[dict[str, Any], str] | None:
-        return _ring_scene_at(
-            base,
-            rng,
-            km_per_px,
-            seed=seed,
-            size_vu=size_vu,
-            curved=curved,
-            with_body=with_body,
-            diameter_px=diameter_px,
-            phase_angle_deg=phase_angle_deg,
-            normal_albedo=normal_albedo,
-            illumination_deg=illumination_deg,
-        )
+        return _ring_scene_at(base, rng, km_per_px, curved=curved)
 
     km_per_px = rng.uniform(floor, upper)
     first = at(km_per_px)
@@ -838,19 +786,16 @@ def _ring_scene_draw(
     scene, key = first
     if anchor_edges_resolved(scene, key):
         return scene, scene
-    # The geometric fallback is a frame whose anchor ringlet crosses the detector.  A scene
-    # whose rings miss the detector is not one.
-    geometric = scene if anchor_crosses_frame(scene, key) else None
     at_floor = at(floor)
     if at_floor is None or not anchor_edges_resolved(*at_floor):
-        return None, geometric
+        return None, scene
     for _ in range(_RING_SCALE_REDRAWS):
         upper = km_per_px
         km_per_px = rng.uniform(floor, upper)
         drawn = at(km_per_px)
         if drawn is not None and anchor_edges_resolved(*drawn):
-            return drawn[0], geometric
-    return at_floor[0], geometric
+            return drawn[0], scene
+    return at_floor[0], scene
 
 
 # The modes of the archive's processing carried by a Voyager GEOMED frame.
@@ -901,11 +846,11 @@ def matched_scene(
             ring_plus_body, measured from its disc's I/F
             (:func:`~util.sim_realism.albedo.disc_normal_albedo`).  None
             leaves the body white.
-        illumination_deg: The in-image direction the real body's light comes from, for
-            the limb classes and ring_plus_body, in degrees (0 from the top of the image,
-            90 from the right).
-        body_center_vu: The real body's center in the image for the limb classes, as a
-            pixel-corner position; None centers the body in the frame.
+        illumination_deg: The direction in the image from which the real body's light
+            comes, for the limb classes and ring_plus_body, in degrees (0 from the top of
+            the image, 90 from the right).
+        body_center_vu: The real body's center in the image for the limb classes and
+            ring_plus_body, as a pixel-corner position; None centers the body in the frame.
         body_name: The real body's name.  A body with a published limb fit
             (:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms`) gives the
             matched body that roughness; None, or another body, leaves the limb sharp.
@@ -969,6 +914,7 @@ def matched_scene(
             phase_angle_deg=phase_angle_deg,
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
+            body_center_vu=body_center_vu,
         )
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)

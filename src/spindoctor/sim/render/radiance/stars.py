@@ -142,7 +142,8 @@ def broadening_kernel(variance: float) -> NDArrayFloatType:
     def sampled(sigma: float) -> NDArrayFloatType:
         """The renormalized Gaussian taps of one sigma."""
         weights: NDArrayFloatType = np.exp(-0.5 * (offsets / sigma) ** 2)
-        return weights / weights.sum()
+        taps: NDArrayFloatType = weights / weights.sum()
+        return taps
 
     # The taps' variance rises from 0 with the sigma to that of a flat run, which is
     # larger than the target, so the sigma that gives the target is found by bisection.

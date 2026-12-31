@@ -767,6 +767,11 @@ happen. An index stamped with the earlier number is refused at open, and the
 message gives both versions. Its holder then empties it and ingests the tree
 again.
 
+During beta development the version stays at 1. A change to the column set
+leaves the number alone, and every existing results index is emptied and ingested again
+by hand before a program reads the added column. Step 2 applies once the first
+stable release is out.
+
 1. Add the column to its table in
    :mod:`spindoctor.results_index.schema`. Use ``Double`` rather than ``Float``
    for anything that must round-trip a document's value, ``Boolean`` rather

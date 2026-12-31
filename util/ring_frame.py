@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -49,11 +49,14 @@ from spindoctor.nav_model.ring_polyline import (
 )
 from spindoctor.nav_model.rings.ring_feature import RingFeature
 from spindoctor.nav_model.rings.ring_filter import RingFeatureFilter
+from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import resolve_extfov_margin, scene_camera_block
 from spindoctor.sim.instruments.resolvers import has_surface_scale, resolve_frame_rad_per_px
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.sim.shared.body_view import BodyView, camera_inside_ellipsoid, view_sight
 from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
+from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
@@ -361,31 +364,36 @@ def ring_clearance_px(
     center_vu: tuple[float, float],
     *,
     frame_center_vu: tuple[float, float],
-    radii_km: Sequence[float],
+    ringlets: Sequence[Mapping[str, Any]],
     km_per_px: float,
     rad_per_px: float,
     opening_deg_obs: float,
     node_deg: float,
 ) -> float:
-    """How far a pixel lies from the nearest of some ring circles, in the renderer's view.
+    """How far a pixel lies from the nearest drawn edge of some ringlets, in the renderer's view.
 
     The frame is the pinhole view of :func:`ring_center_under`, with the optical axis
-    through the frame center and the ring center at ``center_vu``.  Each circle is sampled
-    every hundredth of a degree of longitude, about a pixel at the scales of a ring frame.
+    through the frame center and the ring center at ``center_vu``.  Each edge is traced as
+    the renderer draws it at the catalog epoch, and :func:`pin_ring_epoch` sets the scene's
+    time to that epoch.  The edge has the catalog's ellipse and radial modes.  An inclination
+    mode lifts the edge out of the ring plane.  Its height shifts the edge to a larger or
+    smaller radius in this view, as it does in the renderer.  Each edge is sampled every
+    hundredth of a degree of longitude, about a pixel at the scales of a ring frame.
 
     Parameters:
         from_vu: The image position ``(v, u)`` the distance is measured from.
         center_vu: The ring center's image position ``(v, u)``.
         frame_center_vu: The image position of the optical axis.
-        radii_km: The ring-plane radii of the circles, in km.
+        ringlets: Scene ringlets from :func:`catalog_ringlet`, each with an ``orbit`` block
+            for its inner edge and an ``outer_orbit`` block for its outer edge, in km.
         km_per_px: The ring-plane scale at the ring center.
         rad_per_px: The angle one pixel spans, in radians.
         opening_deg_obs: The observer's ring opening angle, in degrees.
         node_deg: The image position angle of the line of nodes, in degrees.
 
     Returns:
-        The distance from ``from_vu`` to the nearest sample of a circle that projects, in
-        pixels.
+        The distance from ``from_vu`` to the nearest edge sample, in pixels.  A sample whose
+        image position is not finite is skipped.
     """
     view = RingProjection(
         opening_deg_obs,
@@ -394,14 +402,25 @@ def ring_clearance_px(
         axis_dv=center_vu[0] - frame_center_vu[0],
         axis_du=center_vu[1] - frame_center_vu[1],
     )
+    epoch = ring_epoch()
     lam = np.radians(np.arange(0.0, 360.0, 0.01))
     nearest = math.inf
-    for radius_km in radii_km:
-        dv, du = ring_sky_from_plane(np.asarray(radius_km / km_per_px), lam, projection=view)
-        gap = np.hypot(center_vu[0] + dv - from_vu[0], center_vu[1] + du - from_vu[1])
-        gap = gap[np.isfinite(gap)]
-        if gap.size:
-            nearest = min(nearest, float(gap.min()))
+    for ringlet in ringlets:
+        for block in (ringlet['orbit'], ringlet['outer_orbit']):
+            orbit = ring_orbit(
+                parse(RingFeatureOrbit, block, source='ring_clearance_px'), km_per_pixel=km_per_px
+            )
+            if orbit.inclination_modes:
+                height_to_radius, height_per_radius = view.height_shift()
+                orbit = replace(
+                    orbit, height_to_radius=height_to_radius, height_per_radius=height_per_radius
+                )
+            radius_px = compute_orbit_radii(lam, orbit, epoch=epoch, time=epoch)
+            dv, du = ring_sky_from_plane(radius_px, lam, projection=view)
+            gap = np.hypot(center_vu[0] + dv - from_vu[0], center_vu[1] + du - from_vu[1])
+            gap = gap[np.isfinite(gap)]
+            if gap.size:
+                nearest = min(nearest, float(gap.min()))
     return nearest
 
 
