@@ -286,9 +286,11 @@ image log gives the label's gain value.
 
 .. _coiss-clipped-pixels:
 
-A calibrated frame's clipped pixels come from its raw product
-(:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.clipped_pixels`). Calibration
-rescales every pixel, so a clipped plateau reads many levels in the calibrated product.
+A calibrated frame's clipped pixels can be read from its raw product
+(:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.clipped_pixels`). The raw
+product is opened only when a caller asks for them, and navigating a calibrated frame
+reads the calibrated product only. Calibration rescales every pixel, so a clipped plateau
+reads many levels in the calibrated product.
 The raw product lies under ``volumes/``, and the calibrated one under ``calibrated/``. The
 raw product's name is the calibrated name without ``_CALIB``. A pixel is clipped when its
 raw DN reaches the raw block's level for the frame's readout mode and gain state. At 95
