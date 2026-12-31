@@ -518,6 +518,7 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType, tick: float) -
                 'ck_sclk_id': _VOYAGER_SCLK_ID,
                 'spice_frame_is_frozen': True,
                 'clock_count_sclk': str(cspyce.scdecd(_VOYAGER_SCLK_ID, tick)),
+                'ck_tolerance_ticks': 20,
             },
             'times': {
                 'start_et': midtime_et - _EXPOSURE_S / 2.0,

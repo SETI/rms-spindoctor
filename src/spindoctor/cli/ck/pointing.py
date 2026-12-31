@@ -65,6 +65,8 @@ class ImagePointing:
         clock_count_sclk: The clock count at which the host looked for the image's
             pointing record, as the text SPICE's ``scdecd`` gives for its ticks (the
             partition included), or ``None`` when the host gave none.
+        ck_tolerance_ticks: How many clock ticks from that count the host's lookup
+            reaches for a pointing record, or ``None`` when the host gave none.
 
     Raises:
         TypeError: if either C-matrix holds values that are not real numbers.
@@ -93,6 +95,7 @@ class ImagePointing:
     midtime_et: float
     exposure_s: float
     clock_count_sclk: str | None
+    ck_tolerance_ticks: int | None
 
     def __post_init__(self) -> None:
         """Store the C-matrices read-only and refuse anything unusable."""
@@ -200,6 +203,11 @@ class ImagePointing:
                 None
                 if pointing.get('clock_count_sclk') is None
                 else read_text(pointing, 'clock_count_sclk', 'pointing')
+            ),
+            ck_tolerance_ticks=(
+                None
+                if pointing.get('ck_tolerance_ticks') is None
+                else read_int(pointing, 'ck_tolerance_ticks', 'pointing')
             ),
         )
 

@@ -46,6 +46,7 @@ def sentinel_pointing() -> PointingSolution:
         ck_sclk_id=-82,
         spice_frame_is_frozen=False,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=1.0,
         stop_et=2.0,
         midtime_et=1.5,

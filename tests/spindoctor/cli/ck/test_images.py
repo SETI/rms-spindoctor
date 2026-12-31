@@ -241,6 +241,7 @@ def test_an_entry_cannot_be_both_eligible_and_not() -> None:
         ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
         spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=ET0,
         stop_et=ET0 + _EXPOSURE_S,
         midtime_et=ET0 + _EXPOSURE_S / 2.0,

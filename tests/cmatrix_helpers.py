@@ -129,6 +129,7 @@ def synthetic_baseline(
         ck_sclk_id=-999,
         spice_frame_is_frozen=False,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=SYNTHETIC_START_ET,
         stop_et=SYNTHETIC_STOP_ET,
         midtime_et=SYNTHETIC_MIDTIME_ET,
@@ -159,4 +160,5 @@ def synthetic_frame_identity(flip: np.ndarray) -> _FrameIdentity:
         sclk_id=-999,
         frozen_oops_attitude=False,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
     )

@@ -103,12 +103,6 @@ _MAX_RECORDS = 10_000
 # epoch a tolerance would admit.
 _LOOKUP_TOL_TICKS = 0.0
 
-# How far from the image's own clock count a pointing record may lie and still
-# answer the host's lookup, in spacecraft clock ticks.  The host looks a frozen
-# image's record up within this tolerance, so a corrected record is read
-# only if one lies that near the count.
-PLATFORM_LOOKUP_TOL_TICKS = 20.0
-
 # SPICE segment identifiers hold at most this many characters.
 _SEGID_MAX_CHARS = 40
 
@@ -554,6 +548,31 @@ def record_tick(pointing: ImagePointing, sclk_id: int) -> float:
             f'which is where the host looks for its pointing record'
         )
     return float(cspyce.scencd(sclk_id, pointing.clock_count_sclk))
+
+
+def record_tolerance_ticks(pointing: ImagePointing) -> float:
+    """Return how far from its clock count the host's lookup of a frozen image reaches.
+
+    The host looks a frozen image's record up within this many clock ticks of the
+    count, so a corrected record is read only if one lies that near the count.  It
+    records the tolerance as ``ck_tolerance_ticks``.
+
+    Parameters:
+        pointing: The image's recorded pointing.
+
+    Returns:
+        The tolerance in spacecraft clock ticks.
+
+    Raises:
+        ValueError: if the image is marked frozen but does not record a tolerance,
+            which the host always gives for a frozen frame.
+    """
+    if pointing.ck_tolerance_ticks is None:
+        raise ValueError(
+            f'{pointing.image_name} is marked frozen but does not record a lookup '
+            f'tolerance, which is how near its clock count the host accepts a pointing record'
+        )
+    return float(pointing.ck_tolerance_ticks)
 
 
 def _with_own_record(ticks: list[float], own_tick: float) -> tuple[list[float], NDArrayFloatType]:

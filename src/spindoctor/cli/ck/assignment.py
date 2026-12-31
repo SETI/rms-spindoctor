@@ -54,8 +54,8 @@ from spindoctor.cli.ck.pointing import ImagePointing
 from spindoctor.cli.ck.pool import furnished
 from spindoctor.cli.ck.segment import (
     BASE_FRAME,
-    PLATFORM_LOOKUP_TOL_TICKS,
     record_tick,
+    record_tolerance_ticks,
     resolve_sclk_id,
 )
 from spindoctor.support.types import NDArrayFloatType
@@ -288,7 +288,7 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
     Most instruments evaluate a frame chain at the exposure midtime, which is
     one way and therefore at most one attitude.  A frozen-attitude object's
     observation frame is built from one pointing lookup at the image's own
-    clock count, within the tolerance the host uses, composed
+    clock count, within the tolerance the host records, composed
     with the fixed rotation from the object's frame to the camera frame.
 
     Parameters:
@@ -299,7 +299,8 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
 
     Raises:
         ValueError: if the spacecraft clock resolved for the CK object is not the
-            recorded one, or if a frozen image's record carries no clock count.
+            recorded one, or if a frozen image's record carries no clock count or no
+            tolerance.
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels.
     """
@@ -307,7 +308,7 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
         chained = _evaluated_attitude(pointing.camera_frame, pointing.midtime_et)
         return () if chained is None else (chained,)
     tick = record_tick(pointing, resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id))
-    snapped = _snapped_attitude(pointing, tick, PLATFORM_LOOKUP_TOL_TICKS)
+    snapped = _snapped_attitude(pointing, tick, record_tolerance_ticks(pointing))
     return () if snapped is None else (snapped,)
 
 

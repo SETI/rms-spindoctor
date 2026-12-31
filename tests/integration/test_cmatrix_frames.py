@@ -113,6 +113,7 @@ def _cassini_nac_identity() -> _FrameIdentity:
         sclk_id=-82,
         frozen_oops_attitude=False,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
     )
 
 

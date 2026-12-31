@@ -702,6 +702,22 @@ def test_a_recorded_null_clock_count_is_stored_as_nothing() -> None:
     assert rows.image['clock_count_sclk'] is None
 
 
+def test_the_hosts_lookup_tolerance_is_stored_as_recorded() -> None:
+    """The kernel writer reads the tolerance of the host's lookup from the row."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_tolerance_ticks': 20}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['ck_tolerance_ticks'] == 20
+
+
+def test_a_recorded_null_lookup_tolerance_is_stored_as_nothing() -> None:
+    """A host that gives no tolerance leaves the column empty."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_tolerance_ticks': None}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['ck_tolerance_ticks'] is None
+
+
 def test_a_frozen_flag_that_is_not_a_boolean_is_stored_as_nothing() -> None:
     """A flag recorded as the number 1 is not one, and is not converted into one."""
     document = metadata_document()

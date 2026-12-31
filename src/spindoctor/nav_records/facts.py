@@ -788,6 +788,7 @@ def facts_from_document(metadata: dict[str, Any], source: DocumentOrigin) -> Ima
         'ck_sclk_id': _int_or_none(pointing.get('ck_sclk_id')),
         'spice_frame_is_frozen': _bool_or_none(pointing.get('spice_frame_is_frozen')),
         'clock_count_sclk': _str_or_none(pointing.get('clock_count_sclk')),
+        'ck_tolerance_ticks': _int_or_none(pointing.get('ck_tolerance_ticks')),
         'cmatrix': _cmatrix_or_none(pointing.get('cmatrix')),
         'cmatrix_original': _cmatrix_or_none(pointing.get('cmatrix_original')),
         'source_file': source.source_file,

@@ -23,6 +23,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     TICKS_PER_SECOND,
     VOYAGER_CAMERA_FRAME,
     VOYAGER_CK_FRAME_ID,
+    VOYAGER_CK_TOLERANCE_TICKS,
     KernelPool,
     axis_rotation,
     baseline_angular_velocity,
@@ -179,6 +180,7 @@ def _build_case(
             if host_frozen(ck_frame_id)
             else None
         ),
+        ck_tolerance_ticks=VOYAGER_CK_TOLERANCE_TICKS if host_frozen(ck_frame_id) else None,
     )
     segment = build_segment(pointing)
     corrected_path = pool.root / 'corrected.bc'
@@ -422,6 +424,7 @@ def test_angular_velocity_missing_from_part_of_the_exposure_is_refused(
         ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
         spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=midtime,
@@ -515,6 +518,7 @@ def test_a_record_epoch_that_is_not_a_time_is_refused(
         ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
         spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=midtime,
@@ -544,6 +548,7 @@ def test_no_baseline_furnished_at_all_is_not_a_coverage_gap(pool: KernelPool) ->
         ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
         spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=(_START_ET + _STOP_ET) / 2.0,
@@ -564,6 +569,7 @@ def test_a_ck_object_with_no_frame_name_is_refused(pool: KernelPool) -> None:
         ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
         spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=_START_ET,
         stop_et=_STOP_ET,
         midtime_et=(_START_ET + _STOP_ET) / 2.0,

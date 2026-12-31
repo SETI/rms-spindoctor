@@ -41,6 +41,7 @@ def _metadata(**overrides: Any) -> dict[str, Any]:
         'ck_sclk_id': -82,
         'spice_frame_is_frozen': False,
         'clock_count_sclk': None,
+        'ck_tolerance_ticks': None,
     }
     times: dict[str, Any] = {
         'start_et': _START_ET,
@@ -313,6 +314,7 @@ def test_refuses_a_matrix_of_the_wrong_shape() -> None:
             ck_sclk_id=host_sclk_id(-82000),
             spice_frame_is_frozen=host_frozen(-82000),
             clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=_START_ET,
             stop_et=_START_ET + _EXPOSURE_S,
             midtime_et=_START_ET + _EXPOSURE_S / 2.0,
@@ -413,6 +415,7 @@ def test_refuses_a_matrix_whose_values_are_not_real_numbers(dtype: Any) -> None:
             ck_sclk_id=host_sclk_id(-82000),
             spice_frame_is_frozen=host_frozen(-82000),
             clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=_START_ET,
             stop_et=_START_ET + _EXPOSURE_S,
             midtime_et=_START_ET + _EXPOSURE_S / 2.0,
@@ -503,6 +506,23 @@ def test_from_metadata_reads_the_hosts_clock_count() -> None:
 def test_from_metadata_reads_a_null_clock_count_as_none() -> None:
     """A host that gave no count recorded null."""
     assert ImagePointing.from_metadata(_metadata()).clock_count_sclk is None
+
+
+def test_from_metadata_reads_the_hosts_lookup_tolerance() -> None:
+    """The recorded lookup tolerance comes out as the whole number of ticks."""
+    pointing = ImagePointing.from_metadata(_metadata(ck_tolerance_ticks=20))
+    assert pointing.ck_tolerance_ticks == 20
+
+
+def test_from_metadata_reads_a_null_lookup_tolerance_as_none() -> None:
+    """A host that gave no tolerance recorded null."""
+    assert ImagePointing.from_metadata(_metadata()).ck_tolerance_ticks is None
+
+
+def test_from_metadata_refuses_a_lookup_tolerance_that_is_not_an_integer() -> None:
+    """The tolerance is never converted: a fraction is not a count of ticks."""
+    with pytest.raises(TypeError, match="'ck_tolerance_ticks' is float, not"):
+        ImagePointing.from_metadata(_metadata(ck_tolerance_ticks=20.5))
 
 
 def test_from_metadata_refuses_a_clock_count_that_is_not_text() -> None:

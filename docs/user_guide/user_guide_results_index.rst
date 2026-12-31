@@ -1247,6 +1247,11 @@ pair with ``ON DELETE CASCADE``.
      - The clock count at which the host looked up the pointing record of a frozen
        frame, as SPICE's text for the count with its clock partition, from
        ``navigation_result.pointing.clock_count_sclk``. NULL where the host gives none.
+   * - ``ck_tolerance_ticks``
+     - INTEGER
+     - How many clock ticks from that count the host's lookup reaches for a
+       pointing record, from ``navigation_result.pointing.ck_tolerance_ticks``. NULL
+       where the host gives none.
    * - ``cmatrix``, ``cmatrix_original``
      - JSON
      - Corrected and as-flown camera attitude, nine floats row-major.

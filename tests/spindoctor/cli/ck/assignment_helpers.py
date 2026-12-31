@@ -20,6 +20,7 @@ from tests.spindoctor.cli.ck.ck_helpers import (
     ET0,
     VOYAGER_CAMERA_FRAME,
     VOYAGER_CK_FRAME_ID,
+    VOYAGER_CK_TOLERANCE_TICKS,
     axis_rotation,
     baseline_attitude,
     image_metadata,
@@ -253,7 +254,11 @@ def write_discrete_candidate(directory: Path, name: str, *, record_ets: list[flo
 
 
 def voyager_entry(
-    *, recorded_et: float, count_et: float | None = None, **overrides: Any
+    *,
+    recorded_et: float,
+    count_et: float | None = None,
+    ck_tolerance_ticks: int | None = VOYAGER_CK_TOLERANCE_TICKS,
+    **overrides: Any,
 ) -> ImageEntry:
     """Build the entry for a Voyager image whose own record lies at an epoch.
 
@@ -261,6 +266,8 @@ def voyager_entry(
         recorded_et: The epoch of the record whose attitude the image recorded.
         count_et: The epoch of the image's recorded clock count; the image's own
             record epoch when None.
+        ck_tolerance_ticks: The image's recorded lookup tolerance in ticks; the
+            Voyager host's value by default.
         overrides: Further keyword arguments for the metadata builder.
 
     Returns:
@@ -274,5 +281,6 @@ def voyager_entry(
         camera_frame=VOYAGER_CAMERA_FRAME,
         start_et=VOYAGER_START_ET,
         clock_count_sclk=voyager_count_text(own_record_et() if count_et is None else count_et),
+        ck_tolerance_ticks=ck_tolerance_ticks,
         **overrides,
     )

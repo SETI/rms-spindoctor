@@ -227,6 +227,7 @@ def _pointing(
         ck_sclk_id=ck_sclk_id,
         spice_frame_is_frozen=spice_frame_is_frozen,
         clock_count_sclk=sclk[2] if spice_frame_is_frozen else None,
+        ck_tolerance_ticks=20 if spice_frame_is_frozen else None,
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime_et,

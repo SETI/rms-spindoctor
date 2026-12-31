@@ -458,6 +458,10 @@ def host_sclk_id(ck_frame_id: int) -> int:
     return HOST_CK_FACTS.get(ck_frame_id, (0, False))[0]
 
 
+# The tolerance, in ticks, the Voyager host records beside a frozen image's clock count.
+VOYAGER_CK_TOLERANCE_TICKS = 20
+
+
 def host_frozen(ck_frame_id: int) -> bool:
     """Return whether a host freezes the frame of a CK object.
 
@@ -496,6 +500,7 @@ def image_metadata(
     confidence_rank: str | None = None,
     status_reason: str | None = None,
     clock_count_sclk: str | None = None,
+    ck_tolerance_ticks: int | None = None,
 ) -> dict[str, Any]:
     """Build a per-image metadata document shaped like the pipeline's own.
 
@@ -539,6 +544,8 @@ def image_metadata(
             None.
         clock_count_sclk: The recorded clock count of the host's pointing record, as
             SPICE's text; recorded as null when None.
+        ck_tolerance_ticks: The recorded tolerance of the host's lookup in ticks;
+            recorded as null when None.
 
     Returns:
         The metadata dict.
@@ -556,6 +563,7 @@ def image_metadata(
         host_frozen(ck_frame_id) if spice_frame_is_frozen is None else spice_frame_is_frozen
     )
     pointing['clock_count_sclk'] = clock_count_sclk
+    pointing['ck_tolerance_ticks'] = ck_tolerance_ticks
     midtime = (start_et + stop_et) / 2.0 if midtime_et is None else midtime_et
     times: dict[str, Any] = {
         'start_et': start_et,

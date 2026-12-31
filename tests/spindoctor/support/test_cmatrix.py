@@ -345,6 +345,7 @@ def _cassini_identity() -> _FrameIdentity:
         sclk_id=_CASSINI_SCLK_ID,
         frozen_oops_attitude=False,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
     )
 
 
@@ -391,6 +392,7 @@ class _StubHostObs:
         ck_sclk_id: int,
         frozen: bool,
         clock_count: str | None = None,
+        tolerance: int | None = None,
     ) -> None:
         """Build the stub around the host's frame subfields.
 
@@ -400,12 +402,15 @@ class _StubHostObs:
             frozen: The host's ``spice_frame_is_frozen``.
             clock_count: The host's ``clock_count_sclk``; the subfield is absent
                 when None, as it is for a host that gives none.
+            tolerance: The host's ``ck_tolerance_ticks``; absent when None.
         """
         self.ck_object_id = ck_object_id
         self.ck_sclk_id = ck_sclk_id
         self.spice_frame_is_frozen = frozen
         if clock_count is not None:
             self.clock_count_sclk = clock_count
+        if tolerance is not None:
+            self.ck_tolerance_ticks = tolerance
 
 
 @pytest.mark.parametrize('frozen', [True, False])
@@ -413,7 +418,11 @@ def test_the_frame_identity_is_the_one_the_host_gives(frozen: bool) -> None:
     """The CK object, its clock and whether the frame is frozen come from the host."""
     obs = _StubHostObs(ck_object_id=-32100, ck_sclk_id=-32, frozen=frozen)
     assert _frame_identity(cast(ObsSnapshotInst, obs)) == _FrameIdentity(
-        ck_frame_id=-32100, sclk_id=-32, frozen_oops_attitude=frozen, clock_count_sclk=None
+        ck_frame_id=-32100,
+        sclk_id=-32,
+        frozen_oops_attitude=frozen,
+        clock_count_sclk=None,
+        ck_tolerance_ticks=None,
     )
 
 
@@ -425,6 +434,20 @@ def test_the_frame_identity_carries_the_hosts_clock_count() -> None:
     identity = _frame_identity(cast(ObsSnapshotInst, obs))
     assert identity is not None
     assert identity.clock_count_sclk == '2/34502:01:001'
+
+
+def test_the_frame_identity_carries_the_hosts_lookup_tolerance() -> None:
+    """The tolerance the host gives for its pointing lookup is the identity's."""
+    obs = _StubHostObs(
+        ck_object_id=-32100,
+        ck_sclk_id=-32,
+        frozen=True,
+        clock_count='2/34502:01:001',
+        tolerance=20,
+    )
+    identity = _frame_identity(cast(ObsSnapshotInst, obs))
+    assert identity is not None
+    assert identity.ck_tolerance_ticks == 20
 
 
 def test_a_host_without_a_ck_object_gives_no_frame_identity() -> None:
@@ -444,6 +467,7 @@ def _voyager2_identity_with_the_voyager1_ck_object() -> _FrameIdentity:
         sclk_id=_VOYAGER2_SCLK_ID,
         frozen_oops_attitude=True,
         clock_count_sclk=None,
+        ck_tolerance_ticks=None,
     )
 
 

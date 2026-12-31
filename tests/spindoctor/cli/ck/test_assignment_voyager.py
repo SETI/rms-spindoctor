@@ -29,18 +29,18 @@ from tests.spindoctor.cli.ck.assignment_helpers import (
 from tests.spindoctor.cli.ck.ck_helpers import (
     VOYAGER_CAMERA_FRAME,
     VOYAGER_CK_FRAME_ID,
+    VOYAGER_CK_TOLERANCE_TICKS,
     KernelPool,
 )
 
 from spindoctor.cli.ck.assignment import assign_images
 from spindoctor.cli.ck.images import OmissionReason
 from spindoctor.cli.ck.index import build_ck_index
-from spindoctor.cli.ck.segment import PLATFORM_LOOKUP_TOL_TICKS
 
 # A record this many ticks from the image's count is inside the host's tolerance,
 # and this many is beyond it.
-_INSIDE_TICKS = PLATFORM_LOOKUP_TOL_TICKS - 5.0
-_BEYOND_TICKS = PLATFORM_LOOKUP_TOL_TICKS + 5.0
+_INSIDE_TICKS = float(VOYAGER_CK_TOLERANCE_TICKS) - 5.0
+_BEYOND_TICKS = float(VOYAGER_CK_TOLERANCE_TICKS) + 5.0
 
 
 def _record_after(offset_ticks: float) -> float:
@@ -156,4 +156,16 @@ def test_a_frozen_image_with_no_clock_count_is_refused(pool: KernelPool, tmp_pat
         camera_frame=VOYAGER_CAMERA_FRAME,
     )
     with pytest.raises(ValueError, match='does not record a clock count'):
+        assign_images([entry], index)
+
+
+def test_a_frozen_image_with_no_lookup_tolerance_is_refused(
+    pool: KernelPool, tmp_path: Path
+) -> None:
+    """The reach of the host's lookup is its recorded tolerance, so an image without one stops."""
+    root = tmp_path / 'CK'
+    write_discrete_candidate(root, VOYAGER_KERNEL_NAME, record_ets=[own_record_et()])
+    index = build_ck_index([root], frozen_objects=frozenset({VOYAGER_CK_FRAME_ID}))
+    entry = voyager_entry(recorded_et=own_record_et(), ck_tolerance_ticks=None)
+    with pytest.raises(ValueError, match='does not record a lookup tolerance'):
         assign_images([entry], index)

@@ -244,8 +244,8 @@ Voyager takes a different path through the same function. The Voyager host
 builds the observation frame as
 ``P . ckgp(ck_id, ticks, 20, 'J2000')`` with
 ``P = pxform('VGn_SCAN_PLATFORM', camera_frame, 0)``: one lookup at the image's
-own clock count, which the host publishes as ``clock_count_sclk``, within 20
-ticks (1.2 s) --
+own clock count, which the host publishes as ``clock_count_sclk``, within the
+tolerance it publishes as ``ck_tolerance_ticks`` (20 ticks, 1.2 s) --
 frozen, time-independent, and tolerance-snapped, so a ``pxform`` at the midtime
 does not reproduce it. For Voyager the observation frame attitude already is the
 SPICE camera attitude that was navigated: ``cmatrix_original = C_oops``, ``R`` is
@@ -256,14 +256,16 @@ The reproduction step makes that lookup. The host publishes the count it looks
 up as the observation subfield ``clock_count_sclk``, the text SPICE's ``scdecd``
 gives for its ticks with the partition included, and navigation records it in the
 metadata document's pointing block beside ``ck_sclk_id`` and
-``spice_frame_is_frozen``, null where the host gives none. The writer encodes it
-with ``scencd(ck_sclk_id, clock_count_sclk)``, which gives the ticks the host
-used, and asks ``ckgp(ck_id, tick, 20, 'J2000')``. It composes the result with the
+``spice_frame_is_frozen``, null where the host gives none. The host publishes the
+tolerance of that lookup, in ticks, as ``ck_tolerance_ticks`` and navigation
+records it the same way. The writer encodes the count with
+``scencd(ck_sclk_id, clock_count_sclk)``, which gives the ticks the host used,
+and asks ``ckgp(ck_id, tick, ck_tolerance_ticks, 'J2000')``. It composes the result with the
 fixed platform-to-camera rotation, so the attitude it reads is the one the host
 built the observation from. A candidate matches when that attitude is within 1e-9
-rad of the recorded one. The host never marks an image frozen without a count, so
-a document marked frozen that records none stops the run with a ``ValueError``
-naming the image. The candidate filter measures coverage from the midtime,
+rad of the recorded one. The host never marks an image frozen without a count and a tolerance, so
+a document marked frozen that records either none stops the run with a
+``ValueError`` naming the image. The candidate filter measures coverage from the midtime,
 widened by 80000 ticks for a frozen-attitude object, because the count can lie
 minutes after the exposure.
 
@@ -907,7 +909,7 @@ and the first two are the ones most easily missed.
 
 An instrument whose observation frame is frozen from a tolerance-snapped lookup,
 as Voyager's is, needs more. Its host sets ``spice_frame_is_frozen`` and
-``clock_count_sclk``, so its CK object joins the frozen set read from the records.
+``clock_count_sclk`` and ``ck_tolerance_ticks``, so its CK object joins the frozen set read from the records.
 Its segments then carry one constant attitude, a zero rate, and a record at the
 clock count where the host looked up its pointing record. Its coverage in the index
 is widened by the snapped lookup's tolerance, and its reproduction goes through the
