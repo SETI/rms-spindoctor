@@ -67,14 +67,14 @@ Label and index dependencies
 entry in the metadata, which is empty when the host does not give a filter; and the
 ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, and the
 three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
-``exposure_end_sclk``, the clock readings at the exposure's start, midtime and end
-that the host computes from the exposure times, and leaves out where the clock kernel
+``exposure_end_sclk``, the clock readings at the exposure's start, midtime and end.
+The host computes them from the exposure times, and leaves them out where the clock kernel
 does not cover a time.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
 records all five as the host gives them, through
-:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host does not
-give is ``None``. The label's start count is the image's frame count, which comes a few
-seconds before the exposure, and the label records no count at the end of the image.
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+host is ``None``. The label's start count is the image's frame count, which comes a few
+seconds before the exposure, and the label has no count at the end of the image.
 
 **Index columns.** ``_INDEX_COLUMNS`` is ``FILE_SPECIFICATION_NAME``,
 ``_INDEX_CAMERA_COLUMNS`` is ``('INSTRUMENT_ID',)`` and ``_INDEX_CAMERA_MAP``
@@ -875,10 +875,8 @@ star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in
 exposure, the shift of another gain state and of a filter, and ``-inf`` for a
 non-positive exposure. It pins the refusal of a filter that the camera block lacks,
 of a label without a known gain state or telemetry format, and of a camera block
-without star photometry, and it pins the star sigma. It also pins
-the published clock count: a fractional number of RIM counts with no midtime or
-end count, and no count at all when one of the finer fields is missing. It
-also pins an empty ``filters`` entry when the host does not give a filter.
+without star photometry, and it pins the star sigma. It also pins an empty ``filters`` entry when the host does
+not give a filter.
 
 PDS4 hooks
 ==========

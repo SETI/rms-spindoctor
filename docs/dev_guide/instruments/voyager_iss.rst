@@ -89,14 +89,14 @@ Label and index dependencies
   clock counts, spelled as the PDS3 label spells them. The VICAR header gives
   only the stop count, so the start count comes from the label.
   The start count lies near the shutter opening, but the stop count is that of
-  the frame the image was read out in, with the line field ``001``, which can
+  the frame in which the image was read out, with the line field ``001``, which can
   come minutes after the shutter closed.
 * The ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
   ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
-  midtime and end, which the host computes from the exposure times. All five
+  midtime and end. The host computes them from the exposure times. All five
   clock subfields are recorded as the host gives them, as text, through
-  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield the host does
-  not give is ``None``.
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+  host is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.get_public_metadata`
 refuses a detector that is neither ``NAC`` nor ``WAC``, because the instrument
@@ -3083,9 +3083,8 @@ I/F scaling by the host's factor alone and the refusal of a product lacking an
 I/F factor; the spacecraft digit; each camera's star limit at 1 s through CLEAR at low
 gain and its shifts with exposure, gain state, and filter, ``-inf`` for a non-positive
 exposure, the refusal of a filter that the camera's block lacks and of a label without
-a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and the
-published clock counts: fractional leading units with no midtime count, with no start
-count when the label was not read.
+a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and, on a
+real image, the five clock subfields recorded in the observation block.
 
 PDS4 hooks
 ==========

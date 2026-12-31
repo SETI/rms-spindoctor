@@ -82,9 +82,9 @@ Label and index dependencies
   :func:`~spindoctor.obs.obs_inst.host_clock_facts`.
 * The ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
   ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
-  midtime and end, which the host computes from the exposure times through
-  the clock kernel and leaves out where the kernel does not cover a time.
-  They are recorded as the host gives them, with no conversion.
+  midtime and end. The host computes them from the exposure times through
+  the clock kernel, and leaves them out where the kernel does not cover a time.
+  They are recorded as the host gives them, without conversion.
 * The ``filter1`` and ``filter2`` subfields, for ``filters``. The host gives
   them only when the labels give both filters, and ``filters`` is otherwise
   empty.

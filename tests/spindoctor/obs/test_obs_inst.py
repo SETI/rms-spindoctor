@@ -69,7 +69,7 @@ def test_the_clock_facts_are_the_hosts_values_as_text() -> None:
     assert host_clock_facts(subfields) == {name: subfields[name] for name in HOST_CLOCK_FIELDS}
 
 
-def test_a_clock_fact_the_host_gives_none_of_is_null() -> None:
+def test_a_clock_fact_missing_from_the_host_is_null() -> None:
     """A subfield missing from the host's set is recorded as null, and the others are kept."""
     facts = host_clock_facts({'exposure_start_sclk': '1/00597509:09:7:2'})
     assert facts['exposure_start_sclk'] == '1/00597509:09:7:2'

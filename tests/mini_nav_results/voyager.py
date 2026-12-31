@@ -208,7 +208,7 @@ def _public_metadata(
     The host publishes the clock's readings at the exposure's start, midtime and end,
     which are the attitude block's clock strings, and the PDS3 label's start and stop
     counts in the label's own form, which do not bracket the exposure, since a Voyager
-    label's stop count is that of the frame the image was read out in.
+    label's stop count is that of the frame in which the image was read out.
 
     Parameters:
         result: The image's result, carrying its attitude solution.

@@ -256,7 +256,7 @@ no ``shutter_mode``, since its labels carry none.
 Its ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` are the
 start and stop counts of the PDS3 label beside the image, as text in the form
 ``LEADING:FRAME:LINE``. The start count lies near the shutter opening, but the
-stop count is the count of the frame the image was read out in, which can come
+stop count is the count of the frame in which the image was read out, which can come
 minutes after the shutter closed, so the two do not bracket the exposure and the
 stop count can differ from ``exposure_end_sclk`` by minutes. It writes none of
 ``sampling``, ``gain_mode``, ``description``, or ``observation_id``.

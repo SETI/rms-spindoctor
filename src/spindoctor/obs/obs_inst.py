@@ -32,7 +32,7 @@ def host_clock_facts(subfields: Mapping[str, Any]) -> dict[str, Any]:
 
     Returns:
         Each of :data:`HOST_CLOCK_FIELDS` under the host's own name, as the host wrote it,
-        or None when the host gives none.
+        or None when the host does not give it.
     """
     return {name: subfields.get(name) for name in HOST_CLOCK_FIELDS}
 

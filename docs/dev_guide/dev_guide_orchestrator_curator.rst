@@ -77,7 +77,7 @@ the filters, the PDS4 context identifiers, and each host's own descriptive facts
 host computes the clock readings from the exposure times through the mission's clock
 kernel and gives the label's counts as text; each is recorded through
 :func:`~spindoctor.obs.obs_inst.host_clock_facts` under the host's own name as
-the host gives it, and is null where the host gives none. A published key the block already
+the host gives it, and is null where the host does not give it. A published key the block already
 holds keeps the block's value, and ``image_shape_xy`` is left out because it is
 ``image_shape`` in the other axis order.
 Both drivers that write a navigated document -- the autonomous pipeline and the

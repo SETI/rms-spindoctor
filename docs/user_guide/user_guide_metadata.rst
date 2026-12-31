@@ -338,9 +338,9 @@ lists its keys, and the table below does not repeat them.
        the same readings.
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
      - string or null
-     - The start and stop counts the image label records, as text exactly as
+     - The start and stop counts recorded in the image label, as text exactly as
        the label spells them, without a partition. A count is null when the
-       label carries none. What each count marks depends on the instrument,
+       label has none. What each count marks depends on the instrument,
        so it can differ from the exposure's own clock readings.
    * - ``exposure_time``
      - number
