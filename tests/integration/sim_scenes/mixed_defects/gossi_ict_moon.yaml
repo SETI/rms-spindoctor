@@ -57,24 +57,21 @@ exposure_sec: 0.0034245
 # camera's 350 px search window.  The roll is the camera's measured twist,
 # -0.0526 deg, planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.20 to 0.47 px off over 24 draws, toward the Sun, at
-# medium tier on 23 of them and at low tier on random seed 1212, which lands
-# nearest at 0.20 px.  The disc correlation lands 0.19 to 0.20 px off on every
-# draw and BodyLimbNav 0.61 to 0.73 px off, pulled toward the Sun by the Lambert
-# template's bias on the lunar-Lambert body (#1110).  BodyLimbNav flags its answer
-# on random seed 1212, whose band of lost slices covers rows 576-599 on the bottom
-# limb.  No expected block asserts the tier.  BodyBlobNav flags its answer on the 13
-# draws where it lands 260 px off.  On the other 11 it lands 1.83 to 3.34 px off
-# without flagging it (#975).
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  The fused answer lands 0.45 to 0.50 px off, toward the Sun, at medium
+# tier on 23 draws and at low tier on random seed 1212.  The disc correlation lands 0.21
+# to 0.24 px off and BodyLimbNav 0.61 to 0.74 px off.  No expected block asserts the
+# tier.  BodyBlobNav flags its answer on the 13 draws where it lands 260 px off.  On the
+# other 11 it lands 1.98 to 2.67 px off without flagging it (#975).
 #
-# On a Lambert surface, rendered with the same PSF at this exposure, the fused
-# answer lands 0.01 to 0.23 px off over the same 24 draws, at medium tier on 23 of
-# them and at low tier on random seed 1212.  The disc correlation lands 0.01 to
-# 0.02 px off on every draw, including those whose band of lost slices crosses the
-# disc.  BodyLimbNav lands 0.48 to 0.51 px off and flags its answer
-# on random seed 1212, where the fused answer rests on the disc correlation alone.
-# BodyBlobNav flags its answer on 13 draws and lands 2.96 to 4.56 px off without
-# flagging it on the other 11.
+# The body shades with the lunar-Lambert law, and the navigator's template is Lambert
+# (#1110).  On a Lambert surface, rendered with the same PSF at this exposure, the fused
+# answer lands 0.23 to 0.28 px off over the same 24 draws, at medium tier on all of them.
+# That is 0.18 to 0.26 px nearer than on the lunar-Lambert body, draw by draw.  The disc
+# correlation lands 0.02 to 0.08 px off on every draw, including those whose band of lost
+# slices crosses the disc.  BodyLimbNav lands 0.51 to 0.54 px off, 0.07 to 0.22 px nearer
+# draw by draw.  BodyBlobNav flags its answer on 13 draws and lands 4.17 to 5.13 px off
+# without flagging it on the other 11.
 artifacts:
   instrument_defaults: true
   compression_dct: {probability: 1.0, scale_factor: 4.0}
@@ -94,8 +91,8 @@ offset_u: 161.29
 offset_rotation_deg: -0.0526
 expected:
   status: success
-  # The body shades with the default lunar-Lambert law, and the navigator's
-  # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
-  # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.3365
-  known_offset_error_tol_px: 0.1869
+  # The body shades with the default lunar-Lambert law, and the navigator's template
+  # is Lambert (#1110).  The band holds the fused error over the seeds, measured as
+  # sim_truth.py describes.
+  known_offset_error_px: 0.478
+  known_offset_error_tol_px: 0.075

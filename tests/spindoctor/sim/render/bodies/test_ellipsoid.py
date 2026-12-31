@@ -7,7 +7,11 @@ its relief is laid out on the detector grid, and so does a body smaller than a
 pixel.  Relief too fine for the detector grid is shaded on the working grid.  An
 albedo spot's edge is drawn on the working grid.  A sample exactly on a smooth
 body's limb lies outside the body, and a cratered body renders in a frame one
-detector pixel tall or wide.
+detector pixel tall or wide.  On an oversampled grid, each detector pixel on a limb
+running along a grid axis takes the fraction of its area inside the body, and each render
+pixel crossed by the outline takes the coverage of a grid supersampled 4 times.  A crossed
+render pixel whose center lies inside a transit's umbra renders dark.  A body that runs off
+the frame renders the frame's edge pixels as a larger frame holding the body does.
 """
 
 import dataclasses
@@ -24,10 +28,15 @@ from spindoctor.sim.render.bodies.ellipsoid import (
     create_ellipsoid_body,
     render_ellipsoid_body,
 )
-from spindoctor.sim.render.bodies.ellipsoid_grid import limb_band
+from spindoctor.sim.render.bodies.ellipsoid_grid import (
+    coverage_mask,
+    limb_band,
+    silhouette_coverage,
+    silhouette_mask,
+)
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
+from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, TransitSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.body_view import BodyView
@@ -545,3 +554,125 @@ def test_an_off_axis_rolled_perspective_body_counts_in_the_unrolled_view() -> No
     unrolled = _perspective_crater_count(0.0, offset_vu=offset)
     assert _perspective_crater_count(math.radians(30.0), offset_vu=offset) == unrolled
     assert _perspective_crater_count(math.radians(-110.0), offset_vu=offset) == unrolled
+
+
+# ----------------------------------------------------------------------------
+# The coverage of the pixels crossed by the outline on an oversampled grid
+# ----------------------------------------------------------------------------
+
+
+def _true_disc_coverage(
+    center: tuple[float, float], radius: float, pixel: tuple[int, int]
+) -> float:
+    """The fraction of a pixel's area inside a disc, integrated over 10000 columns.
+
+    Parameters:
+        center: The disc center (v, u) in pixel corner coordinates.
+        radius: The disc radius in pixels.
+        pixel: The pixel's row and column.
+
+    Returns:
+        The covered fraction.
+    """
+    row, col = pixel
+    u = col + (np.arange(10000) + 0.5) / 10000.0
+    half_chord = np.sqrt(np.maximum(radius**2 - (u - center[1]) ** 2, 0.0))
+    top = np.clip(center[0] - half_chord, row, row + 1.0)
+    bottom = np.clip(center[0] + half_chord, row, row + 1.0)
+    return float(np.mean(bottom - top))
+
+
+def test_a_limb_along_a_grid_axis_covers_each_pixel_by_its_area() -> None:
+    """At oversampling 4 a limb along a grid axis covers each pixel by its true area.
+
+    The top of a disc of radius 40 px crosses the central column, 50, 0.37 px below the
+    top edge of its pixel in row 10, so that pixel is covered by 0.63, and the 4 x 4
+    render pixels' centers give it 0.75.  The disc's curve lowers the true coverage to
+    0.62 in columns 49 and 51 and 0.58 in columns 48 and 52.  Each render pixel crossed
+    by the outline is sampled on 4 x 4 points, so each detector pixel's coverage comes
+    from 16 rows of points and lies within half a row, 1/32, of its true coverage.
+    """
+    radius, oversample = 40.0, 4
+    center = (50.37, 50.5)
+    spec = EllipsoidBodySpec(radius * oversample, radius * oversample, radius * oversample)
+    size = 100 * oversample
+    drawn = render_ellipsoid_body(
+        (size, size),
+        (center[0] * oversample, center[1] * oversample),
+        dataclasses.replace(spec, anti_aliasing=1.0),
+        RenderGrid((100, 100), oversample),
+    )
+    coverage = _detector(drawn.silhouette, oversample)
+    for col in range(48, 53):
+        truth = _true_disc_coverage(center, radius, (10, col))
+        assert coverage[10, col] == pytest.approx(truth, abs=1.0 / 32.0)
+
+
+def test_a_crossed_pixel_takes_the_coverage_of_a_supersampled_grid() -> None:
+    """A pixel crossed by the outline is covered as on a grid supersampled 4 times.
+
+    The body has limb relief and is seen in perspective, so the relief outline and the
+    camera's lines of sight both place each sample.  Each pixel's coverage is the
+    fraction of the supersampled grid's 4 x 4 samples inside the body.
+    """
+    size, radius = (40, 44), 15.0
+    arguments: dict[str, Any] = {
+        'semi_b_px': radius * 0.9,
+        'semi_c_px': radius,
+        'rotation_z': 0.4,
+        'sub_observer_lat': 0.3,
+        'view': BodyView(120.0, 6.0, -4.0),
+    }
+    field = synthesize_relief_field(0.03, 15.0, 4)
+    grid = project_ellipsoid(size, (20.3, 21.8), radius, **arguments)
+    fine = project_ellipsoid(size, (20.3, 21.8), radius, anti_aliasing=1.0, **arguments)
+    expected = _detector(silhouette_mask(fine, field).astype(np.float64), 4)
+    coverage = coverage_mask(*silhouette_coverage(grid, field, subsamples=4))
+    np.testing.assert_array_equal(coverage, expected)
+
+
+def test_a_crossed_pixel_inside_a_transit_umbra_renders_dark() -> None:
+    """A crossed render pixel takes a transit's shadow at its own center.
+
+    At oversample 4 the top of a sphere of radius 96.25 render pixels crosses render pixel
+    (31, 128) three quarters of the way down from its top edge, so the body covers a
+    quarter of the pixel and the pixel's center lies outside the body.  The center lies
+    inside a fully dark shadow 2.05 detector pixels in radius, whose edge passes between
+    it and the centers of the pixels below it.
+    """
+    radius = 96.25
+    spec = EllipsoidBodySpec(
+        radius,
+        radius,
+        radius,
+        anti_aliasing=1.0,
+        photometric_law='lommel_seeliger',
+        transits=(TransitSpec(shadow=(-26.0, 0.0, 2.05, 1.0)),),
+    )
+    drawn = render_ellipsoid_body((256, 256), (128.0, 128.0), spec, RenderGrid((64, 64), 4))
+    assert drawn.silhouette[31, 128] == pytest.approx(0.25)
+    assert drawn.intensity[31, 128] == 0.0
+
+
+def test_a_body_running_off_the_frame_renders_its_edge_pixels_as_a_larger_frame() -> None:
+    """Where a body runs off the frame, the frame's edge pixels match a larger frame's.
+
+    At oversample 4 the top of a sphere of radius 120 render pixels crosses the frame's
+    first row 0.3 render pixels below the frame's top edge, above the sphere's center.
+    The first-row pixels near the center have their centers inside the body and are
+    crossed by the outline.  The frame is drawn whole and as the middle of a frame 16
+    render pixels larger on every side.
+    """
+    radius, oversample, pad = 120.0, 4, 16
+    spec = EllipsoidBodySpec(radius, radius, radius, anti_aliasing=1.0)
+    center = (0.3 + radius, 16.0)
+    frame = render_ellipsoid_body((32, 32), center, spec, RenderGrid((8, 8), oversample))
+    larger = render_ellipsoid_body(
+        (32 + 2 * pad, 32 + 2 * pad),
+        (center[0] + pad, center[1] + pad),
+        spec,
+        RenderGrid((16, 16), oversample),
+    )
+    middle = (slice(pad, pad + 32), slice(pad, pad + 32))
+    np.testing.assert_array_equal(frame.silhouette, larger.silhouette[middle])
+    np.testing.assert_array_equal(frame.intensity, larger.intensity[middle])

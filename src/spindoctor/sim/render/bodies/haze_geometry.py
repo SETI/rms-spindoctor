@@ -650,7 +650,7 @@ class HazeBox:
                 view=self.view,
                 scale=scale,
             )
-            scaled_sight = view_sight_points(
+            v_scaled, u_scaled, e2_scaled, _limb_scaled = view_sight_points(
                 v_px,
                 u_px,
                 view=self.view,
@@ -659,6 +659,7 @@ class HazeBox:
                 sin_rz=self.sin_rz,
                 scale=scale,
             )
+            scaled_sight = (v_scaled, u_scaled, e2_scaled)
         return scaled_body_cosines(
             v_rot_px,
             u_rot_px,
