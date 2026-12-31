@@ -2691,7 +2691,7 @@ toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
-``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
+``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.05 to 0.60 px off. The
 other twelve:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma

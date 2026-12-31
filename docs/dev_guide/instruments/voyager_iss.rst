@@ -2005,10 +2005,10 @@ the field radii covered by its stars.
      - ``nonradial_rms_px``
      - Source
    * - ``vgiss_1_nac``
-     - 6.30e-03
-     - -1.52e-02
+     - 4.90e-04
+     - -1.63e-03
      - 0.2
-     - the Voyager 2 wide angle measurement on 16 frames
+     - the Voyager 2 narrow angle measurement on 19 kept frames of 27
    * - ``vgiss_1_wac``
      - 1.14e-02
      - -2.51e-02
@@ -2026,13 +2026,20 @@ the field radii covered by its stars.
      - 16 of this camera's 20 kept frames of 45
 
 The Voyager 1 narrow angle camera has no measurement of its own: its star frames
-lock, but too few stars on each can be measured. The Voyager 2 wide angle block
-leaves out the four of its 20 kept frames whose residual exceeds twice the
-median, one of them a frame whose star-only lock lies 450 px from the other frames'
-locks. The
-measured stars reach 0.73 to 0.87 of the half diagonal, so the value of a block
-at the corner is an extrapolation: 6.7 px for the Voyager 2 wide angle block and
-10.7 px for the Voyager 1 wide angle block, whose outer rise rests on two stars.
+lock, but too few stars on each can be measured. Its entry carries the Voyager 2 narrow
+angle block as a stand-in until the camera is measured. That camera is the same
+telescope design on the other spacecraft, which makes it the closest camera that has a
+measurement.
+
+.. The Voyager 1 narrow angle measurement is tracked as issue #1796.
+
+The Voyager 2 wide angle block leaves out the four of its 20 kept frames whose residual
+exceeds twice the median, one of them a frame whose star-only lock lies 450 px from the
+other frames' locks. The measured stars reach 0.73 to 0.87 of the half diagonal, so the
+value of a block at the corner is an extrapolation: 6.7 px for the Voyager 2 wide angle
+block and 10.7 px for the Voyager 1 wide angle block, whose outer rise rests on two
+stars. The Voyager 2 narrow angle block draws a star 0.35 px outward at 0.87, its
+farthest star.
 The non-radial wander is 0.2 px on every entry. On the three measured cameras the
 non-radial RMS, 0.20 to 0.25 px, lies below the centroid floor of 0.25 to 0.32 px, so
 the measurement cannot tell a wander of that size from centroid noise. The wander is
@@ -2320,11 +2327,11 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
 
 On three of the four Voyager catalog scenes, the drawn pattern moves the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
-give the same answers with and without the pattern, to within 0.002 px. The blob centroid
+give the same answers with and without the pattern, to within 0.008 px. The blob centroid
 moves by 0.01 px, and the ensemble drops it either way, because the disc and limb answers
 supersede it. With the pattern, the fused answer is the disc correlation's alone, at
-confidence 0.78, and lands 0.20 px off. Without it, the disc and limb answers fuse at
-0.99, and the answer lands 0.18 px off, 0.06 px from the answer with the pattern.
+confidence 0.81, and lands 0.38 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.36 px off, 0.02 px from the answer with the pattern.
 Drawing the pattern on the raw grid's 800 by 800 pixels takes 1.6 ms, and a whole render
 of the ``vgiss_1_wac_saturn`` catalog scene takes 3.2 s with it or without it (medians of
 7 interleaved renders each, 2026-12-28).
@@ -3016,7 +3023,8 @@ Recalibrating), so the limit already includes this shortfall.
 **Realism-match status.** The Voyager 2 PSF kernels are fitted to real stars on
 the raw frames and carried through the archive's resample (see PSF kernel above); the
 Voyager 1 kernels are not measured. The distortion is measured on three of the four
-cameras, and the Voyager 1 narrow angle entry carries the Voyager 2 wide angle block.
+cameras, and the Voyager 1 narrow angle entry carries the Voyager 2 narrow angle block
+as a stand-in.
 
 **Body statistics.** The photometric-law study leaves out moons under 10 px across (see
 :ref:`sim-realism-law-study`). Of the cohort's calibrated Voyager frames, ten show a moon
@@ -3093,12 +3101,13 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
-  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.45 px off over 24
-  draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence,
-  and on 4 it is the disc correlation's alone, at low confidence. On a Lambert surface it
-  lands 0.02 to 0.60 px off. The navigator's template is a Lambert disc (see
-  :ref:`sim-photometric-laws`), and against a Lambert surface the lunar-Lambert surface
-  moves the answer by less than the 0.4 px scatter over the draws.
+  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.05 to 0.60 px off over 24
+  draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence.
+  On 4 it is the disc correlation's alone, at medium confidence on 2 and low on 2. On a
+  Lambert surface it lands 0.08 to 0.49 px off. The navigator's template is a Lambert disc
+  (see :ref:`sim-photometric-laws`), and against a Lambert surface the lunar-Lambert
+  surface moves the answer by 0.38 to 0.45 px, less than the 0.55 px scatter over the
+  draws.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6
   degrees, after two library frames at 7.68 s, offset 32 px. The scale, the ring radii,
   and the ring brightness follow the real frame, and the planet's disc follows the real
@@ -3195,9 +3204,9 @@ Open items
   the Voyager 1 narrow-angle star sigma rests on 8 frames.
 * The wide-angle rate rests on 13 bright stars, and fainter stars read brighter than
   it predicts.
-* The Voyager 1 narrow angle entry carries the Voyager 2 wide angle distortion block,
-  although each camera's optics are its own, and the two Voyager 1 cameras carry the
-  estimated PSF kernel.
+* The Voyager 1 narrow angle entry carries the Voyager 2 narrow angle distortion block
+  as a stand-in, although each camera's optics are its own, and the two Voyager 1
+  cameras carry the estimated PSF kernel.
 * Measure the Voyager 1 cameras' point-source response. Their entries leave out the
   broadening of a bright star's core, because the PSF measurement locks on 5 of 543
   narrow angle frames, which hold one usable star, and on none of 130 wide angle frames.

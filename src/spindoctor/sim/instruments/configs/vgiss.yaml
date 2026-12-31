@@ -78,14 +78,19 @@ vgiss_1_nac:
   # This camera is unmeasured (2026-12-30, #355): star navigation locks all four
   # frames of util/fov_distortion/configs/vg1iss_nac.yaml, three of them verified
   # library frames, but the centroid search keeps one star or none on each, short
-  # of the minimum of four per frame.  The block is the Voyager 2 wide angle
-  # camera's, measured on 16 frames, and the 6.7 px it draws at the corner lies
-  # beyond the farthest star of its fit.  The non-radial RMS measured on the other
+  # of the minimum of four per frame (#1796).  The block is a stand-in until this
+  # camera is measured.  It is the Voyager 2 narrow angle camera's block, pooled
+  # over the 19 frames kept of the 27 in util/fov_distortion/configs/vg2iss_nac.yaml.
+  # That camera is the same telescope design on the other spacecraft, which makes it
+  # the closest camera that has a measurement.  Its stars reach 0.87 of the half
+  # diagonal, where the block draws a star 0.35 px outward.  Inside 0.7 of the half
+  # diagonal the radial term is under 0.1 px, and beyond the farthest star the
+  # block is an extrapolation.  The non-radial RMS measured on the other
   # Voyager cameras, 0.20 to 0.25 px, lies below their centroid floor of 0.25 to
   # 0.32 px, so it cannot be told from centroid noise.  The non-radial wander is
   # 0.2 px because the resampled vidicon geometry carries coherent tangential
   # distortion, which a radial polynomial cannot represent.
-  distortion_residual: {k1: 6.30e-03, k2: -1.52e-02, nonradial_rms_px: 0.2}
+  distortion_residual: {k1: 4.90e-04, k2: -1.63e-03, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is DN a magnitude-0
   # star deposits per second.  Estimated: sized so stars at the vidicon's
