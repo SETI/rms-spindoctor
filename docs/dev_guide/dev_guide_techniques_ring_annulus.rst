@@ -416,12 +416,12 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``ring_only_curved`` (Cassini ISS NAC, image ``N1447064164_1``)
-    A high-resolution Saturn-ring scene whose individual ring edges resolve into separable
-    polylines. On this scene the rings model emits ``RING_EDGE`` features rather than
-    ``RING_ANNULUS``, so :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`
-    is not feasible. The annulus path fires on lower-resolution / approach-phase scenes
-    where the per-planet km/px exceeds the configured threshold.
+``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
+    A distant view of Saturn and its rings. Every catalog edge collapses radially below the
+    annulus threshold, so the rings model emits one ``RING_ANNULUS`` feature for the Saturn
+    ring system, and :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`
+    runs one joint correlation against the composite annulus template. Its answer agrees
+    with the Saturn limb and disc and the star techniques in the fused result.
 
 A multi-planet illustration: a hypothetical fly-by image that catches both Jupiter's main
 ring and Saturn's ring system (compressed below their per-planet kmpp thresholds) emits two

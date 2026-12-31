@@ -101,6 +101,29 @@ Sidecar schema (schema_version 1)
      techniques_must_run: [BodyLimbNav]
      techniques_must_skip: [StarFieldFromCatalogNav]
 
+A sidecar may also carry a ``known_failure`` block, beside ``expected``, for a frame the
+navigator is known to get wrong:
+
+.. code-block:: yaml
+
+   known_failure:
+     issue: 350                       # a positive integer: the open issue that tracks it
+     reason: 'dv error 2.59 px against 1.5 px'
+                                      # non-empty; how the frame fails
+     checks: [dv]                     # non-empty, no duplicates; the checks that fail
+
+The names in ``checks`` come from ``status``, ``dv``, ``du``, ``edge_normal``,
+``confidence_tier``, ``status_reason``, ``primary_technique``, ``techniques_must_run``, and
+``techniques_must_skip``. The per-image regression test evaluates every check of such a
+frame, then compares the checks that failed with ``checks``. The frame is reported as
+xfailed when the two sets are equal. It fails the run when it passes every check, and
+the block is then removed and its issue updated. It also fails the run when any other set
+of checks fails, so a different failure is reported. A navigation that raised, or that
+ended with an internal error or a contract violation in a component, fails the run as well,
+whatever ``checks`` lists. When the status check fails, the other checks do not run, since
+they assume the expected status. The block is for a failure that has an open issue;
+``expected.pending_issue`` instead marks a pinned outcome that is provisional.
+
 A sidecar may also carry ``spacecraft`` beside ``camera``, for a mission whose
 spacecraft carry cameras of the same name. The realism match then pairs the frame only
 with a simulator entry whose realism cohort gives the same spacecraft. An instrument's

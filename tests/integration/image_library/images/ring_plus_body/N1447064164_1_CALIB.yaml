@@ -6,7 +6,7 @@ filter_combo: 'GRN+P120'          # canonicalized: filters sorted, '+'-joined
 image_url: 'pds3://calibrated/COISS_1xxx/COISS_1009/data/1447062591_1447066529/N1447064164_1_CALIB.IMG'
 
 scene_tags:
-  - ring_only_curved                   # First tag is the primary class;
+  - ring_plus_body                     # First tag is the primary class;
                                        # must match the directory the
                                        # sidecar lives in.
 
@@ -26,11 +26,15 @@ ground_truth:
     technique runs one joint NCC against the composite annulus
     template.
 
-    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The Saturn disc and limb, RingAnnulusNav, and the star techniques agree and fuse to 0.990 within slack, with BodyDiscCorrelateNav the highest-confidence contributor, so the frame is a medium-tier success.
+    The Saturn limb and disc, RingAnnulusNav, and the star techniques
+    agree and fuse to (5.632, 4.181) px at confidence 0.990 (medium),
+    against the truth (5.847, 3.553). BodyLimbNav is the
+    highest-confidence contributor, and since a body leads the answer the
+    frame belongs to ring_plus_body.
 
 expected:
   status: success                           # success | failed | conflicted
   confidence_tier: medium              # high | medium | low | failed
-  primary_technique: BodyDiscCorrelateNav  # e.g. BodyLimbNav
+  primary_technique: BodyLimbNav  # e.g. BodyLimbNav
   techniques_must_run: [RingAnnulusNav]
   techniques_must_skip: []

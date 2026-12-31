@@ -1,13 +1,14 @@
 ring_plus_body
 ==============
 
-Saturn ring edge or annulus combined with at least one moon. Tests
+Saturn ring edge or annulus combined with at least one body. Tests
 the ensemble combination of body-derived and ring-derived offsets.
 
 Required:
-- At least one ring-edge polyline (curved or flat) visible in FOV.
-- At least one moon visible in FOV (limb arc fittable, partial-disk,
-  or BLOB regime).
+- At least one ring feature visible in FOV: a ring-edge polyline
+  (curved or flat), or the annulus of a distant ring system.
+- At least one body visible in FOV, a moon or Saturn itself (limb arc
+  fittable, partial-disk, or BLOB regime).
 - Both feature kinds are independently navigable.
 
 Excluded:
