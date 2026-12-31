@@ -1268,3 +1268,23 @@ def test_a_successful_pair_records_the_residual_against_its_partner(
     entry = section['consistency'][0]
     assert entry['partner_image_name'] == 'partner.IMG'
     assert entry['cross_boresight_px'] == pytest.approx(1.0, rel=1e-3)
+
+
+def test_a_member_without_a_corrected_matrix_records_no_consistency(tmp_path: Path) -> None:
+    """A pointing block from a fitted camera rotation has no matrix, so the pair is not compared."""
+    snapshot = SimpleNamespace(
+        fov=oops.fov.FlatFOV((6e-5, 6e-5), (64, 64)), data=np.zeros((64, 64))
+    )
+    own = {
+        'status': 'success',
+        'observation': {'image_name': 'own.IMG', 'midtime_et': 0.0},
+        'navigation_result': {'pointing': {'camera_frame': 'WAC'}},
+    }
+    partner = {
+        'status': 'success',
+        'observation': {'image_name': 'partner.IMG'},
+        'navigation_result': {'pointing': {'camera_frame': 'NAC'}},
+    }
+    partner_file = _make_image_files(tmp_path, camera='NAC', stub='partner').image_files[0]
+    section = _grouping_section(cast(Any, snapshot), own, [partner_file], [partner])
+    assert section['consistency'] == []

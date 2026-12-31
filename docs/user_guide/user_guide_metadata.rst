@@ -193,8 +193,10 @@ Top-level keys
        partner's is carried through the fixed rotation between the two camera frames. That difference is given
        as ``cross_boresight_urad`` (the part that shifts the image, in microradians),
        ``about_boresight_urad`` (the part that twists it), and ``cross_boresight_px`` (the
-       shift in this camera's pixels). The list is empty for the first member of a group
-       and for an image whose navigation did not succeed.
+       shift in this camera's pixels). The list is empty for the first member of a group,
+       for an image whose navigation did not succeed, and for one that fitted a camera
+       rotation, which records no corrected matrix to compare; a partner of that kind
+       is skipped.
    * - ``timing``
      - object
      - all

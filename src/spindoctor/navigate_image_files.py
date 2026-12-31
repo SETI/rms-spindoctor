@@ -476,7 +476,9 @@ def _grouping_section(
         :func:`~spindoctor.support.attitude_residual.attitude_residual` measures it.
         An entry gives the partner's image name and the residual in microradians
         across the boresight, in microradians about it, and in pixels of this
-        image's camera.  ``consistency`` is empty when this image did not succeed.
+        image's camera.  A navigation that fitted a camera rotation records no corrected
+        matrix, so it has nothing to compare: ``consistency`` is empty when this image
+        did not succeed or lacks a corrected matrix, and skips a partner that does.
     """
     section: dict[str, Any] = {
         'partners': [
@@ -486,7 +488,7 @@ def _grouping_section(
         'consistency': [],
     }
     own = metadata['navigation_result'].get('pointing')
-    if metadata['status'] != 'success' or own is None:
+    if metadata['status'] != 'success' or own is None or 'cmatrix' not in own:
         return section
     # One pixel's angular size at the frame center, from the field of view itself.
     lines, samples = snapshot.data.shape[:2]
@@ -496,7 +498,11 @@ def _grouping_section(
     et = float(metadata['observation']['midtime_et'])
     for partner in partner_metadata:
         partner_pointing = partner.get('navigation_result', {}).get('pointing')
-        if partner.get('status') != 'success' or partner_pointing is None:
+        if (
+            partner.get('status') != 'success'
+            or partner_pointing is None
+            or 'cmatrix' not in partner_pointing
+        ):
             continue
         residual = attitude_residual(own, partner_pointing, et, pixels_per_rad=pixels_per_rad)
         section['consistency'].append(

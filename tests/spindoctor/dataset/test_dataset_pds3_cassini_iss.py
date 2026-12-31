@@ -358,4 +358,5 @@ def test_no_program_group_passes_no_group(
     list(
         ds_cassini_iss.yield_image_files_from_arguments(_arguments_with_group(ds_cassini_iss, None))
     )
+    assert 'img_start_num' in seen
     assert 'group' not in seen

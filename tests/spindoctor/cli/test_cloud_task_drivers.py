@@ -26,6 +26,7 @@ from spindoctor.cli import (
 from spindoctor.config.config import Config
 from spindoctor.config.logging_config import RunLogging, build_cloud_task_logging
 from spindoctor.config.program_names import SD_BACKPLANES, SD_MOSAIC, SD_RESULTS_INDEX
+from spindoctor.dataset.dataset import ImageFiles
 
 _DATASET = 'COISS_saturn'
 
@@ -531,3 +532,43 @@ def test_neither_outcome_is_retried(
     """
     retry, _ = _backplane_result(tmp_path, monkeypatch, raises=raises)
     assert retry is False
+
+
+def test_the_offset_driver_refuses_a_task_without_images(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An empty ``files`` list is a structured error, not a retry and not a crash."""
+    monkeypatch.setattr(
+        sd_offset_cloud_tasks, 'build_cloud_task_logging', _Recorder(FCPath(tmp_path))
+    )
+    retry, result = sd_offset_cloud_tasks.process_task(
+        'task-1',
+        {'dataset_name': _DATASET, 'files': []},
+        _worker_data(nav_results_root=FCPath(tmp_path).as_posix()),
+    )
+    assert retry is False
+    assert result['status_error'] == 'no_files'
+
+
+def test_the_offset_driver_restores_the_camera_from_the_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The camera the dataset derives from a task's index row reaches the grouped images."""
+    monkeypatch.setattr(
+        sd_offset_cloud_tasks, 'build_cloud_task_logging', _Recorder(FCPath(tmp_path))
+    )
+    seen: list[ImageFiles] = []
+
+    def fake_group(_obs_class: Any, image_files: ImageFiles, **_kwargs: Any) -> list[Any]:
+        seen.append(image_files)
+        return [(True, {})]
+
+    monkeypatch.setattr(sd_offset_cloud_tasks, 'navigate_image_group', fake_group)
+    entry = _image_entry(FCPath(tmp_path))
+    entry['index_file_row'] = {'INSTRUMENT_ID': 'ISSWA'}
+    sd_offset_cloud_tasks.process_task(
+        'task-1',
+        {'dataset_name': _DATASET, 'files': [entry]},
+        _worker_data(nav_results_root=FCPath(tmp_path).as_posix()),
+    )
+    assert seen[0].image_files[0].camera == 'WAC'
