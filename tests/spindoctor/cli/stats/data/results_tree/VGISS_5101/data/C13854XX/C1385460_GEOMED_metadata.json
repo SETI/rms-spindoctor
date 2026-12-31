@@ -17,9 +17,11 @@
     "start_time_et": -659999000.72,
     "midtime_et": -659999000.0,
     "end_time_et": -659998999.28,
-    "start_time_sclk": 13854.9995,
-    "midtime_sclk": null,
-    "end_time_sclk": 13855.0,
+    "exposure_start_sclk": "1/13854:59:777",
+    "exposure_midtime_sclk": "1/13854:59:789",
+    "exposure_end_sclk": "1/13855:00:001",
+    "spacecraft_clock_start_count": "13854:59:777",
+    "spacecraft_clock_stop_count": "13855:00:001",
     "exposure_time": 1.44,
     "filters": [
       "GREEN"

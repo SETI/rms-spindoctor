@@ -9,22 +9,6 @@ from spindoctor.obs import ObsSnapshotInst
 
 _ObsT = TypeVar('_ObsT', bound=ObsSnapshotInst)
 
-CLOCK_KEYS = ('start_time_sclk', 'midtime_sclk', 'end_time_sclk')
-"""The three spacecraft clock counts a host publishes, start to end."""
-
-
-def published_clock_counts(obs: ObsSnapshotInst) -> list[Any]:
-    """Return the three clock counts an observation's host publishes, start to end.
-
-    Parameters:
-        obs: The observation.
-
-    Returns:
-        Its public metadata's ``start_time_sclk``, ``midtime_sclk`` and ``end_time_sclk``.
-    """
-    public = obs.get_public_metadata()
-    return [public[key] for key in CLOCK_KEYS]
-
 
 def bare_observation(obs_class: type[_ObsT], label: dict[str, Any], **attributes: Any) -> _ObsT:
     """Build an observation of a host class without loading an image.

@@ -11,7 +11,7 @@ from oops.cadence import Cadence
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_GALILEO_SSI_IO_01
 from tests.packaged_sections import packaged_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
-from tests.spindoctor.inst.conftest import bare_observation, published_clock_counts
+from tests.spindoctor.inst.conftest import bare_observation
 from tests.spindoctor.public_metadata_galileo_ssi import GALILEO_SSI_PUBLIC_METADATA
 
 import spindoctor.obs.obs_inst_galileo_ssi as obstgossi
@@ -208,20 +208,6 @@ def _c0360361168r(metadata: dict[str, int]) -> ObsGalileoSSI:
     )
 
 
-def test_the_published_count_is_a_fractional_rim_count_with_no_stop() -> None:
-    """The image's frame count is published in RIM counts, its finer fields a fraction.
-
-    C0360361168R's frame count is RIM 3603611, MOD91 68, MOD10 2 and MOD8 4.  A Galileo
-    label does not record a count at the end of the image, so the midtime and end counts are
-    null.
-    """
-    obs = _c0360361168r({'MOD10': 2, 'MOD8': 4})
-    start, midtime, end = published_clock_counts(obs)
-    assert start == pytest.approx(3603611 + 68 / 91 + 2 / 910 + 4 / 7280, abs=1e-9)
-    assert midtime is None
-    assert end is None
-
-
 def test_the_metadata_fixture_holds_the_keys_the_host_publishes() -> None:
     """The metadata chapter's Galileo fixture holds the host's keys, in the host's order.
 
@@ -230,12 +216,6 @@ def test_the_metadata_fixture_holds_the_keys_the_host_publishes() -> None:
     """
     public = _c0360361168r({'MOD10': 2, 'MOD8': 4}).get_public_metadata()
     assert list(public) == list(GALILEO_SSI_PUBLIC_METADATA)
-
-
-def test_a_missing_finer_clock_field_publishes_no_count() -> None:
-    """Without both of its finer fields, the frame count is not published."""
-    obs = _c0360361168r({'MOD10': 2})
-    assert published_clock_counts(obs)[0] is None
 
 
 def test_an_image_with_no_filter_publishes_no_filters() -> None:

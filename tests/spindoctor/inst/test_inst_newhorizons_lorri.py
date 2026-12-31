@@ -9,11 +9,12 @@ from filecache import FCPath
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_NEWHORIZONS_LORRI_CHARON_01
 from tests.packaged_sections import packaged_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
-from tests.spindoctor.inst.conftest import bare_observation, published_clock_counts
+from tests.spindoctor.inst.conftest import bare_observation
 
 import spindoctor.obs.obs_inst_newhorizons_lorri as obstnhlorri
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.obs.obs_inst_newhorizons_lorri import ObsNewHorizonsLORRI, _published_sclk
+from spindoctor.obs.obs_inst import HOST_CLOCK_FIELDS
+from spindoctor.obs.obs_inst_newhorizons_lorri import ObsNewHorizonsLORRI
 
 # The marker is applied per test rather than module-wide: the tests of the star gate and
 # of clock counts fetch nothing, so they run even where the external trees are absent.
@@ -80,47 +81,21 @@ def test_the_star_width_is_each_binning_modes_own(rows: int, expected: float) ->
     assert _star_obs(rows=rows).star_psf_sigma() == pytest.approx(expected, abs=1e-12)
 
 
-def test_the_published_counts_are_fractional_seconds_and_their_exact_mean() -> None:
-    """The host's counts are published as clock seconds, and their mean as the midtime.
-
-    lor_0003104398's one-second exposure crosses a second: its label counts are
-    0003104396:49000 and 0003104397:49000, in ticks of 1/50000 second.
-    """
-    obs = bare_observation(
-        ObsNewHorizonsLORRI,
-        {},
-        subfields={
-            'spacecraft_clock_start_count': '0003104396:49000',
-            'spacecraft_clock_stop_count': '0003104397:49000',
-        },
-    )
-    start, midtime, end = published_clock_counts(obs)
-    assert start == pytest.approx(3104396.98, abs=1e-9)
-    assert midtime == pytest.approx(3104397.48, abs=1e-9)
-    assert end == pytest.approx(3104397.98, abs=1e-9)
-
-
-def test_the_midtime_count_is_the_float_nearest_the_exact_mean() -> None:
-    """The midtime count is the float nearest the exact mean of the two counts.
-
-    lor_0019683105's label counts, 0019683104:48900 and 0019683104:49000, are
-    19683104.978 and 19683104.98 seconds.  The mean of the two floats nearest them is
-    one unit in the last place above 19683104.979.
-    """
-    counts = _published_sclk('0019683104:48900', '0019683104:49000')
-    assert counts['midtime_sclk'] == 19683104.979
-
-
 @REQUIRES_EXTERNAL_DATA
-def test_newhorizons_lorri_metadata_clock_counts_are_the_pds3_labels() -> None:
-    """The published clock counts are those of the PDS3 label beside the FITS image.
+def test_newhorizons_lorri_metadata_records_the_hosts_clock_facts() -> None:
+    """The clock facts are the host's: its readings at the exposure and the label's counts.
 
     The Charon test image's PDS3 label gives 0299147640:41500 and 0299147640:49000.
     """
     obs = obstnhlorri.ObsNewHorizonsLORRI.from_file(URL_NEWHORIZONS_LORRI_CHARON_01)
     meta = obs.get_public_metadata()
-    counts = [meta[key] for key in ('start_time_sclk', 'midtime_sclk', 'end_time_sclk')]
-    assert counts == pytest.approx([299147640.83, 299147640.905, 299147640.98], abs=1e-9)
+    assert {key: meta[key] for key in HOST_CLOCK_FIELDS} == {
+        'exposure_start_sclk': '3/0299147640:41500',
+        'exposure_midtime_sclk': '3/0299147640:45250',
+        'exposure_end_sclk': '3/0299147640:49000',
+        'spacecraft_clock_start_count': '0299147640:41500',
+        'spacecraft_clock_stop_count': '0299147640:49000',
+    }
 
 
 def test_the_reader_hands_the_host_the_label_and_nothing_else(

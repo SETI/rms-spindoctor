@@ -16,7 +16,6 @@ from spindoctor.nav_orchestrator.ensemble import derive_confidence_rank
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.nav_technique.diagnostics import RingEdgeDiagnostics
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
-from spindoctor.obs.obs_inst_voyager_iss import _published_sclk
 from spindoctor.support.status_reason import NavStatusReason
 from tests.packaged_sections import packaged_tiers
 
@@ -26,6 +25,7 @@ from .shared import (
     holdings_path,
     navigated,
     provenance,
+    published_clock,
     published_times,
     recorded_exposure,
     ring_edge,
@@ -205,12 +205,10 @@ def _public_metadata(
 ) -> dict[str, Any]:
     """Return what the Voyager ISS host publishes about one Voyager 1 image of this run.
 
-    The host publishes the PDS3 label's start and stop clock counts through its own
-    conversion, which is used here too, and no midtime count, since a Voyager label's stop
-    count is that of the frame the image was read out in.  The counts are given in the
-    label's own form rather than taken from the attitude block's clock strings: those are
-    SPICE's readings at the exposure epochs, and would bracket the exposure where a real
-    label's counts do not.
+    The host publishes the clock's readings at the exposure's start, midtime, and end,
+    which are the attitude block's clock strings, and the PDS3 label's start and stop
+    counts in the label's own form, which do not bracket the exposure, since a Voyager
+    label's stop count is that of the frame in which the image was read out.
 
     Parameters:
         result: The image's result, carrying its attitude solution.
@@ -231,7 +229,7 @@ def _public_metadata(
         'instrument_host_lid': 'urn:nasa:pds:context:instrument_host:spacecraft.vg1',
         'instrument_lid': f'urn:nasa:pds:context:instrument:vg1.iss{camera[0].lower()}',
         **published_times(exposure),
-        **_published_sclk(*label_counts),
+        **published_clock(exposure, *label_counts),
         'image_shape_xy': (image_shape[1], image_shape[0]),
         'camera': camera,
         'exposure_time': exposure.exposure_s,

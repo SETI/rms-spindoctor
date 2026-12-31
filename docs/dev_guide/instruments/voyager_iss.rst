@@ -88,21 +88,15 @@ Label and index dependencies
 * ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` -- the
   clock counts, spelled as the PDS3 label spells them. The VICAR header gives
   only the stop count, so the start count comes from the label.
-  A count is ``LEADING:FRAME:LINE``: the leading field counts 48-minute units,
-  the frame field the 60 frames of 48 seconds in one, and the line field,
-  counted from 1, the 800 lines of 60 milliseconds in a frame. ``_sclk_count``
-  converts it to an exact number of leading units through
-  :func:`~spindoctor.support.sclk.fractional_count`, with the moduli
-  ``(65536, 60, 800)`` and offsets ``(0, 0, 1)`` that the two spacecraft's
-  clock kernels, ``vg100042.tsc`` and ``vg200041.tsc``, both give, so
-  ``34461:39:672`` is ``34461 + 39 / 60 + (672 - 1) / (60 * 800)``. The start
-  count lies near the shutter opening, but the stop count is that of the frame
-  the image was read out in, with the line field ``001``, which can come
-  minutes after the shutter closed. The two do not bracket the exposure, so
-  ``_published_sclk`` passes ``bracketed=False`` to
-  :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  always ``None``. Where the host does not give such a count, the count is published as
-  ``None``.
+  The start count lies near the shutter opening, but the stop count is that of
+  the frame in which the image was read out, with the line field ``001``, which can
+  come minutes after the shutter closed.
+* The ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+  ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
+  midtime, and end. The host computes them from the exposure times. All five
+  clock subfields are recorded as the host gives them, as text, through
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+  host is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.get_public_metadata`
 refuses a detector that is neither ``NAC`` nor ``WAC``, because the instrument
@@ -3580,9 +3574,8 @@ I/F scaling by the host's factor alone and the refusal of a product lacking an
 I/F factor; the spacecraft digit; each camera's star limit at 1 s through CLEAR at low
 gain and its shifts with exposure, gain state, and filter, ``-inf`` for a non-positive
 exposure, the refusal of a filter that the camera's block lacks and of a label without
-a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and the
-published clock counts: fractional leading units with no midtime count, with no start
-count when the label was not read.
+a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and, on a
+real image, the five clock subfields recorded in the observation block.
 
 PDS4 hooks
 ==========

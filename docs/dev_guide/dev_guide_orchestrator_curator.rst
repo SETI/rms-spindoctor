@@ -73,20 +73,15 @@ the per-image document beside an ``observation`` block. That block holds the ima
 identity -- its path, name, registered instrument, camera, shutter mode and image shape
 -- followed by everything the observation's instrument host publishes through
 :meth:`~spindoctor.obs.obs_inst.ObsInst.get_public_metadata`: the exposure's start,
-midtime and end in UTC and ET, the label's spacecraft clock counts, the exposure time,
-the filters, the PDS4 context identifiers, and each host's own descriptive facts. Each
-spacecraft host parses its own clock's label format, converts a count to an exact
-fraction of its clock's leading unit with the clock's moduli and offsets through
-:func:`~spindoctor.support.sclk.fractional_count`, and publishes the label's start and
-stop counts through :func:`~spindoctor.support.sclk.exposure_counts`, which writes each
-count, and the mean of the two, as the float nearest its exact value. A label's counts
-mark different moments
-on different instruments, so each host says whether its two counts bracket the exposure.
-Cassini ISS's and New Horizons LORRI's do, and their midtime count is the exact mean of
-the two. Voyager ISS's stop count is that of the frame the image was read out in, and a
-Galileo SSI label has no stop count, so their midtime count is None. A count the label
-does not carry is None. A published key the block already holds keeps the block's value,
-and ``image_shape_xy`` is left out because it is ``image_shape`` in the other axis order.
+midtime, and end in UTC and ET, the spacecraft clock readings at those three instants and
+the label's start and stop clock counts, the exposure time,
+the filters, the PDS4 context identifiers, and each host's own descriptive facts. The
+host computes the clock readings from the exposure times through the mission's clock
+kernel and gives the label's counts as text; each is recorded through
+:func:`~spindoctor.obs.obs_inst.host_clock_facts` under the host's own name as
+the host gives it, and is null where the host does not give it. A published key
+present in the block keeps the block's value, and ``image_shape_xy`` is left out because
+it is ``image_shape`` in the other axis order.
 Both drivers that write a navigated document -- the autonomous pipeline and the
 ``sd_offset --manual`` pass -- supply the published facts, so they are recorded for every
 image whose navigation ran to a result, successful or failed, whether or not a

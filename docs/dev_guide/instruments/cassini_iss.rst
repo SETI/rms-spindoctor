@@ -78,18 +78,13 @@ Label and index dependencies
   The host spells them as the PDS3 label does, and computes both counts of an
   early cruise image, whose labels give a wrong start count, from the image
   number and the exposure, whichever file it reads.
-  A count is ``SECONDS.TICKS``: whole seconds, then the 1/256-second ticks
-  past them written as three digits. ``_sclk_count`` converts it to an exact
-  number of seconds through :func:`~spindoctor.support.sclk.fractional_count`,
-  with the moduli ``(4294967296, 256)`` and offsets ``(0, 0)`` that the clock
-  kernel ``cas00172.tsc`` gives, so ``1459229915.075`` is
-  ``1459229915 + 75 / 256``. A tick field of fewer than three digits has lost
-  its trailing zeros and is padded back on the right: ``1347929382.11`` is
-  ``1347929382.110``. The two counts mark the start and the end of the
-  exposure, so ``_published_sclk`` passes ``bracketed=True`` to
-  :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  their exact mean. A count not given by the host is published as ``None``,
-  and so is the mean.
+  They are recorded as the host gives them, through
+  :func:`~spindoctor.obs.obs_inst.host_clock_facts`.
+* The ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+  ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
+  midtime, and end. The host computes them from the exposure times through
+  the clock kernel, and leaves them out where the kernel does not cover a time.
+  They are recorded as the host gives them, without conversion.
 * The ``filter1`` and ``filter2`` subfields, for ``filters``. The host gives
   them only when the labels give both filters, and ``filters`` is otherwise
   empty.

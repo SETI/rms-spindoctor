@@ -1,5 +1,6 @@
 import math
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from psfmodel import PSF, GaussianPSF
@@ -11,6 +12,29 @@ from spindoctor.support.types import PathLike
 
 if TYPE_CHECKING:
     from spindoctor.obs import Obs
+
+HOST_CLOCK_FIELDS = (
+    'exposure_start_sclk',
+    'exposure_midtime_sclk',
+    'exposure_end_sclk',
+    'spacecraft_clock_start_count',
+    'spacecraft_clock_stop_count',
+)
+"""The host's clock subfields, in observation-block order: the clock text at the exposure's
+start, midtime, and end, then the label's start and stop counts."""
+
+
+def host_clock_facts(subfields: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the host's clock subfields, as the observation block records them.
+
+    Parameters:
+        subfields: The observation's subfields.
+
+    Returns:
+        Each of :data:`HOST_CLOCK_FIELDS` under the host's own name, as the host wrote it,
+        or None when the host does not give it.
+    """
+    return {name: subfields.get(name) for name in HOST_CLOCK_FIELDS}
 
 
 class ObsInst(ABC):

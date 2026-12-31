@@ -82,16 +82,11 @@ times and the image shape, ``spacecraft_clock_start_count`` and
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.get_public_metadata`
 publishes. The host spells both as the PDS3 label does; from the FITS header
 alone, they come from ``SPCSCLK0`` and ``STOPMET``.
-A count is ``SECONDS:TICKS``: whole seconds, then the 1/50000-second ticks
-past them. ``_sclk_count`` converts it to an exact number of seconds through
-:func:`~spindoctor.support.sclk.fractional_count`, with the moduli
-``(4294967296, 50000)`` and offsets ``(0, 0)`` that the clock kernel
-``new_horizons_2132.tsc`` gives, so ``0031650238:48850`` is
-``31650238 + 48850 / 50000``. The two counts mark the start and the end of the
-exposure, so ``_published_sclk`` passes ``bracketed=True`` to
-:func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is their
-exact mean. Where the host does not give such a count, the count is published as
-``None``, and so is the mean.
+The host also gives the clock readings at the exposure's start, midtime, and end as
+the ``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk``
+subfields. All five are recorded as the host gives them, as text, through
+:func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
+host is ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.get_public_metadata`
 writes ``filters`` as an empty list: the camera is panchromatic with no filter
@@ -709,9 +704,8 @@ shows only that the navigator ignores this approximation of the header.
 **Unit tests.** ``tests/spindoctor/inst/test_inst_newhorizons_lorri.py`` pins
 the star limit of each binning mode at 1 s, 2.5 mag per factor of ten in exposure,
 ``-inf`` for a non-positive exposure, the refusal of a row count other than 1024 or
-256, and each mode's star sigma. It also pins the published clock counts:
-fractional seconds, a midtime count that is the float nearest their exact mean, and,
-on a real image, the counts of the PDS3 label beside it.
+256, and each mode's star sigma. On a real image, it also pins the five clock
+subfields recorded in the observation block.
 
 PDS4 hooks
 ==========
