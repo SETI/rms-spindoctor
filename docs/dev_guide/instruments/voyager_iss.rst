@@ -480,7 +480,7 @@ nothing. The wide angle camera has no such measurement.
 the image's clock count within 20 ticks, and builds an unregistered ``Cmatrix``
 from the record it finds. When the C kernels lack a record there it returns the
 camera's ``SpiceFrame``, which raises when used, and the image does not load.
-Nothing is cached across images. The writer makes the same lookup at the same
+No lookup is cached across images. The writer makes the same lookup at the same
 ticks, so an image is reported as ``no_reproducing_baseline`` when no record
 within 20 ticks of its clock count has the attitude it recorded, rather than
 corrected against a baseline it did not use.

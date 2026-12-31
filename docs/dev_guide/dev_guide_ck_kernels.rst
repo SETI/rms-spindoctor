@@ -263,7 +263,7 @@ fixed platform-to-camera rotation, so the attitude it reads is the one the host
 built the observation from. A candidate matches when that attitude is within 1e-9
 rad of the recorded one. The host never marks an image frozen without a count, so
 a document marked frozen that records none stops the run with a ``ValueError``
-naming the image. The candidate filter still measures coverage from the midtime,
+naming the image. The candidate filter measures coverage from the midtime,
 widened by 80000 ticks for a frozen-attitude object, because the count can lie
 minutes after the exposure.
 
@@ -945,7 +945,7 @@ since that is when ``oops`` has finished furnishing the originals and SPICE
 gives precedence to the C-kernel furnished last. And a host that freezes its
 observation frame during ``from_file`` -- Voyager -- cannot see a kernel
 furnished after that call at all, so for those hosts the image is loaded a
-second time with the correction already furnished. A Voyager image also reads
+second time with the correction furnished. A Voyager image also reads
 its platform record at its own clock count, so the segment holds a record
 there.
 

@@ -289,9 +289,8 @@ within 1.2 seconds of it. That count is the frame the image was read out in,
 which can come minutes after the shutter closed. A corrected segment therefore
 carries a record at that count as well as at the exposure, with the same
 corrected attitude, so an image loaded with corrected kernels furnished gets its
-corrected pointing. The count is the one the reader looked up, which the image's metadata document
-records, so an image whose metadata document records none gets no segment and
-stops the run. The segment does not cover the minutes between the exposure and the count,
+corrected pointing. The image's metadata document records the count the reader looked up. An image
+whose metadata document records none gets no segment, and the run stops. The segment does not cover the minutes between the exposure and the count,
 where the original records of other images lie. A consumer that evaluates the
 scan platform's attitude itself at the exposure midtime reads the exposure
 records. SpinDoctor's backplane stage and mosaic programs apply the recorded
