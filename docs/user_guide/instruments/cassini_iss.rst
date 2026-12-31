@@ -284,23 +284,25 @@ the method, the coefficients, and the figures.
 Metadata fields
 ===============
 
-Beyond the keys every instrument writes -- image path and name, the start,
-midtime, and end of the exposure in UTC and in TDB seconds, the image shape,
-the camera, the exposure time, and the instrument host and instrument LIDs --
-a Cassini ISS record carries:
+Every instrument writes the image path and name, the start, midtime, and end of
+the exposure in UTC and in TDB seconds, the image shape, and the exposure time.
+A Cassini ISS record also carries these fields:
 
+* ``instrument`` and ``camera`` -- ``coiss``, and ``NAC`` or ``WAC``.
+* ``instrument_host_lid`` and ``instrument_lid`` --
+  ``...:instrument_host:spacecraft.co``, and ``...:instrument:issna.co`` or
+  ``...:instrument:isswa.co``.
 * ``shutter_mode`` -- ``NACONLY``, ``WACONLY``, or ``BOTSIM``, the last when
   both cameras were exposed at once, sharing one spacecraft attitude.
-* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
-  -- the spacecraft clock readings at the start, middle, and end of the
-  exposure, with the clock partition first, for example
-  ``1/1635282917.129``.
+* ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk`` --
+  the spacecraft clock readings at the start, middle, and end of the exposure,
+  computed from the exposure times, with the clock partition first.
 * ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count`` -- the
-  label's counts, which mark the start and the end of the exposure, as
-  text: seconds, a period, then three digits of 1/256-second ticks. They can
-  differ from the exposure's clock readings by a fraction of a second. For an
-  early cruise image whose label gives a wrong start count, both counts are
-  computed from the image number and the exposure instead.
+  label's counts at the start and the end of the exposure, as text: seconds, a
+  period, then three digits of 1/256-second ticks. For an early cruise image
+  whose label gives a wrong start count, both counts are computed from the image
+  number and the exposure instead. They can differ from the exposure's clock
+  readings by a fraction of a second.
 * ``filters`` -- two entries, the two filter wheels, in that order, for
   example ``["CL1", "CL2"]``, or no entries when the labels do not give both.
 * ``label_metadata`` -- everything the image itself states about the exposure,
