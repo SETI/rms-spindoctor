@@ -13,7 +13,7 @@ oops backplanes at the navigated pointing. The survey's outputs (images, arrays,
 twins' notes on what they leave out, and the per-frame analysis) are not in the repository; the
 file names below refer to them. Frame IDs drop the `_1` suffix. "oops edge" means the oops
 prediction at the navigated pointing, at which the twin is drawn. "px" is image pixels. This is
-a frozen snapshot; nothing in it is maintained.
+a frozen snapshot; it is not maintained.
 
 What `fields/<id>.json` records as left out is narrow: the radii outside the main rings
 (66,900 to 74,000 km and 136,770 to 140,612 km) on 8 frames, regions drawn at a stand-in factor,
