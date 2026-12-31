@@ -348,6 +348,7 @@ _DEFAULT_MODES: dict[str, dict[str, dict[str, Any]]] = {
         },
         'banding': {'orientation': 'vertical'},
         'bias_structure': {},
+        'readout_dark': {'amplitude': 148.0, 'nonlinear': 0.33},
         'bloom': {'bloom_length': 6},
     },
     'nhlorri': {

@@ -249,6 +249,7 @@ gossi:
       hot_pixels: {pixel_fraction: 9.0e-5}
       banding: {probability: 1.0}
       bias_structure: {probability: 1.0}
+      readout_dark: {probability: 1.0}
       bloom: {probability: 1.0}
     # Per-mode shape defaults, published or estimated like the detector values.
     shape_defaults:
@@ -287,9 +288,27 @@ gossi:
       # at gain state 2, ~65 e-).  In high gain the camera also shows a horizontal
       # component below 8 Hz, which a scene adds with orientation both.
       banding: {amplitude: 65.0, period_px: 42.0, orientation: vertical}
-      # The row gradient is an estimated amplitude of the published left-to-right
-      # shading ramp that summation mode adds.
-      bias_structure: {pedestal_sigma_dn: 1.0, row_gradient_dn: 1.0, col_gradient_dn: 0.5}
+      # The pedestal is estimated.  The zero-exposure dark files of the 60 2/3 s mode
+      # (GO_0001 DARK/4F60_DC01 and 3F60_DC01, 1990) carry the offset's structure, which
+      # replaces the estimated gradients: the rise down the lines is the readout dark
+      # below, and the samples fall to the right by 0.87 DN at 10K and 0.71 DN at 40K,
+      # which a column gradient, a rise to the right, cannot draw.
+      bias_structure: {pedestal_sigma_dn: 1.0}
+      # Fitted 2026-12-31 (#1685, util/gossi_offset/measure_offset.py) to the line
+      # profiles of the zero-exposure dark files of the 60 2/3 s mode with normal
+      # exposures at 10K and 40K in the first two clock ranges (GO_0001 DARK/4F60_DC01,
+      # 4F60_DC02, 3F60_DC01, and 3F60_DC02), in electrons, with one amplitude and
+      # exponent and a level for each file: amplitude 148.1 +- 1.1 e- at the last line and
+      # exponent 0.332 +- 0.004, fitting each profile to 2.7 to 5.8 e- rms.  The ramp is
+      # charge: it rises by 82 e- (2.10 DN) from the first lines to the last at 10K, and
+      # by 93 e- (0.50 DN) at 40K.  The 72 frames of the 1990 Earth flyby taken at 10K
+      # from 50 to 200 ms (GO_0003 OPNAV01A and OPNAV01B) carry the same ramp, 2.06 to
+      # 2.20 DN, at every exposure.  The extended-exposure files of the same mode rise
+      # only 8 e-, and the summation-mode files of the 15 1/6 s mode 377 to 379 e- per
+      # summed pixel, where the mode's scaling by the square of the binning gives 592 e-.
+      # The simulator draws the extended-exposure files' ramp at the fitted amplitude and
+      # the summation mode's at 592 e-.
+      readout_dark: {amplitude: 148.0, nonlinear: 0.33}
       # Shutter line-dependent exposure offset (~1.5 -> ~1.05 ms, line 1->800).
       shutter_shading: {top_factor: 1.5, bottom_factor: 1.05}
       # Estimated (early-blooming columns).
