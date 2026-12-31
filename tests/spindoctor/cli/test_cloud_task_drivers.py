@@ -553,7 +553,7 @@ def test_the_offset_driver_refuses_a_task_without_images(
 def test_the_offset_driver_restores_the_camera_from_the_index_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The camera that the dataset derives from a task's index row reaches the grouped images."""
+    """The camera derived by the dataset from a task's index row reaches the grouped images."""
     monkeypatch.setattr(
         sd_offset_cloud_tasks, 'build_cloud_task_logging', _Recorder(FCPath(tmp_path))
     )
