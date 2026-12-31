@@ -284,6 +284,8 @@ level did not flag. The mask compares the raw DN with its bias, so the levels in
 A label that does not give a gain state reads ``saturation_dn``, and a warning in the
 image log gives the label's gain value.
 
+.. _coiss-clipped-pixels:
+
 A calibrated frame's clipped pixels come from its raw product
 (:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.clipped_pixels`). Calibration
 rescales every pixel, so a clipped plateau reads many levels in the calibrated product.
@@ -297,19 +299,19 @@ frame kept only the low 8 bits of each pixel, so its clipped pixels are not know
 the raw product is missing from the holdings, a warning in the image log gives the error,
 and the frame's clipped pixels are not known either. When the raw product of a frame sent
 through the table is in the holdings but its inverse table cannot be retrieved, reading
-its clipped pixels raises an error. A twin's ring brightness fit reads these pixels (see
-:doc:`../dev_guide_simulator`).
+its clipped pixels raises an error.
 
-A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
-reads a raw frame on a scale linear in the light
+.. _coiss-linear-data:
+
+A frame's pixels can be read on a scale linear in the light: in 12-bit DN for a raw frame,
+and in I/F for a calibrated one
 (:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.linear_data`). A raw frame sent
-through the 12-to-8-bit table holds 8-bit codes, which the host does not decode. The fit
-decodes them through the calibration volume's inverse table, as for the clipped pixels
-above. It reads the table under the holdings root that holds the frame's ``volumes/``
-tree. A calibrated frame and a 12-bit raw frame are read as they are. An ``8LSB`` frame,
-raw or calibrated, is refused, because a pixel above 255 DN wrapped around and cannot be
-told from a dim one. The twin's ring brightness fit does not measure any region of such a
-frame, and gives that reason for each.
+through the 12-to-8-bit table holds 8-bit codes, which the host does not decode. The
+reading decodes them through the calibration volume's inverse table, as for the clipped
+pixels above. It reads the table under the holdings root that holds the frame's
+``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read as they are. An
+``8LSB`` frame, raw or calibrated, is refused, because a pixel above 255 DN wrapped around
+and cannot be told from a dim one.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
@@ -2141,73 +2143,6 @@ The quantized sky of such a scene measures a standard deviation of 0.48 to 0.57 
 against 0.69 DN on N1702239331, a 150 ms clear-filter frame, whose sky also carries the
 detector effects those scenes leave off. Only the two steps of the read-noise sweep set
 their own level, 4 and 20 DN.
-
-.. _coiss-ring-twins:
-
-**Ring twins.** The simulator guide describes how the twin of a ring frame draws Saturn's
-main rings and measures each region's brightness factor on the real frame (see
-:ref:`sim-twin-rings`). The table gives the factors measured on six ring frames of the
-image library, with the clean pixels for each. Each frame's twin is measured with the
-frame's verified offset from the image library planted in it.
-
-.. list-table::
-   :header-rows: 1
-
-   * - Frame
-     - Region
-     - Factor
-     - Clean pixels
-   * - ``N1467344214``
-     - C
-     - 0.77
-     - 190,686
-   * - ``N1747232897``
-     - B
-     - 0.39
-     - 65,276
-   * - ``N1747232897``
-     - Cassini Division
-     - 1.35
-     - 29,635
-   * - ``N1747232897``
-     - A
-     - 1.41
-     - 261,102
-   * - ``N1863267861``
-     - A
-     - 1.26
-     - 442,277
-   * - ``N1867601758``
-     - A
-     - 1.84
-     - 282,130
-   * - ``N1486991973``
-     - None: no clean pixel in the Cassini Division or the A ring
-     -
-     -
-   * - ``N1492091163``
-     - None: no clean pixel in the A ring
-     -
-     -
-
-Three placement tests check that a catalog edge drawn by the twin lies where the
-production ring model puts it on the real frame (see *Placement accuracy* under
-:ref:`sim-twin-rings`). Each test requires the median to lie within 0.1 px:
-
-- Both edges of the Encke gap on ``N1867601758``, at 0.44 km per pixel. The medians are
-  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest residual in a
-  single row is 0.12 px.
-- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test draws the
-  sheet and the gap's side ringlets at one level, so the table's structure beside the gap
-  does not move the measured edge. At the frame's exposure of 0.22 s, the flat sheet
-  stands 5.6 DN above the gap, and rounding to whole DN limits the measurement of an edge
-  to about 0.1 px. The test therefore draws the frame at 100 times its exposure.
-- The inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km per pixel radially.
-  The edge is eccentric by 18.9 km. The test also requires 90 percent of the rows to lie
-  within 0.3 px.
-
-The planted-offset test plants an offset of (5, -3) px in the twin of ``N1867601758``.
-Navigating the twin recovers the offset to 0.43 px.
 
 Image library and test coverage
 ===============================

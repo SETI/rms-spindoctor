@@ -6693,10 +6693,16 @@ renderer's ring albedo. Its value at each radius fits both profiles described be
 absorbs the brightness that the single-scattering photometry does not model, so it can
 exceed 1. The table's source is the Voyager ISS radial ring profiles of Showalter and
 Gordon (2004): volume ``VG_2810``, data set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``. It uses
-two of the profiles, one of the rings' lit side and one of their unlit side. The Voyager
-ISS chapter gives each profile's product and the geometry at which it was taken
-(:ref:`Ring profiles for twins <vgiss-ring-profiles>`). Both profiles are sampled every
-4 km. The table covers the radii they share, 74,000 to 138,700 km.
+two of the profiles, one of the rings' lit side and one of their unlit side:
+
+- the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``), taken 1981-08-25 at a phase
+  angle of 47, an incidence angle of 81.95, and an emission angle of 66.7 degrees;
+- the unlit-side profile of Voyager 1 (``IS1_P0001_V01_KM004``), taken 1980-11-12 at a
+  phase angle of 46.6, an incidence angle of 86.13, and an emission angle of 101.9
+  degrees.
+
+Both profiles are sampled every 4 km. The table covers the radii they share, 74,000 to
+138,700 km.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume. An
 integration test rebuilds it and compares it with the packaged file.
 
@@ -6961,10 +6967,11 @@ on all of its pixels.
 The real frame is read on a scale linear in the light
 (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).
 A raw frame whose camera sent its DN through a table that compresses them is decoded
-first, so that it is in the model's DN. An instrument chapter describes such a table. When
-the frame's pixels cannot be put on a linear scale, the generator does not draw a model
-or measure any region. Every region is then drawn at a factor of 1, and the twin's notes
-give the instrument's reason (see *Stand-in factors* below).
+first, so that it is in the model's DN. An instrument chapter describes such a table, as
+:ref:`the Cassini ISS chapter <coiss-linear-data>` does for its cameras. When the frame's
+pixels cannot be put on a linear scale, the generator does not draw a model or measure any
+region. Every region is then drawn at a factor of 1, and the twin's notes give the
+instrument's reason (see *Stand-in factors* below).
 
 **The fit.** The renderer is linear in the albedo. A region's factor is therefore the one
 that scales its model to the real frame. Over the region's clean pixels, the generator
@@ -7033,7 +7040,8 @@ of the level:
   camera gives one.
 - A calibrated real frame whose raw product records its clipped pixels takes them from
   there (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.clipped_pixels`). An
-  instrument chapter describes how such a raw product records them. The real calibration
+  instrument chapter describes how such a raw product records them, as :ref:`the Cassini
+  ISS chapter <coiss-clipped-pixels>` does for its cameras. The real calibration
   and downlink can put a clipped plateau below any level read from the calibrated pixels.
   When the raw product is missing, one warning in the image log gives the error, and the
   frame clips as the next item describes.
@@ -7108,29 +7116,76 @@ view, so the A ring is drawn at a factor of 1.
 .. The window pieces' brightness is issue #1763. The effective table's transfer between
    geometries is issue #1734.
 
-**Measured factors.** The Cassini ISS chapter gives the factors measured on six ring
-frames of the image library, with the clean pixels for each
-(:ref:`Ring twins <coiss-ring-twins>`). Each frame's twin is measured with the frame's
-verified offset from the image library planted in it, as the generator plants the offset
-from a navigation record.
+**Measured factors.** The table below gives the factors measured on six ring frames of
+the image library, with the clean pixels for each. Each frame's twin is measured with the
+frame's verified offset from the image library planted in it, as the generator plants the
+offset from a navigation record.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Region
+     - Factor
+     - Clean pixels
+   * - ``N1467344214``
+     - C
+     - 0.77
+     - 190,686
+   * - ``N1747232897``
+     - B
+     - 0.39
+     - 65,276
+   * - ``N1747232897``
+     - Cassini Division
+     - 1.35
+     - 29,635
+   * - ``N1747232897``
+     - A
+     - 1.41
+     - 261,102
+   * - ``N1863267861``
+     - A
+     - 1.26
+     - 442,277
+   * - ``N1867601758``
+     - A
+     - 1.84
+     - 282,130
+   * - ``N1486991973``
+     - None: no clean pixel in the Cassini Division or the A ring
+     -
+     -
+   * - ``N1492091163``
+     - None: no clean pixel in the A ring
+     -
+     -
 
 Placement accuracy
 ^^^^^^^^^^^^^^^^^^
 
 A catalog edge drawn by the twin lies where the production ring model puts it on the real
-frame. Integration tests render a twin with every region at a factor of 1, without stars,
-PSF, or noise. For each row, they find where an edge crosses its half level. They read
-oops's ring radius there on the real frame. They convert its difference from the catalog
-radius to pixels with the local radial gradient. Each test requires the median to lie
-within 0.1 px.
-The test of an eccentric edge reads the production model's radius with the edge's
-eccentricity.
+frame. Three integration tests render a twin with every region at a factor of 1, without
+stars, PSF, or noise. For each row, they find where an edge crosses its half level. They
+read oops's ring radius there on the real frame. They convert its difference from the
+catalog radius to pixels with the local radial gradient. Each test requires the median to
+lie within 0.1 px:
 
-Another test plants an offset in a twin. It navigates the twin with every model and
-technique, and it requires the recovered offset to lie within 1 px of the planted one.
+- Both edges of the Encke gap on ``N1867601758``, at 0.44 km per pixel. The medians are
+  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest residual in a
+  single row is 0.12 px.
+- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test draws the
+  sheet and the gap's side ringlets at one level, so the table's structure beside the gap
+  does not move the measured edge. At the frame's exposure of 0.22 s, the flat sheet
+  stands 5.6 DN above the gap, and rounding to whole DN limits the measurement of an edge
+  to about 0.1 px. The test therefore draws the frame at 100 times its exposure.
+- The inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km per pixel radially.
+  The edge is eccentric by 18.9 km. The test reads the production model's radius with the
+  edge's eccentricity. It also requires 90 percent of the rows to lie within 0.3 px.
 
-The Cassini ISS chapter gives the edges and frames tested and the results
-(:ref:`Ring twins <coiss-ring-twins>`).
+Another test plants an offset of (5, -3) px in the twin of ``N1867601758``. It navigates
+the twin with every model and technique, and it requires the recovered offset to lie
+within 1 px of the planted one. It recovers the offset to 0.43 px.
 
 What a twin leaves out
 ^^^^^^^^^^^^^^^^^^^^^^
