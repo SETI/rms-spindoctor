@@ -609,8 +609,9 @@ frames, the verified library star frames). The Voyager 2 wide-angle camera takes
 the 16-frame fit, which leaves out the one wrong lock and the three frames whose
 residual floor exceeds twice the cohort median. The Voyager 1 narrow-angle camera
 takes the Voyager 2 narrow-angle block as a stand-in, because its own frames keep too
-few stars. The Voyager 2 narrow-angle camera is the same telescope design on the
-other spacecraft, which makes it the closest camera that has a measurement.
+few stars. The Voyager 2 narrow-angle camera is built to the same telescope design on the
+other spacecraft, which makes it the most similar camera that has a measurement. The part
+of the residual that comes from each camera's own vidicon may differ.
 
 The simulator's non-radial wander amplitude is set separately. It is 0.0 px for
 Cassini ISS NAC, Cassini ISS WAC, Galileo SSI, and New Horizons LORRI, whose

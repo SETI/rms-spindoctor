@@ -414,8 +414,8 @@ Known limitations
 * The Voyager 1 star limits are scaled from Voyager 2 rather than measured, and the
   Voyager 1 narrow-angle star width rests on 8 frames.
 * The simulator's Voyager 1 narrow angle camera carries the Voyager 2 narrow angle
-  distortion parameters as a stand-in, for want of a measurement of its own. The two
-  cameras are the same telescope design on the two spacecraft.
+  distortion parameters until it has a measurement of its own. The two cameras are built
+  to the same telescope design.
 * By default the simulator draws Voyager 2 stars with each camera's point-spread
   function as measured on its own star frames, including the blur of the archive's
   resampling. A simulated star is round and has the same core at every brightness. A

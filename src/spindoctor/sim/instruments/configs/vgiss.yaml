@@ -80,12 +80,13 @@ vgiss_1_nac:
   # library frames, but the centroid search keeps one star or none on each, short
   # of the minimum of four per frame (#1796).  The block is a stand-in until this
   # camera is measured.  It is the Voyager 2 narrow angle camera's block, pooled
-  # over the 19 frames kept of the 27 in util/fov_distortion/configs/vg2iss_nac.yaml.
-  # That camera is the same telescope design on the other spacecraft, which makes it
-  # the closest camera that has a measurement.  Its stars reach 0.87 of the half
-  # diagonal, where the block draws a star 0.35 px outward.  Inside 0.7 of the half
-  # diagonal the radial term is under 0.1 px, and beyond the farthest star the
-  # block is an extrapolation.  The non-radial RMS measured on the other
+  # over 19 of the 27 frames in util/fov_distortion/configs/vg2iss_nac.yaml, the frames
+  # kept by the fit.  That camera is built to the same telescope design on the other
+  # spacecraft, which makes it the most similar camera that has a measurement.  The part
+  # of the residual that comes from each camera's own vidicon may differ.  Its stars
+  # reach 0.87 of the half diagonal, where the block draws a star 0.35 px outward.
+  # Inside 0.7 of the half diagonal the radial term is under 0.1 px.  Beyond the
+  # farthest star the block is an extrapolation.  The non-radial RMS measured on the other
   # Voyager cameras, 0.20 to 0.25 px, lies below their centroid floor of 0.25 to
   # 0.32 px, so it cannot be told from centroid noise.  The non-radial wander is
   # 0.2 px because the resampled vidicon geometry carries coherent tangential
