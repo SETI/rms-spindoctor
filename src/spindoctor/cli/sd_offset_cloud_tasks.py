@@ -29,7 +29,7 @@ from spindoctor.config import (
 from spindoctor.config.program_names import SD_OFFSET
 from spindoctor.dataset import dataset_name_to_inst_name
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
-from spindoctor.navigate_image_files import navigate_image_files
+from spindoctor.navigate_image_files import navigate_image_group
 from spindoctor.obs import inst_name_to_obs_class
 
 PROGRAM_NAME = SD_OFFSET
@@ -121,7 +121,7 @@ def process_task(
         )
         image_files.append(image_file)
 
-    _, metadata = navigate_image_files(
+    results = navigate_image_group(
         obs_class,
         ImageFiles(image_files=image_files),
         nav_results_root=nav_results_root,
@@ -130,7 +130,9 @@ def process_task(
         run_logging=run_logging,
     )
 
-    return False, metadata  # No retry under any circumstances
+    # A task is one batch, which is one image unless the run grouped them; the
+    # result a task reports is its last member's.
+    return False, results[-1][1]  # No retry under any circumstances
 
 
 async def async_main() -> None:

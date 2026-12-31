@@ -155,3 +155,24 @@ def test_a_failure_nobody_configured_is_not_reported_as_advice(
     with pytest.raises(ValueError):
         list(sd_offset._selected_image_files(argparse.Namespace()))
     assert breaking.errors == []
+
+
+def test_a_dataset_that_groups_accepts_the_group_option() -> None:
+    """``--group botsim`` is read for a dataset that supports that grouping."""
+    arguments = sd_offset.parse_args(['coiss', '--group', 'botsim'])
+    assert arguments.group == 'botsim'
+
+
+def test_no_group_option_means_no_grouping() -> None:
+    """Without ``--group`` every image is a batch of one."""
+    arguments = sd_offset.parse_args(['coiss'])
+    assert arguments.group is None
+
+
+def test_a_dataset_without_grouping_refuses_the_group_option(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A dataset that supports no grouping refuses ``--group`` and says why."""
+    with pytest.raises(SystemExit):
+        sd_offset.parse_args(['nhlorri', '--group', 'botsim'])
+    assert "invalid choice: 'botsim'" in capsys.readouterr().err

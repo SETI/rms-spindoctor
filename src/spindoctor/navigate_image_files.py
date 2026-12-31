@@ -32,17 +32,19 @@ from __future__ import annotations
 
 import sys
 import traceback
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import pdslogger
 from filecache import FCPath
 from oops import OopsValueError
 from oops.host import HostError
 from PIL import Image
+from polymath import Pair
 
 from spindoctor.config import (
     IMAGE_LOGGER,
@@ -51,7 +53,7 @@ from spindoctor.config import (
     build_image_log_handlers,
     run_logging_for_root,
 )
-from spindoctor.dataset.dataset import ImageFiles
+from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import (
     NavOrchestrator,
@@ -59,6 +61,7 @@ from spindoctor.nav_orchestrator import (
     build_metadata_dict,
 )
 from spindoctor.obs import ObsSnapshotInst, obs_class_to_inst_name, obs_to_inst_name
+from spindoctor.support.attitude_residual import attitude_residual
 from spindoctor.support.file import json_as_string
 from spindoctor.support.memory import peak_resident_bytes, reset_peak_resident
 from spindoctor.support.misc import log_run_environment
@@ -72,6 +75,7 @@ __all__ = [
     'build_timing_section',
     'log_final_result_to_run',
     'navigate_image_files',
+    'navigate_image_group',
     'write_summary_png',
 ]
 
@@ -199,6 +203,8 @@ def navigate_image_files(
     nav_techniques: list[str] | None = None,
     write_output_files: bool = True,
     run_logging: RunLogging | None = None,
+    group_partners: Sequence[ImageFile] = (),
+    partner_metadata: Sequence[dict[str, Any]] = (),
 ) -> tuple[bool, dict[str, Any]]:
     """Navigate one image batch and optionally write the result files.
 
@@ -228,6 +234,14 @@ def navigate_image_files(
         run_logging: This run's resolved logging, giving the level and sinks
             the per-image log is written with.  ``None`` resolves the
             configuration's defaults, for a caller outside a configured run.
+        group_partners: The other images of the group this image belongs to
+            (see :func:`navigate_image_group`).  Their names and cameras are
+            recorded in the document's ``grouping`` block.  Empty for an image
+            navigated alone, which then has no ``grouping`` block.
+        partner_metadata: The documents of the partners navigated before this
+            image.  Each one that succeeded and recorded a pointing is
+            compared with this image's own, and the comparison is recorded in
+            the ``grouping`` block's ``consistency`` list.
 
     Returns:
         Tuple ``(success, metadata)`` where ``success`` is True for a
@@ -359,6 +373,10 @@ def navigate_image_files(
                             run_start, datetime.now(UTC), peak_measured=peak_measured
                         ),
                     )
+                    if len(group_partners) > 0:
+                        metadata['grouping'] = _grouping_section(
+                            snapshot_inst, metadata, group_partners, partner_metadata
+                        )
                     if write_output_files:
                         # The PNG is written before the document so a fault in it
                         # is recorded as this image's failure, not as a success
@@ -436,6 +454,113 @@ def navigate_image_files(
                     public_metadata_file,
                 )
         return False, metadata
+
+
+def _grouping_section(
+    snapshot: ObsSnapshotInst,
+    metadata: Mapping[str, Any],
+    group_partners: Sequence[ImageFile],
+    partner_metadata: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build the ``grouping`` block of one image's document.
+
+    Parameters:
+        snapshot: The observation just navigated.
+        metadata: The image's own document, without the block.
+        group_partners: The other images of the group.
+        partner_metadata: The documents of the partners navigated before this one.
+
+    Returns:
+        ``partners``, the image name and camera of every other image of the group,
+        and ``consistency``, one entry for each earlier partner that succeeded, as
+        :func:`~spindoctor.support.attitude_residual.attitude_residual` measures it.
+        An entry gives the partner's image name and the residual in microradians
+        across the boresight, in microradians about it, and in pixels of this
+        image's camera.  ``consistency`` is empty when this image did not succeed.
+    """
+    section: dict[str, Any] = {
+        'partners': [
+            {'image_name': partner.image_file_url.name, 'camera': partner.camera}
+            for partner in group_partners
+        ],
+        'consistency': [],
+    }
+    own = metadata['navigation_result'].get('pointing')
+    if metadata['status'] != 'success' or own is None:
+        return section
+    # One pixel's angular size at the frame center, from the field of view itself.
+    lines, samples = snapshot.data.shape[:2]
+    center = Pair((samples / 2.0, lines / 2.0))
+    step = snapshot.fov.xy_from_uv(center + Pair((1.0, 0.0))) - snapshot.fov.xy_from_uv(center)
+    pixels_per_rad = 1.0 / float(np.hypot(*np.asarray(step.vals, dtype=np.float64)))
+    et = float(metadata['observation']['midtime_et'])
+    for partner in partner_metadata:
+        partner_pointing = partner.get('navigation_result', {}).get('pointing')
+        if partner.get('status') != 'success' or partner_pointing is None:
+            continue
+        residual = attitude_residual(own, partner_pointing, et, pixels_per_rad=pixels_per_rad)
+        section['consistency'].append(
+            {
+                'partner_image_name': partner['observation']['image_name'],
+                'cross_boresight_urad': residual.cross_boresight_rad * 1e6,
+                'about_boresight_urad': residual.about_boresight_rad * 1e6,
+                'cross_boresight_px': residual.cross_boresight_px,
+            }
+        )
+    return section
+
+
+def navigate_image_group(
+    obs_class: type[ObsSnapshotInst],
+    image_files: ImageFiles,
+    nav_results_root: FCPath,
+    *,
+    nav_models: list[str] | None = None,
+    nav_techniques: list[str] | None = None,
+    write_output_files: bool = True,
+    run_logging: RunLogging | None = None,
+) -> list[tuple[bool, dict[str, Any]]]:
+    """Navigate the members of one image group, each on its own, in group order.
+
+    A group is a set of images the dataset knows were taken together (a Cassini
+    BOTSIM pair, for one).  Every member is navigated exactly as
+    :func:`navigate_image_files` navigates an image alone, so a member's answer
+    never depends on its partner's.  What the group adds is the record: each
+    document names its partners, and a member navigated after another also
+    records how far its attitude correction is from the one the earlier member
+    predicts.  A group of one is an image navigated alone, with no ``grouping``
+    block.
+
+    Parameters:
+        obs_class: Concrete ``ObsSnapshotInst`` subclass for the mission.
+        image_files: The group, in the order the members are navigated.
+        nav_results_root: Directory to write results to.
+        nav_models: As for :func:`navigate_image_files`.
+        nav_techniques: As for :func:`navigate_image_files`.
+        write_output_files: As for :func:`navigate_image_files`.
+        run_logging: As for :func:`navigate_image_files`.
+
+    Returns:
+        One ``(success, metadata)`` pair per member, in group order.
+    """
+    members = list(image_files.image_files)
+    results: list[tuple[bool, dict[str, Any]]] = []
+    for member in members:
+        partners = [other for other in members if other is not member] if len(members) > 1 else []
+        results.append(
+            navigate_image_files(
+                obs_class,
+                ImageFiles(image_files=[member]),
+                nav_results_root,
+                nav_models=nav_models,
+                nav_techniques=nav_techniques,
+                write_output_files=write_output_files,
+                run_logging=run_logging,
+                group_partners=partners,
+                partner_metadata=[metadata for _, metadata in results],
+            )
+        )
+    return results
 
 
 def _metadata_for_load_error(
