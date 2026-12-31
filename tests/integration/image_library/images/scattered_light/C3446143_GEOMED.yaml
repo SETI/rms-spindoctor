@@ -23,6 +23,17 @@ ground_truth:
     Pipeline at curation: status=success, confidence=0.399, rank=low, techniques=['BodyDiscCorrelateNav', 'BodyLimbNav', 'StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'], per-technique offsets={"BodyDiscCorrelateNav": [-28.2578, -5.75], "BodyLimbNav": [-28.2054, -5.8645], "StarFieldFromCatalogNav": [0.0, 0.0], "StarUniqueMatchNav": [0.0, 0.0], "StarRefineNav": [-30.7778, -2.8347]}.
 
     The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The tier is medium under the 0.85 high-tier boundary: fused confidence sits in the 0.55-0.85 band.
+
+    The gradient is the camera's large-scale dark-sky pattern.  Saturn is on
+    the detector near the frame's center, and the gradient down the lines,
+    0.58 DN, is the size of the camera's spread of 0.60 DN.  The
+    darkest quarter of the frame's dark patches lies 0.40 DN below
+    their median, and 39 percent of the frames of the pattern
+    measurement have a deeper one (util/vgiss_dn_scale/results/
+    sky_pattern_matched.json and sky_pattern.json).  The simulator draws the
+    camera's pattern as a fresh random surface on each frame, so a twin's surface
+    differs from this frame's, and it does not draw the structure on scales
+    smaller than the pattern.
 expected:
   status: success
   confidence_tier: medium
