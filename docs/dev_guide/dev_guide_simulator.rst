@@ -4248,7 +4248,8 @@ more than 0.6%.
 Compared with real frames of Titan, the rendered disc comes out darker at low and
 moderate phase in some filters, and the forward ring of light somewhat fainter at
 high phase. The instrument chapters give the comparison for their cameras, and the
-published parameters are not adjusted to close it.
+published parameters are not adjusted to close it. The limb's altitude differs too, and
+the simulator report lists that difference as a known gap (:ref:`sim-report-known-gaps`).
 
 Four consequences follow:
 
