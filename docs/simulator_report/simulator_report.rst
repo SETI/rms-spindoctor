@@ -370,11 +370,14 @@ instrument's value and where it comes from.
        each camera's own frames.  The pixel component is 0.52, 0.61, 0.61, and
        0.57 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
        Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
-       Voyager 2 wide angle cameras.  On the two wide angle cameras the pixel
+       Voyager 2 wide angle cameras.  The entries of the Voyager 1 narrow angle,
+       Voyager 1 wide angle, and Voyager 2 wide angle cameras draw a pixel variance
+       that rises with a frame's raw dark level, by a line fitted to each camera's
+       frames (see the Voyager ISS chapter of the developer guide,
+       :doc:`/dev_guide/instruments/voyager_iss`).  On these three cameras the pixel
        component is that of a frame at the camera's bias, the camera's median raw
-       dark level rounded to a whole DN.  The pixel variance rises with a frame's raw
-       dark level.  The realism match sets each matched scene's bias to its real
-       frame's level.
+       dark level rounded to a whole DN.  The realism match sets each matched
+       scene's bias to its real frame's level.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
@@ -1779,6 +1782,146 @@ cannot close, it is recorded here rather than force-fitted:
 
    At cosines of 0.9 and 0.3 the errors stay within 6% of these.
 
+5. **Titan's limb altitude.**  The simulator draws Titan's haze from one published
+   profile, the same at every epoch (see :ref:`Titan's haze <sim-titan-haze>`).  Six real
+   frames of Titan have simulated twins in the Cassini ISS chapter.  On each, the limb's
+   altitude is the sunward half maximum, where the sunward profile falls to half its peak.
+   The table gives the real altitude minus the simulated one, each difference taken before
+   rounding:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - Frame
+        - Year
+        - Phase (deg)
+        - Filters
+        - Real minus simulated (km)
+      * - W1552216540
+        - 2007
+        - 60.6
+        - ``CL1+RED``
+        - +58
+      * - W1561790952
+        - 2007
+        - 166.5
+        - ``CL1+CL2``
+        - +89
+      * - N1634463227
+        - 2009
+        - 81.1
+        - ``CL1+CL2``
+        - +34
+      * - N1702239331
+        - 2011
+        - 107.1
+        - ``CL1+CL2``
+        - +12
+      * - W1721822901
+        - 2012
+        - 149.2
+        - ``CL1+CL2``
+        - +62
+      * - W1822132529
+        - 2015
+        - 63.1
+        - ``CL1+BL1``
+        - -2
+
+   The difference is largest on a frame from 2007, at 89 km, and close to zero on the
+   frame from 2015, at -2 km.  The frames also differ in phase and filter, and six frames
+   cannot separate those effects from a change with epoch.  The simulator keeps the one
+   published profile, because fitting the profile to these frames would tune the
+   simulator to the frames that check it.
+
+   The real limb stands higher in a broad clear filter than in a narrow red filter, and
+   by more than the simulated limb does.  On two real frames taken 54 minutes apart at
+   166.5 deg phase, the real clear-filter limb stands 36.2 km above the red one, and the
+   simulated limb 4.0 km.  The simulator averages the haze over the filter's passband.
+   Rendering the haze in wavelength bins that each hold close to an equal share of the
+   solar-weighted light, and summing their light, raises the simulated difference only
+   to 8.3 km.  The sum changes little because the clear passband carries little of its
+   light below 430 nm, where the haze is deepest.  One possible explanation of the rest
+   is a real haze that deepens toward short wavelengths more steeply than the published
+   optical-depth law.  From a red to a violet filter the real limb rises 79 km, and the
+   law raises a surface of fixed optical depth by about 46 km.  The two half maxima are
+   taken against peaks of different brightness.  Each also depends on the haze's
+   scattering in its filter as well as on its optical depth.  These frames therefore
+   cannot measure the law's steepness.  A steeper law has to come from a published
+   measurement, and the simulator keeps the averaged haze.  The Cassini ISS chapter gives
+   the measurements and the tool that makes them (see
+   :ref:`Titan's limb in the clear filter <coiss-titan-limb>`).
+
+   .. The measurements are from issue #1220. A published haze law below 430 nm belongs
+      with issue #1219.
+
+6. **Giant-planet brightness across filters.**  A giant planet's disc takes the two
+   measured Minnaert curves of its filter's kind whose wavelengths bracket the filter's,
+   interpolated linearly in wavelength (see :ref:`the Minnaert curves
+   <sim-minnaert-curves>`). Outside a curve's measured range, the curve follows the
+   planet's phase profile. The values below are the coefficient ``K`` at the phases
+   stated. The curves and their interpolation have five limits.
+
+   *No Jupiter curve below 400 nm.*  Jupiter's shortest-wavelength curve is the Voyager
+   ISS ``VIOLET`` curve, at 400 nm. The ultraviolet filters, 266 to 345 nm, take that
+   curve, which gives 0.429 at 5 degrees and 0.548 at 120 degrees. Jupiter's coefficient
+   rises with wavelength through the blue: at 5 degrees its curves give 0.429 at 400 nm,
+   0.534 at 419.8 nm, and 0.699 at 480 nm. An ultraviolet frame of Jupiter therefore
+   comes out too bright. Saturn's shortest-wavelength curve is at 462.9 nm, and a scene
+   of Saturn through a filter from 266 to 460 nm takes it.
+
+   *Reversals between neighboring curves.*  Between two neighboring curves the
+   coefficient follows a straight line in wavelength. Where the longer-wavelength curve
+   gives the lower value, the coefficient falls with wavelength between them. Three pairs
+   of Jupiter's continuum curves do so at some or all of the phases 5, 30, 60, 90, 120,
+   and 140 degrees:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - Curves
+        - Fall at the longer wavelength
+      * - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm; Cassini ISS wide-angle
+          ``CL1+BL1``, 462.9 nm
+        - 2.9% at 5 degrees (0.646 and 0.628), 1.1% to 3.1% from 30 to 90 degrees, and
+          11.6% at 120 degrees (0.9045 and 0.7994); at 140 degrees the second is 9.8%
+          higher
+      * - Cassini ISS ``CL1+GRN``, 569.2 nm; Voyager ISS ``GREEN``, 585 nm
+        - 4.1% to 8.2% at every phase (0.827 and 0.793 at 5 degrees)
+      * - New Horizons LORRI, 607.6 nm; Voyager ISS ``ORANGE``, 615 nm
+        - 6.0% to 8.8% at every phase (0.853 and 0.799 at 5 degrees)
+
+   *One phase profile for each kind.*  Outside its measured range, every curve of a kind
+   follows the same phase profile, whatever its wavelength. Measured curves change with
+   phase in different ways. Between the bins centered at 127.5 and 138.75 degrees,
+   Jupiter's 455.5 nm curve rises 9% (1.124 to 1.230) and its 480 nm curve rises 81%
+   (0.896 to 1.620). Jupiter's continuum profile rises 61% there. The 462.9 nm curve,
+   measured only up to 90.6 degrees, therefore rises 61% between those two phases.
+
+   *Curves from different years and cameras.*  Jupiter's curves come from Voyager ISS
+   frames of 1979, Cassini ISS frames of 2000, and New Horizons LORRI frames of 2007.
+   Each of the reversals above lies between curves of two different cameras. The
+   Cassini ``CL1+GRN`` curve is fitted to frames of both cameras, whose passbands lie
+   1 nm apart, at 568.2 and 569.2 nm. Wide-angle frames hold 15 of the 19 frames of its
+   bins below 105 degrees, and narrow-angle frames hold all 13 above. A calibration
+   difference between the cameras would therefore appear in the curve as a change with
+   phase.
+
+   *One phase bin on Uranus and Neptune.*  Each curve of Uranus and of Neptune is one
+   phase bin, so its coefficient is a constant. The curves of Uranus cover 13.7 to 19.1
+   degrees of phase, and those of Neptune cover 13.8 to 15.3 degrees. The phase profiles
+   of both planets are flat, so their coefficient does not change with phase. A scene of
+   Uranus or Neptune at any phase takes the coefficient measured at those low phases.
+   The Voyager ISS chapter gives each curve's range and frames (see :ref:`the giant-planet
+   photometry <vgiss-giant-planet-photometry>`).
+
+   Jupiter's only methane-band curve is measured at 619 nm.  A frame through a
+   methane-band filter of another band takes that curve and warns, so its disc has the
+   brightness of the 619 nm band.  Each camera's instrument chapter lists its
+   methane-band filters and the curves they take.  A methane-band frame of Saturn,
+   Uranus, or Neptune takes continuum curves and warns, and its disc comes out too
+   bright.
+
 Example scenes
 ==============
 
@@ -1887,8 +2030,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_irregular``
      - full ensemble (mesh, predicted as an ellipsoid)
      - (1.43, -0.61) px
-     - (-0.73, -0.88) px
-     - 2.17 px
+     - (1.82, -0.70) px
+     - 0.40 px
    * - ``planted_offset_blob``
      - BodyBlobNav
      - (1.43, -0.61) px
@@ -1931,15 +2074,16 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-28
-  measurement) the mesh disc lands 2.17 px off, because the navigator predicts the mesh as
-  an ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the
-  ellipsoid bodies the template bias puts the disc 0.44 px and the limb 0.22 px toward the
-  Sun, and the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px
-  over the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the
-  default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The full
-  ensemble on the limb scene fuses the limb fit with the disc correlation and lands 0.40
-  px off.
+* At this phase (2026-11-25 measurement, except the mesh disc scene, which is the
+  2026-12-29 measurement) the mesh disc scene's fused answer lands 0.40 px off, because
+  the navigator predicts the mesh as an ellipsoid, the ring edge ~0.10 px, and the fused
+  star field to ~0.04 px. On the ellipsoid bodies the template bias puts the disc 0.44 px
+  and the limb 0.22 px toward the Sun, and the blob centroid 0.27 px away from it. The
+  ring edge's error varies by 0.21 px over the noise seeds, and the mesh disc scene's by
+  0.17 px (0.37 to 0.54 px). Every other error varies by 0.02 px or less. At 120 deg phase
+  the default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The
+  full ensemble on the limb scene fuses the limb fit with the disc correlation and lands
+  0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
@@ -2719,14 +2863,14 @@ Irregular-body navigation
 
 Non-ellipsoidal bodies (Hyperion-like, Phoebe-like) are rendered from a
 procedurally generated polyhedral mesh at a chosen three-axis pose. The mesh's
-relief is a random sum of spherical harmonics of degrees 2 to 5 whose
-non-ellipsoidal part (degrees 3 and up) has an RMS of ``mesh_lumpiness / 8`` of
-the radius, so a lumpiness of 0.4 is a 5% RMS shape error that no ellipsoid can
-absorb. The relief has no degree 0 or degree 1 part, so to first order it
-neither resizes nor moves the body. To second order a large relief does both
-slightly: at lumpiness 0.7 the volume-equivalent radius grows by about 1.1% and
-the volume centroid moves by about 1.1% of the radius (medians over 40 seeds,
-the centroid up to 2.3%). ``mesh_seed`` selects the realization, and the scenes
+relief is a random sum of spherical harmonics of degrees 3 to 5 with an RMS of
+``mesh_lumpiness / 8`` of the radius, so a lumpiness of 0.4 is a 5% RMS shape
+error that no ellipsoid can absorb. The relief has no degree 0, 1, or 2 part. To
+first order it does not resize, move, or stretch the body, so the scene's semi-axes
+are the drawn body's best-fit ellipsoid. To second order a large relief resizes and
+moves the body slightly. At lumpiness 0.7 the volume-equivalent radius grows by about
+0.75% and the volume centroid moves by about 0.8% of the radius (medians over 40
+seeds, the centroid up to 1.3%). ``mesh_seed`` selects the realization, and the scenes
 below use a 64 by 128 tessellation so that no facets show (see
 :doc:`/dev_guide/dev_guide_simulator`).
 
@@ -2753,39 +2897,42 @@ shown in the image, and what the navigator does when the two disagree
    * - ``planted_offset_irregular``
      - full ensemble (Janus, mesh 70 px)
      - (1.43, -0.61) px
-     - (-0.73, -0.88) px
-     - 2.17 px
+     - (1.82, -0.70) px
+     - 0.40 px
    * - ``planted_offset_limb_mesh``
      - full ensemble (Janus, mesh 134 px)
      - (1.43, -0.61) px
-     - (1.11, -0.38) px
-     - 0.40 px
+     - (1.72, -0.72) px
+     - 0.31 px
    * - ``planted_offset_blob_mesh_crescent``
      - BodyBlobNav (Hyperion, mesh, 120 deg)
      - (1.43, -0.61) px
-     - (-18.30, 6.37) px
-     - 20.93 px
+     - (-16.98, 5.84) px
+     - 19.51 px
 
-Every row is the committed draw, measured on 2026-12-28 over 24 draws: the committed one,
+Every row is the committed draw, measured on 2026-12-29 over 24 draws: the committed one,
 15 draws of ``random_seed``, and 8 draws of ``noise_seed``. Each scene draws one mesh
 shape. The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS
-non-ellipsoidal relief, at a three-axis pose. The disc correlation lands 2.07 to 2.14 px
-off, the limb fit 2.30 to 2.31 px, and the blob 2.12 px. The mesh's relief moves each of
-them. The fused answer is a success 2.15 to 2.18 px off at 0.83 to 0.84 confidence, 1.26
-to 1.28 times its reported sigma. The same scene with ``mesh_lumpiness`` 0, a smooth body
-at the same pose, recovers 0.06 px off on the committed draw, so the error is the cost of
-the relief. The disc reports the body's ellipsoid residual as part of its sigma. The blob
-then lies within the disc's and the blob's combined uncertainty, so the shape-lock veto
-does not decline the frame.
+non-ellipsoidal relief, at a three-axis pose. The disc correlation lands 0.37 to 0.42 px
+off, the blob 2.00 to 2.12 px, and the limb fit 0.72 px, flagged spurious on 19 of the 24
+draws. The mesh's relief moves each of them. The fused answer is a success 0.37 to 0.54 px
+off at 0.64 to 0.66 confidence, 0.13 to 0.28 times its reported sigma. On the 19 draws on
+which the limb fit is flagged spurious, the fused answer is the disc correlation's, a
+low-tier success 0.37 to 0.42 px off. On the other 5 the fused answer combines the disc
+correlation and the limb fit, and it is a medium-tier success 0.53 to 0.54 px off. The
+same scene with ``mesh_lumpiness`` 0, a smooth body at the same pose, recovers 0.06 px off
+on the committed draw, so the error is the cost of the relief. The disc reports the body's
+ellipsoid residual as part of its sigma. The blob then lies within the disc's and the
+blob's combined uncertainty, so the shape-lock veto does not decline the frame.
 
 The mesh limb scene draws Janus 134 px across. The body model emits its limb, disc, and
-blob. The limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and the blob
-0.68 to 0.75 px. The fused answer is a medium-tier success 0.39 to 0.40 px off at 0.99
-confidence, 0.20 to 0.21 times its reported sigma.
+blob. The limb fit lands 0.35 to 0.36 px off, the disc correlation 0.24 to 0.25 px, and
+the blob 0.30 to 0.36 px. The fused answer is a medium-tier success 0.30 to 0.31 px off at
+0.99 confidence, 0.16 times its reported sigma.
 
 The mesh crescent draws Hyperion at 120 deg phase. Hyperion is a highly irregular body, so the
 body model leaves out its limb, disc, and terminator, and the blob is the frame's only
-feature. The blob lands 20.93 px off on every one of the 24 draws, 6.97
+feature. The blob lands 19.51 px off on every one of the 24 draws, 6.50
 times its reported sigma, a low-tier success. The night-side pedestal of the body template
 pulls the predicted centroid toward the disc center, where the image's night side is black.
 The same scene with ``mesh_lumpiness`` 0 lands 18.17 px off on the committed draw, so the
@@ -2796,7 +2943,7 @@ pedestal accounts for most of it.
 The navigator over a population of shapes is measured on the mesh disc scene at
 ``mesh_lumpiness`` 0.7, an RMS relief of 8.75% of the mean radius, about 7.9 km. The
 population is mesh seeds 0 to 12 on 25 noise draws, 325 frames, navigated in two cases
-(2026-12-28 measurement):
+(2026-12-29 measurement):
 
 .. list-table:: Irregular-body population at lumpiness 0.7
    :header-rows: 1
@@ -2806,29 +2953,31 @@ population is mesh seeds 0 to 12 on 25 noise draws, 325 frames, navigated in two
      - Relief stated (7.9 km)
      - Body definitions (3.5 km)
    * - Successes
-     - 325
-     - 274
+     - 317
+     - 301
    * - Failed below the confidence threshold
-     - 0
-     - 48
+     - 8
+     - 24
    * - Declined by the shape-lock veto
      - 0
-     - 3
+     - 0
    * - Successes at 0.6 confidence or more
      - 0
-     - 186
+     - 171
    * - Worst error, in reported sigmas
-     - 2.7
-     - 3.8
+     - 2.2
+     - 2.6
 
 When the scene states the relief as the body's ellipsoid residual, the limb uncertainty is
-over the navigator's 3 px limit, so the body model emits the blob alone. When the scene
-leaves the residual out, the navigator reads the body definitions' 3.5 km for Janus, under
-half the relief (see :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The farthest
-disc- or limb-carried success is then seed 10's, 7.22 to 7.42 px off at 0.72 to 0.87
-confidence, on every draw. Seed 1 ends a success 6.1 px off at 0.67 confidence on 22
-draws. When a body definition understates the relief this much, these frames report too
-small a sigma.
+over the navigator's 3 px limit. The body model then emits the blob and a terminator arc
+on every one of the 325 frames, and the blob carries every success. Seed 9 fails below the
+confidence threshold on 8 of the 25 draws. When the scene leaves the residual out, the
+navigator reads the body definitions' 3.5 km for Janus, under half the relief (see
+:doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The farthest disc- or limb-carried
+success is then seed 10's, 4.48 to 4.50 px off at 0.82 to 0.83 confidence, on every draw.
+Seed 9 ends a success 3.72 to 3.75 px off at 0.90 to 0.92 confidence on every draw. Seed 1
+ends a success 3.31 to 3.62 px off at 0.65 to 0.69 confidence on every draw. When a body
+definition understates the relief this much, these frames report too small a sigma.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius
@@ -3221,15 +3370,15 @@ Summary
   95th percentile of recovery error at
   0.17 px cross-track and 0.82 px along-track on clean scenes.
 * The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so
-  the mesh scenes measure the shape mismatch. The mesh disc scene lands 2.15 to 2.18 px
-  off as a success, 1.26 to 1.28 times its reported sigma. The mesh limb scene lands 0.39
-  to 0.40 px off, carried by the limb fit and the disc correlation; the blob is read only
-  by the shape-lock veto. The mesh crescent lands 21 px off, which is mostly the
+  the mesh scenes measure the shape mismatch. The mesh disc scene lands 0.37 to 0.54 px
+  off as a success, 0.13 to 0.28 times its reported sigma. The mesh limb scene lands 0.30
+  to 0.31 px off, carried by the limb fit and the disc correlation; the blob is read only
+  by the shape-lock veto. The mesh crescent lands 19.5 px off, which is mostly the
   night-side pedestal of the body template. Over 13 mesh shapes at an RMS relief of 8.75%
-  of the mean radius, on 25 noise draws, no success lands more than 2.7 times its reported
+  of the mean radius, on 25 noise draws, no success lands more than 2.2 times its reported
   sigma off when the scene states the relief. When the body definitions state under half
-  the relief, seed 10 ends a success 7.2 to 7.4 px off at 0.72 to 0.87 confidence on every
-  draw.
+  the relief, seed 10 ends a success 4.48 to 4.50 px off at 0.82 to 0.83 confidence on
+  every draw.
 * The sweeps show the expected qualitative behavior: navigation degrades to a
   clean failure past the noise cliff, the resolved body recovers across the full
   phase range without a mid-phase accuracy penalty, and the primary technique walks

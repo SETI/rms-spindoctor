@@ -712,7 +712,7 @@ def lit_body(
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
         wavelength_nm: The effective wavelength of the scene's camera and filter, or None for
-            a scene whose camera or filter has none.
+            a scene whose camera or filter has none.  The filter is a continuum filter.
         km_per_pixel: The km spanned by one pixel of the render grid at the body, so the
             default draws the semi-axes in km as pixels.
 
@@ -724,6 +724,8 @@ def lit_body(
         body,
         illumination_angle=illumination_angle,
         phase_angle=phase_angle,
-        photometry=resolve_body_photometry(body, wavelength_nm=wavelength_nm),
+        photometry=resolve_body_photometry(
+            body, wavelength_nm=wavelength_nm, methane_band=False, instrument=None, filter_name=None
+        ),
         km_per_pixel=km_per_pixel,
     )

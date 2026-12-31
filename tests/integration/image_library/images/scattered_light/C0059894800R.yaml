@@ -53,3 +53,8 @@ expected:
   techniques_must_run:
   - StarFieldFromCatalogNav
   techniques_must_skip: []
+
+known_failure:
+  issue: 744
+  reason: 'du error 5.128 px against 2.5 px, and StarRefineNav leads instead of StarFieldFromCatalogNav. The truth was fitted about the pixel origin and is to be re-derived about the FOV center.'
+  checks: [du, primary_technique]

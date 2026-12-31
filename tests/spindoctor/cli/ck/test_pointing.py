@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.cli.ck.ck_helpers import host_frozen, host_sclk_id
 
 from spindoctor.cli.ck import pointing
 from spindoctor.cli.ck.pointing import ImagePointing
@@ -37,6 +38,10 @@ def _metadata(**overrides: Any) -> dict[str, Any]:
         'camera_frame': 'CASSINI_ISS_NAC',
         'camera_frame_id': -82360,
         'ck_frame_id': -82000,
+        'ck_sclk_id': -82,
+        'spice_frame_is_frozen': False,
+        'clock_count_sclk': None,
+        'ck_tolerance_ticks': None,
     }
     times: dict[str, Any] = {
         'start_et': _START_ET,
@@ -306,6 +311,10 @@ def test_refuses_a_matrix_of_the_wrong_shape() -> None:
             cmatrix_original=np.eye(3),
             camera_frame='CASSINI_ISS_NAC',
             ck_frame_id=-82000,
+            ck_sclk_id=host_sclk_id(-82000),
+            spice_frame_is_frozen=host_frozen(-82000),
+            clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=_START_ET,
             stop_et=_START_ET + _EXPOSURE_S,
             midtime_et=_START_ET + _EXPOSURE_S / 2.0,
@@ -403,6 +412,10 @@ def test_refuses_a_matrix_whose_values_are_not_real_numbers(dtype: Any) -> None:
             cmatrix_original=np.eye(3),
             camera_frame='CASSINI_ISS_NAC',
             ck_frame_id=-82000,
+            ck_sclk_id=host_sclk_id(-82000),
+            spice_frame_is_frozen=host_frozen(-82000),
+            clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=_START_ET,
             stop_et=_START_ET + _EXPOSURE_S,
             midtime_et=_START_ET + _EXPOSURE_S / 2.0,
@@ -476,3 +489,67 @@ def test_the_array_type_is_the_one_the_rest_of_the_package_names() -> None:
     rather than offered to anyone else.
     """
     assert vars(pointing)['NDArrayFloatType'] is types.NDArrayFloatType
+
+
+def test_from_metadata_reads_the_hosts_clock_and_frozen_flag() -> None:
+    """The recorded clock and frozen flag come out unchanged."""
+    pointing = ImagePointing.from_metadata(_metadata(ck_sclk_id=-31, spice_frame_is_frozen=True))
+    assert (pointing.ck_sclk_id, pointing.spice_frame_is_frozen) == (-31, True)
+
+
+def test_from_metadata_reads_the_hosts_clock_count() -> None:
+    """The recorded clock count comes out as the text the host gave."""
+    pointing = ImagePointing.from_metadata(_metadata(clock_count_sclk='2/34502:01:001'))
+    assert pointing.clock_count_sclk == '2/34502:01:001'
+
+
+def test_from_metadata_reads_a_null_clock_count_as_none() -> None:
+    """A host that gave no count recorded null."""
+    assert ImagePointing.from_metadata(_metadata()).clock_count_sclk is None
+
+
+def test_from_metadata_reads_the_hosts_lookup_tolerance() -> None:
+    """The recorded lookup tolerance comes out as the whole number of ticks."""
+    pointing = ImagePointing.from_metadata(_metadata(ck_tolerance_ticks=20))
+    assert pointing.ck_tolerance_ticks == 20
+
+
+def test_from_metadata_reads_a_null_lookup_tolerance_as_none() -> None:
+    """A host that gave no tolerance recorded null."""
+    assert ImagePointing.from_metadata(_metadata()).ck_tolerance_ticks is None
+
+
+def test_from_metadata_refuses_a_lookup_tolerance_that_is_not_an_integer() -> None:
+    """The tolerance is never converted: a fraction is not a count of ticks."""
+    with pytest.raises(TypeError, match="'ck_tolerance_ticks' is float, not"):
+        ImagePointing.from_metadata(_metadata(ck_tolerance_ticks=20.5))
+
+
+def test_from_metadata_refuses_a_clock_count_that_is_not_text() -> None:
+    """The count is never converted: a number is not the text SPICE gave."""
+    with pytest.raises(TypeError, match="'clock_count_sclk' is int, not"):
+        ImagePointing.from_metadata(_metadata(clock_count_sclk=34502))
+
+
+@pytest.mark.parametrize('field', ['ck_sclk_id', 'spice_frame_is_frozen'])
+def test_from_metadata_refuses_a_document_without_the_hosts_facts(field: str) -> None:
+    """A document that never recorded a host fact is refused rather than guessed at.
+
+    Parameters:
+        field: The pointing field left out of the document.
+    """
+    metadata = _metadata()
+    del metadata['navigation_result']['pointing'][field]
+    with pytest.raises(ValueError, match=f"pointing has no '{field}' field"):
+        ImagePointing.from_metadata(metadata)
+
+
+@pytest.mark.parametrize('flag', [1, 'false', None], ids=['number', 'text', 'null'])
+def test_from_metadata_refuses_a_frozen_flag_that_is_not_a_boolean(flag: Any) -> None:
+    """The parser does not coerce a flag.  ``bool('false')`` evaluates to True.
+
+    Parameters:
+        flag: A recorded flag of the wrong kind.
+    """
+    with pytest.raises(TypeError, match=r"'spice_frame_is_frozen' is \w+, not a boolean"):
+        ImagePointing.from_metadata(_metadata(spice_frame_is_frozen=flag))

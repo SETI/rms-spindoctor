@@ -34,6 +34,7 @@ The filter is only a filter: reproduction, not coverage, decides.
 import math
 import re
 from collections.abc import Collection, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -41,8 +42,6 @@ from typing import cast
 
 import cspyce
 from filecache import FCPath
-
-from spindoctor.spice_ids import FROZEN_ATTITUDE_CK_IDS
 
 # The extensions a binary C-kernel is stored under in the holdings.  Text
 # kernels are never C-kernels, and the label files sitting beside the binaries
@@ -62,19 +61,13 @@ _COVERAGE_LEVEL = 'SEGMENT'
 _COVERAGE_TIME_SYSTEM = 'TDB'
 _COVERAGE_NEEDS_ANGULAR_VELOCITY = False
 
-# The widest tolerance, in spacecraft clock ticks, that a snapped pointing
-# lookup can be made at: the value oops registers its fallback Voyager frame
-# with.  It is declared once and read twice, because the two uses have to
-# agree.  The reproduction step asks for pointing this far from an exposure
-# midtime, and the scan below widens a frozen-attitude object's coverage by
-# the same amount so that every image that lookup can serve survives the
-# coverage filter and reaches the reproduction step at all.  Widening by less
-# than the lookup reaches drops the only candidate that reproduces and reports
-# the image as having no baseline.  The two agree to within half a tick at the
-# extreme edge, because the filter measures from the exposure midtime while
-# the lookup measures from that midtime rounded to a whole tick; an image that
-# far from any pointing record is refused rather than corrected, which is the
-# safe direction.
+# How far from an exposure midtime, in spacecraft clock ticks, a frozen-attitude
+# object's pointing record may lie and still be a candidate for the image.  The
+# host looks the record up at the image's own clock count, which can fall
+# whole FDS minutes after the exposure, so the coverage filter measures from the
+# midtime with this wide reach and the reproduction step makes the lookup itself.
+# A kernel whose records lie farther from the midtime than this is not
+# considered, which omits the image rather than correcting it against a guess.
 SNAPPED_LOOKUP_TOL_TICKS = 80000.0
 
 # Coverage tolerance for an object whose attitude is read by evaluating a
@@ -451,7 +444,9 @@ def kernel_class_for_basename(basename: str) -> KernelClass:
     return matched[0][1]
 
 
-def build_ck_index(roots: Sequence[str | Path | FCPath]) -> CkIndex:
+def build_ck_index(
+    roots: Sequence[str | Path | FCPath], *, frozen_objects: AbstractSet[int]
+) -> CkIndex:
     """Scan the kernel directories of a run and index every C-kernel in them.
 
     Each directory is listed without recursion, so a subdirectory of kernels is
@@ -469,6 +464,10 @@ def build_ck_index(roots: Sequence[str | Path | FCPath]) -> CkIndex:
         roots: The directories to scan.  A directory is only where kernels are
             found; each kernel is classified by its own basename, so how the
             directories are named and split makes no difference to the index.
+        frozen_objects: The CK objects whose navigated attitude is one snapped lookup,
+            as the navigation records declare them.  Their coverage is widened by
+            the snapped lookup's tolerance, so the set is known before any kernel is
+            read.
 
     Returns:
         The index.
@@ -494,7 +493,7 @@ def build_ck_index(roots: Sequence[str | Path | FCPath]) -> CkIndex:
         )
     files: list[CkFile] = []
     for root in directories:
-        files.extend(_index_one_file(path) for path in _kernel_files(root))
+        files.extend(_index_one_file(path, frozen_objects) for path in _kernel_files(root))
     if len(files) == 0:
         raise ValueError(
             f'no C-kernel found under {[root.as_posix() for root in directories]}; every image '
@@ -534,11 +533,13 @@ def _kernel_files(root: FCPath) -> list[FCPath]:
     ]
 
 
-def _index_one_file(path: FCPath) -> CkFile:
+def _index_one_file(path: FCPath, frozen_objects: AbstractSet[int]) -> CkFile:
     """Read one C-kernel's class, objects and coverage.
 
     Parameters:
         path: The file to read.
+        frozen_objects: The CK objects whose coverage is widened by the snapped
+            lookup's tolerance.
 
     Returns:
         The indexed file, carrying the coverage of every object whose clock is
@@ -556,9 +557,7 @@ def _index_one_file(path: FCPath) -> CkFile:
     unreadable: list[int] = []
     for ck_frame_id in sorted(int(value) for value in cspyce.ckobj(local)):
         tolerance = (
-            SNAPPED_LOOKUP_TOL_TICKS
-            if ck_frame_id in FROZEN_ATTITUDE_CK_IDS
-            else _COVERAGE_TOL_TICKS
+            SNAPPED_LOOKUP_TOL_TICKS if ck_frame_id in frozen_objects else _COVERAGE_TOL_TICKS
         )
         try:
             window = [

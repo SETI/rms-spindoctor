@@ -315,8 +315,8 @@ the skipped objects, so a kernel set genuinely missing a clock still says so;
 an image that actually corrected such an object is refused with the missing
 clock named.
 
-**Deviations in segment construction.** None. The object is not in
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, so it takes the standard
+**Deviations in segment construction.** None. The host reports
+``spice_frame_is_frozen`` as false, so the object takes the standard
 time-varying path: records at start, midtime and stop plus a 1 s cadence past
 10 s, the baseline's angular-velocity vectors copied bit-identically, and
 ``avflag = 1``.
@@ -474,17 +474,20 @@ The zero point lies within 0.03 mag of both rates. Redder stars read brighter, b
 0.10 mag for each magnitude of B-V on unbinned frames and 0.23 mag on binned ones,
 and the simulator draws every star at the one zero point.
 
-**Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.6``, for
-the camera's one passband, used by the simulator to choose a body's measured Minnaert
-curve by the nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
-It is the LORRI pivot wavelength, 607.6 nm, at which Cheng et al. 2008 (Space Sci. Rev.
-140, 189) report spectral radiance. Equation 3 on page 27 of
+**Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.62``, for
+the camera's one passband, used by the simulator to choose and weight a body's measured
+Minnaert curves by wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
+It is the LORRI pivot wavelength, 6076.2 Å, in the ``PIVOT`` keyword of the FITS header
+of each product of volume NHJULO_2001. Page 45 of the SOC Instrument Interface Control
+Document in that volume (``document/soc_inst_icd.pdf``) states "For LORRI, the pivot
+wavelength is 6076.2 Å". Cheng et al. 2008 (Space Sci. Rev. 140, 189) report spectral
+radiance at the pivot wavelength and give it to one decimal: Equation 3 on page 27 of
 ``document/lorri_ssr.pdf`` (volume NHLALO_1001) gives the response to the average Pluto
 spectrum in (DN/s/pixel) per (W/cm\ :sup:`2`/sr/nm) "at the LORRI pivot wavelength
 (Horne, 2004), which is 607.6 nm". The label of ``calib/lorri_responsivity.tab`` gives
-the same value for "the NH calibration". The instrument catalog, ``catalog/lorri.cat``,
-states only the range of the passband, 350 to 850 nm, and no volume file gives a center
-or an effective wavelength. A pivot wavelength is a reference for converting a spectral
+607.6 nm for "the NH calibration". The instrument catalog, ``catalog/lorri.cat``, states
+only the range of the passband, 350 to 850 nm, and no volume file gives a center or an
+effective wavelength. A pivot wavelength is a reference for converting a spectral
 radiance, so the value stands for the passband and is not a weighted mean. It lies nearest
 the 633.8 nm curve of Saturn's row in the albedo table.
 
@@ -577,6 +580,67 @@ cannot check it.
 study reads only frames calibrated to I/F (see :ref:`sim-realism-law-study`), so their
 moons do not enter it. For this camera the body statistics (the limb peak, the rise
 width, the disc profile, and the law) are unchecked.
+
+.. _nhlorri-jupiter-curve:
+
+**Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
+on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
+wavelength is the camera's configured wavelength, 607.62 nm, the pivot wavelength in the
+FITS header of each product, so a LORRI scene of Jupiter takes this curve alone. The
+curve is a constant, with an exponent ``k`` of 0.95 and a coefficient ``K`` of 0.853. It
+holds 5 frames of the whole disc, at 9.41 to 9.83 degrees of phase. A frame's phase is the
+mean over the pixels kept by its fit. In every measured frame that meets the frame limits,
+the frame's phase differs from the summary table's phase at the planet's center by less
+than 0.6 degrees. The curve's published measured range is 9.40 to 9.84 degrees. That range
+does not overlap any other curve of Jupiter's, so the curve stays out of Jupiter's phase
+profile. Outside the range, the curve follows the profile, scaled to the curve's value
+(see :ref:`the simulator guide <sim-minnaert-curves>`). The profile covers 12.47 to 149.22
+degrees, so between 9.84 and 12.47 degrees, and below 9.40 degrees, the coefficient holds
+0.853 and the scene issues the phase warning.
+
+The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
+Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
+Control Document in the volume (05310-SOCINST-01, March 2017, page 45):
+``I/F = pi r**2 DN / (t RJUPITER F)``. Here ``t`` is the exposure in seconds, ``r`` is
+Jupiter's distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot
+wavelength (176 erg/cm²/s/Å, from the same page), and ``RJUPITER`` is the FITS header's
+conversion from DN/s per pixel to the radiance of a target with a spectrum like Jupiter's.
+The Interface Control Document says that the header's photometry keywords ``RSOLAR``,
+``RCHARON``, ``RJUPITER``, and ``RPHOLUS`` convert count rates into radiance at the pivot
+wavelength for a target with a solar-like, Charon-like, Jupiter-like, or Pholus-like
+spectrum. The image host attaches the conversion by ``RSOLAR`` to each observation as its
+I/F calibration, so the measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both
+read from the frame's header. For the frames of the curve ``RSOLAR`` is 266,400 and
+``RJUPITER`` 234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
+
+.. The image host's I/F calibration by RSOLAR is SETI/rms-host-new-horizons issue 29.
+
+The product's quality map flags each pixel saturated in the level 1 data. The measurement
+masks those pixels, grown by one pixel, and the pixels flagged by the map as calibration
+defects. None of the 5 frames of the curve has a saturated pixel on the disc. The map also
+flags each pixel missing from the level 1 data. The measurement moves the image by the
+limb shift and interpolates each moved pixel from its neighbors. A missing neighbor would
+change the moved pixel's value, so the measurement leaves out every moved pixel
+interpolated from a missing pixel. Both passes of the limb fit also leave out the samples
+of their brightness profiles that draw on a missing pixel. In these frames the missing
+pixels are the 34 pixels of the housekeeping header, at the start of the first row.
+
+The frame selection reads the Jupiter summary table, and 97 of its frames meet the
+geometry rules. They fall in three groups of phase:
+
+- 79 frames from 2.9 to 9.8 degrees, 70 of the whole disc and 9 of part of it;
+- 3 crescent frames at 151.3 degrees;
+- 15 crescent frames at 158.2 to 158.9 degrees. Ten have a disc of 400 to 4,000 px in
+  radius and a lit pixel at an incidence below 75 degrees. The other 5 meet only the
+  looser limits of a radius of 150 px or more and an incidence below 80 degrees.
+
+Each group lies in a single phase bin. The first 5 frames measured near 9 degrees all meet
+the frame limits. The 13 crescent frames measured do not fill a bin with 3 frames that
+meet the limits, and 12 of them failed the limb fit. The fit reads only the lit limb, and
+skips each point within 12 pixels of a saturated pixel or a moon. In 11 of the 12 frames,
+every point of the lit limb away from the frame's edge lies within 12 pixels of a
+saturated pixel. In the twelfth, each such point lies that close to a saturated pixel or a
+moon.
 
 Image library and test coverage
 ===============================

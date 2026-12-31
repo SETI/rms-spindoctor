@@ -39,6 +39,7 @@ from spindoctor.cli.ck.inputs import (
     LSK_SUFFIXES,
     RECORD_COLUMNS,
     clock_kernels,
+    frozen_objects,
     furnish_frame_kernels,
     furnish_supporting_kernels,
     kernel_paths,
@@ -580,7 +581,8 @@ def _clock_of(assignment: Assignment) -> int:
     Raises:
         ValueError: if the image carries no pointing.
     """
-    return resolve_sclk_id(pointing_of(assignment).ck_frame_id)
+    pointing = pointing_of(assignment)
+    return resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
 
 
 def pointing_of(assignment: Assignment) -> ImagePointing:
@@ -834,7 +836,7 @@ def main() -> None:
         MAIN_LOGGER.info('Spacecraft clock %d is encoded with %s', sclk_id, basename)
         cspyce.furnsh(str(cast(Path, resolve_one(basename, paths).retrieve())))
 
-    index = build_ck_index(kernel_dirs)
+    index = build_ck_index(kernel_dirs, frozen_objects=frozen_objects(entries))
     MAIN_LOGGER.info('Indexed %d candidate C-kernel(s)', len(index.files))
     skipped = sorted(index.unreadable_objects)
     if len(skipped) > 0:

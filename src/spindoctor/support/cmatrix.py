@@ -156,17 +156,25 @@ class _FrameIdentity:
     Parameters:
         ck_frame_id: SPICE id of the object a corrected C-kernel targets, the host's
             ``ck_object_id``.
-        sclk_id: SPICE id of the spacecraft clock that object's time tags are
-            encoded against, the host's ``ck_sclk_id``.
+        sclk_id: SPICE id of the spacecraft clock used to encode that object's time
+            tags, the host's ``ck_sclk_id``.
         frozen_oops_attitude: The host's ``spice_frame_is_frozen``: True when the
             host freezes the observation frame from one pointing lookup, so
             ``pxform`` cannot evaluate the camera frame at all and the declared flip
             has nothing to be cross-checked against.
+        clock_count_sclk: The host's ``clock_count_sclk``: the clock count at which
+            it looks for the pointing record of a frozen frame, as SPICE's ``scdecd``
+            text, or ``None`` when the host gives none.
+        ck_tolerance_ticks: The host's ``ck_tolerance_ticks``: how many clock ticks
+            from that count its lookup reaches for a pointing record, or ``None``
+            when the host gives none.
     """
 
     ck_frame_id: int
     sclk_id: int
     frozen_oops_attitude: bool
+    clock_count_sclk: str | None
+    ck_tolerance_ticks: int | None
 
 
 @dataclass(frozen=True)
@@ -181,6 +189,16 @@ class AttitudeBaseline:
         camera_frame: SPICE name of the camera frame.
         camera_frame_id: SPICE id of the camera frame.
         ck_frame_id: SPICE id of the object a corrected C-kernel targets.
+        ck_sclk_id: SPICE id of the spacecraft clock used to encode that object's time
+            tags.
+        spice_frame_is_frozen: Whether the host froze the observation frame from
+            one pointing lookup, so that the frame keeps one attitude across the
+            exposure.
+        clock_count_sclk: The clock count at which the host looked for that
+            pointing record, as SPICE's ``scdecd`` text with the partition, or
+            ``None`` where the host gives none.
+        ck_tolerance_ticks: How many clock ticks from that count the host's lookup
+            reaches for a pointing record, or ``None`` where the host gives none.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.
@@ -195,6 +213,10 @@ class AttitudeBaseline:
     camera_frame: str
     camera_frame_id: int
     ck_frame_id: int
+    ck_sclk_id: int
+    spice_frame_is_frozen: bool
+    clock_count_sclk: str | None
+    ck_tolerance_ticks: int | None
     start_et: float
     stop_et: float
     midtime_et: float
@@ -688,7 +710,9 @@ def _frame_identity(obs: ObsSnapshotInst) -> _FrameIdentity | None:
     """Return the SPICE frame facts the host gives an observation.
 
     Every host gives its observations the subfields ``ck_object_id``, ``ck_sclk_id`` and
-    ``spice_frame_is_frozen``.
+    ``spice_frame_is_frozen``.  A host that looks a pointing record up at a clock count
+    also gives ``clock_count_sclk`` and ``ck_tolerance_ticks``, and an observation without
+    them records ``None``.
 
     Parameters:
         obs: The observation to identify.
@@ -708,7 +732,37 @@ def _frame_identity(obs: ObsSnapshotInst) -> _FrameIdentity | None:
         ck_frame_id=int(ck_object_id),
         sclk_id=int(obs.ck_sclk_id),
         frozen_oops_attitude=bool(obs.spice_frame_is_frozen),
+        clock_count_sclk=_clock_count_sclk(obs),
+        ck_tolerance_ticks=_ck_tolerance_ticks(obs),
     )
+
+
+def _clock_count_sclk(obs: ObsSnapshotInst) -> str | None:
+    """Return the clock count the host looked its pointing record up at, if it gave one.
+
+    Parameters:
+        obs: The observation to read.
+
+    Returns:
+        The host's ``clock_count_sclk`` text, or ``None`` when the host gives no such
+        subfield for this observation.
+    """
+    value = getattr(obs, 'clock_count_sclk', None)
+    return None if value is None else str(value)
+
+
+def _ck_tolerance_ticks(obs: ObsSnapshotInst) -> int | None:
+    """Return how far from its clock count the host's pointing lookup reaches, if given.
+
+    Parameters:
+        obs: The observation to read.
+
+    Returns:
+        The host's ``ck_tolerance_ticks``, or ``None`` when the host gives no such
+        subfield for this observation.
+    """
+    value = getattr(obs, 'ck_tolerance_ticks', None)
+    return None if value is None else int(value)
 
 
 def _spice_attitude(obs: ObsSnapshotInst, et: float) -> NDArrayFloatType:
@@ -896,6 +950,10 @@ def _attitude_baseline(obs: ObsSnapshotInst, identity: _FrameIdentity) -> Attitu
         camera_frame=camera_frame,
         camera_frame_id=camera_frame_id,
         ck_frame_id=identity.ck_frame_id,
+        ck_sclk_id=sclk_id,
+        spice_frame_is_frozen=identity.frozen_oops_attitude,
+        clock_count_sclk=identity.clock_count_sclk,
+        ck_tolerance_ticks=identity.ck_tolerance_ticks,
         start_et=start_et,
         stop_et=stop_et,
         midtime_et=midtime_et,

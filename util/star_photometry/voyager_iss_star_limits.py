@@ -57,6 +57,7 @@ import scipy.interpolate
 from numpy.typing import NDArray
 from pdstable import PdsTable
 from util.cohort_curation.pdsmeta import _label_widened_to_formats
+from util.sim_realism.planet_frames import spice_windows
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -95,15 +96,11 @@ GeomaMap = Callable[[FloatArray], FloatArray]
 #: The volume sets of the four Voyager ISS planetary encounters.
 VOLUME_SETS = ('VGISS_5xxx', 'VGISS_6xxx', 'VGISS_7xxx', 'VGISS_8xxx')
 
-#: Observation dates (inclusive ISO dates) the local SPICE kernels cover, from
-#: ``util/cohort_curation/spice_coverage.json``.
-SPICE_WINDOWS = (
-    ('1979-01-31', '1979-04-09'),
-    ('1979-06-04', '1979-08-29'),
-    ('1980-08-06', '1980-11-19'),
-    ('1981-06-07', '1981-09-21'),
-    ('1985-08-21', '1986-02-13'),
-    ('1988-11-12', '1989-10-01'),
+#: The usable observation windows of the local SPICE kernels (inclusive ISO dates), from the
+#: Voyager ISS entry of ``util/cohort_curation/spice_coverage.json``.  The windows cover the
+#: Voyager encounters except the days without pointing listed in that file's notes.
+SPICE_WINDOWS = tuple(
+    (f'{start:%Y-%m-%d}', f'{stop:%Y-%m-%d}') for start, stop in spice_windows()['VGISS']
 )
 
 #: Targets whose frames do not show a star field.

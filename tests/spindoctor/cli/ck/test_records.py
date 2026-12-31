@@ -29,7 +29,7 @@ from tests.spindoctor.conftest import (
 )
 
 from spindoctor.cli.ck.images import ImageEntry
-from spindoctor.cli.ck.inputs import RECORD_COLUMNS, read_whole_mission
+from spindoctor.cli.ck.inputs import RECORD_COLUMNS, frozen_objects, read_whole_mission
 from spindoctor.cli.ck.report import read_image_report_facts
 from spindoctor.nav_records import (
     NavRecord,
@@ -90,6 +90,8 @@ def _navigated(image_name: str, **overrides: Any) -> dict[str, Any]:
         'cmatrix_original': ORIGINAL,
         'camera_frame': 'CASSINI_ISS_NAC',
         'ck_frame_id': -82000,
+        'ck_sclk_id': -82,
+        'spice_frame_is_frozen': False,
         'start_et': 100.0,
         'stop_et': 102.0,
         'sclk_midtime': '1/1454725799.100',
@@ -318,6 +320,76 @@ def test_the_two_sources_agree_on_the_camera_frame(both_readings: BothReadings) 
     assert tree_pointing is not None
     assert index_pointing is not None
     assert index_pointing.camera_frame == tree_pointing.camera_frame
+
+
+def test_the_two_sources_agree_on_the_hosts_clock(both_readings: BothReadings) -> None:
+    """The recorded clock is what the writer checks ``ckmeta`` against."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.ck_sclk_id == tree_pointing.ck_sclk_id == -82
+
+
+def test_the_two_sources_agree_on_the_clock_count(both_readings: BothReadings) -> None:
+    """The recorded count is what the writer encodes as the image's own record."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.clock_count_sclk is tree_pointing.clock_count_sclk is None
+
+
+def test_the_two_sources_agree_on_the_lookup_tolerance(both_readings: BothReadings) -> None:
+    """The recorded tolerance is what the writer accepts a record within."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.ck_tolerance_ticks is tree_pointing.ck_tolerance_ticks is None
+
+
+def test_the_two_sources_agree_on_whether_the_frame_is_frozen(
+    both_readings: BothReadings,
+) -> None:
+    """The recorded flag is what the kernel index reads before it opens a kernel."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.spice_frame_is_frozen is tree_pointing.spice_frame_is_frozen is False
+
+
+def _entry_of(**overrides: Any) -> ImageEntry:
+    """Read one navigated image's entry from a document built with overrides.
+
+    Parameters:
+        overrides: Fields of :func:`image_metadata` to replace.
+
+    Returns:
+        The entry.
+    """
+    return ImageEntry.from_metadata(_navigated('N1454725799_1.IMG', **overrides))
+
+
+def test_the_frozen_objects_are_those_the_records_declare_frozen() -> None:
+    """The set comes from the documents, with no observation loaded."""
+    entries = [
+        _entry_of(),
+        _entry_of(ck_frame_id=-31100, ck_sclk_id=-31, spice_frame_is_frozen=True),
+    ]
+    assert frozen_objects(entries) == frozenset({-31100})
+
+
+def test_an_object_two_records_disagree_about_is_refused() -> None:
+    """One index cannot serve records written under two answers for one object."""
+    entries = [_entry_of(spice_frame_is_frozen=True), _entry_of(spice_frame_is_frozen=False)]
+    with pytest.raises(ValueError, match=r'disagree about whether CK object\(s\) \[-82000\]'):
+        frozen_objects(entries)
 
 
 def test_the_two_sources_agree_on_the_recorded_kernels(both_readings: BothReadings) -> None:

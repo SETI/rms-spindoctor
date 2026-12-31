@@ -19,6 +19,8 @@ from tests.kernel_pool import isolated_kernel_pool
 from tests.spindoctor.cli.ck.ck_helpers import (
     CASSINI_CAMERA_FRAME,
     CASSINI_CK_FRAME_ID,
+    host_frozen,
+    host_sclk_id,
 )
 from tests.spindoctor.cli.sd_create_ck_helpers import (
     BASELINE_A,
@@ -538,6 +540,10 @@ def _entry(image_name: str, *, corrected: bool) -> ImageEntry:
             cmatrix_original=np.eye(3),
             camera_frame=CASSINI_CAMERA_FRAME,
             ck_frame_id=CASSINI_CK_FRAME_ID,
+            ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
+            spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
+            clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=IMAGE_A_ET - 1.0,
             stop_et=IMAGE_A_ET + 1.0,
             midtime_et=IMAGE_A_ET,

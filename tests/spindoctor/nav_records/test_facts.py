@@ -675,3 +675,52 @@ def test_a_fault_in_the_reader_is_not_turned_into_a_refusal(
     monkeypatch.setattr(facts_module, '_str_or_none', exploding)
     with pytest.raises(_NobodyEnumeratedThisError, match='a fault in this code'):
         facts_from_document(metadata_document(), SOURCE)
+
+
+def test_the_hosts_clock_and_frozen_flag_are_stored_as_recorded() -> None:
+    """The kernel writer reads both from the row instead of loading an observation."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_sclk_id': -31, 'spice_frame_is_frozen': True}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['ck_sclk_id'] == -31
+    assert rows.image['spice_frame_is_frozen'] is True
+
+
+def test_the_hosts_clock_count_is_stored_as_recorded() -> None:
+    """The kernel writer reads the count of the pointing record from the row."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'clock_count_sclk': '2/34502:01:001'}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['clock_count_sclk'] == '2/34502:01:001'
+
+
+def test_a_recorded_null_clock_count_is_stored_as_nothing() -> None:
+    """A host that gives no count leaves the column empty."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'clock_count_sclk': None}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['clock_count_sclk'] is None
+
+
+def test_the_hosts_lookup_tolerance_is_stored_as_recorded() -> None:
+    """The kernel writer reads the tolerance of the host's lookup from the row."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_tolerance_ticks': 20}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['ck_tolerance_ticks'] == 20
+
+
+def test_a_recorded_null_lookup_tolerance_is_stored_as_nothing() -> None:
+    """A host that gives no tolerance leaves the column empty."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'ck_tolerance_ticks': None}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['ck_tolerance_ticks'] is None
+
+
+def test_a_frozen_flag_that_is_not_a_boolean_is_stored_as_nothing() -> None:
+    """A flag recorded as the number 1 is not one, and is not converted into one."""
+    document = metadata_document()
+    document['navigation_result']['pointing'] = {'spice_frame_is_frozen': 1}
+    rows = facts_from_document(document, SOURCE)
+    assert rows.image['spice_frame_is_frozen'] is None

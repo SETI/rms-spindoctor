@@ -71,8 +71,11 @@ DELTET/DELTA_AT  = ( 10, @1972-JAN-1
 _SCLK_TEXT = """KPL/SCLK
 
 Minimal spacecraft clock kernel written by the SpinDoctor C-kernel writer
-tests.  Both clocks tick at 1/256 second and run on TDB, so an encoded tick is
-exactly 256 times the TDB seconds past J2000.
+tests.  The first clock ticks at 1/256 second and runs on TDB, so an encoded
+tick is exactly 256 times the TDB seconds past J2000.  The second is laid out as
+the Voyager FDS clock is, with a count of hours, frames and lines of 60
+milliseconds.  Its second coefficient row puts the tick one million 4000 s before
+``ET0``, and its first keeps the epoch zero on the clock.
 
 \\begindata
 SCLK_KERNEL_ID           = ( @2000-01-01/00:00:00 )
@@ -89,13 +92,14 @@ SCLK01_COEFFICIENTS_82   = ( 0.0000000000000E+00 0.0000000000000E+00 1.000000000
 
 SCLK_DATA_TYPE_31        = ( 1 )
 SCLK01_TIME_SYSTEM_31    = ( 1 )
-SCLK01_N_FIELDS_31       = ( 2 )
-SCLK01_MODULI_31         = ( 4294967296 256 )
-SCLK01_OFFSETS_31        = ( 0 0 )
-SCLK01_OUTPUT_DELIM_31   = ( 1 )
+SCLK01_N_FIELDS_31       = ( 3 )
+SCLK01_MODULI_31         = ( 65536 60 800 )
+SCLK01_OFFSETS_31        = ( 0 0 1 )
+SCLK01_OUTPUT_DELIM_31   = ( 2 )
 SCLK_PARTITION_START_31  = ( 0.0000000000000E+00 )
-SCLK_PARTITION_END_31    = ( 1.0995116277750E+12 )
-SCLK01_COEFFICIENTS_31   = ( 0.0000000000000E+00 0.0000000000000E+00 1.0000000000000E+00 )
+SCLK_PARTITION_END_31    = ( 3.1457280000000E+09 )
+SCLK01_COEFFICIENTS_31   = ( 0.0000000000000E+00 -1.0000000000000E+03 2.8800000000000E+03
+                             1.0000000000000E+06 4.9999600000000E+08 2.8800000000000E+03 )
 \\begintext
 """
 
@@ -203,6 +207,22 @@ def write_support_kernels(root: Path) -> tuple[Path, ...]:
         path.write_text(text)
         written.append(path)
     return tuple(written)
+
+
+def voyager_count_text(et: float) -> str:
+    """Return the clock count of an epoch on the test Voyager clock, as the host gives it.
+
+    This is the ``clock_count_sclk`` the host records for an image whose own platform
+    record lies at that epoch: SPICE's text for the whole tick nearest the epoch,
+    partition included.  The support kernels must be furnished.
+
+    Parameters:
+        et: TDB seconds past J2000.
+
+    Returns:
+        The count as ``scdecd`` writes it.
+    """
+    return str(cspyce.scdecd(-31, float(round(float(cspyce.sce2c(-31, et))))))
 
 
 def axis_rotation(axis: NDArrayFloatType, angle_rad: float) -> NDArrayFloatType:
@@ -414,6 +434,46 @@ def write_baseline_ck(
     )
 
 
+# What each host publishes for its CK object: the spacecraft clock used to encode the
+# object's time tags, and whether the host freezes the observation frame.  A metadata
+# document records them because the writer never loads an observation to ask the host.
+HOST_CK_FACTS: dict[int, tuple[int, bool]] = {
+    -82000: (-82, False),
+    -77001: (-77, False),
+    -98000: (-98, False),
+    -31100: (-31, True),
+    -32100: (-32, True),
+}
+
+
+def host_sclk_id(ck_frame_id: int) -> int:
+    """Return the host-provided spacecraft clock for a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        The clock id, or 0 for an object without a host entry.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[0]
+
+
+# The tolerance, in ticks, the Voyager host records beside a frozen image's clock count.
+VOYAGER_CK_TOLERANCE_TICKS = 20
+
+
+def host_frozen(ck_frame_id: int) -> bool:
+    """Return whether a host freezes the frame of a CK object.
+
+    Parameters:
+        ck_frame_id: SPICE id of the object.
+
+    Returns:
+        True for a Voyager scan platform, False for any other object.
+    """
+    return HOST_CK_FACTS.get(ck_frame_id, (0, False))[1]
+
+
 def image_metadata(
     *,
     image_name: str,
@@ -423,6 +483,8 @@ def image_metadata(
     ck_frame_id: int,
     start_et: float,
     stop_et: float,
+    ck_sclk_id: int | None = None,
+    spice_frame_is_frozen: bool | None = None,
     midtime_et: float | None = None,
     exposure_s: float | None = None,
     status: str = 'success',
@@ -437,6 +499,8 @@ def image_metadata(
     confidence: float | None = None,
     confidence_rank: str | None = None,
     status_reason: str | None = None,
+    clock_count_sclk: str | None = None,
+    ck_tolerance_ticks: int | None = None,
 ) -> dict[str, Any]:
     """Build a per-image metadata document shaped like the pipeline's own.
 
@@ -452,6 +516,9 @@ def image_metadata(
         ck_frame_id: SPICE id of the object a corrected kernel targets.
         start_et: Exposure start, TDB seconds past J2000.
         stop_et: Exposure stop, TDB seconds past J2000.
+        ck_sclk_id: The recorded spacecraft clock; the host's for the object when None.
+        spice_frame_is_frozen: The recorded frozen flag; the host's for the object when
+            None.
         midtime_et: Exposure midtime; the arithmetic midpoint when None.
         exposure_s: Exposure duration; ``stop_et - start_et`` when None.
         status: The navigation status.
@@ -475,6 +542,10 @@ def image_metadata(
         confidence_rank: The recorded rank; the field is omitted when None.
         status_reason: The recorded status reason; the field is omitted when
             None.
+        clock_count_sclk: The recorded clock count of the host's pointing record, as
+            SPICE's text; recorded as null when None.
+        ck_tolerance_ticks: The recorded tolerance of the host's lookup in ticks;
+            recorded as null when None.
 
     Returns:
         The metadata dict.
@@ -487,6 +558,12 @@ def image_metadata(
     ]
     pointing['camera_frame'] = camera_frame
     pointing['ck_frame_id'] = ck_frame_id
+    pointing['ck_sclk_id'] = host_sclk_id(ck_frame_id) if ck_sclk_id is None else ck_sclk_id
+    pointing['spice_frame_is_frozen'] = (
+        host_frozen(ck_frame_id) if spice_frame_is_frozen is None else spice_frame_is_frozen
+    )
+    pointing['clock_count_sclk'] = clock_count_sclk
+    pointing['ck_tolerance_ticks'] = ck_tolerance_ticks
     midtime = (start_et + stop_et) / 2.0 if midtime_et is None else midtime_et
     times: dict[str, Any] = {
         'start_et': start_et,

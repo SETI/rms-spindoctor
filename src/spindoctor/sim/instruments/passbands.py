@@ -25,6 +25,7 @@ import functools
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -34,10 +35,14 @@ from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     canonical_filter,
     resolve_psf_kernel,
+    resolve_scene_filter,
 )
 from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
-from spindoctor.sim.instruments.schema_detector import VIDICON_CLEAR_FILTER
+from spindoctor.sim.instruments.schema_detector import canonical_filter_elements
 from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
     'BLOCKED_PEAK_FRACTION',
@@ -47,6 +52,8 @@ __all__ = [
     'filter_psf_kernel',
     'has_passbands',
     'is_blocked_pair',
+    'is_methane_band',
+    'minnaert_curve_wavelength_nm',
     'solar_weighted_passband',
 ]
 
@@ -159,13 +166,57 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
     entry = instrument_entry(instrument)
     if entry.effective_wavelength_nm is None:
         return None
-    if filter_name is not None:
-        name = canonical_filter(instrument, filter_name)
-    elif entry.filters is not None:
-        name = entry.filters.clear
-    else:
-        name = VIDICON_CLEAR_FILTER
-    return entry.effective_wavelength_nm.get(name)
+    return entry.effective_wavelength_nm.get(resolve_scene_filter(instrument, filter_name))
+
+
+def minnaert_curve_wavelength_nm(curve: AlbedoMinnaertCurve) -> float:
+    """The wavelength at which a body's measured Minnaert curve lies, in nm.
+
+    A curve that states the filter of its frames lies at the effective wavelength of that
+    filter on the first camera it lists (:func:`effective_wavelength_nm`).  A curve that
+    states its wavelength instead, for frames taken through a filter not modeled by
+    the simulator, lies at that wavelength.
+
+    Parameters:
+        curve: The measured curve, from a row of the albedo table.
+
+    Returns:
+        The wavelength in nm.
+
+    Raises:
+        FilterCatalogError: If the first camera does not give an effective wavelength for
+            the curve's filter.
+    """
+    if curve.filter is None:
+        # A load refuses a curve that states only its other keys, so wavelength_nm is set.
+        assert curve.wavelength_nm is not None
+        return curve.wavelength_nm
+    camera = curve.cameras[0]
+    wavelength = effective_wavelength_nm(camera, curve.filter)
+    if wavelength is None:
+        raise FilterCatalogError(
+            f'sim instrument {camera!r} does not give an effective wavelength for filter '
+            f'{curve.filter!r}; a Minnaert curve measured through it states wavelength_nm in '
+            'place of filter'
+        )
+    return wavelength
+
+
+def is_methane_band(instrument: str | None, filter_name: str | None) -> bool:
+    """Whether a scene's filter combination passes a methane absorption band.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        True when one of the combination's elements is in the entry's
+        ``methane_band_filters``; False for the clear combination.
+    """
+    if filter_name is None:
+        return False
+    methane = instrument_entry(instrument).methane_band_filters
+    return any(element in methane for element in canonical_filter_elements(filter_name))
 
 
 def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:

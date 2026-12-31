@@ -100,9 +100,16 @@ vgiss_1_nac:
     # through the DN scale of its vidicon chain (below), then the DN-domain
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
-    # and read-out chain, so each entry states them.  Not yet measured for the Voyager 1 narrow angle camera.
+    # and read-out chain, so each entry states them.  The exposure reference and the
+    # quantization are not measured for the Voyager 1 narrow angle camera.
     exposure_ref_sec: 1.0
-    bias_dn: 20.0
+    # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
+    # calibration subtracts.  The pixel read noise below rises with it.  The value is the median
+    # level of the 54 lit frames used to fit the pixel noise below.  A frame's level is the
+    # median raw DN of its dark 32 by 32 patches (util/vgiss_dn_scale/measure_noise_split.py;
+    # util/vgiss_dn_scale/results/noise_split.json).  The levels run from 7 to 27 DN, and their
+    # quartiles are 10 and 17.75 DN.
+    bias_dn: 12.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0
@@ -230,11 +237,17 @@ vgiss_1_nac:
       # dark patches of the 54 lit frames whose DN scale is fitted gives 0.58 DN on the RAW product
       # and 0.52 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
       # stand.  The other 18 lit frames have no fitted scale, and the CALIB sigma needs that fit to
-      # remove the raw rounding.  On the CALIB product the noise runs from 0.48 DN in the lowest
-      # third of raw sky levels to 0.59 DN in the highest (raw levels 7 to 27 DN), and the chain
-      # does not draw a term that grows with the level.
+      # remove the raw rounding.  The CALIB noise rises with the frame's raw dark level: 0.48,
+      # 0.55, and 0.59 DN in the lowest, middle, and highest third of the levels.  Its variance
+      # fits a Theil-Sen line of 0.118 DN^2 plus 0.0127 DN^2 per DN of level (95% interval of the
+      # slope 0.0075 to 0.0180).  The line gives 0.48, 0.52, and 0.59 DN at the thirds' median
+      # levels of 9, 12, and 18 DN.  The residuals about the line are flat across the levels (rank
+      # correlation 0.01 with the level) and correlate at 0.22 with the exposure.  The pixel value,
+      # 0.52 DN, is the line's sigma at the bias and equals the frame-to-frame value above.  A
+      # frame at another bias has the line's variance at that bias.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
+      read_noise_pixel_dn2_per_bias_dn: 0.0127
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
       # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
@@ -618,6 +631,10 @@ vgiss_1_wac:
     SODIUM: 589.0
     VIOLET: 400.0
 
+  # The filter that passes a methane absorption band: CH4_JS, centered at 619 nm.  A frame
+  # through it takes a body's methane-band photometry.
+  methane_band_filters: [CH4_JS]
+
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
   readout_modes:
@@ -830,9 +847,15 @@ vgiss_2_nac:
     # through the DN scale of its vidicon chain (below), then the DN-domain
     # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
-    # and read-out chain, so each entry states them.  Not yet measured for the Voyager 2 narrow angle camera.
+    # and read-out chain, so each entry states them.  The exposure reference and the
+    # quantization are not measured for the Voyager 2 narrow angle camera.
     exposure_ref_sec: 1.0
-    bias_dn: 20.0
+    # The bias is a frame's raw dark level: the raw DN of its dark sky, which the archive's
+    # calibration subtracts.  The value is the median level of the 53 lit frames used to fit the
+    # pixel noise below.  A frame's level is the median raw DN of its dark 32 by 32 patches
+    # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
+    # The levels run from 10 to 36 DN, and their quartiles are 14 and 24.5 DN.
+    bias_dn: 23.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
     missing_data_rate: 0.0
@@ -980,9 +1003,16 @@ vgiss_2_nac:
       # dark patches of the 53 lit frames whose DN scale is fitted gives 0.67 DN on the RAW product
       # and 0.63 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
       # stand.  The other 19 lit frames have no fitted scale, and the CALIB sigma needs that fit to
-      # remove the raw rounding.  On the CALIB product the noise runs from 0.63 DN in the lowest
-      # third of raw sky levels to 0.65 DN in the highest (raw levels 10 to 36 DN), and the chain
-      # does not draw a term that grows with the level.
+      # remove the raw rounding.  On the CALIB product the noise is 0.63, 0.62, and 0.65 DN in the
+      # lowest, middle, and highest third of the raw sky levels (10 to 36 DN, median 23 DN).  A
+      # Theil-Sen line of the variance against the level has a slope of 0.0045 DN^2 per DN (95%
+      # interval 0.0007 to 0.0077), and the line does not describe the noise.  The median noise
+      # is 0.62 DN in the 45 frames from 10 to 25.5 DN, and 0.68 DN in the 8 frames above.  The
+      # values run from 0.24 to 0.71 DN in the first group and from 0.50 to 0.93 DN in the second.
+      # The residuals about the line rise with the distance from the median level (rank
+      # correlation 0.43).  Without the one frame farthest from the line, the slope's interval
+      # runs from -0.0002 to 0.0068, which includes 0.  The pixel read noise is one value at every
+      # bias.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1449,6 +1479,10 @@ vgiss_2_wac:
     GREEN: 585.0
     ORANGE: 615.0
     VIOLET: 400.0
+
+  # The filters that pass a methane absorption band: CH4_JS, centered at 619 nm, and CH4_U,
+  # centered at 540 nm.  A frame through one of them takes a body's methane-band photometry.
+  methane_band_filters: [CH4_JS, CH4_U]
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.

@@ -30,17 +30,26 @@
 #         measured_phase_min_deg: float  # the smallest phase of any frame used, in the first bin
 #         measured_phase_max_deg: float  # the largest phase of any frame used, in the last bin
 #         band: str                 # the filter and camera of the frames
-#         wavelength_nm: float      # the effective wavelength of the passband of the frames
-#         cameras: [str]            # the sim cameras the frames come from (provenance only)
+#         cameras: [str]            # the sim cameras the frames come from; the first places
+#                                   # the curve in wavelength, and when the cameras'
+#                                   # passbands differ, it is the one that took most frames
+#         filter: str               # the frames' filter, as the first camera's sim entry
+#                                   # spells it; the curve lies at its effective wavelength
+#         wavelength_nm: float      # in place of filter, for a filter not modeled by the
+#                                   # simulator: the wavelength of the frames' passband
 #         source: str               # the measurement, its frame set, and its masking
-#         default: bool             # optional, false: exactly one curve of a row sets it true
+#         default: bool             # optional, default false; true for exactly one curve of a row
+#         methane_band: bool        # optional, default false; true when the frames' filter
+#                                   # passes a methane band
 #
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
-# key, and one whose smallest phase is not below its largest, with the file and the path.  It
-# refuses a minnaert_curves list with no curve, a curve with no bin, a bin whose lower edge is
-# not below its upper edge, bins that overlap, a measured range that is not inside the first
-# and last bins, a row with no default curve or with two, a row with two curves of one
-# wavelength, and a row that carries both kinds of curve.
+# key, and one whose smallest phase is not below its largest, with the file and the path.
+# It refuses a minnaert_curves list that has no curve, a curve that states both filter and
+# wavelength_nm or states only its other keys, a curve that has no bin, a bin whose lower
+# edge is not below its upper edge, bins that overlap, a measured range that is not inside
+# the first and last bins, a row that has no default curve or has two, a default curve that
+# sets methane_band, a row with two curves that list the same camera and filter or state
+# the same wavelength_nm, and a row that carries both kinds of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
@@ -53,20 +62,43 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has minnaert_curves takes the curve whose wavelength_nm is nearest
-# the effective wavelength of its scene's camera and filter (spindoctor.sim.instruments
-# .passbands.effective_wavelength_nm); a scene that sets no filter takes its camera's clear
-# combination.  A scene whose camera has no passband table takes the default curve.  Each key the body states
-# (photometric_law, minnaert_k, normal_albedo) is used as stated.  A body that leaves
-# photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
-# A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's
-# exponent takes the curve's coefficient at the scene's phase: linear between the bins'
-# centers, and the end bins' values beyond the outermost centers.  A phase outside
-# measured_phase_min_deg to measured_phase_max_deg takes the value at the nearest end of that
-# range and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
-# drawn with another law or exponent takes the normal albedo derived from its row's value.  A
+# When a curve lists the scene's camera and filter, a simulated body whose row has
+# minnaert_curves takes that curve alone.  Otherwise it takes the curves of the kind of its
+# scene's filter.  A filter that passes a methane absorption band (an instrument entry's
+# methane_band_filters) takes curves that set methane_band, and any other filter takes
+# continuum curves.  A curve lies at the effective wavelength of its filter on its first
+# camera, or at its wavelength_nm.  Of those curves, the body takes the two whose
+# wavelengths bracket the effective wavelength of its scene's camera and filter
+# (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  Their exponents and
+# coefficients are interpolated linearly in wavelength.  For example, at 600 nm Saturn
+# takes 0.515 of its 568.2 nm curve and 0.485 of its 633.8 nm curve.  A wavelength beyond
+# the outermost curve of the kind takes that curve, and a kind with one curve gives that
+# curve.  A scene that does not set a filter takes its camera's clear combination.  A
+# methane-band filter on a body without a methane-band curve takes the continuum curves in
+# the same way.  A continuum curve, or a methane-band curve more than 25 nm from the
+# filter, was measured in another band.  When a methane-band scene takes such a curve and
+# its curves give the body's normal albedo, the scene warns once.  A scene whose camera or
+# filter has no effective wavelength takes the default curve.
+#
+# Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
+# stated.  A body that leaves photometric_law or minnaert_k out draws with the Minnaert law
+# or the interpolated exponent.  A body that leaves normal_albedo out and is drawn with the
+# Minnaert law and the interpolated exponent takes the interpolated coefficient at the
+# scene's phase.  Each curve is read at that phase on its own.  Inside the curve's measured
+# range (measured_phase_min_deg to measured_phase_max_deg) its coefficient is linear
+# between the bins' centers and holds the end bins' values beyond the outermost centers.
+# Outside that range it follows the body's phase profile, scaled to the curve's value at
+# the nearer end of the range, so the coefficient is continuous there.  Beyond the
+# profile's range the profile holds its end value, so the coefficient holds its value at
+# the profile's nearer end.  A phase outside both ranges of a curve issues one warning for
+# that curve (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body drawn with
+# another law or exponent takes the normal albedo derived from its row's value.  A
 # polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
 # navigator reads only quantity and value.
+#
+# A body's phase profile joins its curves of one kind, continuum or methane band, where
+# their measured ranges overlap (see spindoctor.sim.shared.albedo.minnaert_phase_profile
+# and the configuration guide).  Each curve keeps its own minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published
@@ -90,9 +122,13 @@
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
 # the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
 # body's own geometric albedo, as a stand-in.  Saturn's row carries one measured Minnaert
-# curve for each of three filter combinations (below).  Every other row keeps the law at one
-# normal albedo at every phase.  No published curve was read for Epimetheus, Prometheus,
-# Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
+# curve for each of three filter combinations (below).  The rows of Jupiter, Uranus, and
+# Neptune carry one for each Voyager ISS filter whose frames give a curve.  Jupiter's row
+# carries one more, measured on New Horizons LORRI frames, and five measured on Cassini
+# ISS frames: a CL1+GRN curve fitted to the frames of both cameras, and one for each other
+# camera and filter combination that gives a curve.  Every other row keeps the law at one
+# normal albedo at every phase.  No published curve was read for
+# Epimetheus, Prometheus, Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
 # simulator draws its haze, not a surface) and Iapetus.  Iapetus has two terrains, a leading
@@ -174,9 +210,9 @@ sky:
             measured_phase_min_deg: 3.6
             measured_phase_max_deg: 160.4
             band: Cassini ISS CL1+GRN, narrow-angle and wide-angle cameras
-            wavelength_nm: 568.21414
-            cameras: [coiss_nac, coiss_wac]
-            source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees. The wavelength is the effective wavelength of the wide-angle CL1+GRN pair, 568.21414 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 569.23560 nm in na_effwl.tab.'
+            filter: CL1+GRN
+            cameras: [coiss_wac, coiss_nac]
+            source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees. The wavelength is the effective wavelength of the wide-angle CL1+GRN pair in the simulator, 568.2117 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 568.21414 nm, and na_effwl.tab gives 569.23560 nm for the narrow-angle pair.'
           - minnaert_k: 0.88
             bins:
             - phase_min_deg: 0
@@ -226,10 +262,10 @@ sky:
             measured_phase_min_deg: 12.45
             measured_phase_max_deg: 146.06
             band: Cassini ISS CL1+CL2, wide-angle camera
-            wavelength_nm: 633.81717
+            filter: CL1+CL2
             cameras: [coiss_wac]
             default: true
-            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 48 in all, at phase 12.45 to 146.06 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. Clear-combination exposures longer than 20 ms saturate the lit disc, so only frames of 20 ms or less are used. k is 0.88, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.77 to 1.00, 38 frames). A bin needs at least 3 usable frames and a curve does not span an empty bin: 147.5 to 152.5 degrees has 1 usable frame (K 1.29), 152.5 to 162.5 degrees has none, so the curve ends at 146.06 degrees. The wavelength is the effective wavelength of the wide-angle CL1+CL2 pair, 633.81717 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 651.05671 nm in na_effwl.tab.'
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 48 in all, at phase 12.45 to 146.06 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. Clear-combination exposures longer than 20 ms saturate the lit disc, so only frames of 20 ms or less are used. k is 0.88, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.77 to 1.00, 38 frames). A bin needs at least 3 usable frames and a curve does not span an empty bin: 147.5 to 152.5 degrees has 1 usable frame (K 1.29), 152.5 to 162.5 degrees has none, so the curve ends at 146.06 degrees. The wavelength is the effective wavelength of the wide-angle CL1+CL2 pair in the simulator, 633.8182 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 633.81717 nm, and na_effwl.tab gives 651.05671 nm for the narrow-angle pair.'
           - minnaert_k: 0.75
             bins:
             - phase_min_deg: 0
@@ -275,9 +311,415 @@ sky:
             measured_phase_min_deg: 13.07
             measured_phase_max_deg: 141.49
             band: Cassini ISS CL1+BL1, wide-angle camera
-            wavelength_nm: 462.86494
+            filter: CL1+BL1
             cameras: [coiss_wac]
-            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 49 in all, at phase 13.07 to 141.49 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. k is 0.75, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 43 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.49 degrees. The wavelength is the effective wavelength of the wide-angle CL1+BL1 pair, 462.86494 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency).'
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 49 in all, at phase 13.07 to 141.49 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. k is 0.75, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 43 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.49 degrees. The wavelength is the effective wavelength of the wide-angle CL1+BL1 pair in the simulator, 462.8682 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 462.86494 nm.'
+      # Jupiter, Uranus, and Neptune: the published value is Mallama, Krobusek, and Pavlov
+      # 2017 (V band).  Each carries measured Minnaert curves from Voyager ISS frames, one
+      # for each filter that gives a curve.  Jupiter carries one more from New Horizons
+      # LORRI frames, and five from Cassini ISS frames of the 2000 flyby: a CL1+GRN curve
+      # fitted to the frames of both cameras, and one for each other camera and filter
+      # combination that gives a curve.  Three Cassini combinations have no curve: the
+      # narrow-angle RED+CL2, the narrow-angle CL1+CL2, and the wide-angle CL1+CL2.  No
+      # frame of theirs below 120 degrees gives a free exponent.  Each planet's GREEN curve
+      # is its default.
+      JUPITER:
+        quantity: geometric_albedo
+        value: 0.538
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+        minnaert_curves:
+          - minnaert_k: 1
+            bins:
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.896
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.62
+              frames: 5
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 2.176
+              frames: 5
+            - phase_min_deg: 147.5
+              phase_max_deg: 152.5
+              normal_albedo: 2.577
+              frames: 3
+            measured_phase_min_deg: 123.07
+            measured_phase_max_deg: 149.22
+            band: Voyager ISS BLUE, vgiss_1_wac, vgiss_2_wac
+            filter: BLUE
+            cameras: [vgiss_1_wac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS BLUE frames of Jupiter, 18 in all (17 from vgiss_1_wac, 1 from vgiss_2_wac), at phases of 123.07 to 149.22 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1, the median exponent of 13 frames below 120 degrees fitted with k free (16 to 84 percent 0.86 to 1.08). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 1.0 to 12.4 degrees (1 bin); 48.1 to 54.1 degrees (1 bin). The wavelength is the center wavelength of the BLUE filter, 480 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.89
+            bins:
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.507
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.59
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 0.956
+              frames: 4
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.197
+              frames: 5
+            - phase_min_deg: 147.5
+              phase_max_deg: 152.5
+              normal_albedo: 1.404
+              frames: 3
+            measured_phase_min_deg: 116.03
+            measured_phase_max_deg: 148.50
+            band: Voyager ISS VIOLET, vgiss_1_nac, vgiss_1_wac
+            filter: VIOLET
+            cameras: [vgiss_1_nac, vgiss_1_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS VIOLET frames of Jupiter, 22 in all (5 from vgiss_1_nac, 17 from vgiss_1_wac), at phases of 116.03 to 148.50 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 5.0 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.89, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 0.89, the median exponent of 27 frames below 120 degrees fitted with k free (16 to 84 percent 0.82 to 1.11). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 12.4 to 54.2 degrees (4 bins). The wavelength is the center wavelength of the VIOLET filter, 400 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.99
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.78
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.818
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.697
+              frames: 5
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.686
+              frames: 5
+            measured_phase_min_deg: 12.47
+            measured_phase_max_deg: 54.31
+            band: Voyager ISS GREEN, vgiss_1_wac, vgiss_2_wac
+            filter: GREEN
+            cameras: [vgiss_1_wac, vgiss_2_wac]
+            default: true
+            source: 'Measured for issue 1680 on calibrated Voyager ISS GREEN frames of Jupiter, 20 in all (3 from vgiss_1_wac, 17 from vgiss_2_wac), at phases of 12.47 to 54.31 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 4.9 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.99, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 0.99, the median exponent of 27 frames below 120 degrees fitted with k free (16 to 84 percent 0.92 to 1.11). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 120.3 to 146.6 degrees (3 bins). The wavelength is the center wavelength of the GREEN filter, 585 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 1.01
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.785
+              frames: 4
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.851
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.703
+              frames: 5
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.673
+              frames: 5
+            measured_phase_min_deg: 12.48
+            measured_phase_max_deg: 53.99
+            band: Voyager ISS ORANGE, vgiss_1_wac, vgiss_2_nac, vgiss_2_wac
+            filter: ORANGE
+            cameras: [vgiss_1_wac, vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS ORANGE frames of Jupiter, 19 in all (4 from vgiss_1_wac, 1 from vgiss_2_nac, 14 from vgiss_2_wac), at phases of 12.48 to 53.99 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.8 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1.01, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1.01, the median exponent of 31 frames below 120 degrees fitted with k free (16 to 84 percent 0.93 to 1.18). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 116.0 to 127.3 degrees (2 bins); 143.4 to 146.1 degrees (1 bin). The wavelength is the center wavelength of the ORANGE filter, 615 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 1
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.477
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.433
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.431
+              frames: 5
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.414
+              frames: 3
+            measured_phase_min_deg: 12.53
+            measured_phase_max_deg: 52.01
+            band: Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac
+            filter: CH4_JS
+            cameras: [vgiss_1_wac, vgiss_2_wac]
+            methane_band: true
+            source: 'Measured for issue 1680 on calibrated Voyager ISS CH4_JS frames of Jupiter, 18 in all (4 from vgiss_1_wac, 14 from vgiss_2_wac), at phases of 12.53 to 52.01 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.5 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1, the median exponent of 20 frames below 120 degrees fitted with k free (16 to 84 percent 0.93 to 1.14). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 123.1 to 146.5 degrees (3 bins). The wavelength is the center wavelength of the CH4_JS filter, 619 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both wide-angle cameras, the only ones that carry the filter, so their frames share one curve.'
+          - minnaert_k: 0.95
+            bins:
+            - phase_min_deg: 9.4
+              phase_max_deg: 9.9
+              normal_albedo: 0.853
+              frames: 5
+            measured_phase_min_deg: 9.40
+            measured_phase_max_deg: 9.84
+            band: New Horizons LORRI, no filter, nhlorri
+            filter: CLEAR
+            cameras: [nhlorri]
+            source: 'Measured for issue 1680 on calibrated New Horizons LORRI frames of Jupiter, 5 in all (unbinned, exposures of 3 and 4 ms), at phases of 9.40 to 9.84 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the level 2 product of volume NHJULO_2001 (calibrated DN), converted to I/F as pi r**2 DN / (t RJUPITER F). Here t is the exposure, and r is Jupiter''s distance from the Sun in AU. F is the solar flux at 1 AU at the LORRI pivot wavelength, 176 erg/cm**2/s/A. RJUPITER, from the product''s FITS header, converts DN/s per pixel to the radiance of a target with a spectrum like Jupiter''s. It is 234700 (DN/s/pixel)/(erg/cm**2/s/A/sr) for these frames. The conversion and F are those of the New Horizons SOC Instrument Interface Control Document (05310-SOCINST-01, March 2017, page 45, document/soc_inst_icd.pdf of the volume), which says to convert count rates into radiance with RJUPITER for a target with a Jupiter-like spectral distribution. The I/F attached by the image host uses RSOLAR, 266400 for these frames, so each frame''s I/F is that I/F times RSOLAR / RJUPITER from its header. Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, the pixels flagged by the product''s quality map as saturated in the level 1 data (grown by one pixel) or as a calibration defect, the pixels interpolated from a pixel flagged as missing from the level 1 data when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.95, clipped at 3.5 sigma, per frame. The value is the median of the 5 frames of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.95, the median exponent of 5 frames below 120 degrees fitted with k free (16 to 84 percent 0.95 to 0.95). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): none. The 13 frames measured at 151.3 and 158.2 to 158.9 degrees do not fill a bin with 3 usable frames, and 12 of them failed the limb fit, because every point of their lit limb away from the frame''s edge lies within 12 px of a saturated pixel (in one frame, of a saturated pixel or a moon). The wavelength is the LORRI pivot wavelength, 607.62 nm, the PIVOT keyword of the product''s FITS header (6076.2 Angstroms); the camera has no filter.'
+          - minnaert_k: 0.99
+            bins:
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.465
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.46
+              frames: 5
+            measured_phase_min_deg: 60.80
+            measured_phase_max_deg: 77.16
+            band: Cassini ISS CL1+VIO, wide-angle camera
+            filter: CL1+VIO
+            cameras: [coiss_wac]
+            source: 'Measured for issue 1680 on calibrated Cassini ISS CL1+VIO wide-angle frames of Jupiter, 10 in all, at phases of 60.80 to 77.16 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the calibrated product of the archive, in I/F (CISSCAL). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels with the four pixels beside each, the pixels interpolated from a missing pixel (0 in the calibrated product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). A pixel is saturated when its raw value reaches the frame''s saturation level. At the gain state of these frames (29 electrons per DN) that level is the 12-bit ceiling, 4095 DN. An 8-bit frame''s values are first decoded to 12-bit DN through the camera''s inverse lookup table. Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.99, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 0.99, the median exponent of 10 frames below 120 degrees fitted with k free (16 to 84 percent 0.98 to 1.01). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): none. The wavelength is the effective wavelength of the wide-angle CL1+VIO pair in the simulator, 419.8023 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 419.82197 nm.'
+          - minnaert_k: 0.99
+            bins:
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.559
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.564
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.592
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.596
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.685
+              frames: 4
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 1.124
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.23
+              frames: 5
+            measured_phase_min_deg: 53.36
+            measured_phase_max_deg: 139.07
+            band: Cassini ISS BL1+CL2, narrow-angle camera
+            filter: BL1+CL2
+            cameras: [coiss_nac]
+            source: 'Measured for issue 1680 on calibrated Cassini ISS BL1+CL2 narrow-angle frames of Jupiter, 34 in all, at phases of 53.36 to 139.07 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the calibrated product of the archive, in I/F (CISSCAL). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels with the four pixels beside each, the pixels interpolated from a missing pixel (0 in the calibrated product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). A pixel is saturated when its raw value reaches the frame''s saturation level. At the gain state of these frames (29 electrons per DN) that level is the 12-bit ceiling, 4095 DN. An 8-bit frame''s values are first decoded to 12-bit DN through the camera''s inverse lookup table. Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.99, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 0.99, the median exponent of 31 frames below 120 degrees fitted with k free (16 to 84 percent 0.90 to 1.05). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 8.9 to 20.3 degrees (2 bins). The wavelength is the effective wavelength of the narrow-angle BL1+CL2 pair in the simulator, 455.4676 nm, the solar-weighted mean wavelength of its passband table; na_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 455.47051 nm.'
+          - minnaert_k: 1.01
+            bins:
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.543
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.545
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.575
+              frames: 4
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.6
+              frames: 5
+            measured_phase_min_deg: 53.21
+            measured_phase_max_deg: 90.65
+            band: Cassini ISS CL1+BL1, wide-angle camera
+            filter: CL1+BL1
+            cameras: [coiss_wac]
+            source: 'Measured for issue 1680 on calibrated Cassini ISS CL1+BL1 wide-angle frames of Jupiter, 19 in all, at phases of 53.21 to 90.65 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the calibrated product of the archive, in I/F (CISSCAL). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels with the four pixels beside each, the pixels interpolated from a missing pixel (0 in the calibrated product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). A pixel is saturated when its raw value reaches the frame''s saturation level. At the gain state of these frames (29 electrons per DN) that level is the 12-bit ceiling, 4095 DN. An 8-bit frame''s values are first decoded to 12-bit DN through the camera''s inverse lookup table. Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1.01, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1.01, the median exponent of 20 frames below 120 degrees fitted with k free (16 to 84 percent 0.99 to 1.06). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): none. The wavelength is the effective wavelength of the wide-angle CL1+BL1 pair in the simulator, 462.8682 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 462.86494 nm.'
+          - minnaert_k: 1.07
+            bins:
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.714
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.733
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.766
+              frames: 4
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.787
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 1.07
+              frames: 3
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 1.102
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.819
+              frames: 5
+            measured_phase_min_deg: 53.37
+            measured_phase_max_deg: 138.99
+            band: Cassini ISS CL1+GRN, narrow-angle and wide-angle cameras
+            filter: CL1+GRN
+            cameras: [coiss_nac, coiss_wac]
+            source: 'Measured for issue 1680 on calibrated Cassini ISS CL1+GRN frames of Jupiter from both cameras, 32 in all (17 narrow-angle and 15 wide-angle), at phases of 53.37 to 138.99 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the calibrated product of the archive, in I/F (CISSCAL). The frames of each camera were chosen from the PDS3 summary tables by the rules of the Saturn curves and ranked on their own, and the curve is fitted to the measured frames of both cameras. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels with the four pixels beside each, the pixels interpolated from a missing pixel (0 in the calibrated product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). A pixel is saturated when its raw value reaches the frame''s saturation level. At the gain state of these frames (29 electrons per DN) that level is the 12-bit ceiling, 4095 DN. An 8-bit frame''s values are first decoded to 12-bit DN through the camera''s inverse lookup table. Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1.07, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames, in rank order. Frames of equal rank are taken in the order of the bins in which they were ranked, then of their identifiers. k is 1.07, the median exponent of 34 frames below 120 degrees fitted with k free (16 to 84 percent 1.02 to 1.14). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 17.5 to 20.3 degrees (1 bin). The narrow-angle camera took 17 of the 32 frames, so the wavelength is the effective wavelength of the narrow-angle CL1+GRN pair in the simulator, 569.2365 nm, the solar-weighted mean wavelength of its passband table; na_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 569.23560 nm, and wa_effwl.tab gives 568.21414 nm for the wide-angle pair.'
+          - minnaert_k: 1.12
+            bins:
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.745
+              frames: 3
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.75
+              frames: 3
+            measured_phase_min_deg: 60.81
+            measured_phase_max_deg: 77.17
+            band: Cassini ISS CL1+RED, wide-angle camera
+            filter: CL1+RED
+            cameras: [coiss_wac]
+            source: 'Measured for issue 1680 on calibrated Cassini ISS CL1+RED wide-angle frames of Jupiter, 6 in all, at phases of 60.81 to 77.17 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the calibrated product of the archive, in I/F (CISSCAL). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels with the four pixels beside each, the pixels interpolated from a missing pixel (0 in the calibrated product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 px in every frame). A pixel is saturated when its raw value reaches the frame''s saturation level. At the gain state of these frames (29 electrons per DN) that level is the 12-bit ceiling, 4095 DN. An 8-bit frame''s values are first decoded to 12-bit DN through the camera''s inverse lookup table. Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1.12, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1.12, the median exponent of 6 frames below 120 degrees fitted with k free (16 to 84 percent 1.11 to 1.14). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): none. The wavelength is the effective wavelength of the wide-angle CL1+RED pair in the simulator, 647.2397 nm, the solar-weighted mean wavelength of its passband table; wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency) gives 647.23872 nm.'
+      URANUS:
+        quantity: geometric_albedo
+        value: 0.488
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+        minnaert_curves:
+          - minnaert_k: 0.77
+            bins:
+            - phase_min_deg: 13.6
+              phase_max_deg: 19.1
+              normal_albedo: 0.653
+              frames: 9
+            measured_phase_min_deg: 13.67
+            measured_phase_max_deg: 19.04
+            band: Voyager ISS BLUE, vgiss_2_nac, vgiss_2_wac
+            filter: BLUE
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS BLUE frames of Uranus, 9 in all (4 from vgiss_2_nac, 5 from vgiss_2_wac), at phases of 13.67 to 19.04 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 4.8 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.77, clipped at 3.5 sigma, per frame. The value is the median of the 9 frames, 4 from the first and 5 from the second of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.77, the median exponent of 9 frames below 120 degrees fitted with k free (16 to 84 percent 0.75 to 0.79). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 145.2 degrees (1 bin). The wavelength is the center wavelength of the BLUE filter, 480 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.75
+            bins:
+            - phase_min_deg: 15.6
+              phase_max_deg: 19.1
+              normal_albedo: 0.602
+              frames: 5
+            measured_phase_min_deg: 15.69
+            measured_phase_max_deg: 19.06
+            band: Voyager ISS VIOLET, vgiss_2_wac
+            filter: VIOLET
+            cameras: [vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS VIOLET frames of Uranus, 5 in all (5 from vgiss_2_wac), at phases of 15.69 to 19.06 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.1 to 5.6 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.75, clipped at 3.5 sigma, per frame. The value is the median of the 5 frames of the run''s single 15 degree bin. Their phases span under 15 degrees, so the bin is narrowed to their phases, and the curve is a constant. k is 0.75, the median exponent of 8 frames below 120 degrees fitted with k free (16 to 84 percent 0.74 to 0.81). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 145.2 degrees (1 bin). The wavelength is the center wavelength of the VIOLET filter, 400 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.78
+            bins:
+            - phase_min_deg: 15.3
+              phase_max_deg: 19
+              normal_albedo: 0.609
+              frames: 5
+            measured_phase_min_deg: 15.39
+            measured_phase_max_deg: 18.99
+            band: Voyager ISS GREEN, vgiss_2_wac
+            filter: GREEN
+            cameras: [vgiss_2_wac]
+            default: true
+            source: 'Measured for issue 1680 on calibrated Voyager ISS GREEN frames of Uranus, 5 in all (5 from vgiss_2_wac), at phases of 15.39 to 18.99 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 4.4 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.78, clipped at 3.5 sigma, per frame. The value is the median of the 5 frames of the run''s single 15 degree bin. Their phases span under 15 degrees, so the bin is narrowed to their phases, and the curve is a constant. k is 0.78, the median exponent of 6 frames below 120 degrees fitted with k free (16 to 84 percent 0.71 to 0.79). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 145.2 degrees (1 bin); 152.8 to 157.4 degrees (1 bin). The wavelength is the center wavelength of the GREEN filter, 585 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.78
+            bins:
+            - phase_min_deg: 13.6
+              phase_max_deg: 19.1
+              normal_albedo: 0.544
+              frames: 9
+            measured_phase_min_deg: 13.68
+            measured_phase_max_deg: 19.04
+            band: Voyager ISS ORANGE, vgiss_2_nac, vgiss_2_wac
+            filter: ORANGE
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS ORANGE frames of Uranus, 9 in all (3 from vgiss_2_nac, 6 from vgiss_2_wac), at phases of 13.68 to 19.04 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 13.7 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.78, clipped at 3.5 sigma, per frame. The value is the median of the 9 frames, 4 from the first and 5 from the second of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.78, the median exponent of 9 frames below 120 degrees fitted with k free (16 to 84 percent 0.77 to 0.78). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 145.2 degrees (1 bin). The wavelength is the center wavelength of the ORANGE filter, 615 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+      NEPTUNE:
+        quantity: geometric_albedo
+        value: 0.442
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+        minnaert_curves:
+          - minnaert_k: 0.75
+            bins:
+            - phase_min_deg: 13.8
+              phase_max_deg: 15.2
+              normal_albedo: 0.576
+              frames: 7
+            measured_phase_min_deg: 13.88
+            measured_phase_max_deg: 15.13
+            band: Voyager ISS CLEAR, vgiss_2_nac, vgiss_2_wac
+            filter: CLEAR
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS CLEAR frames of Neptune, 7 in all (4 from vgiss_2_nac, 3 from vgiss_2_wac), at phases of 13.88 to 15.13 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 4.4 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.75, clipped at 3.5 sigma, per frame. The value is the median of the 7 frames, 4 from the first and 3 from the second of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.75, the median exponent of 7 frames below 120 degrees fitted with k free (16 to 84 percent 0.74 to 0.76). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): none. The wavelength is the center wavelength of the CLEAR filter, 460 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.77
+            bins:
+            - phase_min_deg: 13.9
+              phase_max_deg: 15.1
+              normal_albedo: 0.622
+              frames: 10
+            measured_phase_min_deg: 13.95
+            measured_phase_max_deg: 15.07
+            band: Voyager ISS BLUE, vgiss_2_nac, vgiss_2_wac
+            filter: BLUE
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS BLUE frames of Neptune, 10 in all (5 from vgiss_2_nac, 5 from vgiss_2_wac), at phases of 13.95 to 15.07 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.5 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.77, clipped at 3.5 sigma, per frame. The value is the median of the 10 frames, 5 from each of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.77, the median exponent of 11 frames below 120 degrees fitted with k free (16 to 84 percent 0.76 to 0.77). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 136.3 to 137.6 degrees (1 bin). The wavelength is the center wavelength of the BLUE filter, 480 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.77
+            bins:
+            - phase_min_deg: 14
+              phase_max_deg: 15.1
+              normal_albedo: 0.633
+              frames: 10
+            measured_phase_min_deg: 14.06
+            measured_phase_max_deg: 15.07
+            band: Voyager ISS VIOLET, vgiss_2_nac, vgiss_2_wac
+            filter: VIOLET
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS VIOLET frames of Neptune, 10 in all (5 from vgiss_2_nac, 5 from vgiss_2_wac), at phases of 14.06 to 15.07 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 4.3 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.77, clipped at 3.5 sigma, per frame. The value is the median of the 10 frames, 5 from each of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.77, the median exponent of 10 frames below 120 degrees fitted with k free (16 to 84 percent 0.77 to 0.78). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 136.3 to 137.5 degrees (1 bin). The wavelength is the center wavelength of the VIOLET filter, 400 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.71
+            bins:
+            - phase_min_deg: 13.8
+              phase_max_deg: 15.1
+              normal_albedo: 0.506
+              frames: 10
+            measured_phase_min_deg: 13.81
+            measured_phase_max_deg: 15.04
+            band: Voyager ISS GREEN, vgiss_2_nac, vgiss_2_wac
+            filter: GREEN
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            default: true
+            source: 'Measured for issue 1680 on calibrated Voyager ISS GREEN frames of Neptune, 10 in all (5 from vgiss_2_nac, 5 from vgiss_2_wac), at phases of 13.81 to 15.04 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.9 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.71, clipped at 3.5 sigma, per frame. The value is the median of the 10 frames, 5 from each of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.71, the median exponent of 13 frames below 120 degrees fitted with k free (16 to 84 percent 0.70 to 0.72). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 136.3 to 137.5 degrees (1 bin). The wavelength is the center wavelength of the GREEN filter, 585 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
+          - minnaert_k: 0.66
+            bins:
+            - phase_min_deg: 13.8
+              phase_max_deg: 15.3
+              normal_albedo: 0.402
+              frames: 10
+            measured_phase_min_deg: 13.87
+            measured_phase_max_deg: 15.27
+            band: Voyager ISS ORANGE, vgiss_2_nac, vgiss_2_wac
+            filter: ORANGE
+            cameras: [vgiss_2_nac, vgiss_2_wac]
+            source: 'Measured for issue 1680 on calibrated Voyager ISS ORANGE frames of Neptune, 10 in all (5 from vgiss_2_nac, 5 from vgiss_2_wac), at phases of 13.87 to 15.27 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.3 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.66, clipped at 3.5 sigma, per frame. The value is the median of the 10 frames, 5 from each of the two 15 degree bins of the run. A run whose frames span under 15 degrees of phase is pooled into one bin, so the curve is a constant. k is 0.66, the median exponent of 10 frames below 120 degrees fitted with k free (16 to 84 percent 0.66 to 0.66). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 136.3 to 137.5 degrees (1 bin). The wavelength is the center wavelength of the ORANGE filter, 615 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both spacecraft and all four cameras, so their frames share one curve.'
       # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
       # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
       # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the

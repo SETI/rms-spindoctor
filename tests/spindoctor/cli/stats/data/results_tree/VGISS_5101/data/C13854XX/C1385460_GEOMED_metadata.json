@@ -106,7 +106,11 @@
       ],
       "camera_frame": "VG1_ISSWA",
       "camera_frame_id": -31102,
-      "ck_frame_id": -31100
+      "ck_frame_id": -31100,
+      "ck_sclk_id": -31,
+      "spice_frame_is_frozen": true,
+      "clock_count_sclk": "1/13855:00:001",
+      "ck_tolerance_ticks": 20
     },
     "times": {
       "start_et": -659999000.72,

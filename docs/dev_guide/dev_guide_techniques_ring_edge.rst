@@ -596,16 +596,15 @@ Call path traced through
 Examples
 ========
 
-``ring_only_curved`` (Cassini ISS NAC, image ``N1447064164_1``)
-    A curved Saturn-ring scene with no body in FOV. The rings model emits multiple
-    ``RING_EDGE`` polylines (the F ring, the A-ring outer edge, etc.) at different orbital
-    radii; the curvature gives the joint Jacobian non-degenerate column rank.
-    :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeNav` converges to a 2-D
-    translation against the operator-verified offset
-    :math:`(\Delta v, \Delta u) = (5.85, 3.55)` px. The
-    :attr:`~spindoctor.nav_technique.diagnostics.RingEdgeDiagnostics.is_rank_1` flag is False on
-    this scene (the curvature lifts the rank-deficiency) and the orchestrator's ensemble
-    combine fuses the result without needing an orthogonal-axis cross-check.
+``ring_plus_body`` (Cassini ISS NAC, image ``N1447064164_1``)
+    A distant Saturn ring view with the planet in the field of view. The catalog A, B,
+    and C edges all collapse radially below the annulus limit, so the rings model emits one
+    ``RING_ANNULUS`` feature for the ring system rather than separate ``RING_EDGE``
+    polylines, and the ring-edge technique has no polyline to fit. The Saturn disc and
+    limb, the annulus correlation, and the star techniques agree and fuse within the
+    pixel tolerance of the operator-verified offset
+    :math:`(\Delta v, \Delta u) = (5.85, 3.55)` px. The highest-confidence contributor
+    is the limb technique, which makes the frame a ``ring_plus_body`` scene.
 
 ``ring_only_curved`` (Cassini ISS NAC, image ``N1492091163_1``)
     A high-curvature single-edge scene with no other ring features in the FOV. The rings

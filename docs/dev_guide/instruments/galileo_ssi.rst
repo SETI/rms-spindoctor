@@ -355,9 +355,9 @@ holdings were read and encode nothing rather than that nobody looked. Every
 candidate is ``UNCLASSIFIED`` and the tie-break falls through to the
 lexicographically greatest basename.
 
-**Deviations in segment construction.** None. The object is not in
-:data:`~spindoctor.spice_ids.FROZEN_ATTITUDE_CK_IDS`, so it would take the
-standard time-varying path.
+**Deviations in segment construction.** None. The host reports
+``spice_frame_is_frozen`` as false, so the object would take the standard
+time-varying path.
 
 **Rigid-rotation residual.** An exact rigid rotation is not exactly a uniform
 tangent-plane shift, and the difference is measured over a 17x17 grid across
@@ -658,8 +658,8 @@ and the 1990 cruise frames were taken with the cover on (see **Aperture cover** 
 .. _gossi-filter-wavelengths:
 
 **Filter wavelengths.** ``effective_wavelength_nm`` states each filter's center
-wavelength, used by the simulator to choose a body's measured Minnaert curve by the
-nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
+wavelength, used by the simulator to choose and weight a body's measured Minnaert curves
+by wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
 the instrument catalog of the volume GO_0001, ``CATALOG/INST.CAT``, whose "Filters"
 section gives each filter's ``MINIMUM_WAVELENGTH``, ``CENTER_FILTER_WAVELENGTH``, and
 ``MAXIMUM_WAVELENGTH`` in microns. The catalog spells four filters by their band, and
@@ -708,8 +708,9 @@ the entry's names are the label's ``FILTER_NAME`` spellings, matched here by wav
 The catalog lists only the center wavelength of each filter, not an effective
 wavelength. The catalog prints the lower limit of
 ``METHANE8890`` as 0.779, which is far below its center. Every filter of the table has a
-value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lies
-nearest the 633.8 nm curve of Saturn's row in the albedo table.
+value, and a scene without a filter takes the ``CLEAR`` value, 611 nm. A scene of Saturn
+at that wavelength takes 0.35 of the 568.2 nm curve of Saturn's row in the albedo table
+and 0.65 of its 633.8 nm curve.
 
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -787,6 +788,51 @@ other optical values against.
 study reads only frames calibrated to I/F (see :ref:`sim-realism-law-study`), so their
 moons do not enter it. For this camera the body statistics (the limb peak, the rise
 width, the disc profile, and the law) are unchecked.
+
+.. _gossi-jupiter-curve:
+
+**Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on
+Galileo frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The
+measurement needs I/F. The archive holds only the Raw Experiment Data Records (REDR) of
+SSI, so a frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023
+list 1,568 frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame
+selection:
+
+- ``CLEAR``: 8 frames at 9.3 degrees of phase;
+- ``IR-7270``: 1 frame at 155.8 degrees;
+- ``IR-7560``: 24 frames at 79.6 to 156.1 degrees;
+- ``IR-8890``: 23 frames at 51.4 to 155.8 degrees;
+- ``VIOLET``: 21 frames at 143.8 to 156.0 degrees.
+
+A scene of Jupiter takes the two curves of the row that bracket its filter's wavelength,
+interpolated linearly in wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Wavelength (nm)
+     - Curves taken, with their weights
+   * - ``CLEAR``, or no filter
+     - 611
+     - 0.54 of the New Horizons LORRI curve (607.62 nm) and 0.46 of the Voyager
+       ``ORANGE`` curve (615 nm)
+   * - ``VIOLET``
+     - 404
+     - 0.80 of the Voyager ``VIOLET`` curve (400 nm) and 0.20 of the Cassini wide-angle
+       ``CL1+VIO`` curve (419.80 nm)
+   * - ``GREEN``
+     - 559
+     - 0.11 of the Voyager ``BLUE`` curve (480 nm) and 0.89 of the Cassini ``CL1+GRN``
+       curve (569.24 nm)
+
+Through ``RED`` (671 nm), ``IR-7560`` (756 nm), and ``IR-9680`` (986 nm), the scene takes
+the curve at 647.24 nm, measured on Cassini wide-angle ``CL1+RED`` frames, the
+longest-wavelength curve of the row. The entry lists ``IR-7270`` and ``IR-8890`` as
+methane-band filters (``methane_band_filters``), the filters named METHANE7270 and
+METHANE8890 in the instrument catalog of GO_0001. Through either, the scene takes
+Jupiter's only methane-band curve, the Voyager ``CH4_JS`` curve at 619 nm, and warns that
+the curve was measured in another band.
 
 Image library and test coverage
 ===============================
