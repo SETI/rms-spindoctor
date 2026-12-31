@@ -100,7 +100,7 @@ def process_task(
         return False, {'status': 'error', 'status_error': 'no_files'}
     if len(files) == 0:
         return False, {'status': 'error', 'status_error': 'no_files'}
-    # The index row names the camera in the dataset's own terms; the dataset
+    # The index row gives the camera in the dataset's own terms; the dataset
     # that enumerated the image is the one that translates it.
     camera_from_index_row = getattr(
         dataset_name_to_class(dataset_name), 'camera_from_index_row', None

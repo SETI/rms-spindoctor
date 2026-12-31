@@ -537,7 +537,7 @@ def test_neither_outcome_is_retried(
 def test_the_offset_driver_refuses_a_task_without_images(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An empty ``files`` list is a structured error, not a retry and not a crash."""
+    """An empty ``files`` list returns a structured error with retry turned off."""
     monkeypatch.setattr(
         sd_offset_cloud_tasks, 'build_cloud_task_logging', _Recorder(FCPath(tmp_path))
     )
@@ -553,7 +553,7 @@ def test_the_offset_driver_refuses_a_task_without_images(
 def test_the_offset_driver_restores_the_camera_from_the_index_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The camera the dataset derives from a task's index row reaches the grouped images."""
+    """The camera that the dataset derives from a task's index row reaches the grouped images."""
     monkeypatch.setattr(
         sd_offset_cloud_tasks, 'build_cloud_task_logging', _Recorder(FCPath(tmp_path))
     )

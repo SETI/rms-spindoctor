@@ -476,9 +476,10 @@ def _grouping_section(
         :func:`~spindoctor.support.attitude_residual.attitude_residual` measures it.
         An entry gives the partner's image name and the residual in microradians
         across the boresight, in microradians about it, and in pixels of this
-        image's camera.  A navigation that fitted a camera rotation records no corrected
-        matrix, so it has nothing to compare: ``consistency`` is empty when this image
-        did not succeed or lacks a corrected matrix, and leaves out a partner that lacks one.
+        image's camera.  A navigation that fitted a camera rotation does not record a
+        corrected matrix, and the comparison needs one on both sides: ``consistency`` is
+        empty when this image did not succeed or lacks a corrected matrix, and leaves out
+        a partner that lacks one.
     """
     section: dict[str, Any] = {
         'partners': [
