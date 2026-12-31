@@ -91,9 +91,9 @@ Label and index dependencies
   The start count lies near the shutter opening, but the stop count is that of
   the frame in which the image was read out, with the line field ``001``, which can
   come minutes after the shutter closed.
-* The ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
+* The ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
   ``exposure_end_sclk`` subfields, the clock readings at the exposure's start,
-  midtime and end. The host computes them from the exposure times. All five
+  midtime, and end. The host computes them from the exposure times. All five
   clock subfields are recorded as the host gives them, as text, through
   :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
   host is ``None``.

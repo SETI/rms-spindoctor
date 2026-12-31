@@ -193,8 +193,8 @@ Its ``spacecraft_clock_start_count`` is the image's frame count as the label
 records it, which comes a few seconds before the exposure, so it differs from
 ``exposure_start_sclk`` by seconds. The label of a Galileo SSI image has no count at
 the end of the image, so ``spacecraft_clock_stop_count`` is null. It writes none of
-``sampling``, ``gain_mode``, ``description``, or ``observation_id``. The instrument host LID is
-``...:instrument_host:spacecraft.go`` and the instrument LID is
+``sampling``, ``gain_mode``, ``description``, or ``observation_id``. The instrument host
+LID is ``...:instrument_host:spacecraft.go`` and the instrument LID is
 ``...:instrument:go.ssi``, with no camera component, since there is one camera.
 
 Corrected-pointing C-kernels

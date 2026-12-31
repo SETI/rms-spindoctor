@@ -82,8 +82,8 @@ times and the image shape, ``spacecraft_clock_start_count`` and
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.get_public_metadata`
 publishes. The host spells both as the PDS3 label does; from the FITS header
 alone, they come from ``SPCSCLK0`` and ``STOPMET``.
-The host also gives the clock readings at the exposure's start, midtime and end as
-the ``exposure_start_sclk``, ``exposure_midtime_sclk`` and ``exposure_end_sclk``
+The host also gives the clock readings at the exposure's start, midtime, and end as
+the ``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk``
 subfields. All five are recorded as the host gives them, as text, through
 :func:`~spindoctor.obs.obs_inst.host_clock_facts`, and a subfield not given by the
 host is ``None``.

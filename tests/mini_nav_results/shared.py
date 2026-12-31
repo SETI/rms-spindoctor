@@ -527,7 +527,7 @@ def recorded_exposure(result: NavResult) -> AttitudeBaseline:
 
 
 def published_times(exposure: AttitudeBaseline) -> dict[str, Any]:
-    """Return the start, midtime and end a spacecraft host publishes, in UTC and ET.
+    """Return the start, midtime, and end published by a spacecraft host, in UTC and ET.
 
     Parameters:
         exposure: The recorded exposure.
@@ -552,7 +552,7 @@ def published_clock(
 
     Parameters:
         exposure: The recorded exposure, whose clock strings are the host's readings at the
-            exposure's start, midtime and end.
+            exposure's start, midtime, and end.
         start_count: The label's ``SPACECRAFT_CLOCK_START_COUNT``.
         stop_count: The label's ``SPACECRAFT_CLOCK_STOP_COUNT``.
 

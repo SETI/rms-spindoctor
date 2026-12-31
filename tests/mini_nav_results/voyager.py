@@ -205,7 +205,7 @@ def _public_metadata(
 ) -> dict[str, Any]:
     """Return what the Voyager ISS host publishes about one Voyager 1 image of this run.
 
-    The host publishes the clock's readings at the exposure's start, midtime and end,
+    The host publishes the clock's readings at the exposure's start, midtime, and end,
     which are the attitude block's clock strings, and the PDS3 label's start and stop
     counts in the label's own form, which do not bracket the exposure, since a Voyager
     label's stop count is that of the frame in which the image was read out.

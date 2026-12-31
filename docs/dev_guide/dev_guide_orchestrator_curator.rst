@@ -71,15 +71,15 @@ the per-image document beside an ``observation`` block. That block holds the ima
 identity -- its path, name, registered instrument, camera, shutter mode and image shape
 -- followed by everything the observation's instrument host publishes through
 :meth:`~spindoctor.obs.obs_inst.ObsInst.get_public_metadata`: the exposure's start,
-midtime and end in UTC and ET, the spacecraft clock readings at those three instants and
+midtime, and end in UTC and ET, the spacecraft clock readings at those three instants and
 the label's start and stop clock counts, the exposure time,
 the filters, the PDS4 context identifiers, and each host's own descriptive facts. The
 host computes the clock readings from the exposure times through the mission's clock
 kernel and gives the label's counts as text; each is recorded through
 :func:`~spindoctor.obs.obs_inst.host_clock_facts` under the host's own name as
-the host gives it, and is null where the host does not give it. A published key the block already
-holds keeps the block's value, and ``image_shape_xy`` is left out because it is
-``image_shape`` in the other axis order.
+the host gives it, and is null where the host does not give it. A published key
+present in the block keeps the block's value, and ``image_shape_xy`` is left out because
+it is ``image_shape`` in the other axis order.
 Both drivers that write a navigated document -- the autonomous pipeline and the
 ``sd_offset --manual`` pass -- supply the published facts, so they are recorded for every
 image whose navigation ran to a result, successful or failed, whether or not a

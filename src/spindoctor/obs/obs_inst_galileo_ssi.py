@@ -279,10 +279,14 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
     def get_public_metadata(self) -> dict[str, Any]:
         """Returns the public metadata for Galileo SSI.
 
-        The spacecraft clock count is the image's frame count, in RIM counts, which comes
-        a few seconds before the exposure.  No label gives a count at the end of the
-        image, so the midtime and end counts are None.  The filters are the host's
-        ``filter``, or none when no label gives it.
+        The spacecraft clock facts are the host's ``exposure_start_sclk``,
+        ``exposure_midtime_sclk``, and ``exposure_end_sclk``, the clock text at the
+        exposure's start, midtime, and end, and its ``spacecraft_clock_start_count`` and
+        ``spacecraft_clock_stop_count``, the label's two counts as text.  The label's start
+        count is the image's frame count, which comes a few seconds before the exposure,
+        and no label gives a stop count.  Each is recorded as the host gives it, and is
+        None when the host does not give that subfield.  The filters are the host's ``filter``,
+        or none when no label gives it.
 
         Returns:
             A dictionary containing the public metadata for Galileo SSI.

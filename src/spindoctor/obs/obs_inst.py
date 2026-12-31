@@ -20,8 +20,8 @@ HOST_CLOCK_FIELDS = (
     'spacecraft_clock_start_count',
     'spacecraft_clock_stop_count',
 )
-"""The host's clock subfields, in the order the observation block records them: the clock
-text at the exposure's start, midtime and end, then the label's start and stop counts."""
+"""The host's clock subfields, in observation-block order: the clock text at the exposure's
+start, midtime, and end, then the label's start and stop counts."""
 
 
 def host_clock_facts(subfields: Mapping[str, Any]) -> dict[str, Any]:

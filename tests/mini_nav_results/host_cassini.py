@@ -500,7 +500,7 @@ def cassini_public_metadata(
 ) -> dict[str, Any]:
     """Return what the Cassini ISS host publishes about one image.
 
-    The host publishes the clock's readings at the exposure's start, midtime and end,
+    The host publishes the clock's readings at the exposure's start, midtime, and end,
     and the label's start and stop counts as text.  A fixture's clock strings are
     counted from its label's reading at shutter open (see :func:`cassini_sclk_open`),
     so here the label's counts are the recorded strings without their partition.  On a

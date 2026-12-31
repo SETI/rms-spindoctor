@@ -66,8 +66,8 @@ Label and index dependencies
 **Host values read.** The ``filter`` subfield, for the single ``filters``
 entry in the metadata, which is empty when the host does not give a filter; and the
 ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, and the
-three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk`` and
-``exposure_end_sclk``, the clock readings at the exposure's start, midtime and end.
+three subfields ``exposure_start_sclk``, ``exposure_midtime_sclk``, and
+``exposure_end_sclk``, the clock readings at the exposure's start, midtime, and end.
 The host computes them from the exposure times, and leaves them out where the clock kernel
 does not cover a time.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
@@ -875,8 +875,8 @@ star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in
 exposure, the shift of another gain state and of a filter, and ``-inf`` for a
 non-positive exposure. It pins the refusal of a filter that the camera block lacks,
 of a label without a known gain state or telemetry format, and of a camera block
-without star photometry, and it pins the star sigma. It also pins an empty ``filters`` entry when the host does
-not give a filter.
+without star photometry, and it pins the star sigma. It also pins an empty ``filters``
+entry when the host does not give a filter.
 
 PDS4 hooks
 ==========

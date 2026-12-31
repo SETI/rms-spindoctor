@@ -572,9 +572,11 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def get_public_metadata(self) -> dict[str, Any]:
         """Returns the public metadata for Cassini ISS.
 
-        The spacecraft clock counts are the host's ``spacecraft_clock_start_count`` and
-        ``spacecraft_clock_stop_count``, in seconds of the clock with the ticks as a
-        fraction, and their exact mean; each is None when no label gives the counts.  The
+        The spacecraft clock facts are the host's ``exposure_start_sclk``,
+        ``exposure_midtime_sclk``, and ``exposure_end_sclk``, the clock text at the
+        exposure's start, midtime, and end, and its ``spacecraft_clock_start_count`` and
+        ``spacecraft_clock_stop_count``, the label's two counts as text.  Each is recorded
+        as the host gives it, and is None when the host does not give that subfield.  The
         filters are the host's ``filter1`` and ``filter2``, or none when the labels do not
         give them.
 

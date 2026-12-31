@@ -340,8 +340,9 @@ lists its keys, and the table below does not repeat them.
      - string or null
      - The start and stop counts recorded in the image label, as text exactly as
        the label spells them, without a partition. A count is null when the
-       label has none. What each count marks depends on the instrument,
-       so it can differ from the exposure's own clock readings.
+       label does not give it; an image with no label takes a count from its own header
+       where the instrument's header carries one. What each count marks depends on
+       the instrument, so it can differ from the exposure's own clock readings.
    * - ``exposure_time``
      - number
      - Exposure duration in seconds.
@@ -1442,12 +1443,12 @@ block follow the same form as the success example and are shortened here.
         "image_shape": [800, 800],
         "instrument_host_lid": "urn:nasa:pds:context:instrument_host:spacecraft.go",
         "instrument_lid": "urn:nasa:pds:context:instrument:go.ssi",
-        "start_time_utc": "1990-11-29T22:27:07.065",
-        "midtime_utc": "1990-11-29T22:27:07.068",
-        "end_time_utc": "1990-11-29T22:27:07.071",
-        "start_time_et": -286810315.75207007,
-        "midtime_et": -286810315.74894506,
-        "end_time_et": -286810315.74582005,
+        "start_time_utc": "1990-11-29T22:27:07.068",
+        "midtime_utc": "1990-11-29T22:27:07.071",
+        "end_time_utc": "1990-11-29T22:27:07.074",
+        "start_time_et": -286810315.74894506,
+        "midtime_et": -286810315.74582005,
+        "end_time_et": -286810315.74269503,
         "exposure_start_sclk": "1/00597509:09:7:2",
         "exposure_midtime_sclk": "1/00597509:09:7:2",
         "exposure_end_sclk": "1/00597509:09:7:3",

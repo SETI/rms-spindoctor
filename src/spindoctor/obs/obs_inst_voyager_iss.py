@@ -277,10 +277,12 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
     def get_public_metadata(self) -> dict[str, Any]:
         """Returns the public metadata for Voyager ISS.
 
-        The spacecraft clock counts are the host's ``spacecraft_clock_start_count`` and
-        ``spacecraft_clock_stop_count``, in the clock's leading units.  Each is None when
-        no label gives it, and the midtime count is always None.  The filters are the
-        host's ``filter``, or none when no label gives it.
+        The spacecraft clock facts are the host's ``exposure_start_sclk``,
+        ``exposure_midtime_sclk``, and ``exposure_end_sclk``, the clock text at the
+        exposure's start, midtime, and end, and its ``spacecraft_clock_start_count`` and
+        ``spacecraft_clock_stop_count``, the label's two counts as text.  Each is recorded
+        as the host gives it, and is None when the host does not give that subfield.  The
+        filters are the host's ``filter``, or none when no label gives it.
 
         Returns:
             A dictionary containing the public metadata for Voyager ISS.

@@ -204,9 +204,10 @@ filter wheel, so there is no filter name to record. Its ``instrument`` is
 since its labels carry none.
 
 Its ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` are the
-start and stop counts of the PDS3 label beside the image, which mark the start
-and the end of the exposure, as text in the form ``SECONDS:TICKS``, with the
-1/50000-second ticks after the colon. They can differ from the exposure's clock
+start and stop counts of the PDS3 label beside the image. An image with no label
+takes them from the keywords of the image's own FITS header instead. The counts
+mark the start and the end of the exposure, as text in the form ``SECONDS:TICKS``,
+with the 1/50000-second ticks after the colon. They can differ from the exposure's clock
 readings by a fraction of a second. It writes none of ``sampling``,
 ``gain_mode``, ``description``, or ``observation_id``. The instrument host LID is
 ``...:instrument_host:spacecraft.nh`` and the instrument LID is
