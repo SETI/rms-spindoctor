@@ -24,10 +24,9 @@ exposure_sec: 0.48
 # 31.0 raw DN per unit I/F), against the 167 and 115 raw DN of the real frame.
 # The scene turns on the despike (the camera's measured rule).  The chain
 # broadens a bright star's core with its brightness and keeps the star's light
-# (the camera's star_broadening).  The V 3.86 star reaches the vidicon's full
-# scale on the raw grid, because the camera's zero point draws more light than
-# the real narrow angle stars hold (an open item of the Voyager ISS chapter).
-# That star therefore peaks above the real one.  The scene states the Sun
+# (the camera's star_broadening).  The camera's zero point draws more light than
+# the real narrow angle stars hold (an open item of the Voyager ISS chapter), so
+# both stars peak above the real ones.  The scene states the Sun
 # distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
 # midtime (Voyager 2 near Neptune).  At this CLEAR frame's 0.48 s the camera's DN
 # scale is 316 raw DN per unit I/F at the 9.5 AU reference and 31.0 at that
