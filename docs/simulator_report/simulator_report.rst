@@ -370,11 +370,14 @@ instrument's value and where it comes from.
        each camera's own frames.  The pixel component is 0.52, 0.61, 0.61, and
        0.57 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
        Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
-       Voyager 2 wide angle cameras.  On the two wide angle cameras the pixel
+       Voyager 2 wide angle cameras.  The entries of the Voyager 1 narrow angle,
+       Voyager 1 wide angle, and Voyager 2 wide angle cameras draw a pixel variance
+       that rises with a frame's raw dark level, by a line fitted to each camera's
+       frames (see the Voyager ISS chapter of the developer guide,
+       :doc:`/dev_guide/instruments/voyager_iss`).  On these three cameras the pixel
        component is that of a frame at the camera's bias, the camera's median raw
-       dark level rounded to a whole DN.  The pixel variance rises with a frame's raw
-       dark level.  The realism match sets each matched scene's bias to its real
-       frame's level.
+       dark level rounded to a whole DN.  The realism match sets each matched
+       scene's bias to its real frame's level.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
@@ -1778,6 +1781,79 @@ cannot close, it is recorded here rather than force-fitted:
         - 2.0e-2
 
    At cosines of 0.9 and 0.3 the errors stay within 6% of these.
+
+5. **Titan's limb altitude.**  The simulator draws Titan's haze from one published
+   profile, the same at every epoch (see :ref:`Titan's haze <sim-titan-haze>`).  Six real
+   frames of Titan have simulated twins in the Cassini ISS chapter.  On each, the limb's
+   altitude is the sunward half maximum, where the sunward profile falls to half its peak.
+   The table gives the real altitude minus the simulated one, each difference taken before
+   rounding:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - Frame
+        - Year
+        - Phase (deg)
+        - Filters
+        - Real minus simulated (km)
+      * - W1552216540
+        - 2007
+        - 60.6
+        - ``CL1+RED``
+        - +58
+      * - W1561790952
+        - 2007
+        - 166.5
+        - ``CL1+CL2``
+        - +89
+      * - N1634463227
+        - 2009
+        - 81.1
+        - ``CL1+CL2``
+        - +34
+      * - N1702239331
+        - 2011
+        - 107.1
+        - ``CL1+CL2``
+        - +12
+      * - W1721822901
+        - 2012
+        - 149.2
+        - ``CL1+CL2``
+        - +62
+      * - W1822132529
+        - 2015
+        - 63.1
+        - ``CL1+BL1``
+        - -2
+
+   The difference is largest on a frame from 2007, at 89 km, and close to zero on the
+   frame from 2015, at -2 km.  The frames also differ in phase and filter, and six frames
+   cannot separate those effects from a change with epoch.  The simulator keeps the one
+   published profile, because fitting the profile to these frames would tune the
+   simulator to the frames that check it.
+
+   The real limb stands higher in a broad clear filter than in a narrow red filter, and
+   by more than the simulated limb does.  On two real frames taken 54 minutes apart at
+   166.5 deg phase, the real clear-filter limb stands 36.2 km above the red one, and the
+   simulated limb 4.0 km.  The simulator averages the haze over the filter's passband.
+   Rendering the haze in wavelength bins that each hold close to an equal share of the
+   solar-weighted light, and summing their light, raises the simulated difference only
+   to 8.3 km.  The sum changes little because the clear passband carries little of its
+   light below 430 nm, where the haze is deepest.  One possible explanation of the rest
+   is a real haze that deepens toward short wavelengths more steeply than the published
+   optical-depth law.  From a red to a violet filter the real limb rises 79 km, and the
+   law raises a surface of fixed optical depth by about 46 km.  The two half maxima are
+   taken against peaks of different brightness.  Each also depends on the haze's
+   scattering in its filter as well as on its optical depth.  These frames therefore
+   cannot measure the law's steepness.  A steeper law has to come from a published
+   measurement, and the simulator keeps the averaged haze.  The Cassini ISS chapter gives
+   the measurements and the tool that makes them (see
+   :ref:`Titan's limb in the clear filter <coiss-titan-limb>`).
+
+   .. The measurements are from issue #1220. A published haze law below 430 nm belongs
+      with issue #1219.
 
 Example scenes
 ==============

@@ -287,7 +287,9 @@
       "camera_frame_id": -82361,
       "ck_frame_id": -82000,
       "ck_sclk_id": -82,
-      "spice_frame_is_frozen": false
+      "spice_frame_is_frozen": false,
+      "clock_count_sclk": null,
+      "ck_tolerance_ticks": null
     },
     "times": {
       "start_et": 169999999.77,

@@ -286,6 +286,8 @@ def _baseline() -> AttitudeBaseline:
         ck_frame_id=-82000,
         ck_sclk_id=-82,
         spice_frame_is_frozen=False,
+        clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=309861208.2064568,
         stop_et=309861208.4264568,
         midtime_et=309861208.3164568,

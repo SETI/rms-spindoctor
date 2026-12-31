@@ -62,6 +62,11 @@ class ImagePointing:
         stop_et: Exposure stop, TDB seconds past J2000.
         midtime_et: Exposure midtime, TDB seconds past J2000.
         exposure_s: Exposure duration in seconds.
+        clock_count_sclk: The clock count at which the host looked for the image's
+            pointing record, as the text SPICE's ``scdecd`` gives for its ticks (the
+            partition included), or ``None`` when the host gave none.
+        ck_tolerance_ticks: How many clock ticks from that count the host's lookup
+            reaches for a pointing record, or ``None`` when the host gave none.
 
     Raises:
         TypeError: if either C-matrix holds values that are not real numbers.
@@ -89,6 +94,8 @@ class ImagePointing:
     stop_et: float
     midtime_et: float
     exposure_s: float
+    clock_count_sclk: str | None
+    ck_tolerance_ticks: int | None
 
     def __post_init__(self) -> None:
         """Store the C-matrices read-only and refuse anything unusable."""
@@ -141,7 +148,7 @@ class ImagePointing:
         pipeline writes.  The fields read are ``observation.image_name``, the
         ``navigation_result.pointing`` block (``cmatrix``,
         ``cmatrix_original``, ``camera_frame``, ``ck_frame_id``, ``ck_sclk_id``,
-        ``spice_frame_is_frozen``) and the
+        ``spice_frame_is_frozen``, and the optional ``clock_count_sclk``) and the
         ``navigation_result.times`` block (``start_et``, ``stop_et``,
         ``midtime_et``, ``exposure_s``).  Nothing else is consulted, and no
         eligibility rule is applied here: an image whose pointing this
@@ -164,7 +171,8 @@ class ImagePointing:
             TypeError: if a field is present but holds a value of the wrong
                 kind: anything but text where ``image_name`` or
                 ``camera_frame`` belongs, anything but a whole number where
-                ``ck_frame_id`` or ``ck_sclk_id`` belongs, anything but a boolean where
+                ``ck_frame_id`` or ``ck_sclk_id`` belongs, anything but text where a present
+                ``clock_count_sclk`` belongs, anything but a boolean where
                 ``spice_frame_is_frozen`` belongs, or anything but a number where an
                 epoch belongs.  That is a malformed document rather than an
                 image without a solution, so it fails loudly instead of being
@@ -191,6 +199,16 @@ class ImagePointing:
             stop_et=read_number(times, 'stop_et', 'times'),
             midtime_et=read_number(times, 'midtime_et', 'times'),
             exposure_s=read_number(times, 'exposure_s', 'times'),
+            clock_count_sclk=(
+                None
+                if pointing.get('clock_count_sclk') is None
+                else read_text(pointing, 'clock_count_sclk', 'pointing')
+            ),
+            ck_tolerance_ticks=(
+                None
+                if pointing.get('ck_tolerance_ticks') is None
+                else read_int(pointing, 'ck_tolerance_ticks', 'pointing')
+            ),
         )
 
 

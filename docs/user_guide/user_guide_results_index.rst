@@ -1242,6 +1242,16 @@ pair with ``ON DELETE CASCADE``.
      - BOOLEAN
      - Whether the host fixed the image's frame from a single pointing lookup, from
        ``navigation_result.pointing.spice_frame_is_frozen``.
+   * - ``clock_count_sclk``
+     - TEXT
+     - The clock count at which the host looked up the pointing record of a frozen
+       frame, as SPICE's text for the count with its clock partition, from
+       ``navigation_result.pointing.clock_count_sclk``. NULL where the host gives none.
+   * - ``ck_tolerance_ticks``
+     - INTEGER
+     - How many clock ticks from that count the host's lookup reaches for a
+       pointing record, from ``navigation_result.pointing.ck_tolerance_ticks``. NULL
+       where the host gives none.
    * - ``cmatrix``, ``cmatrix_original``
      - JSON
      - Corrected and as-flown camera attitude, nine floats row-major.
