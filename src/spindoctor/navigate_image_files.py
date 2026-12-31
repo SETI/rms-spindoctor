@@ -478,7 +478,7 @@ def _grouping_section(
         across the boresight, in microradians about it, and in pixels of this
         image's camera.  A navigation that fitted a camera rotation records no corrected
         matrix, so it has nothing to compare: ``consistency`` is empty when this image
-        did not succeed or lacks a corrected matrix, and skips a partner that does.
+        did not succeed or lacks a corrected matrix, and leaves out a partner that lacks one.
     """
     section: dict[str, Any] = {
         'partners': [
