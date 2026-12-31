@@ -370,11 +370,14 @@ instrument's value and where it comes from.
        each camera's own frames.  The pixel component is 0.52, 0.61, 0.61, and
        0.57 DN, and the line component 0.03, 0.04, 0.03, and 0.02 DN, on the
        Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
-       Voyager 2 wide angle cameras.  On the two wide angle cameras the pixel
+       Voyager 2 wide angle cameras.  The entries of the Voyager 1 narrow angle,
+       Voyager 1 wide angle, and Voyager 2 wide angle cameras draw a pixel variance
+       that rises with a frame's raw dark level, by a line fitted to each camera's
+       frames (see the Voyager ISS chapter of the developer guide,
+       :doc:`/dev_guide/instruments/voyager_iss`).  On these three cameras the pixel
        component is that of a frame at the camera's bias, the camera's median raw
-       dark level rounded to a whole DN.  The pixel variance rises with a frame's raw
-       dark level.  The realism match sets each matched scene's bias to its real
-       frame's level.
+       dark level rounded to a whole DN.  The realism match sets each matched
+       scene's bias to its real frame's level.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
