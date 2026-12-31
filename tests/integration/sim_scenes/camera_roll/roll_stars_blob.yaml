@@ -48,8 +48,8 @@ offset_rotation_deg: -1.37
 # 0.015 px.  On 22 draws, the committed draw among them, the converted blob lands 2.66 px
 # off and the fused answer 1.22 to 1.31 px off.  On random_seed 707 and 1010 the converted
 # blob lands 2.36 px off and the fused answer 1.07 px off.  Over all 24 draws the fused
-# answer lies 5.4 to 6.4 of its reported sigmas from the truth, so the fused row holds a
-# known error and a band in sigmas.  The disc correlation does not run on the 11 px moon.
+# answer lies 5.4 to 6.4 times its reported sigma from the truth, so the fused row holds
+# a known error and a band in sigmas.  The disc correlation does not run on the 11 px moon.
 # Each tolerance's margin is max(0.05 px, a fifth of its largest error), and each band's
 # margin is max(0.05 px, a fifth of its spread); the sigma band's margin is max(0.1, a
 # fifth of its spread).

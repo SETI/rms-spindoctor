@@ -50,10 +50,13 @@ expected:
   status: success
   # The planted roll stays in the translation, because roll fitting is off, and it
   # moves the answer.  The fused answer lands 0.23 to 0.25 px off over 24 draws, at
-  # medium tier.  Without the roll the committed draw lands 0.11 px off.  A Lambert
-  # surface moves the answer to 0.24 to 0.26 px off, and to 0.17 px off without the
-  # roll.
+  # medium tier.  Without the roll the committed draw lands 0.11 px off.  On a Lambert
+  # surface the answer lands 0.24 to 0.26 px off over the same draws, and the committed
+  # draw 0.17 px off without the roll.  The navigator's template is a Lambert disc
+  # (#1110).  On each draw the lunar-Lambert body puts the answer 0.22 to 0.24 px from
+  # where a Lambert body puts it, more than the roll moves it (0.15 px on the committed
+  # draw).
   # The band holds the fused error over the seeds, measured as sim_truth.py
   # describes.
-  known_offset_error_px: 0.2375
-  known_offset_error_tol_px: 0.0545
+  known_offset_error_px: 0.244
+  known_offset_error_tol_px: 0.06

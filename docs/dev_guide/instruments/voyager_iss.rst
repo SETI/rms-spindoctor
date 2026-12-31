@@ -3605,9 +3605,9 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   of 12 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
   and the answer lands 0.02 to 0.28 px off over 24 draws, at high confidence.
   The two brightest stars peak at about 206 and 130 DN above the sky, against the 167 and
-  115 raw DN of the real frame. The scene turns on the despike. Both stars peak above the
-  real ones, because a simulated bright narrow angle star holds more light than a real one
-  (see Open items).
+  115 raw DN of the real frame. Both stars peak above the real ones, because a simulated
+  bright narrow angle star holds more light than a real one (see Open items). The scene
+  turns on the despike.
 - ``vgiss_2_wac_star_field``: a Scorpius field at 0.48 s, after a frame of the twist
   measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has a V 4.5
   companion, beta2 Scorpii, 1.1 px away. The pair peaks 30 DN above the simulated sky,
@@ -3699,8 +3699,9 @@ Open items
   stars above 700 DN hold 0.28. In 6 pixels, the catalog zero point's light is 1.67 times
   the light of the camera's linear stars. A broadened core cannot move that much light
   beyond 6 pixels, and the aperture sums cannot separate light lost from light spread, so
-  the broadening draws only the loss of peak and keeps each star's light. A simulated
-  bright narrow angle star holds more light than a real one.
+  the broadening draws only the loss of peak and keeps each star's light. As a result, a
+  simulated bright narrow angle star holds more light than a real one, and it peaks above
+  a real star of the same magnitude.
 * The wide angle width law is least constrained above 373 DN predicted, where 11 stars
   fit, all at 517 to 628 DN. The law adds 1.2 px\ :sup:`2` at 628 DN. The star elongation
   fits' ``x0`` of about 180 to 200 DN (wide angle) and 220 to 280 DN (narrow angle) for

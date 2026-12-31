@@ -15,22 +15,20 @@ exposure_sec: 0.48
 # chain: the line and pixel read noise, the banding, and the PSF and
 # distortion residual.
 #
-# The camera's star zero point is measured on its own star frames (see the
-# instrument catalog).  The chain draws the frame on the camera's 800 by 800 raw
-# grid, with the raw kernel, the read noise, the reseau scars, and the archive's
-# despike, and resamples it to the GEOMED grid by bilinear interpolation, the
-# archive's own.  The two brightest stars in the frame, V 3.86 and V 4.28, peak
-# about 206 and 130 DN above the simulated sky (the sky's median, at the scene's
-# 31.0 raw DN per unit I/F), against the 167 and 115 raw DN of the real frame.
-# The scene turns on the despike (the camera's measured rule).  The chain
-# broadens a bright star's core with its brightness and keeps the star's light
-# (the camera's star_broadening).  The camera's zero point draws more light than
-# the real narrow angle stars hold (an open item of the Voyager ISS chapter), so
-# both stars peak above the real ones.  The scene states the Sun
-# distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
-# midtime (Voyager 2 near Neptune).  At this CLEAR frame's 0.48 s the camera's DN
-# scale is 316 raw DN per unit I/F at the 9.5 AU reference and 31.0 at that
-# distance.
+# The camera's star zero point is measured on its own star frames (see the instrument
+# catalog).  The chain draws the frame on the camera's 800 by 800 raw grid, with the raw
+# kernel, the read noise, the reseau scars, and the archive's despike, and resamples it
+# to the GEOMED grid by bilinear interpolation, the archive's own.  The two brightest
+# stars in the frame, V 3.86 and V 4.28, peak about 206 and 130 DN above the simulated
+# sky (the sky's median, at the scene's 31.0 raw DN per unit I/F), against the 167 and
+# 115 raw DN of the real frame.  The scene turns on the despike (the camera's measured
+# rule).  The chain broadens a bright star's core with its brightness and keeps the
+# star's light (the camera's star_broadening).  With the camera's zero point, a
+# simulated bright star holds more light than a real narrow angle star (an open item of
+# the Voyager ISS chapter), so both stars peak above the real ones.  The scene states
+# the Sun distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
+# midtime (Voyager 2 near Neptune).  At this CLEAR frame's 0.48 s the camera's DN scale
+# is 316 raw DN per unit I/F at the 9.5 AU reference and 31.0 at that distance.
 #
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
 # turned to point mostly along -u.  The roll is the camera's mean twist
