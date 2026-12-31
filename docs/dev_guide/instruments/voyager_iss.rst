@@ -383,19 +383,20 @@ observation frame from a frame chain. It builds it as
 -- a single **tolerance-snapped** pointing lookup, frozen and
 time-independent, composed with a constant rotation read at epoch zero. The
 host looks the record up at the image's own clock count within a tolerance of
-20 ticks (1.2 s): the archive's C kernels stamp each image's record at that count, which
-can fall whole FDS minutes after the shutter closed. The host publishes the
-ticks it looks at as the ``clock_count_sclk`` subfield, in SPICE's ``scdecd``
-text with the partition included, and gives it whenever the count falls in
-exactly one imaging-period partition, together with the tolerance as the
-``ck_tolerance_ticks`` subfield, in ticks of 60 ms. The tolerance is the host's value.
-Without the count the host marks the frame as not frozen. A ``pxform`` at the exposure midtime does not reproduce the frame,
-and in fact does not resolve at all, which an integration test pins.
+20 ticks (1.2 s): the archive's C kernels stamp each image's record at that
+count, which can fall whole FDS minutes after the shutter closed. The host
+publishes the ticks it looks at as the ``clock_count_sclk`` subfield, in SPICE's
+``scdecd`` text with the partition included, and its tolerance as the
+``ck_tolerance_ticks`` subfield, in ticks of 60 ms. It gives both whenever the
+count falls in exactly one imaging-period partition; without the count it marks
+the frame as not frozen. A ``pxform`` at the exposure midtime does not
+reproduce the frame, and in fact does not resolve at all, which an integration test pins.
 
 The C-kernel steps below read ``clock_count_sclk`` from the metadata document's
 pointing block, encode it with ``scencd`` against the recorded ``ck_sclk_id``,
-and make the host's lookup at those ticks within the recorded ``ck_tolerance_ticks``. A
-corrected segment stamps a record at those ticks as well as at the exposure
+and make the host's lookup at those ticks within the recorded
+``ck_tolerance_ticks``. A corrected segment stamps a record at those ticks as
+well as at the exposure
 start, midtime, and stop, so a corrected kernel changes the frame the host builds.
 
 Everything downstream follows from that. The host sets the
@@ -460,8 +461,8 @@ composes it with ``pxform(object_frame, camera_frame, 0.0)`` for the fixed
 rotation. The judgment compares attitudes, not record identities: a candidate
 reproduces an image when that lookup gives an attitude within
 ``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the recorded ``cmatrix_original``. An image
-is omitted as ``no_reproducing_baseline`` when no record within the recorded tolerance of its
-clock count has that attitude.
+is omitted as ``no_reproducing_baseline`` when no record within the recorded
+tolerance of its clock count has that attitude.
 
 The index widens a frozen-attitude object's coverage by
 :data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks), because

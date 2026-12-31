@@ -422,8 +422,9 @@ Each real camera is read by a host package, one per mission, whose class method
   host spells as the PDS3 label does, and the C-kernel object, its clock, and whether
   the camera frame is frozen (``ck_object_id``, ``ck_sclk_id``, and
   ``spice_frame_is_frozen``), plus ``clock_count_sclk`` and ``ck_tolerance_ticks``
-  where a host looks a pointing record up at a clock count. Everything else is in ``dict``, the merged metadata, with
-  the types given by the label parser, except that a time is the text written in its
+  where a host looks a pointing record up at a clock count. Everything else is in
+  ``dict``, the merged metadata, with the types given by the label parser, except
+  that a time is the text written in its
   label, never a ``datetime``. The two raw sources stay in ``label_dict`` and
   ``header_dict``.
 - **Missing values.** A host leaves out a value that no label gives, or that a label

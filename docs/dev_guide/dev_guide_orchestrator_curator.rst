@@ -52,7 +52,8 @@ blocks under ``navigation_result``:
   ``ck_tolerance_ticks``. The last five are the host's ``ck_object_id``,
   ``ck_sclk_id``, ``spice_frame_is_frozen``, ``clock_count_sclk``, and
   ``ck_tolerance_ticks`` (the last two null where the host gives none), recorded so
-  that the C-kernel writer reads them from the document instead of loading an observation.
+  that the C-kernel writer reads them from the document instead of loading an
+  observation.
   Both matrices are nine row-major floats in the SPICE camera-frame convention at the
   exposure midtime. ``cmatrix`` is present only when the navigation produced an offset
   and fitted no camera rotation.
