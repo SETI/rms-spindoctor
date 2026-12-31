@@ -7149,8 +7149,9 @@ offset from a navigation record.
 Placement accuracy
 ^^^^^^^^^^^^^^^^^^
 
-A catalog edge drawn by the twin, circular or eccentric, lies where the production ring
-model puts it on the real frame, within 0.1 px in the median along the edge.
+On a render without stars, PSF, or noise, a catalog edge drawn by the twin, circular or
+eccentric, lies within 0.1 px of where the production ring model puts it on the real
+frame, in the median along the edge.
 
 What a twin leaves out
 ^^^^^^^^^^^^^^^^^^^^^^
