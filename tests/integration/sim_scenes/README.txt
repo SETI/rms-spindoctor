@@ -112,6 +112,16 @@ Scene classes
                                 does not measure the roll; its own test module
                                 navigates each scene once and checks each
                                 technique's answer in that full run
+  large_bodies                - one moon hundreds of pixels across on a
+                                full-size NAC frame, drawn at the size,
+                                position, and lighting of an image library
+                                frame: a moon that fills most of the frame
+                                with its lit limb inside, one that runs off
+                                the frame's edge, one with less than a third
+                                of its disc in view, and a crescent whose
+                                terminator takes up most of its outline; its
+                                own test module navigates each scene once and
+                                applies all of its checks
 
 Pixel convention
 ----------------

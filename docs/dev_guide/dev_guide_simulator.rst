@@ -2867,6 +2867,51 @@ tolerance where the technique recovers it, and a known-error band where it misse
 reason given in the scene's comments. ``test_sim_camera_roll.py`` navigates each scene
 once per run.
 
+.. _sim-large-bodies:
+
+Large-body scenes
+-----------------
+
+A moon close to the camera fills most of the frame or runs off its edge. Its limb then
+meets the frame's edge, and only part of its disc and limb is in view. The
+``large_bodies`` scene class (``tests/integration/sim_scenes/large_bodies/``) holds
+full-size Cassini NAC frames of one moon each, drawn at the size, position, and lighting
+of real frames:
+
+- ``enceladus_fills_frame``: Enceladus 867 px across at a phase of 40 degrees. Its lit
+  limb lies inside the frame, and its unlit limb runs 34 px past the frame's edge.
+- ``rhea_overflows_frame``: Rhea 1,574 px across at a phase of 79 degrees, centered
+  beyond the frame's edge. 36% of its disc and 25% of its limb are in view.
+- ``tethys_mostly_offscreen``: Tethys 1,601 px across at a phase of 17 degrees, centered
+  near the frame's corner. 30% of its disc and 27% of its limb are in view.
+- ``enceladus_crescent_full_frame``: Enceladus 650 px across at a phase of 117 degrees,
+  a crescent whose terminator takes up most of its outline.
+
+Each moon's center, range, phase angle, and direction of light come from the SPICE
+geometry of a real frame, and each scene's offset, 11 to 32 px, comes from that frame's
+operator-verified offset. Each renders through the real frame's filter and exposure
+with the camera's calibrated detector chain, and plants the camera's measured twist
+with roll fitting off. Each moon is seen equator-on and has a smooth surface, so the
+scenes do not draw the real frames' craters, ridges, or pole orientations.
+
+Over 24 draws each scene is a success at low tier every time. ``BodyLimbNav`` takes
+part in every answer, alone on the crescent and on Tethys and beside
+``BodyDiscCorrelateNav`` on the other two, and the fused answers land 0.47 to 0.73 px
+off. Each reported sigma is 2.3 to 2.6 px, more than three times the error, and it holds
+the tier low. Rendered with the Lambert law instead of the lunar-Lambert law, the fused
+error falls by a third on ``enceladus_fills_frame`` and by half on
+``tethys_mostly_offscreen``, and it moves by under 0.01 px on the other two. The
+navigator's Lambert template causes that part of the error. On ``rhea_overflows_frame``
+and ``tethys_mostly_offscreen``, ``BodyDiscCorrelateNav`` lands on a half pixel on both
+axes on every draw, 0.97 and 1.22 px off, and it is flagged spurious on Tethys.
+``BodyBlobNav`` lands 2.6 to 3.2 px off on ``enceladus_fills_frame`` and 92 px off on
+``enceladus_crescent_full_frame``, at confidence 0.4 without a spurious flag.
+
+.. The template bias is tracked in #1110, the disc correlation's weak axis in #482, and
+   the blob's unflagged answers in #975.
+
+``test_sim_large_bodies.py`` navigates each scene once per run.
+
 .. _sim-floor:
 
 The self-consistency floor
@@ -5400,8 +5445,9 @@ The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
 ``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
 ``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``) scope what
-each scene is testing and are enforced by the structural test. The scene README at
+``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``,
+``large_bodies``) scope what each scene is testing and are enforced by the structural
+test. The scene README at
 ``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
 code.
 

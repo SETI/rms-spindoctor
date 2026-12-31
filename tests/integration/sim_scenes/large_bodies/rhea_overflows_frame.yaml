@@ -1,0 +1,57 @@
+schema_version: 2
+scene_name: rhea_overflows_frame
+instrument: coiss_calib_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 0.1
+# A calibrated Cassini NAC frame of Rhea running off three edges of the frame, drawn
+# at the size, position, and lighting of the image library's body_partial_overflow frame
+# N1484593951.  That frame was taken through CL1 + CL2 for 0.1 s at gain state 2, and the
+# scene renders through the same filter and exposure.  instrument_defaults turns on the
+# CALIB chain: shot, read, and readout-dark noise, the calibration residual, cosmic rays,
+# the calibrated hot-pixel population, and the fitted PSF and distortion residual.
+#
+# The moon's predicted center, (288.1, 1001.2) px, its range, 162,013.4 km, and its phase
+# of 79.12 degrees come from the frame's SPICE geometry, read through oops.  The direction
+# of the light, 201.6 degrees, is a fit of a sphere's incidence angles to the frame's over
+# the disc, so the light comes from below.  At that range the body-shape table's radii make
+# the disc 1,574 px across and 1,569 px tall (0.972 km/px), and the planted offset puts its
+# center at (302.0, 1029.9) px, beyond the right edge.  36% of the disc and 25% of the limb
+# are in view, and the limb crosses the frame from its top edge to its bottom edge.
+#
+# The moon is seen equator-on, with its pole along v, and its surface is smooth.  The scene
+# does not draw the real frame's pole orientation, craters, or lost lines.
+#
+# The planted offset is N1484593951's operator-verified offset, 31.9 px, and the roll is
+# the NAC's measured twist, 0.0115 degrees, unfit, as the camera ships.
+#
+# Measured outcome over 24 draws: success at low tier, at confidence 0.99.  The fused
+# answer lands 0.474 to 0.481 px off, at 0.19 times the reported sigma of 2.5 px.  The limb
+# fit lands 0.621 to 0.631 px off.  The disc correlation lands at (14.5, 29.5) px on every
+# draw, on a half pixel on both axes and 0.965 px off: the disc overflows the frame on
+# three sides, and the correlation's peak is weakly constrained (#482).  Rendered
+# with the Lambert law, the fused answer moves by 0.008 px, so the Lambert template bias
+# (#1110) does not cause this error.
+artifacts:
+  instrument_defaults: true
+detector:
+  filter: CL1+CL2
+bodies:
+  - name: RHEA
+    center_v: 288.1
+    center_u: 1001.2
+    range_km: 162013.4
+sun:
+  illumination_angle: 201.6
+  phase_angle: 79.12
+offset_v: 13.9306
+offset_u: 28.7209
+offset_rotation_deg: 0.0115
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.477, worst_px: 0.482, spread_px: 0.008, margin_px: 0.10}
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 0.965, largest: 0.965, margin: 0.05, low: 0.914, high: 1.015}

@@ -1,0 +1,63 @@
+schema_version: 2
+scene_name: tethys_mostly_offscreen
+instrument: coiss_calib_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 0.07
+# A calibrated Cassini NAC frame of Tethys centered near the frame's top left corner, with
+# less than a third of its disc in view, drawn at the size, position, and lighting of the
+# image library's body_mostly_offscreen frame N1716186428.  That frame was taken through
+# CL1 + CL2 for 0.07 s at gain state 2, and the scene renders through the same filter and
+# exposure.  instrument_defaults turns on the CALIB chain: shot, read, and readout-dark
+# noise, the calibration residual, cosmic rays, the calibrated hot-pixel population, and
+# the fitted PSF and distortion residual.
+#
+# The moon's predicted center, (23.6, 101.2) px, its range, 112,071.9 km, and its phase of
+# 16.92 degrees come from the frame's SPICE geometry, read through oops.  The direction of
+# the light, 145.2 degrees, is a fit of a sphere's incidence angles to the frame's over the
+# disc.  At that range the body-shape table's radii make the disc 1,601 px across and
+# 1,565 px tall (0.672 km/px), and the planted offset puts its center at (40.1, 81.4) px.
+# 30% of the disc and 27% of the limb are in view, and the limb crosses the frame from its
+# left edge to its top edge.
+#
+# The moon is seen equator-on, with its pole along v, and its surface is smooth.  The scene
+# does not draw the real frame's pole orientation or craters.  The real frame fails because
+# the limb fit locks onto crater rims inside the limb (its sidecar's notes).
+#
+# The planted offset is N1716186428's operator-verified offset, 25.8 px, and the roll is
+# the NAC's measured twist, 0.0115 degrees, unfit, as the camera ships.
+#
+# Measured outcome over 24 draws: success at low tier, at confidence 0.83.  The limb fit
+# carries the answer alone, 0.711 to 0.725 px off, at 0.27 times the reported sigma of
+# 2.6 px.  Rendered with the Lambert law, the frame's answer is 0.367 px off, so the
+# Lambert template bias (#1110) causes about half of this error.  The disc correlation
+# lands at (15.5, -20.5) px on every draw, on a half pixel on both axes and 1.216 px off,
+# and is flagged spurious: the disc overflows the frame, and the correlation's peak is
+# weakly constrained (#482).
+artifacts:
+  instrument_defaults: true
+detector:
+  filter: CL1+CL2
+bodies:
+  - name: TETHYS
+    center_v: 23.6
+    center_u: 101.2
+    range_km: 112071.9
+sun:
+  illumination_angle: 145.2
+  phase_angle: 16.92
+offset_v: 16.48
+offset_u: -19.78
+offset_rotation_deg: 0.0115
+expected:
+  status: success
+  # The body shades with the default lunar-Lambert law, and the navigator's Lambert
+  # template pulls the answer toward the Sun (#1110).  The band holds the fused error over
+  # the 24 distinct draws, measured as sim_truth.py describes.
+  known_offset_error_px: 0.718
+  known_offset_error_tol_px: 0.058
+  techniques:
+    BodyDiscCorrelateNav:
+      spurious: true
+      known_error: {smallest: 1.216, largest: 1.216, margin: 0.05, low: 1.166, high: 1.267}
