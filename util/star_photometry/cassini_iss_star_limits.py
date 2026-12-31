@@ -49,6 +49,7 @@ import numpy as np
 from filecache import FCPath
 from numpy.typing import NDArray
 from pdstable import PdsTable
+from util.sim_realism.planet_frames import spice_windows
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -77,10 +78,13 @@ FloatArray = NDArray[np.float64]
 VOLUME_SET = 'COISS_2xxx'
 CUMULATIVE = 'COISS_2999'
 
-#: Observation dates the local SPICE kernels cover (inclusive, as the index's day-of-year
-#: ``IMAGE_TIME`` spells the date): 2004-01-01 to 2017-09-15, from
-#: ``util/cohort_curation/spice_coverage.json``.
-SPICE_WINDOW = ('2004-001', '2017-258')
+#: The usable observation windows of the local SPICE kernels, from the Cassini ISS entry of
+#: ``util/cohort_curation/spice_coverage.json`` (which runs from the first cruise frame to the
+#: last tour frame), spelled as the index's day-of-year ``IMAGE_TIME`` spells a date, so that
+#: the strings compare as dates.  The tour volumes lie inside them.
+SPICE_WINDOWS = tuple(
+    (f'{start:%Y-%j}', f'{stop:%Y-%j}') for start, stop in spice_windows()['COISS']
+)
 
 #: Inventory entries that mean a planet is in the field.
 PLANETS = frozenset({'SATURN', 'JUPITER'})
@@ -249,7 +253,8 @@ def cassini_frames(
     table = PdsTable(meta / f'{CUMULATIVE}_index.lbl', columns=list(_COLUMNS), defer_load=True)
     groups: dict[tuple[str, str, str, str, int], list[FrameInput]] = defaultdict(list)
     for row in table.iter_dicts():
-        if not SPICE_WINDOW[0] <= str(row['IMAGE_TIME'])[:8] <= SPICE_WINDOW[1]:
+        day = str(row['IMAGE_TIME'])[:8]
+        if not any(start <= day <= stop for start, stop in SPICE_WINDOWS):
             continue
         if row['RINGS_FLAG'] != 'NO' or row['DATA_CONVERSION_TYPE'] == '8LSB':
             continue

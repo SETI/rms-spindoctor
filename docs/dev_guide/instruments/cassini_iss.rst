@@ -1574,15 +1574,213 @@ calibrated frame through a combination without a polarizer divides by its own.
 .. _coiss-effective-wavelengths:
 
 **Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
-wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's passband
-table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
-(``coiss_wac``) of the Cassini ISS calibration volume, in ``COISS_0011/calib/efficiency``,
-to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` gives 633.82 nm
-for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
-gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
-simulator reads the wavelength to choose a body's measured Minnaert curve (see
-:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its camera's clear
-combination.
+wavelength of its passband
+(:attr:`~spindoctor.sim.instruments.passbands.Passband.effective_wavelength_nm`), from the
+entry's passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
+``wa_effwl.tab`` (``coiss_wac``) of the Cassini ISS calibration volume, in
+``COISS_0011/calib/efficiency``, to within 0.02 nm on the combinations used by the
+measured curves:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Combination
+     - Passband (nm)
+     - Calibration table (nm)
+   * - ``coiss_wac``
+     - ``CL1+CL2``
+     - 633.82
+     - 633.82
+   * - ``coiss_wac``
+     - ``CL1+GRN``
+     - 568.21
+     - 568.21
+   * - ``coiss_wac``
+     - ``CL1+BL1``
+     - 462.87
+     - 462.86
+   * - ``coiss_wac``
+     - ``CL1+RED``
+     - 647.24
+     - 647.24
+   * - ``coiss_wac``
+     - ``CL1+VIO``
+     - 419.80
+     - 419.82
+   * - ``coiss_nac``
+     - ``CL1+CL2``
+     - 651.06
+     - 651.06
+   * - ``coiss_nac``
+     - ``CL1+GRN``
+     - 569.24
+     - 569.24
+   * - ``coiss_nac``
+     - ``BL1+CL2``
+     - 455.47
+     - 455.47
+
+The calibrated entries share the raw entry's table. The simulator reads the wavelength to
+choose and weight a body's measured Minnaert curves (see :ref:`the simulator guide
+<sim-minnaert-curves>`). A curve measured on Cassini ISS frames lies at the passband value
+of its combination on the first camera it lists. A scene through that combination on any
+camera listed by the curve takes the curve alone. A scene of a calibrated product matches
+a curve that lists its raw camera, so a ``coiss_calib_wac`` scene through ``CL1+GRN``
+takes the curve that lists ``coiss_wac`` and ``CL1+GRN``. A scene without a filter takes
+its camera's clear combination.
+
+.. _coiss-jupiter-frames:
+
+**Jupiter frames.** Jupiter's row in the albedo table carries five curves measured on
+Cassini frames of the 2000 flyby (see :ref:`the configuration guide
+<config-body-jupiter-curves>`). The Jupiter summary tables of COISS_1001 to COISS_1007
+list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11. The frame selection
+leaves out the 43 ``8LSB`` frames among them (below), and 17,172 of the other 19,716 meet
+its geometry rules, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase. The frame selection
+reads the usable epochs of the SPICE kernel set from the table
+``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from 1999-01-09 to
+2017-09-14. The window rests on a sample of 141 frames of both cameras, 110 of them from
+the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read with a backplane
+of its target, and none failed.
+
+Each camera and filter combination is a group of its own, because the passbands of the two
+cameras differ. The ``CL1+GRN`` passbands of the two cameras lie 1 nm apart, so the curve
+of that combination is fitted to the measured frames of both groups. The measurement reads
+the calibrated product, which the archive holds in its ``calibrated`` tree under the path
+of the raw product with ``_CALIB`` added to the file name. The calibrated product is in
+I/F, made by CISSCAL, and stores 0 at a missing pixel. Saturated pixels are found in the
+raw product, and each is grown into the four pixels beside it. A 12-bit frame
+(``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored, and a frame of 8-bit values
+(``TABLE``) is first decoded to 12-bit DN through the camera's inverse lookup table. A
+pixel is saturated at or above the level given by the raw camera block for the frame's
+gain state (above). The frames measured are at 12 and 29 e-/DN, where that level is 4095
+DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so a bright pixel wraps
+around to a low value, and the frame selection leaves the frame out. The nine broadband
+groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the
+narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and
+``CL1+VIO`` of the wide-angle camera. The narrow-band, methane, polarizing, and infrared
+combinations are not measured.
+
+All 838 frames measured were read, and 323 of them failed the limb fit. In the four
+wide-angle groups whose frames enter a curve, 359 frames kept fewer than 1,500 sampled
+pixels at the curve's exponent. In the 130 frames that meet the frame limits, a frame's
+phase differs from the summary table's phase at the planet's center by -0.02 to 0.26
+degrees (median 0.13). In the 101 frames of the curves, the limb margin is 3.0 pixels.
+Five curves are measured: the narrow-angle ``BL1+CL2``, the wide-angle ``CL1+BL1``,
+``CL1+RED``, and ``CL1+VIO``, and ``CL1+GRN`` on the frames of both cameras. The other
+three groups have no curve, because no frame of theirs below 120 degrees gives a free
+exponent. Every frame is first fitted at a starting exponent of 0.85, and this list gives
+the result of that fit. The phases in the list are those of the summary tables.
+
+- narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
+  these, 41 failed the limb fit, 3 kept fewer than 1,500 sampled pixels, and 5 met the
+  frame limits.
+- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. Of these, 43 failed the
+  limb fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
+- wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which failed the limb
+  fit.
+
+The five curves are listed below. The bins column gives the number of phase bins and the
+phases they span. The configuration guide gives the rule that chooses a curve's run of
+bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 20 8 20 8 16 28
+   :header-rows: 1
+
+   * - Combination
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - narrow-angle ``BL1+CL2``
+     - 0.99
+     - 7, 45 to 142.5 degrees
+     - 34
+     - 53.4 to 139.1
+     - 8.9 to 20.3 (2 bins)
+   * - wide-angle ``CL1+VIO``
+     - 0.99
+     - 2, 60 to 90 degrees
+     - 10
+     - 60.8 to 77.2
+     - none
+   * - wide-angle ``CL1+BL1``
+     - 1.01
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 90.6
+     - none
+   * - ``CL1+GRN``, both cameras
+     - 1.07
+     - 7, 45 to 142.5 degrees
+     - 32
+     - 53.4 to 139.0
+     - 17.5 to 20.3 (1 bin)
+   * - wide-angle ``CL1+RED``
+     - 1.12
+     - 2, 60 to 90 degrees
+     - 6
+     - 60.8 to 77.2
+     - none
+
+The curves cover 53.2 to 139.1 degrees of phase. The narrow-angle ``BL1+CL2`` curve is the
+longest, 53.4 to 139.1 degrees in 7 bins. The ``CL1+GRN`` curve covers 53.4 to 139.0
+degrees in 7 bins. The narrow-angle camera took 17 of its 32 frames: all 13 above 105
+degrees, and 4 of the 19 below. The wide-angle ``CL1+BL1`` curve ends at 90.6 degrees, and
+the ``CL1+VIO`` and ``CL1+RED`` curves cover only 60.8 to 77.2 degrees.
+
+Each curve's wavelength is the effective wavelength of its first camera's combination
+from the passband table (see :ref:`the table above <coiss-effective-wavelengths>`). The
+``CL1+GRN`` curve lists the narrow-angle camera first, because it took most of the frames,
+so the curve lies at 569.24 nm. The curve lists the wide-angle camera too, so a
+wide-angle ``CL1+GRN`` scene, at 568.21 nm, takes the ``CL1+GRN`` curve alone. A scene of
+Jupiter through another combination
+takes the two curves of the row that bracket its effective wavelength, interpolated
+linearly in wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Combination
+     - Wavelength (nm)
+     - Curves taken, with their weights
+   * - narrow-angle ``CL1+BL2``
+     - 441.0
+     - 0.41 of the wide-angle ``CL1+VIO`` curve (419.80 nm) and 0.59 of the narrow-angle
+       ``BL1+CL2`` curve (455.47 nm)
+   * - narrow-angle ``RED+GRN``
+     - 601.0
+     - 0.29 of the Voyager ``GREEN`` curve (585 nm) and 0.71 of the New Horizons LORRI
+       curve (607.62 nm)
+   * - narrow-angle ``CL1+CB1``
+     - 619.3
+     - 0.87 of the Voyager ``ORANGE`` curve (615 nm) and 0.13 of the wide-angle
+       ``CL1+RED`` curve (647.24 nm)
+   * - wide-angle ``CL1+CL2``
+     - 633.82
+     - 0.42 of the Voyager ``ORANGE`` curve and 0.58 of the wide-angle ``CL1+RED`` curve
+
+Through every continuum combination above 647.24 nm, the narrow-angle clear combination
+(651.06 nm) among them, the scene takes the wide-angle ``CL1+RED`` curve, the
+longest-wavelength curve of the row. Through the ultraviolet combinations, 266.3 to 345.5
+nm, it takes the Voyager ``VIOLET`` curve, at 400 nm, the shortest. The :ref:`simulator
+report <sim-report-known-gaps>` gives the limits of these curves.
+
+The narrow-angle entry lists ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a
+methane absorption band (``methane_band_filters``). The wide-angle entry lists ``MT2`` and
+``MT3``. Their combinations with the clear element of the other wheel have effective
+wavelengths of 619.0, 727.4, and 889.2 nm on the narrow-angle camera and 728.6 and 890.3
+nm on the wide-angle camera. A scene through a combination with one of them takes a
+methane-band curve. Jupiter's only methane-band curve is the Voyager ``CH4_JS`` curve, at
+619 nm. Through ``MT1`` the scene takes it. Through ``MT2`` or ``MT3`` the scene takes it
+too, and warns that the curve was measured in another band. A methane-band scene of Saturn
+takes its continuum curves and warns. Through ``MT1`` it takes 0.23 of Saturn's 568.2 nm
+curve and 0.77 of its 633.8 nm curve. Through ``MT2`` or ``MT3`` it takes the 633.8 nm
+curve.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

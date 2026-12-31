@@ -1471,8 +1471,8 @@ scales are not interchangeable.
 .. _vgiss-filter-wavelengths:
 
 **Filter wavelengths.** Each camera's entry states ``effective_wavelength_nm`` for each
-filter of its DN scale table, used by the simulator to choose a body's measured
-Minnaert curve by the nearest wavelength (see :ref:`the simulator guide
+filter of its DN scale table, used by the simulator to choose and weight a body's
+measured Minnaert curves by wavelength (see :ref:`the simulator guide
 <sim-minnaert-curves>`). The values are the center wavelengths of the filter
 descriptions carried by the four re-calibrated volumes: VGISS_5101, VGISS_6101,
 VGISS_7201, and VGISS_8201, in ``DOCUMENT/FILTERS/VG1_NA_<filter>.HTM``,
@@ -1531,9 +1531,23 @@ one.
      - ``vgiss_1_wac``
 
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
-which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every filter
-of each camera's DN scale table has a published value. A filter that has none keeps the
-curve of a scene without a wavelength, which is the clear one.
+which lies below the 462.9 nm curve, the shortest-wavelength curve of Saturn's row in the
+albedo table, so a scene of Saturn takes that curve. In Jupiter's row 460 nm lies between
+the 455.5 nm curve, measured on Cassini narrow-angle ``BL1+CL2`` frames, and the 462.9 nm
+curve, measured on Cassini wide-angle ``CL1+BL1`` frames. A scene of Jupiter takes 0.39 of
+the first and 0.61 of the second. Every filter of each camera's DN scale table has a
+published value.
+
+Both wide-angle entries list ``CH4_JS`` as a filter that passes a methane absorption band
+(``methane_band_filters``), and the ``vgiss_2_wac`` entry also lists ``CH4_U``. A scene
+through one of these filters takes a methane-band curve. A scene of Jupiter through
+``CH4_JS`` takes Jupiter's ``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through
+``CH4_U``, at 540 nm, takes the same curve, 79 nm away, and warns that the curve was
+measured in another band. A methane-band scene of Saturn, Uranus, or Neptune takes the
+planet's continuum curves and warns. Through ``CH4_U`` a scene of Saturn takes 0.27 of its
+462.9 nm curve and 0.73 of its 568.2 nm curve. Scenes of Uranus and Neptune through
+``CH4_U`` take 0.43 of their ``BLUE`` curve, at 480 nm, and 0.57 of their ``GREEN`` curve,
+at 585 nm.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
@@ -3249,6 +3263,224 @@ narrow angle Triton frame, 15 DN on the Voyager 1 wide angle Ganymede frame, and
 the Voyager 1 wide angle Callisto frame. On each of the three frames, the bias lies below
 the camera's entry value: 23 DN on the Voyager 2 narrow angle camera and 26 DN on the
 Voyager 1 wide angle camera. The lower bias leaves room for more signal below the ceiling.
+
+.. _vgiss-giant-planet-photometry:
+
+**Giant-planet photometry.** The Minnaert curves of Jupiter, Uranus, and Neptune in the
+albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are
+measured on GEOMED products, read through
+:class:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS`. The class converts a product
+to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label, or by the factor in the VICAR
+header when the label is not read. It raises ``ValueError`` only when the label and the
+header both lack the factor, and the measurement leaves such a frame out. The factor is
+1.0e-4 for some frames and 1.0e-5 for others, because the archive chose it from each
+frame's expected range (see ``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as
+a 16-bit integer, so a frame with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc
+of Jupiter, Uranus, or Neptune is brighter than that in the clear, violet, blue, green,
+and orange filters. The measurement masks every pixel at the clip, so a frame whose disc
+is clipped has too few pixels left to fit.
+
+In the RAW product a saturated pixel reads 255 DN, the camera's full scale. The
+measurement masks these pixels too, after a dilation of one pixel. The RAW frame is 800 by
+800 pixels and keeps the camera's geometric distortion, so its mask is moved onto the
+GEOMED grid by the frame's ``*_GEOMA.TAB`` tiepoints. Each tiepoint is a reseau mark,
+given by its place in the RAW frame and its place in the GEOMED frame. The label describes
+the GEOMED coordinates as scaled from the 800 pixel frame, but they are 1-based GEOMED
+pixels. The marks cover 92% of the frame. A pixel between marks is placed by linear
+interpolation, and a pixel beyond them takes the nearest mark. On one Jupiter frame, this
+mapping carries the CALIB image onto its GEOMED product with a median ratio of 1.000 and a
+root-mean-square difference of 0.6%. Both figures are over the pixels that are unclipped
+and moderately bright in the two images.
+
+A GEOMED product stores 0, the missing-data marker, at a lost pixel and in its resample
+border. The measurement moves the image by the limb shift, a fraction of a pixel, and
+interpolates each moved pixel from its neighbors. A neighbor at 0 would dim the moved
+pixel, so the measurement leaves out every moved pixel interpolated from a 0. A 0 would
+also read as a drop in brightness at the limb, so both passes of the limb fit leave out
+the samples of their brightness profiles that draw on a 0.
+
+The frame selection spaces the frames of a phase bin by the start of each exposure. The
+PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
+less the exposure.
+
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 4.48 pixels (median
+0.43) over the 172 frames of the three planets' curves. In those frames the limb margin is
+3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It fails when the limb
+normals leave one coordinate of the shift unresolved, as for a limb that crosses the frame
+in a nearly straight arc, and when too little of the lit limb lies clear of saturated
+pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised an error because the
+kernel set has no pointing of the spacecraft at their time. Of the 1,119 frames measured,
+493 failed the limb fit. The moon test looks up each satellite at two times: when the
+frame's light arrives, for a moon in front of the disc, and when that light left the
+planet, one planet-to-spacecraft light time earlier, for a moon's shadow. In all 1,119
+measured frames the kernels give every satellite's position at both times. A frame's phase
+is the mean over the pixels kept by its fit. Among the frames that meet the limits, a
+frame's phase differs from the summary table's phase at the planet's center by -0.3 to 4.4
+degrees for Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for
+Neptune.
+
+The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
+every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
+measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter below 120
+degrees gives a free exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that
+meet the frame limits. In three groups, most of the frames were left out, as follows.
+
+- Jupiter ``CLEAR``: of the 22 frames attempted below 120 degrees, 3 raised an error, 18
+  failed the limb fit, and 1 kept fewer than 1,500 sampled pixels.
+- Uranus ``CLEAR``: of the 108 frames measured, 94 failed the limb fit, and in 35 of these
+  over half the disc's pixels are saturated. Of the other 14, 12 kept fewer than 1,500
+  sampled pixels, 1 exceeded the limb margin, and 1 met the limits.
+- Jupiter ``BLUE``: of the 69 frames measured below 120 degrees, 56 failed a limit. Of
+  these, 26 failed the limb fit, and 30 failed both the limb margin and the residual limit
+  of 0.25 in ln I/F.
+
+The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter descriptions
+of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 460 nm,
+``BLUE`` 480 nm, ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS``
+619 nm. Only the two wide-angle cameras carry ``CH4_JS``. Each camera that carries a
+filter has the same center wavelength for it, on both spacecraft, so each curve pools the
+frames of every camera that carries its filter.
+
+The curves measured on these frames are listed below. The bins column gives the number of
+phase bins and the phases they span. The configuration guide gives the rule that chooses a
+curve's run of bins and leaves the other runs out (see :ref:`the configuration guide
+<config-body-jupiter-curves>`).
+
+.. list-table::
+   :widths: 10 12 8 20 8 14 28
+   :header-rows: 1
+
+   * - Planet
+     - Filter
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - Jupiter
+     - ``BLUE``
+     - 1.00
+     - 4, 120 to 152.5 degrees
+     - 18
+     - 123.1 to 149.2
+     - 1.0 to 12.4 (1 bin), 48.1 to 54.1 (1 bin)
+   * - Jupiter
+     - ``VIOLET``
+     - 0.89
+     - 5, 105 to 152.5 degrees
+     - 22
+     - 116.0 to 148.5
+     - 12.4 to 54.2 (4 bins)
+   * - Jupiter
+     - ``GREEN``
+     - 0.99
+     - 4, 0 to 60 degrees
+     - 20
+     - 12.5 to 54.3
+     - 120.3 to 146.6 (3 bins)
+   * - Jupiter
+     - ``ORANGE``
+     - 1.01
+     - 4, 0 to 60 degrees
+     - 19
+     - 12.5 to 54.0
+     - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
+   * - Jupiter
+     - ``CH4_JS``
+     - 1.00
+     - 4, 0 to 60 degrees
+     - 18
+     - 12.5 to 52.0
+     - 123.1 to 146.5 (3 bins)
+   * - Uranus
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``VIOLET``
+     - 0.75
+     - 1
+     - 5
+     - 15.7 to 19.1
+     - 145.2 (1 bin)
+   * - Uranus
+     - ``GREEN``
+     - 0.78
+     - 1
+     - 5
+     - 15.4 to 19.0
+     - 145.2 (1 bin), 152.8 to 157.4 (1 bin)
+   * - Uranus
+     - ``ORANGE``
+     - 0.78
+     - 1
+     - 9
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
+   * - Neptune
+     - ``CLEAR``
+     - 0.75
+     - 1
+     - 7
+     - 13.9 to 15.1
+     - none
+   * - Neptune
+     - ``BLUE``
+     - 0.77
+     - 1
+     - 10
+     - 14.0 to 15.1
+     - 136.3 to 137.6 (1 bin)
+   * - Neptune
+     - ``VIOLET``
+     - 0.77
+     - 1
+     - 10
+     - 14.1 to 15.1
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``GREEN``
+     - 0.71
+     - 1
+     - 10
+     - 13.8 to 15.0
+     - 136.3 to 137.5 (1 bin)
+   * - Neptune
+     - ``ORANGE``
+     - 0.66
+     - 1
+     - 10
+     - 13.9 to 15.3
+     - 136.3 to 137.5 (1 bin)
+
+- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
+  runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
+  runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
+  bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
+  the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
+  degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
+  12.4 and 48.1 to 54.1 degrees).
+- Uranus's curves lie within 13.7 to 19.1 degrees, the phases of the approach. That span
+  is under 15 degrees, so each curve is a single bin of the filter's 5 to 9 frames, and so
+  is a constant. The frames near 145 degrees (the departure) form runs of one bin, and so
+  do the ``GREEN`` frames at 152.8 to 157.4 degrees. The curves leave these runs out.
+- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
+  curve of each of Neptune's five filters is a single bin between 13.8 and 15.3 degrees,
+  with the filter's 7 to 10 frames in it, and so is a constant. For four of the filters,
+  the frames near 137 degrees form a second run of one bin, and the curves leave it out.
+
+A scene of Jupiter through ``BLUE``, ``VIOLET``, ``GREEN``, or ``ORANGE`` takes its
+filter's curve alone. A scene through another filter takes the two curves of Jupiter's
+row that bracket the filter's wavelength, interpolated linearly in wavelength. Through
+``CLEAR``, at 460 nm, it takes 0.39 of the 455.5 nm curve, measured on Cassini
+narrow-angle ``BL1+CL2`` frames, and 0.61 of the 462.9 nm curve, measured on Cassini
+wide-angle ``CL1+BL1`` frames. Through ``SODIUM``, at 589 nm, it takes 0.82 of the
+``GREEN`` curve and 0.18 of the New Horizons LORRI curve, at 607.62 nm. Through ``UV``,
+at 325 nm, it takes the ``VIOLET`` curve, the shortest-wavelength curve of the row. The
+:ref:`simulator report <sim-report-known-gaps>` gives the limits of these curves.
 
 Image library and test coverage
 ===============================

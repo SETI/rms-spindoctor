@@ -425,6 +425,11 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         'unavailable-mode-offered',
     ),
     (
+        {'cam.yaml': camera_config(CAMERA_ENTRY + 'methane_band_filters: [MT1]\n')},
+        r"^cam\.yaml: cam: methane_band_filters\[0\]: 'MT1' is not a filter element of the camera",
+        'methane-band-filter-not-cataloged',
+    ),
+    (
         {
             'cam.yaml': camera_config(
                 CAMERA_ENTRY + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0}\n  clear: CL1\n'

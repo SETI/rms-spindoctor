@@ -107,6 +107,7 @@ __all__ = [
     'resolve_psf_kernel',
     'resolve_psf_truncation_px',
     'resolve_readout_mode',
+    'resolve_scene_filter',
     'resolve_shutter_offset_sec',
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
@@ -801,6 +802,28 @@ def canonical_filter(instrument: str | None, filter_name: str) -> str:
     """
     instrument_entry(instrument)
     return '+'.join(canonical_filter_elements(filter_name))
+
+
+def resolve_scene_filter(instrument: str | None, filter_name: str | None) -> str:
+    """Return the filter combination of a scene's frame, in the catalog's spelling.
+
+    A scene that leaves out the filter takes the camera's clear combination, as stated in
+    the filter table, or ``CLEAR`` for a camera without a filter table.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        The combination in its cataloged spelling.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    if filter_name is not None:
+        return canonical_filter(instrument, filter_name)
+    filters = instrument_entry(instrument).filters
+    return VIDICON_CLEAR_FILTER if filters is None else filters.clear
 
 
 def cataloged_filters(instrument: str | None) -> tuple[str, ...]:

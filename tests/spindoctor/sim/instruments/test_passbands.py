@@ -185,7 +185,7 @@ def test_the_effective_wavelength_matches_the_calibration_volume(
         ('gossi', 'ir-9680', 986.0),
         ('vgiss_1_nac', 'UV', 325.0),
         ('vgiss_2_wac', 'CH4_U', 540.0),
-        ('nhlorri', None, 607.6),
+        ('nhlorri', None, 607.62),
     ],
     ids=['gossi-clear', 'gossi-ir', 'vgiss-uv', 'vgiss-wac-methane', 'lorri'],
 )

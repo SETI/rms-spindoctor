@@ -455,6 +455,12 @@ coiss_nac:
     # CISSCAL calibration tables (see util/passbands/build_passbands.py).
     passbands: coiss_nac
 
+  # The filter elements that pass a methane absorption band: MT1, MT2, and MT3, whose
+  # combinations with CL1 have solar-weighted effective wavelengths of 619.0, 727.4, and
+  # 889.2 nm in the passband table.  A frame through one of them takes a body's
+  # methane-band photometry.
+  methane_band_filters: [MT1, MT2, MT3]
+
   artifact_modes:
     offered:
       - missing_lines
@@ -972,6 +978,11 @@ coiss_wac:
       IRP90: CL2
     # System transmission against wavelength, as for the narrow angle camera.
     passbands: coiss_wac
+
+  # The filter elements that pass a methane absorption band: MT2 and MT3, whose
+  # combinations with CL2 have solar-weighted effective wavelengths of 728.6 and 890.3 nm in
+  # the passband table.  A frame through one of them takes a body's methane-band photometry.
+  methane_band_filters: [MT2, MT3]
 
   artifact_modes:
     offered:
