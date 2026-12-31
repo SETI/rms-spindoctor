@@ -649,19 +649,19 @@ What it cannot do
   implement contributes nothing to any curve or fit. The main unmodeled axes
   today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
-- **Fix the gaps it exposes.** A known-error check is evidence, not
-  mitigation. Closing the gap it documents requires ensemble work (consuming
-  declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
-  population, with the body definitions stating under half the mesh's relief, it
-  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
-  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
-  confidence on every draw. When the scene states the relief, the body model emits the
-  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
-  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
-  7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
-  hazards under a known-error check (:ref:`sim-expected`) stand until their own
-  fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
+- **Fix the gaps exposed by the simulator.** A known-error check is evidence, not
+  mitigation. Closing the gap documented by a known-error check requires ensemble work
+  (consuming declared model-error bars, cross-technique vetoes). The body-witness veto
+  does not close the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it does not
+  decline any of the 325 frames over 25 noise draws. Seed 10 ends a disc-carried success
+  4.48 to 4.50 px wrong at 0.82 to 0.83 confidence on every draw. When the scene states
+  the relief, the body model emits the blob and a terminator arc on every frame, and no
+  frame reaches 0.6 confidence. It does not close the haze mode either: in
+  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to 7.43 px wrong on
+  14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other hazards
+  under a known-error check (:ref:`sim-expected`) stand until their own fixes land (see
+  the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
@@ -3894,36 +3894,46 @@ the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the pr
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
 Each vertex sits at radius ``1 + mesh_lumpiness * h(u)`` along its unit direction
 ``u``, floored at 0.2. The relief ``h`` is a random sum of real spherical
-harmonics of degrees 2 to 5, drawn from ``mesh_seed`` with the same synthesis the
+harmonics of degrees 3 to 5, drawn from ``mesh_seed`` with the same synthesis the
 limb-relief field uses (:mod:`spindoctor.sim.shared.spherical_harmonics`). Because ``h``
 is a function on the sphere, the surface is smooth everywhere, including at the
 mesh's poles, and raising ``mesh_n_lat`` and ``mesh_n_lon`` samples the same
 surface more finely.
 
-``h`` has no degree 0 or degree 1 content. Degree 0 would only change the body's
-size and degree 1 would only move its center, and neither is irregularity. The
-mean radius therefore stays 1 at every lumpiness, and the body's center stays
-put to first order. To second order a large lumpiness grows the volume slightly
-and shifts its centroid, both in proportion to the square of the lumpiness: at
-0.7 the volume-equivalent radius grows by about 1.1% and the volume centroid
-moves by about 1.1% of the radius (medians over 40 seeds). Degree 2 is an
-ellipsoid-like elongation on top of the scene's axes. Degrees 3 to 5 are the
-lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's draw is
-scaled so that this non-ellipsoidal part has an RMS of exactly
-``mesh_lumpiness / 8`` of the radius; the degree 2 part varies with the seed,
-at about two thirds of that on average. A lumpiness of 0.4
-therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
-seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
-times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
-octaves 6 (20 seeds) and 8 (10 seeds), so the lumpiness alone keeps every vertex
-within twice the body's semi-axes. The renderer sizes a small mesh's drawing box from
-its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
-and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
-at twice the body. The unit test repeats the check at octaves 0,
-2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+``h`` has no degree 0, 1, or 2 content. Degree 0 would only change the body's size,
+degree 1 would only move its center, and degree 2 would stretch and turn the body's
+best-fit ellipsoid away from the scene's semi-axes. The mean radius therefore stays
+1 at every lumpiness, the body's center stays put to first order, and the scene's
+semi-axes are the drawn body's best-fit ellipsoid, as the body-shape table's radii
+are for a real body. The navigator predicts that ellipsoid, and the lumps are its
+only mismatch with the drawn body. To second order a large lumpiness grows the
+volume slightly and shifts its centroid, both in proportion to the square of the
+lumpiness. At 0.7 the volume-equivalent radius grows by about 0.75% and the volume
+centroid moves by about 0.8% of the radius (medians over 40 seeds, the centroid up
+to 1.3%).
+
+Degrees 3 to 5 are the lopsided lumps that a best-fit ellipsoid cannot absorb. Each seed's
+draw is scaled so that they have an RMS of exactly ``mesh_lumpiness / 8`` of the radius. A
+lumpiness of 0.4 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on
+every seed. On a body whose three semi-axes are not all equal, scaling the relief by the
+semi-axes adds a small ellipsoidal part. For the mesh scenes in the scene catalog, and for
+the 13 shapes at lumpiness 0.7 of the irregularity-population test
+(``test_sim_irregularity_population``), the best-fit ellipsoid of the drawn body differs
+from the stated semi-axes by at most 0.64% in an axis and 1.6 degrees in orientation. The
+surface's RMS distance from that ellipsoid is 1.00 to 1.04 times ``mesh_lumpiness / 8`` of
+the mean radius.
+
+A scene refuses a lumpiness above 1. At 1, on a mesh of 40 latitude bands and 80 longitude
+divisions, the farthest vertex measured 1.62 times the unit radius at detail octaves 0, 2,
+and 4 (200 seeds each), and 1.52 at octaves 6 (20 seeds) and 8 (10 seeds). The lumpiness
+alone therefore keeps every vertex within twice the body's semi-axes. The renderer sizes a
+small mesh's drawing box from its farthest vertex after limb relief, which can add up to a
+tenth of the radius RMS, and pads it to whole pixels, so the limit bounds the box's size
+rather than fixing it at twice the body. The unit test repeats the check at octaves 0, 2,
+and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
 
 The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
-(0.082, 0.092, 0.072, and 0.040 for degrees 2 to 5), are a convention for the
+(0.092, 0.072, and 0.040 for degrees 3 to 5), are a convention for the
 simulator's bodies. They aren't fitted to any real body's shape spectrum.
 
 ``mesh_seed`` selects a shape only through this synthesis: the same seed gives the
@@ -3934,7 +3944,7 @@ population's spread. Such a scene picks its seed by a rule fixed before it
 navigates and states the rule in the scene file, its single-seed assertions are
 a tripwire on that realization, and any property claimed for irregular bodies in
 general is asserted over a population of seeds, as ``test_sim_irregularity_population``
-does for the veto's behavior over mesh seeds 0 to 12 on five noise draws.
+does for the navigator's behavior over mesh seeds 0 to 12 on five noise draws.
 
 Faceting is a sampling effect. At the default 16 by 32 tessellation a large body
 shows rings of flat-shaded quadrilaterals around the mesh pole and a polygonal
@@ -3957,7 +3967,7 @@ prediction consumes:
   difference is visible.
 - ``mesh_detail_octaves`` (truth) adds bands of higher harmonic degrees to
   the base relief (0 = base only). Octave ``k`` covers degrees ``5 * 2**(k-1) + 1``
-  to ``5 * 2**k`` at an RMS of ``0.5**k`` times the base's non-ellipsoidal RMS, so
+  to ``5 * 2**k`` at an RMS of ``0.5**k`` times the base relief's RMS, so
   ``mesh_n_lon`` should be at least ``20 * 2**k``.
 - ``limb_relief_rms`` / ``limb_relief_corr_deg`` (truth) apply the same relief
   machinery as a per-vertex radial perturbation of the unit mesh, sampled in
