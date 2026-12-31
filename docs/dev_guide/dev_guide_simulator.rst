@@ -5056,6 +5056,16 @@ model removes the shadowed pixels from its rendered image and mask. The ring edg
 samples for the edge fit are trimmed only where the planet hides them. Edges inside the
 shadow stay in that fit.
 
+``mixed_content/saturn_rings_nac_close`` shows one ansa of the C, B, and A rings on a
+raw NAC frame at 158.7 km/px, with the planet at the frame's edge and its shadow across
+the B ring behind it. The observer and the Sun both see the rings' south face, 16 and 25
+degrees below the ring plane, at a phase of 67 degrees. Over 24 draws it is a success
+every time, at high tier on 22 draws and at medium tier on two. ``RingAnnulusNav``
+carries the answer, 0.197 to 0.200 px off, and the fused answer lands 0.199 to 0.203 px
+off. ``BodyTerminatorNav`` joins the consensus on the high-tier draws at confidence 0.07,
+2.6 to 2.7 px off, and does not run on the other two. ``BodyLimbNav`` lands 71 to 120 px
+off, flagged spurious on 22 draws and at confidence 0.03 and 0.06 on the other two.
+
 .. _sim-dense-rings:
 
 Saturn's rings at real scale
@@ -5397,9 +5407,10 @@ code.
 
 The ``mixed_content`` scenes put two kinds of content in one realistic frame, as
 many real frames do: stars with a body whose predicted position is wrong, stars
-with a crescent, a moon in front of a ring sheet, and a distant Saturn with its
-rings. Each kind of content gets its own answer from its own techniques, and the
-navigator then has to reconcile those answers. Reconciling answers from different
+with a crescent, a moon in front of a ring sheet, a distant Saturn with its
+rings, and a nearer Saturn whose shadow crosses its rings at one ansa. Each kind of
+content gets its own answer from its own techniques, and the navigator then has to
+reconcile those answers. Reconciling answers from different
 kinds of content is the main job of the step that combines the techniques'
 results.
 

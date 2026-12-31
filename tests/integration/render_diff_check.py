@@ -45,7 +45,7 @@ RENDER_DIFF_PARTS: dict[str, tuple[str, ...]] = {
         'mixed_defects',
         'camera_roll',
     ),
-    # About 102 s in CI (scaled from 138 s measured here).
+    # About 121 s in CI (scaled from 163 s measured here).
     '4': (
         'mixed_content',
         'algorithmic_invariants',
