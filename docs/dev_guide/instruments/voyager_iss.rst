@@ -377,25 +377,27 @@ observation frame from a frame chain. It builds it as
 
 .. code-block:: text
 
-   P . ckgp(ck_id, ticks(clock_stop_count), 20, 'J2000')
+   P . ckgp(ck_id, ticks(clock_count_sclk), 20, 'J2000')
    P = pxform('VGn_SCAN_PLATFORM', camera_frame, 0)
 
 -- a single **tolerance-snapped** pointing lookup, frozen and
 time-independent, composed with a constant rotation read at epoch zero. The
-host looks the record up at the image's own clock stop count, the FDS count in
-its name, within 20 ticks (1.2 s): the archive's C kernels stamp each image's
-record at that count, which can fall whole FDS minutes after the shutter
-closed. A ``pxform`` at the exposure midtime does not reproduce the frame, and
-in fact does not resolve at all, which an integration test pins.
+host looks the record up at the image's own clock count within a tolerance of
+20 ticks (1.2 s): the archive's C kernels stamp each image's record at that
+count, which can fall whole FDS minutes after the shutter closed. The host
+publishes the ticks it looks at as the ``clock_count_sclk`` subfield, in SPICE's
+``scdecd`` text with the partition included, and its tolerance as the
+``ck_tolerance_ticks`` subfield, in ticks of 60 ms. It gives both whenever the
+count falls in exactly one imaging-period partition; without the count it marks
+the frame as not frozen. A ``pxform`` at the exposure midtime does not
+reproduce the frame, and in fact does not resolve at all, which an integration test pins.
 
-.. Issue #1085: the CK writer still reproduces the lookup at the exposure midtime.
-
-The C-kernel steps below still reproduce the lookup at the exposure midtime,
-with a tolerance of ``800 + texp/48`` ticks, and stamp the corrected records at
-the exposure start, midtime, and stop. The host looks at the clock stop count
-instead, so a corrected kernel written for a Voyager image changes the frame built by
-the host only when that count falls within 20 ticks (1.2 s) of a corrected record,
-which happens only near the end of the corrected segment.
+The C-kernel steps below read ``clock_count_sclk`` from the metadata document's
+pointing block, encode it with ``scencd`` against the recorded ``ck_sclk_id``,
+and make the host's lookup at those ticks within the recorded
+``ck_tolerance_ticks``. A corrected segment stamps a record at those ticks as
+well as at the exposure
+start, midtime, and stop, so a corrected kernel changes the frame the host builds.
 
 Everything downstream follows from that. The host sets the
 ``spice_frame_is_frozen`` subfield to ``True`` for such a frame, so
@@ -403,8 +405,7 @@ Everything downstream follows from that. The host sets the
 ``_attitude_baseline`` takes the frozen branch: ``cmatrix_original`` is the observation frame's own attitude, the flip
 is the identity by construction, and neither the flip check nor the
 across-the-exposure constancy check runs, because there is nothing evaluated to
-compare. In the C-kernel steps' midtime lookup, the tick conversion is
-``sce2t``, not ``sce2c``; the two differ.
+compare.
 
 **Per-spacecraft variation.** Two spacecraft, two CK objects, two clocks, four
 camera frames -- all derived per image from one label character. Nothing in
@@ -452,29 +453,22 @@ Three consequences follow that are easy to get wrong:
   of the nine -31100 and -32100 segments in the local baselines carries angular
   velocity, and that changes nothing.
 
-**Reproduction path.** Also the frozen one, and it is made twice.
-:mod:`spindoctor.cli.ck.assignment` reproduces the observation frame with a
-lookup at the exposure midtime -- ``ckgp`` at a snapped tick, then
-``pxform(object_frame, camera_frame, 0.0)`` for the fixed rotation -- at two
-tolerances in turn:
+**Reproduction path.** Also the frozen one, and it makes the host's lookup.
+:mod:`spindoctor.cli.ck.assignment` encodes the recorded ``clock_count_sclk`` with
+``scencd`` against the recorded clock, makes one ``ckgp`` at those ticks within
+the recorded ``ck_tolerance_ticks`` (20 ticks), and
+composes it with ``pxform(object_frame, camera_frame, 0.0)`` for the fixed
+rotation. The judgment compares attitudes, not record identities: a candidate
+reproduces an image when that lookup gives an attitude within
+``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the recorded ``cmatrix_original``. An image
+is omitted as ``no_reproducing_baseline`` when no record within the recorded
+tolerance of its clock count has that attitude.
 
-* ``sce2t(sclk_id, midtime_et)`` at ``800 + texp/48`` ticks;
-* ``sce2c(sclk_id, midtime_et)`` at
-  :data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks).
-
-The host's own lookup is neither of these: it is at the image's clock stop
-count, within 20 ticks (see "Frame evaluation" above). The judgment compares
-attitudes, not record identities: a candidate reproduces an image when one of
-its lookups gives an attitude within ``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the
-recorded ``cmatrix_original``. An image is omitted as
-``no_reproducing_baseline`` when no midtime lookup finds a record whose attitude
-matches the one at its clock count.
-
-The index widens a frozen-attitude object's coverage by that same wider
-tolerance, read from the same constant rather than restated, so that every
-image the lookup can serve survives the coverage filter and reaches the
-reproduction step. Widening by less would drop the only candidate that
-reproduces and report the image as having no baseline.
+The index widens a frozen-attitude object's coverage by
+:data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks), because
+the clock count can lie minutes from the exposure the coverage filter measures
+from, so that every image the lookup can serve survives the filter and reaches
+the reproduction step.
 
 **Rigid-rotation residual.** An exact rigid rotation is not exactly a uniform
 tangent-plane shift, and the difference is measured over a 17x17 grid across
@@ -484,13 +478,13 @@ which is 1.64e-3 pixels both in the tangent plane and in pixel space. It is
 linear in the offset, so quoting it without the offset it was measured at means
 nothing. The wide angle camera has no such measurement.
 
-**Where the reader and the writer's lookups part.** The host makes one lookup, at
-the image's clock stop count within 20 ticks, and builds an unregistered
-``Cmatrix`` from the record it finds. When the C kernels lack a record there it
-returns the camera's ``SpiceFrame``, which raises when used, and the image does
-not load. Nothing is cached across images. The writer's two midtime lookups are
-its own, so an image is reported as ``no_reproducing_baseline`` when no midtime lookup
-finds a record whose attitude matches the one at its clock count, rather than
+**Where the reader and the writer's lookups meet.** The host makes one lookup, at
+the image's clock count within 20 ticks, and builds an unregistered ``Cmatrix``
+from the record it finds. When the C kernels lack a record there it returns the
+camera's ``SpiceFrame``, which raises when used, and the image does not load.
+No lookup is cached across images. The writer makes the same lookup at the same
+ticks, so an image is reported as ``no_reproducing_baseline`` when no record
+within 20 ticks of its clock count has the attitude it recorded, rather than
 corrected against a baseline it did not use.
 
 **Kernel-name class rules.** None. This mission is listed in

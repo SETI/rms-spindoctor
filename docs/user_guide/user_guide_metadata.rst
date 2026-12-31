@@ -998,6 +998,17 @@ that bound.
        lookup, so the image's frame is the same throughout the exposure even
        where the object's attitude changes. ``false`` for every instrument that
        evaluates the frame over the exposure.
+   * - ``clock_count_sclk``
+     - text or null
+     - The clock count at which the host looked up the pointing record of a
+       frozen frame, as the text SPICE gives for the count with its clock
+       partition, such as ``2/34502:01:001``. ``null`` where the host gives
+       none, which is every instrument but Voyager ISS.
+   * - ``ck_tolerance_ticks``
+     - integer or null
+     - How many spacecraft clock ticks from that count the host's lookup
+       reaches for a pointing record, as the host gives it. ``null`` where the host
+       gives none, which is every instrument but Voyager ISS.
 
 The times block
 ---------------
@@ -1392,7 +1403,9 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           "camera_frame_id": -82360,
           "ck_frame_id": -82000,
           "ck_sclk_id": -82,
-          "spice_frame_is_frozen": false
+          "spice_frame_is_frozen": false,
+          "clock_count_sclk": null,
+          "ck_tolerance_ticks": null
         },
         "times": {
           "start_et": 309861208.2064568,
@@ -1527,7 +1540,9 @@ block follow the same form as the success example and are shortened here.
           "camera_frame_id": -77001,
           "ck_frame_id": -77001,
           "ck_sclk_id": -77,
-          "spice_frame_is_frozen": false
+          "spice_frame_is_frozen": false,
+          "clock_count_sclk": null,
+          "ck_tolerance_ticks": null
         },
         "times": {
           "start_et": -286810315.74894506,

@@ -61,6 +61,8 @@ RECORD_COLUMNS = (
     IMAGES.c.ck_frame_id,
     IMAGES.c.ck_sclk_id,
     IMAGES.c.spice_frame_is_frozen,
+    IMAGES.c.clock_count_sclk,
+    IMAGES.c.ck_tolerance_ticks,
     IMAGES.c.cmatrix,
     IMAGES.c.cmatrix_original,
 )

@@ -542,6 +542,8 @@ def _entry(image_name: str, *, corrected: bool) -> ImageEntry:
             ck_frame_id=CASSINI_CK_FRAME_ID,
             ck_sclk_id=host_sclk_id(CASSINI_CK_FRAME_ID),
             spice_frame_is_frozen=host_frozen(CASSINI_CK_FRAME_ID),
+            clock_count_sclk=None,
+            ck_tolerance_ticks=None,
             start_et=IMAGE_A_ET - 1.0,
             stop_et=IMAGE_A_ET + 1.0,
             midtime_et=IMAGE_A_ET,

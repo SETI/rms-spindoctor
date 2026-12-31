@@ -346,6 +346,8 @@ def _pointing(*, corrected: bool) -> PointingSolution:
         ck_frame_id=-82000,
         ck_sclk_id=-82,
         spice_frame_is_frozen=False,
+        clock_count_sclk=None,
+        ck_tolerance_ticks=None,
         start_et=246684087.05644953,
         stop_et=246684087.23644954,
         midtime_et=246684087.14644954,
@@ -401,6 +403,8 @@ def test_pointing_block_has_the_declared_key_set() -> None:
         'ck_frame_id',
         'ck_sclk_id',
         'spice_frame_is_frozen',
+        'clock_count_sclk',
+        'ck_tolerance_ticks',
     }
 
 
@@ -443,6 +447,18 @@ def test_the_hosts_clock_and_frozen_flag_are_serialized_as_recorded() -> None:
     md = _json_round_trip(_result_with_pointing(corrected=True))
     assert md['pointing']['ck_sclk_id'] == -82
     assert md['pointing']['spice_frame_is_frozen'] is False
+
+
+def test_a_host_without_a_clock_count_serializes_null() -> None:
+    """The count of the host's pointing record is null where the host gives none."""
+    md = _json_round_trip(_result_with_pointing(corrected=True))
+    assert md['pointing']['clock_count_sclk'] is None
+
+
+def test_a_host_without_a_lookup_tolerance_serializes_null() -> None:
+    """The tolerance of the host's pointing lookup is null where the host gives none."""
+    md = _json_round_trip(_result_with_pointing(corrected=True))
+    assert md['pointing']['ck_tolerance_ticks'] is None
 
 
 def test_times_are_serialized_unrounded() -> None:

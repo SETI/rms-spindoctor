@@ -282,6 +282,8 @@ _CSV_HEADER = (
     'ck_frame_id',
     'ck_sclk_id',
     'spice_frame_is_frozen',
+    'clock_count_sclk',
+    'ck_tolerance_ticks',
     'cmatrix',
     'cmatrix_original',
     'source_file',

@@ -332,6 +332,26 @@ def test_the_two_sources_agree_on_the_hosts_clock(both_readings: BothReadings) -
     assert index_pointing.ck_sclk_id == tree_pointing.ck_sclk_id == -82
 
 
+def test_the_two_sources_agree_on_the_clock_count(both_readings: BothReadings) -> None:
+    """The recorded count is what the writer encodes as the image's own record."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.clock_count_sclk is tree_pointing.clock_count_sclk is None
+
+
+def test_the_two_sources_agree_on_the_lookup_tolerance(both_readings: BothReadings) -> None:
+    """The recorded tolerance is what the writer accepts a record within."""
+    from_tree, from_index = both_readings
+    tree_pointing = _entries(from_tree)[0].pointing
+    index_pointing = _entries(from_index)[0].pointing
+    assert tree_pointing is not None
+    assert index_pointing is not None
+    assert index_pointing.ck_tolerance_ticks is tree_pointing.ck_tolerance_ticks is None
+
+
 def test_the_two_sources_agree_on_whether_the_frame_is_frozen(
     both_readings: BothReadings,
 ) -> None:

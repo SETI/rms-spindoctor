@@ -18,12 +18,11 @@ baseline that no longer exists is worse than no segment.
 
 How the attitude is asked for follows how it was navigated.  Most instruments
 evaluate a frame chain at the exposure midtime, which ``pxform`` reproduces.
-Voyager does not: its observation frame is frozen from a single
-tolerance-snapped pointing lookup, so reproducing it means making the same
-lookup, at the same clock tick, with the same tolerance, and composing the same
-fixed platform-to-camera rotation on top.  There are two such lookups to try,
-because oops falls back to a second, far wider tolerance when the first finds
-nothing, and each encodes the epoch its own way.
+Voyager does not: its observation frame is frozen from a single pointing lookup
+at the image's own clock count, within a few ticks, so reproducing
+it means making the same lookup and composing the same fixed platform-to-camera
+rotation on top.  That count can fall minutes after the exposure, so it is not a
+time the exposure epochs give.
 
 The caller owns the kernel pool.  The supporting kernels -- leapseconds, the
 spacecraft clock navigation used, and the frame kernel defining the camera and
@@ -48,13 +47,17 @@ from spindoctor.cli.ck.images import (
 from spindoctor.cli.ck.index import (
     CK_SUFFIXES,
     OUTPUT_NAME_MARKER,
-    SNAPPED_LOOKUP_TOL_TICKS,
     CkFile,
     CkIndex,
 )
 from spindoctor.cli.ck.pointing import ImagePointing
 from spindoctor.cli.ck.pool import furnished
-from spindoctor.cli.ck.segment import BASE_FRAME, resolve_sclk_id
+from spindoctor.cli.ck.segment import (
+    BASE_FRAME,
+    record_tick,
+    record_tolerance_ticks,
+    resolve_sclk_id,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 # A candidate reproduces a recorded attitude when the rotation between the two
@@ -63,17 +66,8 @@ from spindoctor.support.types import NDArrayFloatType
 # anything larger is a different kernel.
 REPRODUCTION_TOL_RAD = 1e-9
 
-# The tolerance of the writer's snapped pointing lookup at the exposure midtime, in
-# spacecraft clock ticks: a fixed part plus a term in the exposure.  A second lookup is
-# made at the far wider ``SNAPPED_LOOKUP_TOL_TICKS``, read from the index rather than
-# restated here: the index widens a frozen-attitude object's coverage by the same
-# tolerance, and an image served by this lookup but not admitted by that widening never
-# reaches this code at all.
-_SNAPPED_TOL_TICKS = 800.0
-_SNAPPED_TOL_EXPOSURE_DIVISOR = 48.0
-
 # The fixed rotation from a frozen-attitude object's frame to the camera frame
-# is read at this epoch, as oops reads it: the frame kernel defines it as a
+# is read at this epoch, as the host reads it: the frame kernel defines it as a
 # constant, so the epoch only has to match.
 _FIXED_ROTATION_ET = 0.0
 
@@ -287,52 +281,35 @@ def baseline_attitudes(pointing: ImagePointing) -> tuple[NDArrayFloatType, ...]:
     """Return the attitudes the furnished kernels give for one image's baseline.
 
     There is one per way the navigated observation frame could have been built,
-    in the order oops would have built them, and a way the furnished kernels
-    cannot answer contributes nothing rather than raising -- so an empty result
-    means this candidate answered no lookup at all.
+    and a way the furnished kernels cannot answer contributes nothing rather
+    than raising -- so an empty result means this candidate answered no lookup
+    at all.
 
     Most instruments evaluate a frame chain at the exposure midtime, which is
-    one way and therefore at most one attitude.  A frozen-attitude object has
-    two: a pointing lookup at the whole clock tick of the midtime with the
-    tolerance that lookup used, and, since oops falls back to a frame
-    registered at a far wider tolerance when that finds nothing, a second
-    lookup at that tolerance and at the continuously encoded tick.  Both are
-    composed with the fixed rotation from the object's frame to the camera
-    frame.  On a baseline that interpolates between its records the two answer
-    differently, because a whole tick and a fractional one are different
-    epochs; on a discrete baseline the tolerance is what decides whether
-    either answers at all.
+    one way and therefore at most one attitude.  A frozen-attitude object's
+    observation frame is built from one pointing lookup at the image's own
+    clock count, within the tolerance the host records, composed
+    with the fixed rotation from the object's frame to the camera frame.
 
     Parameters:
         pointing: The image's recorded pointing.
 
     Returns:
-        The attitudes, in the order oops would have tried them.
+        The attitudes, at most one.
 
     Raises:
-        ValueError: if the CK object is not one this writer knows, or if the
-            spacecraft clock resolved for it is not the expected one.
+        ValueError: if the spacecraft clock resolved for the CK object is not the
+            recorded one, or if a frozen image's record carries no clock count or no
+            tolerance.
         KeyError: if a frozen-attitude object has no frame name in the
             furnished kernels.
     """
     if not pointing.spice_frame_is_frozen:
         chained = _evaluated_attitude(pointing.camera_frame, pointing.midtime_et)
         return () if chained is None else (chained,)
-    sclk_id = resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id)
-    # The Voyager host looks the record up once, at the image's clock stop count within
-    # 20 ticks, so these midtime lookups miss wherever no record near the midtime has the
-    # attitude at the clock count, and the image is omitted (#1085).
-    snapped_tol = _SNAPPED_TOL_TICKS + pointing.exposure_s / _SNAPPED_TOL_EXPOSURE_DIVISOR
-    # oops encodes the midtime as a whole tick for the primary lookup and
-    # continuously for the wider fallback, so each is reproduced as it is
-    # made: a whole tick and a fractional one land on different attitudes
-    # wherever the baseline interpolates between its records.
-    attempts = (
-        (float(cspyce.sce2t(sclk_id, pointing.midtime_et)), snapped_tol),
-        (float(cspyce.sce2c(sclk_id, pointing.midtime_et)), SNAPPED_LOOKUP_TOL_TICKS),
-    )
-    snapped = [_snapped_attitude(pointing, tick, tolerance) for tick, tolerance in attempts]
-    return tuple(attitude for attitude in snapped if attitude is not None)
+    tick = record_tick(pointing, resolve_sclk_id(pointing.ck_frame_id, pointing.ck_sclk_id))
+    snapped = _snapped_attitude(pointing, tick, record_tolerance_ticks(pointing))
+    return () if snapped is None else (snapped,)
 
 
 def _evaluated_attitude(camera_frame: str, et: float) -> NDArrayFloatType | None:
@@ -356,7 +333,7 @@ def _evaluated_attitude(camera_frame: str, et: float) -> NDArrayFloatType | None
 def _snapped_attitude(
     pointing: ImagePointing, tick: float, tolerance_ticks: float
 ) -> NDArrayFloatType | None:
-    """Read a frozen observation frame's attitude the way oops built it.
+    """Read a frozen observation frame's attitude the way the host builds it.
 
     Parameters:
         pointing: The image's recorded pointing.

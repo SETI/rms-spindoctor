@@ -91,6 +91,8 @@ IMAGES_COLUMNS: tuple[tuple[str, ColumnType, bool], ...] = (
     ('ck_frame_id', sqlalchemy.Integer, True),
     ('ck_sclk_id', sqlalchemy.Integer, True),
     ('spice_frame_is_frozen', sqlalchemy.Boolean, True),
+    ('clock_count_sclk', sqlalchemy.Text, True),
+    ('ck_tolerance_ticks', sqlalchemy.Integer, True),
     ('cmatrix', sqlalchemy.JSON, True),
     ('cmatrix_original', sqlalchemy.JSON, True),
     ('source_file', sqlalchemy.Text, True),

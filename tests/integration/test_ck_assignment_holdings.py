@@ -106,13 +106,14 @@ _TWO_PREDICTED_AGREE_ET = 244411914.0
 # tolerance, and these tests do not depend on that.
 _EXPOSURE_S = 2.0
 
-# How far past a real Voyager pointing record to place an exposure: inside the
-# base tolerance of 800 ticks, and outside it.
-_INSIDE_BASE_TOLERANCE_TICKS = 100.0
-_OUTSIDE_BASE_TOLERANCE_TICKS = 900.0
+# How far past a real Voyager pointing record to place an exposure: a few seconds,
+# and minutes, which is how far an image's clock stop count can lie from its
+# exposure.  The image's own count is at the record either way.
+_SECONDS_AFTER_RECORD_TICKS = 100.0
+_MINUTES_AFTER_RECORD_TICKS = 5000.0
 
-# Locating a record in a discrete kernel means asking at the widest tolerance
-# the navigated lookup could have used, across the segment's window.
+# Locating a record in a discrete kernel means asking at a wide tolerance
+# across the segment's window.
 _FALLBACK_TOL_TICKS = 80000.0
 _RECORD_SEARCH_STEPS = 200
 
@@ -490,12 +491,13 @@ def _voyager_record(voyager_pool: None) -> tuple[float, NDArrayFloatType]:
         cspyce.unload(str(path))
 
 
-def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType) -> ImageEntry:
+def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType, tick: float) -> ImageEntry:
     """Build a Voyager image's entry recording a frozen attitude.
 
     Parameters:
         midtime_et: The exposure midtime, TDB seconds past J2000.
         attitude: The J2000-to-camera attitude the frozen lookup gave.
+        tick: The clock tick of the image's own pointing record.
 
     Returns:
         The entry.
@@ -503,7 +505,10 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType) -> ImageEntry:
     flat = [float(value) for value in np.asarray(attitude).reshape(9)]
     metadata = {
         'status': 'success',
-        'observation': {'image_name': 'C1205021_CALIB.IMG', 'camera': 'NAC'},
+        'observation': {
+            'image_name': 'C1205021_CALIB.IMG',
+            'camera': 'NAC',
+        },
         'navigation_result': {
             'pointing': {
                 'cmatrix': flat,
@@ -512,6 +517,8 @@ def _voyager_entry(midtime_et: float, attitude: NDArrayFloatType) -> ImageEntry:
                 'ck_frame_id': _VOYAGER_CK_FRAME_ID,
                 'ck_sclk_id': _VOYAGER_SCLK_ID,
                 'spice_frame_is_frozen': True,
+                'clock_count_sclk': str(cspyce.scdecd(_VOYAGER_SCLK_ID, tick)),
+                'ck_tolerance_ticks': 20,
             },
             'times': {
                 'start_et': midtime_et - _EXPOSURE_S / 2.0,
@@ -548,24 +555,23 @@ def test_a_real_discrete_baseline_answers_nothing_without_a_tolerance(
 
 @pytest.mark.parametrize(
     'offset_ticks',
-    [_INSIDE_BASE_TOLERANCE_TICKS, _OUTSIDE_BASE_TOLERANCE_TICKS],
-    ids=['inside-base-tolerance', 'inside-fallback-tolerance'],
+    [_SECONDS_AFTER_RECORD_TICKS, _MINUTES_AFTER_RECORD_TICKS],
+    ids=['seconds-after-the-exposure', 'minutes-after-the-exposure'],
 )
-def test_a_real_voyager_image_is_paired_through_a_snapped_lookup(
+def test_a_real_voyager_image_is_paired_through_its_own_count(
     voyager_index: CkIndex, voyager_pool: None, offset_ticks: float
 ) -> None:
-    """A Voyager exposure near a real record is paired with the kernel holding it.
+    """A Voyager image whose clock count is a real record is paired with its kernel.
 
-    One exposure sits inside the tolerance of the lookup that froze the
-    observation frame; the other sits outside it and inside the tolerance of
-    the frame oops falls back to.  Both are reproduced by the same real
-    kernel.
+    The exposure lies seconds before the count in one case and minutes before it
+    in the other, and both are reproduced by the same real kernel, because the
+    lookup is made at the count.
 
     Parameters:
         offset_ticks: How far past the record the exposure midtime sits.
     """
     tick, attitude = _voyager_record(voyager_pool)
     midtime = float(cspyce.sct2e(_VOYAGER_SCLK_ID, tick + offset_ticks))
-    assignments = assign_images([_voyager_entry(midtime, attitude)], voyager_index)
+    assignments = assign_images([_voyager_entry(midtime, attitude, tick)], voyager_index)
     assert assignments[0].baseline is not None
     assert assignments[0].baseline.basename == _VOYAGER_KERNEL
