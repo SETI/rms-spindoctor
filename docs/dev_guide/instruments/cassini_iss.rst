@@ -240,16 +240,17 @@ the option. The option adds the ``grouping`` block to each document. The wide an
 frame's block carries the residual
 :func:`~spindoctor.support.attitude_residual.attitude_residual` measures: the wide angle
 correction minus the narrow angle correction carried through
-``cspyce.pxform('CASSINI_ISS_NAC', 'CASSINI_ISS_WAC', midtime_et)``. In a sample of thirty pairs
-from five volumes, twelve pairs navigated both frames. Six of them, from one day, gave the
-same residual to 0.3 microradian, about 50 microradians. Four more gave 32 to 104
-microradians, and two gave 526 and 662 microradians, in which one frame's answer is probably
-wrong. The residual is the relative alignment of the two camera frames, which the frame
-kernel does not carry, plus the noise of the two answers; the sample is too small to say
-how the alignment varies across the mission. The measurement is recorded raw, as the
-evidence an alignment term would be fitted from. The results index and C-kernel generation do not read the block. The statistics
-section tests ``NAC - 10 x WAC`` offsets, which includes the alignment term and so
-reads several narrow angle pixels on a healthy pair.
+``cspyce.pxform('CASSINI_ISS_NAC', 'CASSINI_ISS_WAC', midtime_et)``. In a sample of
+thirty pairs from five volumes, twelve pairs navigated both frames. Six of them, from
+one day, gave the same residual to 0.3 microradian, about 50 microradians. Four more
+gave 32 to 104 microradians, and two gave 526 and 662 microradians, in which one frame's
+answer is probably wrong. The residual is the relative alignment of the two camera
+frames, which the frame kernel does not carry, plus the noise of the two answers; the
+sample is too small to say how the alignment varies across the mission. The measurement
+is recorded raw, as the evidence an alignment term would be fitted from. The results
+index and C-kernel generation do not read the block. The statistics section tests
+``NAC - 10 x WAC`` offsets, which includes the alignment term and so reads several
+narrow angle pixels on a healthy pair.
 
 Configuration block
 ===================

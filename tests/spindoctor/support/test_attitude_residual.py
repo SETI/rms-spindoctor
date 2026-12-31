@@ -1,7 +1,7 @@
 """Tests for ``spindoctor.support.attitude_residual``.
 
 The frame rotation SPICE would supply is stood in for by a fixed matrix, so the
-tests need no kernels; what they pin is the algebra that carries one camera's
+tests run without kernels; what they pin is the algebra that carries one camera's
 correction into the other's frame.
 """
 

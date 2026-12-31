@@ -234,7 +234,7 @@ def navigate_image_files(
         run_logging: This run's resolved logging, giving the level and sinks
             the per-image log is written with.  ``None`` resolves the
             configuration's defaults, for a caller outside a configured run.
-        group_partners: The other images of the group this image belongs to
+        group_partners: The other images in this image's group
             (see :func:`navigate_image_group`).  Their names and cameras are
             recorded in the document's ``grouping`` block.  Empty for an image
             navigated alone, which then has no ``grouping`` block.
@@ -522,18 +522,18 @@ def navigate_image_group(
 ) -> list[tuple[bool, dict[str, Any]]]:
     """Navigate the members of one image group, each on its own, in group order.
 
-    A group is a set of images the dataset knows were taken together (a Cassini
+    A group is a set of images taken together, as the dataset records (a Cassini
     BOTSIM pair, for one).  Every member is navigated exactly as
     :func:`navigate_image_files` navigates an image alone, so a member's answer
     never depends on its partner's.  What the group adds is the record: each
-    document names its partners, and a member navigated after another also
-    records how far its attitude correction is from the one the earlier member
-    predicts.  A group of one is an image navigated alone, with no ``grouping``
+    document lists its partners, and a member navigated after another also
+    records how far its attitude correction is from the correction the earlier
+    member predicts.  A group of one is an image navigated alone, with no ``grouping``
     block.
 
     Parameters:
         obs_class: Concrete ``ObsSnapshotInst`` subclass for the mission.
-        image_files: The group, in the order the members are navigated.
+        image_files: The group, in navigation order.
         nav_results_root: Directory to write results to.
         nav_models: As for :func:`navigate_image_files`.
         nav_techniques: As for :func:`navigate_image_files`.

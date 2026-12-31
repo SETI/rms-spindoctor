@@ -1175,7 +1175,7 @@ def test_summary_metadata_fails_when_public_metadata_raises() -> None:
 
 
 def test_an_image_navigated_alone_has_no_grouping_block(tmp_path: Path) -> None:
-    """A batch of one with no partners records no ``grouping`` block."""
+    """A batch of one has no partners, so its document omits the ``grouping`` block."""
     _success, metadata = navigate_image_files(
         _make_fake_obs_class(),
         _make_image_files(tmp_path),
@@ -1229,7 +1229,7 @@ def test_a_group_is_navigated_member_by_member_in_order(tmp_path: Path) -> None:
 
 
 def test_a_group_of_one_is_an_image_navigated_alone(tmp_path: Path) -> None:
-    """A single-member group records no ``grouping`` block."""
+    """A single-member group omits the ``grouping`` block."""
     results = navigate_image_group(
         _make_fake_obs_class(),
         _make_image_files(tmp_path),

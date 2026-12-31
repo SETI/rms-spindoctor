@@ -172,7 +172,7 @@ def test_no_group_option_means_no_grouping() -> None:
 def test_a_dataset_without_grouping_refuses_the_group_option(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A dataset that supports no grouping refuses ``--group`` and says why."""
+    """A dataset without a grouping refuses ``--group`` and says why."""
     with pytest.raises(SystemExit):
         sd_offset.parse_args(['nhlorri', '--group', 'botsim'])
     assert "invalid choice: 'botsim'" in capsys.readouterr().err

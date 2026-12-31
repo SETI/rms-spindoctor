@@ -557,8 +557,8 @@ class DataSetPDS3(DataSet):
         if arguments.volumes:
             volumes = [x for y in arguments.volumes for x in y.split(',')]
 
-        # Only a program that declares --group has the attribute; the others
-        # navigate or process one image at a time and name no grouping.
+        # Only a program that declares --group has the attribute; the other
+        # programs handle one image at a time and never ask for a grouping.
         group = getattr(arguments, 'group', None)
         grouping = {} if group is None else {'group': group}
 

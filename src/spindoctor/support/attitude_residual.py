@@ -22,7 +22,7 @@ __all__ = ['AttitudeResidual', 'attitude_residual']
 
 @dataclass(frozen=True)
 class AttitudeResidual:
-    """How far one camera's correction is from the one its partner predicts.
+    """How far one camera's correction is from its partner's prediction of it.
 
     Parameters:
         cross_boresight_rad: Magnitude, in radians, of the residual rotation
