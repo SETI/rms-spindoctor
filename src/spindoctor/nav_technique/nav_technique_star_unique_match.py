@@ -801,6 +801,7 @@ class StarUniqueMatchNav(NavTechnique):
                     noise_sigma=noise_sigma,
                     detection_sigma=0.0,
                     missing_mask_ext=context.unread_mask_ext,
+                    saturated_mask_ext=context.saturation_mask_ext,
                 )
             ),
             margin_vu=(margin_v, margin_u),

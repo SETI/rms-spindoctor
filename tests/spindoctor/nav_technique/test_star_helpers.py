@@ -774,7 +774,9 @@ def _spike_box() -> np.ndarray:
     return image
 
 
-def _spike_too_sharp(image: np.ndarray, unread: np.ndarray) -> bool:
+def _spike_too_sharp(
+    image: np.ndarray, unread: np.ndarray, saturated: np.ndarray | None = None
+) -> bool:
     """Return :func:`too_sharp` for the spike of :func:`_spike_box` with ``unread``."""
     return too_sharp(
         image,
@@ -785,6 +787,7 @@ def _spike_too_sharp(image: np.ndarray, unread: np.ndarray) -> bool:
         noise_sigma=1.0,
         detection_sigma=4.0,
         missing_mask_ext=unread,
+        saturated_mask_ext=saturated,
     )
 
 
@@ -823,6 +826,30 @@ def test_a_star_with_one_unread_neighbor_is_not_too_sharp() -> None:
     unread = np.zeros(image.shape, dtype=bool)
     unread[20, 21] = True
     assert _spike_too_sharp(image, unread) is False
+
+
+def test_a_clipped_peak_with_light_in_its_neighbors_is_not_too_sharp() -> None:
+    """A saturated pixel whose neighbors share its light is a star's clipped core.
+
+    The clipped value understates the peak, so the ratio of its excess to theirs alone would
+    call it a spike.
+    """
+    image = _spike_box()
+    for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        image[20 + dv, 20 + du] = 130.0
+    unread = np.zeros(image.shape, dtype=bool)
+    saturated = np.zeros(image.shape, dtype=bool)
+    saturated[20, 20] = True
+    assert _spike_too_sharp(image, unread, saturated) is False
+
+
+def test_a_clipped_peak_with_dark_neighbors_is_too_sharp() -> None:
+    """A saturated pixel whose neighbors hold only background is a hit, not a star."""
+    image = _spike_box()
+    unread = np.zeros(image.shape, dtype=bool)
+    saturated = np.zeros(image.shape, dtype=bool)
+    saturated[20, 20] = True
+    assert _spike_too_sharp(image, unread, saturated) is True
 
 
 def test_a_candidate_with_fewer_than_two_neighbors_read_is_dropped_as_unmeasurable() -> None:

@@ -449,6 +449,7 @@ def too_sharp(
     noise_sigma: float,
     detection_sigma: float,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
 ) -> bool:
     """Return whether the brightest pixel of a candidate's box is sharper than a star.
 
@@ -460,6 +461,12 @@ def too_sharp(
     neighbors' excess by more than ``detection_sigma`` times the noise of that
     difference.  A pixel on the image's edge has no complete set of neighbors and is
     never judged too sharp.
+
+    A brightest pixel that ``saturated_mask_ext`` marks is clipped, so its excess is only
+    a lower bound and the ratio cannot show a spike.  Such a pixel is too sharp only when
+    its neighbors show no light: the sum of their excess over the background does not
+    exceed ``detection_sigma`` times the noise of one pixel, as with a cosmic ray or hot
+    pixel, and unlike the wings of a saturated star.
 
     No unread pixel is read.  A candidate whose own pixel is unread is never a
     candidate.  When some of the brightest pixel's four neighbors are unread, the
@@ -477,6 +484,7 @@ def too_sharp(
         noise_sigma: Robust per-pixel noise sigma in DN units.
         detection_sigma: Noise multiplier the difference must exceed.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
         True when the candidate is too sharp to be a star, or its sharpness cannot be
@@ -503,6 +511,8 @@ def too_sharp(
     if len(neighbors) < 2:
         return True
     neighbor_excess = sum(neighbors) / len(neighbors) - background
+    if saturated_mask_ext is not None and saturated_mask_ext[pv, pu]:
+        return neighbor_excess * len(neighbors) <= detection_sigma * noise_sigma
     noise = noise_sigma * math.sqrt(1.0 + max_sharpness * max_sharpness / len(neighbors))
     return peak - max_sharpness * neighbor_excess > detection_sigma * noise
 
@@ -831,6 +841,7 @@ def local_detection(
             noise_sigma=image_noise_sigma,
             detection_sigma=detection_sigma,
             missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         ):
             candidate = (v_lo + pv, u_lo + pu)
             break
@@ -1168,6 +1179,7 @@ def window_sources(
             noise_sigma=image_noise_sigma,
             detection_sigma=detection_sigma,
             missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         ):
             continue
         measured = _recentered_centroid(
