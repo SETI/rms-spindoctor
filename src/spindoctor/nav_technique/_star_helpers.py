@@ -465,8 +465,9 @@ def too_sharp(
     A brightest pixel marked in ``saturated_mask_ext`` is clipped, so its excess is only
     a lower bound and the ratio cannot show a spike.  Such a pixel is too sharp only when
     the sum of its neighbors' excess over the background does not exceed
-    ``detection_sigma`` times the noise of one pixel.  A cosmic ray or hot pixel leaves
-    the neighbors dark, and the wings of a saturated star do not.
+    ``detection_sigma`` times the noise of that sum (the square root of the neighbor count
+    times ``noise_sigma``).  A cosmic ray or hot pixel leaves the neighbors dark, and the
+    wings of a saturated star do not.
 
     No unread pixel is read.  A candidate whose own pixel is unread is never a
     candidate.  When some of the brightest pixel's four neighbors are unread, the
@@ -512,7 +513,10 @@ def too_sharp(
         return True
     neighbor_excess = sum(neighbors) / len(neighbors) - background
     if saturated_mask_ext is not None and saturated_mask_ext[pv, pu]:
-        return neighbor_excess * len(neighbors) <= detection_sigma * noise_sigma
+        return (
+            neighbor_excess * len(neighbors)
+            <= detection_sigma * math.sqrt(len(neighbors)) * noise_sigma
+        )
     noise = noise_sigma * math.sqrt(1.0 + max_sharpness * max_sharpness / len(neighbors))
     return peak - max_sharpness * neighbor_excess > detection_sigma * noise
 

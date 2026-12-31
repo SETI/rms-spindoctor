@@ -843,6 +843,17 @@ def test_a_clipped_peak_with_light_in_its_neighbors_is_not_too_sharp() -> None:
     assert _spike_too_sharp(image, unread, saturated) is False
 
 
+def test_a_clipped_peak_with_neighbors_within_the_sums_noise_is_too_sharp() -> None:
+    """Neighbors 1.5 DN over background sum to 6, within 4 sigma of the sum (8)."""
+    image = _spike_box()
+    for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        image[20 + dv, 20 + du] = 101.5
+    unread = np.zeros(image.shape, dtype=bool)
+    saturated = np.zeros(image.shape, dtype=bool)
+    saturated[20, 20] = True
+    assert _spike_too_sharp(image, unread, saturated) is True
+
+
 def test_a_clipped_peak_with_dark_neighbors_is_too_sharp() -> None:
     """A saturated pixel whose neighbors hold only background is passed over as a spike."""
     image = _spike_box()
