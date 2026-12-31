@@ -45,7 +45,7 @@ from spindoctor.nav_technique import run_manual_nav
 from spindoctor.navigate_image_files import (
     build_metadata_from_result,
     build_timing_section,
-    navigate_image_files,
+    navigate_image_group,
     write_summary_png,
 )
 from spindoctor.obs import ObsSnapshotInst, inst_name_to_obs_class, obs_to_inst_name
@@ -135,6 +135,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         case, since anything else is read as the URL of an index.""",
     )
 
+    assert DATASET is not None  # just for type checking
     # Arguments about the general navigation process
     nav_group = cmdparser.add_argument_group('Navigation')
     nav_group.add_argument(
@@ -148,6 +149,17 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         type=str,
         default=None,
         help='Comma-separated list of navigation technique names to use',
+    )
+    nav_group.add_argument(
+        '--group',
+        type=str,
+        default=None,
+        choices=DATASET.supported_grouping(),
+        help="""Navigate images the dataset groups together as one batch, in the
+        group's order.  Each member is navigated on its own, and each metadata
+        document records its partners and how far its attitude correction is from
+        its partner's.  Without this flag every image is a batch of one.  The
+        grouping a dataset supports is listed in its chapter of the user guide.""",
     )
     nav_group.add_argument(
         '--manual',
@@ -472,10 +484,10 @@ def main() -> None:
         sys.exit(0)
 
     for imagefiles in _selected_image_files(arguments):
-        assert len(imagefiles.image_files) == 1
         if arguments.dry_run:
             MAIN_LOGGER.info(
-                'Would process: %s', imagefiles.image_files[0].label_file_url.as_posix()
+                'Would process: %s',
+                ', '.join(f.label_file_url.as_posix() for f in imagefiles.image_files),
             )
             continue
 
@@ -483,7 +495,7 @@ def main() -> None:
             'Processing: %s',
             ', '.join(f.image_file_url.as_posix() for f in imagefiles.image_files),
         )
-        success, metadata = navigate_image_files(
+        for success, metadata in navigate_image_group(
             obs_class,
             imagefiles,
             nav_results_root=nav_results_root,
@@ -491,15 +503,15 @@ def main() -> None:
             nav_techniques=nav_techniques,
             write_output_files=not arguments.no_write_output_files,
             run_logging=run_logging,
-        )
-        if success:
-            NUM_FILES_PROCESSED += 1
-        else:
-            NUM_FILES_SKIPPED += 1
-            MAIN_LOGGER.debug(
-                'Navigation failed; metadata keys: %s',
-                sorted(metadata.keys(), key=str),
-            )
+        ):
+            if success:
+                NUM_FILES_PROCESSED += 1
+            else:
+                NUM_FILES_SKIPPED += 1
+                MAIN_LOGGER.debug(
+                    'Navigation failed; metadata keys: %s',
+                    sorted(metadata.keys(), key=str),
+                )
 
     exit_processing()
 

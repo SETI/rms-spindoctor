@@ -313,3 +313,50 @@ def test_cassini_iss_group_botsim_no_pair_when_observation_differs(
     assert len(ret) == 2
     assert len(ret[0].image_files) == 1
     assert len(ret[1].image_files) == 1
+
+
+def _arguments_with_group(
+    ds_cassini_iss: dscoiss.DataSetPDS3CassiniISS, group: str | None
+) -> argparse.Namespace:
+    """Parse the dataset's selection arguments and add the program's ``group``."""
+    parser = argparse.ArgumentParser()
+    ds_cassini_iss.add_selection_arguments(parser)
+    parser.add_argument('--group', default=group)
+    return parser.parse_args([])
+
+
+def test_the_program_group_reaches_the_enumeration(
+    ds_cassini_iss: dscoiss.DataSetPDS3CassiniISS, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ``group`` the program declared is passed to the index enumeration."""
+    seen: dict[str, Any] = {}
+
+    def fake_index(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return iter(())
+
+    monkeypatch.setattr(ds_cassini_iss, 'yield_image_files_index', fake_index)
+    list(
+        ds_cassini_iss.yield_image_files_from_arguments(
+            _arguments_with_group(ds_cassini_iss, 'botsim')
+        )
+    )
+    assert seen['group'] == 'botsim'
+
+
+def test_no_program_group_passes_no_group(
+    ds_cassini_iss: dscoiss.DataSetPDS3CassiniISS, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without a ``group`` the enumeration is called as it always was."""
+    seen: dict[str, Any] = {}
+
+    def fake_index(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return iter(())
+
+    monkeypatch.setattr(ds_cassini_iss, 'yield_image_files_index', fake_index)
+    list(
+        ds_cassini_iss.yield_image_files_from_arguments(_arguments_with_group(ds_cassini_iss, None))
+    )
+    assert 'img_start_num' in seen
+    assert 'group' not in seen

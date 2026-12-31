@@ -557,7 +557,13 @@ class DataSetPDS3(DataSet):
         if arguments.volumes:
             volumes = [x for y in arguments.volumes for x in y.split(',')]
 
+        # Only a program that declares --group has the attribute; the other
+        # programs handle one image at a time and never ask for a grouping.
+        group = getattr(arguments, 'group', None)
+        grouping = {} if group is None else {'group': group}
+
         yield from self.yield_image_files_index(
+            **grouping,
             img_start_num=first_image_number,
             img_end_num=last_image_number,
             vol_start=first_volume_number,

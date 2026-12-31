@@ -98,6 +98,16 @@ These control how each image is navigated.
   ``*``, which is every technique the models make feasible. The technique names and the
   pattern syntax are in :doc:`user_guide_navigation_models`.
 
+``--group NAME``
+  Navigate the images of a group as one batch, in the group's order. The dataset defines
+  the groups, as images taken together. Each
+  member is navigated on its own, so a member's answer does not depend on its
+  partner's. What the group adds is the record: each metadata document lists its partners,
+  and a member navigated after another records how far its attitude correction is from
+  the correction the earlier member predicts. See :doc:`user_guide_metadata` for the record. Which
+  groupings exist is in each instrument's chapter; a dataset without a grouping refuses the
+  option. Without it every image is a batch of one.
+
 ``--manual``
   Open the interactive manual-navigation window instead of navigating automatically, and
   place the offset by hand. The selection must resolve to exactly one image. See

@@ -17,8 +17,10 @@ import json
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
+import cspyce
 import host_new_horizons
 import numpy as np
 import oops
@@ -39,9 +41,11 @@ from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifi
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.navigate_image_files import (
+    _grouping_section,
     _summary_metadata_from_obs_result,
     build_timing_section,
     navigate_image_files,
+    navigate_image_group,
     write_summary_png,
 )
 from spindoctor.obs import ObsNewHorizonsLORRI
@@ -1168,3 +1172,119 @@ def test_summary_metadata_fails_when_public_metadata_raises() -> None:
         # ignore covers the type mismatch.
         _summary_metadata_from_obs_result(_RaisingObs(), result)  # type: ignore[arg-type]
     assert 'no label' in str(exc_info.value)
+
+
+def test_an_image_navigated_alone_has_no_grouping_block(tmp_path: Path) -> None:
+    """A batch of one has no partners, so its document omits the ``grouping`` block."""
+    _success, metadata = navigate_image_files(
+        _make_fake_obs_class(),
+        _make_image_files(tmp_path),
+        FCPath(str(tmp_path / 'results')),
+        write_output_files=False,
+    )
+    assert 'grouping' not in metadata
+
+
+def test_a_grouped_image_records_its_partners(tmp_path: Path) -> None:
+    """Each partner's image name and camera is written to ``grouping.partners``."""
+    partner = _make_image_files(tmp_path, camera='WAC', stub='partner').image_files[0]
+    _success, metadata = navigate_image_files(
+        _make_fake_obs_class(),
+        _make_image_files(tmp_path, camera='NAC'),
+        FCPath(str(tmp_path / 'results')),
+        write_output_files=False,
+        group_partners=[partner],
+    )
+    assert metadata['grouping']['partners'] == [{'image_name': 'partner.IMG', 'camera': 'WAC'}]
+
+
+def test_a_failed_image_records_no_consistency(tmp_path: Path) -> None:
+    """An image that did not succeed has no answer to compare, so ``consistency`` is empty."""
+    partner = _make_image_files(tmp_path, camera='WAC', stub='partner').image_files[0]
+    _success, metadata = navigate_image_files(
+        _make_fake_obs_class(),
+        _make_image_files(tmp_path, camera='NAC'),
+        FCPath(str(tmp_path / 'results')),
+        write_output_files=False,
+        group_partners=[partner],
+        partner_metadata=[{'status': 'success'}],
+    )
+    assert metadata['grouping']['consistency'] == []
+
+
+def test_a_group_is_navigated_member_by_member_in_order(tmp_path: Path) -> None:
+    """``navigate_image_group`` answers one result per member, each knowing the other."""
+    first = _make_image_files(tmp_path, camera='NAC', stub='first').image_files[0]
+    second = _make_image_files(tmp_path, camera='WAC', stub='second').image_files[0]
+    results = navigate_image_group(
+        _make_fake_obs_class(),
+        ImageFiles(image_files=[first, second]),
+        FCPath(str(tmp_path / 'results')),
+        write_output_files=False,
+    )
+    assert [m['grouping']['partners'][0]['image_name'] for _, m in results] == [
+        'second.IMG',
+        'first.IMG',
+    ]
+
+
+def test_a_group_of_one_is_an_image_navigated_alone(tmp_path: Path) -> None:
+    """A single-member group omits the ``grouping`` block."""
+    results = navigate_image_group(
+        _make_fake_obs_class(),
+        _make_image_files(tmp_path),
+        FCPath(str(tmp_path / 'results')),
+        write_output_files=False,
+    )
+    assert 'grouping' not in results[0][1]
+
+
+def test_a_successful_pair_records_the_residual_against_its_partner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The later member's consistency entry carries the measured residual in pixels."""
+    identity = np.eye(3).ravel().tolist()
+    shifted = np.asarray(cspyce.axisar(np.array([1.0, 0.0, 0.0]), 6e-5)).ravel().tolist()
+
+    def pointing(corrected: list[float], frame: str) -> dict[str, Any]:
+        return {'camera_frame': frame, 'cmatrix': corrected, 'cmatrix_original': identity}
+
+    monkeypatch.setattr(cspyce, 'pxform', lambda *_args: np.eye(3))
+    snapshot = SimpleNamespace(
+        fov=oops.fov.FlatFOV((6e-5, 6e-5), (1024, 1024)), data=np.zeros((1024, 1024))
+    )
+    own = {
+        'status': 'success',
+        'observation': {'image_name': 'own.IMG', 'midtime_et': 0.0},
+        'navigation_result': {'pointing': pointing(shifted, 'WAC')},
+    }
+    partner = {
+        'status': 'success',
+        'observation': {'image_name': 'partner.IMG'},
+        'navigation_result': {'pointing': pointing(identity, 'NAC')},
+    }
+    partner_file = _make_image_files(tmp_path, camera='NAC', stub='partner').image_files[0]
+    section = _grouping_section(cast(Any, snapshot), own, [partner_file], [partner])
+    entry = section['consistency'][0]
+    assert entry['partner_image_name'] == 'partner.IMG'
+    assert entry['cross_boresight_px'] == pytest.approx(1.0, rel=1e-3)
+
+
+def test_a_member_without_a_corrected_matrix_records_no_consistency(tmp_path: Path) -> None:
+    """A pointing block from a fitted camera rotation has no matrix, so the pair is not compared."""
+    snapshot = SimpleNamespace(
+        fov=oops.fov.FlatFOV((6e-5, 6e-5), (64, 64)), data=np.zeros((64, 64))
+    )
+    own = {
+        'status': 'success',
+        'observation': {'image_name': 'own.IMG', 'midtime_et': 0.0},
+        'navigation_result': {'pointing': {'camera_frame': 'WAC'}},
+    }
+    partner = {
+        'status': 'success',
+        'observation': {'image_name': 'partner.IMG'},
+        'navigation_result': {'pointing': {'camera_frame': 'NAC'}},
+    }
+    partner_file = _make_image_files(tmp_path, camera='NAC', stub='partner').image_files[0]
+    section = _grouping_section(cast(Any, snapshot), own, [partner_file], [partner])
+    assert section['consistency'] == []
