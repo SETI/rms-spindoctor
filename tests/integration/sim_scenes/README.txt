@@ -123,6 +123,61 @@ Scene classes
                                 own test module navigates each scene once and
                                 applies all of its checks
 
+Image library coverage
+----------------------
+
+The image library (tests/integration/image_library/images/) groups its real
+frames, each with operator-verified pointing, into classes by content.  Each
+class below lists the validation scenes that show the same kind of content,
+and what the catalog lacks for the rest of the class.  A scene can replace a
+library frame only after two more pieces of work: scenes drawn from real
+frames' geometry (#918), and a measurement showing that a scene's error
+predicts the matching real frame's error (#903).  Every class waits on both.
+
+  star_dominated (22 frames: Cassini NAC and WAC, LORRI, Voyager NA and WA)
+      the full_frame_cameras star field of every camera, each at the
+      magnitudes and exposure of a library frame; the star_confounder
+      scenes; roll_sparse_stars
+  stars_plus_body (10: Cassini NAC and WAC, Voyager WA)
+      stars_body_ephemeris_error, crescent_stars, roll_stars_blob,
+      coiss_nac_stars_moon_lost_lines, and unresolved_moon_in_star_field;
+      lacking a Voyager scene of stars beside a body
+  two_bright_stars_no_body (2: Cassini NAC)
+      lock_pair
+  body_full_fov (4: Cassini NAC and WAC)
+      enceladus_fills_frame; coiss_calib_nac_disc and coiss_wac_disc draw
+      smaller discs; lacking a WAC moon that fills the frame
+  body_partial_overflow (12: Cassini NAC, Voyager NA and WA)
+      rhea_overflows_frame; lacking a Voyager scene of a body that runs off
+      the frame
+  body_mostly_offscreen (1: Cassini NAC)
+      tethys_mostly_offscreen.  The real frame fails because the limb fit
+      locks onto crater rims inside the limb.  The simulated moon has a
+      smooth surface, so the scene navigates.
+  high_phase_terminator (3: Cassini NAC)
+      enceladus_crescent_full_frame and crescent_stars
+  body_irregular (8: Cassini NAC)
+      planted_offset_irregular, planted_offset_limb_mesh, and
+      planted_offset_blob_mesh_crescent, on small frames without the
+      detector chain; lacking a full-size frame of an irregular moon
+  multi_body (3: Cassini NAC)
+      two_moons, unknown_moon_beside_body, the mutual_event scenes, and
+      roll_limb_terminator
+  ring_only_curved (2) and ring_only_flat (3: Cassini NAC)
+      the ring_system and dense_rings scenes, roll_ring_edges,
+      planted_offset_ring, and planted_rank1_ring_flat
+  ring_plus_body (11: Cassini NAC)
+      moon_over_ring_sheet, saturn_rings_wac, saturn_ring_shadow_wac,
+      saturn_rings_nac_close, and vgiss_1_wac_saturn
+  scattered_light (4: Galileo, Voyager WA)
+      gossi_star_field and gossi_disc, at pointing errors the size these
+      frames carry; lacking a scene that draws their stray-light gradient
+  negative_cases (7: Galileo, Cassini NAC)
+      overwhelming_clutter and wrong_catalog, on small Cassini NAC frames;
+      lacking a Galileo scene
+  faint_stars, one_bright_star_no_body, and below_resolution_body
+      the library has no frames in these classes
+
 Pixel convention
 ----------------
 
