@@ -853,6 +853,23 @@ class Body(IdealizedBody):
                 reads=('crater_min_radius', 'crater_max_radius'),
             )
 
+    def navigator_name(self, index: int) -> str | None:
+        """The body's name as given to the navigator.
+
+        Parameters:
+            index: The body's position in the scene's list.
+
+        Returns:
+            None for a body withheld from the navigator.  For any other body, the name
+            given by its ``nav_override`` when it sets one, or else its name in the scene.
+        """
+        if self.navigable is False:
+            return None
+        override = self.nav_override
+        if override is not None and override.name is not None:
+            return override.name
+        return self.name_at(index)
+
     def limb_roughness(self) -> float:
         """The body's limb roughness, a fraction of the radius, with the published default.
 

@@ -280,7 +280,7 @@ def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorSce
         ),
         ring_system=None
         if scene.ring_system is None
-        else _navigator_ring_system(scene.ring_system),
+        else _navigator_ring_system(scene.ring_system, scene.bodies or ()),
         binning=binning,
         sky_pixel_scale_arcsec=plate_scale,
         gain_state=gain_state,
@@ -356,7 +356,7 @@ def _navigator_body(body: Body, config: Config | None) -> IdealizedBody:
     return dataclasses.replace(idealized, **changes)
 
 
-def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
+def _navigator_ring_system(ring_system: RingSystem, bodies: Sequence[Body]) -> IdealizedRingSystem:
     """The navigator view of the ``ring_system`` block.
 
     Block-level idealized keys (the shared projection geometry, range, pixel
@@ -369,10 +369,14 @@ def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     ``orbit_error`` -- the navigator knows the error bars, never the drawn error
     values.  An unnamed feature takes its name from its position in the scene's list,
     so a feature that follows a withheld one gets the name of its scene position here,
-    as a body does.
+    as a body does.  The block's ``planet`` is the planet's name as given to the
+    navigator, which is the name given by its ``nav_override`` when it sets one.  The
+    navigator's ring system then refers to the body drawn as its planet.  The block's
+    ``planet`` is None when the planet is withheld from the navigator.
 
     Parameters:
         ring_system: The typed ``ring_system`` block (renderer input).
+        bodies: The typed bodies, in scene order.
 
     Returns:
         The block exposed as ``nav_params.ring_system``.
@@ -392,6 +396,13 @@ def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     block = {
         item.name: copy.deepcopy(getattr(ring_system, item.name))
         for item in dataclasses.fields(IdealizedRingSystem)
-        if item.name != 'features'
+        if item.name not in ('features', 'planet')
     }
-    return IdealizedRingSystem(**block, features=features)
+    planet = ring_system.planet
+    if planet is not None:
+        planet = next(
+            body.navigator_name(index)
+            for index, body in enumerate(bodies)
+            if body.name_at(index).upper() == planet.upper()
+        )
+    return IdealizedRingSystem(**block, planet=planet, features=features)

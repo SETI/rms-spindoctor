@@ -868,11 +868,11 @@ def _check_titan_shape(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If a navigable body named TITAN, after its ``nav_override``, has
-            ``shape_model`` ``polyhedral_mesh``.
+        RuleError: If a navigable body named TITAN, by its own name or by the name given
+            by its ``nav_override``, has ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        name = _navigator_name(index, body)
+        name = body.navigator_name(index)
         if name is None:
             continue
         if name.upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
@@ -888,25 +888,6 @@ def _check_titan_shape(scene: Scene) -> None:
             )
 
 
-def _navigator_name(index: int, body: Body) -> str | None:
-    """A body's name as the navigator is given it.
-
-    Parameters:
-        index: The body's position in the scene's list.
-        body: The body.
-
-    Returns:
-        None for a body withheld from the navigator, else its name after its
-        ``nav_override``.
-    """
-    if body.navigable is False:
-        return None
-    override = body.nav_override
-    if override is not None and override.name is not None:
-        return override.name
-    return body.name_at(index)
-
-
 def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
     """Refuse a ring planet withheld from the navigator under that name.
 
@@ -919,11 +900,11 @@ def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
         planet: The ring system's planet name.
 
     Raises:
-        RuleError: If the planet is withheld from the navigator, or its name after its
+        RuleError: If the planet is withheld from the navigator, or the name given by its
             ``nav_override`` is not the ring planet's name.
     """
     at_planet = ('ring_system', 'planet')
-    name = _navigator_name(index, body)
+    name = body.navigator_name(index)
     if name is None:
         raise RuleError(
             'the ring planet is given to the navigator, so navigable is not false: a navigable '

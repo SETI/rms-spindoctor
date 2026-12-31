@@ -48,11 +48,14 @@ from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
 from spindoctor.obs import obs_inst_sim
 from spindoctor.obs.obs_inst_sim import ObsSim, _body_axes
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
-from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_star_catalog import SimStarCatalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import Pointing
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import body_km_per_pixel, frame_rad_per_px
 from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
@@ -60,10 +63,16 @@ from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
 from spindoctor.sim.scene.validate import parse_body, parse_scene
+from spindoctor.sim.shared.body_view import view_axes
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_camera_axes,
+    ring_plane_from_sky,
+)
 from spindoctor.support.time import utc_to_et
+from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 96
 
@@ -826,18 +835,6 @@ def test_a_planet_without_a_ring_plane_has_no_ring_event() -> None:
         obs.oops_ring_event_key('JUPITER')
 
 
-def test_the_ring_pole_is_the_planets_pole() -> None:
-    """The ring frame's pole is the pole that the scene gives the planet body, to rounding."""
-    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
-    obs = ObsSim.from_file('sim://pole', sim_params=scene)
-    geometry = scene['ring_system']['geometry']
-    ring_pole = _ring_axes(
-        geometry['opening_deg_obs'], geometry['node_deg'], np.array([0.0, 0.0, 1.0])
-    )[2]
-    body = (obs.nav_params.bodies or ())[0]
-    assert np.allclose(_body_axes(body)[0], ring_pole, atol=1.0e-4)
-
-
 def test_oops_ring_radius_matches_the_renderers_edges_on_saturn_ring_shadow_wac() -> None:
     """The oops ring plane puts every ring edge within 0.01 px of the renderer's."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
@@ -910,12 +907,11 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
     assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
 
 
-def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
-    """An oblate ring planet 80 px off the axis in both directions has one limb in oops and drawn.
+def _off_axis_ring_planet_scene() -> dict[str, Any]:
+    """An oblate ring planet at the ring center, 80 px off the optical axis along v and u.
 
-    The planet's radii are (40, 80, 80) at focal length 200, with the ring opening at 20
-    degrees.  The oops body takes the turn that the renderer's view gives every body.  The two
-    silhouettes differ only by the pixels on the limb.
+    The focal length is 200 px.  The planet's radii are (40, 80, 80) px and the ring
+    opening is 20 degrees.  The planet and the rings are drawn in perspective.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     size = int(scene['size_v'])
@@ -937,6 +933,75 @@ def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective
         }
     ]
     scene['ring_system']['geometry'].update(center_v=center, center_u=center)
+    return scene
+
+
+def _angle_deg(first: NDArrayFloatType, second: NDArrayFloatType) -> float:
+    """The angle between two directions, in degrees."""
+    cosine = float(first @ second) / float(np.linalg.norm(first) * np.linalg.norm(second))
+    return math.degrees(math.acos(min(1.0, max(-1.0, cosine))))
+
+
+@pytest.mark.parametrize('navigator_name', [None, 'KRONOS'], ids=['named', 'renamed'])
+def test_an_off_axis_ring_planet_is_drawn_and_registered_about_the_ring_pole(
+    navigator_name: str | None,
+) -> None:
+    """An off-axis ring planet shares the ring pole in the drawing and in oops.
+
+    The planet sits 80 px off the optical axis along v and along u, at a focal length of
+    200 px.  The drawn planet's pole is the drawn ring plane's normal, and the oops planet
+    and ring plane have that pole too, each within 0.01 degrees.  A planet given to the
+    navigator under another name, with every ring feature withheld, keeps that pole.
+    """
+    scene = _off_axis_ring_planet_scene()
+    if navigator_name is not None:
+        scene['bodies'][0]['nav_override'] = {'name': navigator_name}
+        for feature in scene['ring_system']['features']:
+            feature['navigable'] = False
+    typed = parse_scene(scene)
+    nav_params = build_nav_params(typed)
+    size_v, size_u = int(scene['size_v']), int(scene['size_u'])
+    geometry = obs_inst_sim.build_oops_geometry(nav_params, size_v, size_u)
+    prefix = geometry.names[navigator_name or 'SATURN'].body.split('_')[0]
+    oops_planet = np.asarray(Frame.as_frame(f'{prefix}_FRAME0').transform_at_time(0.0).matrix.vals)[
+        2
+    ]
+    oops_ring = np.asarray(
+        Frame.as_frame(f'{prefix}_RING_FRAME').transform_at_time(0.0).matrix.vals
+    )[2]
+    grid = resolve_render_settings(typed, preview=False).grid
+    pointing = Pointing(grid=grid, roll_deg=0.0, shift_v=0.0, shift_u=0.0)
+    planet = place_scene_body(typed, 0, grid=grid, preview=False, pointing=pointing).body
+    assert planet.view is not None
+    rotation = math.radians(float(declared_value(planet, 'rotation_z')))
+    latitude = math.radians(float(declared_value(planet, 'sub_observer_lat_deg')))
+    first, _, toward = view_axes(planet.view, math.cos(rotation), math.sin(rotation))
+    drawn_planet = math.cos(latitude) * np.array(first) + math.sin(latitude) * np.array(toward)
+    ring = scene['ring_system']['geometry']
+    drawn_ring = np.array(
+        ring_camera_axes(
+            RingProjection(
+                ring['opening_deg_obs'],
+                ring['node_deg'],
+                distance=1.0 / nav_params.rad_per_px(),
+                axis_dv=ring['center_v'] - size_v / 2.0,
+                axis_du=ring['center_u'] - size_u / 2.0,
+            )
+        )[2]
+    )
+    assert _angle_deg(drawn_planet, drawn_ring) < 0.01
+    assert _angle_deg(oops_planet, drawn_planet) < 0.01
+    assert _angle_deg(oops_ring, drawn_ring) < 0.01
+
+
+def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
+    """An oblate ring planet 80 px off the axis in both directions has one limb in oops and drawn.
+
+    The oops body takes the same turn as the planet drawn by the renderer.  The two
+    silhouettes differ only by the pixels on the limb.
+    """
+    scene = _off_axis_ring_planet_scene()
+    size = int(scene['size_v'])
     obs, truth = ObsSim.from_file_with_truth('sim://off_axis_ring_planet', sim_params=scene)
     bp = Backplane(
         obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)
