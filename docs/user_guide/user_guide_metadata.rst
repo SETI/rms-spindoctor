@@ -182,6 +182,19 @@ Top-level keys
      - object
      - navigated
      - The full navigation outcome; see `The navigation_result block`_.
+   * - ``grouping``
+     - object
+     - navigated, when run with ``--group``
+     - Present only for an image navigated as a member of a group. ``partners`` lists
+       the other members, each with its ``image_name`` and ``camera``. ``consistency``
+       has one entry for each partner navigated earlier in the group, when both
+       navigations succeeded: ``partner_image_name``, and the difference between this
+       image's attitude correction and the one the partner's predicts once it is carried
+       through the fixed rotation between the two camera frames. That difference is given
+       as ``cross_boresight_urad`` (the part that shifts the image, in microradians),
+       ``about_boresight_urad`` (the part that twists it), and ``cross_boresight_px`` (the
+       shift in this camera's pixels). The list is empty for the first member of a group
+       and for an image whose navigation did not succeed.
    * - ``timing``
      - object
      - all

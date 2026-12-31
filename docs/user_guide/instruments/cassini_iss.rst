@@ -103,6 +103,19 @@ carry ``SHUTTER_MODE_ID == 'BOTSIM'``, come from opposite cameras, share an
 other; the NAC frame is placed first in the group. Frames failing any of those
 tests are yielded singly, and no frame is ever dropped.
 
+``sd_offset coiss --group botsim`` navigates a pair as one batch, the narrow angle
+frame first. Each frame is navigated on its own, as it is without the option, and its
+metadata document names its partner. The wide angle frame's document also records how far
+its attitude correction is from the one the narrow angle frame predicts. The two cameras
+are not aligned exactly as the frame kernel says, so a pair that agrees on the pointing
+reports a difference that is not zero. In the sample examined, six pairs from one day
+reported the same difference to within a few tenths of a microradian, about 50
+microradians (0.85 wide angle pixel). Pairs from other sequences reported between 30 and
+100 microradians. Two pairs reported about 500 and 650 microradians, and in each of them
+one frame's answer is probably wrong. A difference far above the usual few tens of microradians
+marks a pair in which one frame's answer is suspect. Selecting a pair with ``--group`` does not change
+which frame writes the corrected attitude (see "Corrected-pointing C-kernels" below).
+
 **Examples.**
 
 .. code-block:: bash
