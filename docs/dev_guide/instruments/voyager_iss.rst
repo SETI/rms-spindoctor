@@ -3479,9 +3479,20 @@ at 325 nm, it takes the ``VIOLET`` curve, the shortest-wavelength curve of the r
 Image library and test coverage
 ===============================
 
-**Cohort.** Three sidecars: two under ``scattered_light`` and one under
-``star_dominated``. All three are geometrically corrected products, and the
-star-dominated one is also the frame the C-kernel round trip runs on.
+**Cohort.** Twenty-five sidecars: ten under ``body_partial_overflow``, two under
+``scattered_light``, twelve under ``star_dominated``, and one under ``stars_plus_body``.
+All are geometrically corrected products, and one of the star-dominated frames is also the
+frame the C-kernel round trip runs on.
+
+The two ``scattered_light`` frames are Voyager 1 wide-angle frames of Saturn, which lies
+on the detector near the frame's center. Their background gradient is the camera's
+dark-sky pattern (see Sky pattern above). On their dark patches the gradient down the
+lines is 0.58 and 0.59 DN, the size of the camera's spread of 0.60 DN. The darkest quarter
+lies 0.40 and 0.38 DN below the patches' median, and 39 and 42 percent of the frames of
+the pattern measurement have a deeper one
+(``util/vgiss_dn_scale/results/sky_pattern_matched.json``). The simulator draws the
+camera's pattern as a random surface drawn for each frame, so a twin's surface differs
+from the frame's own, and it does not draw the structure on smaller scales.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
