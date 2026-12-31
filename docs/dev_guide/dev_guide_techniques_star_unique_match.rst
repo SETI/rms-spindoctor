@@ -100,6 +100,12 @@ below).
   in 2500 frames of the movies set aside for tuning, the default of 8 passes over two: a
   hot pixel whose neighbors hold none of its light, and a star of ratio 8.4. A pixel on
   the image's edge has no complete set of neighbors and is never passed over.
+  A brightest pixel marked in the saturation mask is clipped, so its excess is only a
+  lower bound and the ratio cannot show a spike. It is passed over only when the sum of
+  its neighbors' excess over the background does not exceed ``detection_sigma`` times the
+  noise of that sum. A cosmic ray or hot pixel leaves the neighbors dark, and the wings
+  of a saturated star do not. The lone-star sharpness test runs with no allowance for
+  noise, so it keeps the ratio test for a clipped peak.
   The box's brightest pixel, its median, and the neighbors are those of the pixels that
   were read. When some of the four neighbors are unread, the test is made on the neighbors
   that were read, and a candidate with fewer than two read neighbors is passed over,
