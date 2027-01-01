@@ -1090,19 +1090,31 @@ independently, and the pixel term adds in quadrature.
 The column term is fixed in electrons, so in I/F it scales as one over the exposure,
 as the real residual does up to 30 s. It reproduces only the real residual's
 column-to-column part. The real difference's edge columns and smooth column profile
-come from the raw frame, and the simulated raw chain draws even columns, so the map
-leaves them out. Both Cassini entries set the column term to 1.0 e-. On a dark
-``coiss_calib_nac`` frame of 0.05 s through ``CL1+CL2``, at gain state 2 or 3, the
-column pattern about its 31-column running median then measures 1.1 to 1.2 e-
-(2.0e-5 I/F), inside the 0.74 to 2.2 e- that the same measure gives on 15 real 0.05 s
-NAC CALIB frames. The calibrated sky's horizontal-difference noise at gain state 2
-measures 0.61 DN-equivalent, against a median of 0.63 DN on 30 real sky frames.
-On 64 px sky tiles, 1.3 to 2.1% of the power of 10 real NAC CALIB frames lies at zero
-vertical frequency, where a column pattern puts it, and 1.7 to 2.0% of the power of
-simulated dark frames of either camera at 0.05 s and 1.5 s. The real tiles carry more
-power at the lowest spatial frequencies than the simulated ones: of 16 radial bins,
-the lowest holds 0.19 of the real tiles' power, against 0.07 to 0.09 of the simulated
-tiles' power.
+come from the raw frame, and the simulated raw chain draws even columns, so the
+simulated column pattern leaves them out. The real pattern also changes from frame to
+frame, with a median correlation of 0.49 on the NAC and 0.78 on the WAC between two
+frames' patterns, while the simulated pattern is the same on every frame of a camera.
+
+Both calibrated Cassini entries draw a column term of 1.0 e-, the real medians of 0.93
+and 0.99 e- rounded. On a simulated dark ``coiss_calib_nac`` frame of 0.05 s through
+``CL1+CL2``, at gain state 2 or 3, the column pattern about its 31-column running median
+measures 1.1 to 1.2 e-. The same measure gives 0.74 to 2.2 e- on 15 real 0.05 s NAC
+CALIB frames. On simulated NAC frames at gain state 2, the calibrated sky's noise,
+estimated from the differences of horizontally adjacent pixels, measures 0.61
+DN-equivalent. The median on 30 real CALIB sky frames is 0.63 DN. The entries' per-pixel
+terms, 9.4 e- on the NAC and 30 e- on the WAC, are larger than the real difference's
+per-pixel scatter of 1.0 to 1.2 e- on those 30 NAC frames.
+
+.. The per-pixel term is measured again in #1821.
+
+A column pattern puts its power at zero vertical frequency. On 64 px sky tiles, that
+frequency holds 1.3 to 2.1% of the power of 10 real NAC CALIB frames, and 1.7 to 2.0% of
+the power of simulated dark frames of either camera at 0.05 s and 1.5 s. The real tiles
+carry more power at the lowest spatial frequencies than the simulated ones: of 16 radial
+bins, the lowest holds 0.19 of the real tiles' power, against 0.07 to 0.09 of the
+simulated tiles' power.
+
+.. The low-frequency sky power is discussed on #1811.
 
 With the residual off, a calibrated frame's values fall on the whole-DN
 lattice, and at some exposures the subtracted dark pedestal puts a lattice point

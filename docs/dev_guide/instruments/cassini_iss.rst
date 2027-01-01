@@ -664,27 +664,37 @@ chain's DN ceiling applies before the calibration inverse, so a
 mismatch leaves a pattern the raw frame doesn't carry (see :ref:`Instruments
 <sim-instruments>` for the two keys). The residual is measured as the CALIB-minus-raw
 difference over the sky of 12-bit full frames, with each line's level removed, in
-electrons. Its column-to-column part, the spread of the column values about their
-31-column running median, is 0.93 e- on the NAC (median of 93 frames of 0.01 to 26 s,
-16th to 84th percentile 0.73 to 1.73 e-) and 0.99 e- on the WAC (66 frames of 5 ms to
-26 s). On the NAC, the medians of the exposure ranges up to 30 s lie between 0.8 and
-1.4 e-, those of the gain states between 0.77 and 0.97 e-, and the median reaches 1.6 e-
-on frames of 120 to 1200 s. The pattern changes from frame to frame: the median
-correlation between two frames' patterns is 0.49 on the NAC and 0.78 on the WAC.
+electrons. Its column-to-column part is the standard deviation of the clipped column
+means about their 31-column running median. On the NAC it has a median of 0.93 e- over
+93 frames of 0.01 to 26 s, with a 16th to 84th percentile range of 0.73 to 1.73 e-. On
+the WAC it is 0.99 e- over 66 frames of 5 ms to 26 s. On the NAC, binned by exposure, the
+medians lie between 0.8 and 1.4 e- up to 30 s. Binned by gain state, they lie between
+0.77 and 0.97 e-. On frames of 120 to 1200 s the median reaches 1.6 e-. The pattern
+changes from frame to frame: the median correlation between two frames' patterns is 0.49
+on the NAC and 0.78 on the WAC. On 15 NAC CALIB frames of 0.05 s, the CALIB product's own
+column pattern, measured the same way, is 0.74 to 2.2 e-.
 
 The difference's larger column features belong to the raw frame. The NAC raw frame's
-first 8 columns read 77 to 223 e- below the rest and its last column 88 e- above, the WAC
-raw frame's first and last columns read 97 and 91 e- above the rest, and CISSCAL evens
-them out. Over all 1024 columns these edge columns make the spread of the NAC's column
-means 15.6 e- at every exposure up to 30 s. On the NAC the difference also carries a
-smooth column profile of 3.6 e- rms, which mirrors the raw frame's own profile
-(correlation -0.89), so CISSCAL removes it. In the CALIB product itself, the NAC's columns
-0, 1, and 1023 sit 23, 45, and 21 e- below their neighbors, and the WAC's columns 0 and
-1023 sit 28 and 23 e- below theirs.
+first 8 columns read 77 to 223 e- below the rest, and its last column reads 88 e- above.
+The WAC raw frame's first and last columns read 97 and 91 e- above the rest. CISSCAL
+evens these columns out. Over all 1024 columns these edge columns make the standard
+deviation of the NAC's column means 15.6 e- at every exposure up to 30 s. On the NAC the
+difference also carries a smooth column profile of 3.6 e- rms that mirrors the raw
+frame's own profile (correlation -0.89): it is the raw frame's profile, which CISSCAL
+removes. In the CALIB product itself, the NAC's columns 0, 1, and 1023 sit 23, 45, and
+21 e- below their neighbors, and the WAC's columns 0 and 1023 sit 28 and 23 e- below
+theirs.
 
-The per-pixel term measures 9.4 e- on the NAC and 30 e- on the WAC. On 30 NAC sky frames
-at gain state 2, the calibrated sky's horizontal-difference noise exceeds the raw frame's
-by 0.01 to 0.06 DN-equivalent (medians of 0.63 and 0.61 DN).
+On 30 NAC sky frames at gain state 2, the difference's per-pixel scatter, estimated from
+the differences of horizontally adjacent pixels, is 1.0 e- as a median absolute
+deviation and 1.2 e- as a clipped standard deviation. Estimated the same way, the
+calibrated sky's noise exceeds the raw frame's by 0.01 to 0.06 DN-equivalent (clipped
+standard deviations, medians of 0.63 and 0.61 DN). On 2 long WAC exposures the per-pixel
+scatter measures 30 e-. On 64 px sky tiles of 10 NAC CALIB frames, 1.3 to 2.1% of the
+power lies at zero vertical frequency, and the lowest of 16 radial frequency bins holds
+0.19 of the power.
+
+.. The per-pixel term is measured again on both cameras in #1821.
 
 **Downlink table.** The two cameras share the 12-to-8-bit downlink table the
 ``sqrt_lut`` quantization decodes through (see :ref:`sim-detector-stage`). Each

@@ -1112,44 +1112,53 @@ coiss_calib_nac:
     # The calibration residual: what CISSCAL's per-pixel corrections leave in a
     # CALIB product that the raw frame does not carry.  Both terms are measured as
     # the CALIB-minus-raw difference over sky pixels of 12-bit raw/CALIB pairs,
-    # each line's level removed (CISSCAL's 2-Hz and bias subtraction act per
-    # line), in DN-equivalent through each frame's fitted DN-to-I/F scale, and in
-    # electrons through the gain of the frame's gain state.
+    # with each line's level removed.  CISSCAL's 2-Hz and bias subtraction act per
+    # line.  The difference is put in DN-equivalent through each frame's fitted
+    # DN-to-I/F scale, and in electrons through the gain of the frame's gain state.
     #
     # The column pattern, measured 2026-12-31 on full frames chosen through the
-    # PDS3 index and the geometry summaries: sky frames at each exposure from 10 ms
-    # to 1200 s and gain states 1 to 3, 0.05 s ring frames, and the 12-bit frames
-    # of the realism cohort.  A sky pixel lies below the dark-sky ceiling and at
-    # least 3 px from any pixel above it or more than 6 sigma above its line.
-    # Each column's value is its clipped mean over at least 100 sky pixels.
+    # PDS3 index and the geometry summaries: sky frames at exposures from 10 ms to
+    # 1200 s and gain states 1 to 3, 0.05 s ring frames, and the 12-bit frames of
+    # the realism cohort.  A sky pixel lies below the dark-sky ceiling, and at least
+    # 3 px from any pixel that is above the ceiling or more than 6 sigma above its
+    # line's level.  Each column's value is its clipped mean over at least 100 sky
+    # pixels.
     # - The value is the standard deviation over columns 8 to 1015 of the column
     #   values less their 31-column running median: a median of 0.93 e- over 93
-    #   frames of 0.01 to 26 s (16th to 84th percentile 0.73 to 1.73 e-).  The
-    #   median of each exposure range from 0.01 to 30 s lies between 0.8 and 1.4
-    #   e-, and at gain states 2, 3, and 1 it is 0.97, 0.90, and 0.77 e- (68, 19,
-    #   and 6 frames).  It is 1.0 e- on 11 frames of 30 to 100 s and 1.6 e- on 12
-    #   frames of 120 to 1200 s.  Within 30 s the term is fixed in electrons.
+    #   frames of 0.01 to 26 s (16th to 84th percentile 0.73 to 1.73 e-).  Binned
+    #   by exposure from 0.01 to 30 s, the medians lie between 0.8 and 1.4 e-.  At
+    #   gain states 1, 2, and 3 the median is 0.77, 0.97, and 0.90 e- (6, 68, and
+    #   19 frames).  It is 1.0 e- on 11 frames of 30 to 100 s and 1.6 e- on 12
+    #   frames of 120 to 1200 s.  Within 30 s the term is fixed in electrons.  This
+    #   entry rounds the median of 0.93 e- to 1.0 e-.
     # - The pattern varies from frame to frame: the median correlation between the
     #   frames' patterns is 0.49 (68 frames at gain state 2), and the median
-    #   pattern over those frames has a standard deviation of 0.69 e-.
+    #   pattern over those frames has a standard deviation of 0.69 e-.  The
+    #   simulator draws the same pattern on every frame.
     # - Columns 8 to 1015 also carry a smooth profile (the 31-column running
     #   median), 3.6 e- rms on 22 sky frames at gain state 2, that mirrors the raw
-    #   frame's own profile (correlation -0.89): CISSCAL removes a profile the raw
-    #   frame carries.  The CALIB product's own profile measures 1.4 e- rms with
-    #   its sky structure.  The raw chain draws a flat column profile, so this
+    #   frame's own profile (correlation -0.89): it is the raw frame's profile,
+    #   which CISSCAL removes.  The CALIB product's own profile measures 1.4 e- rms,
+    #   sky structure included.  The raw chain draws a flat column profile, so this
     #   entry draws only the column-to-column term.
     # - The raw frame's first 8 columns read 77 to 223 e- below the rest and its
     #   last column 88 e- above (medians), and CISSCAL evens them out.  Over all
     #   1024 columns the standard deviation of the column means is therefore
-    #   15.6 e- (15.3 to 16.0 e-) at every exposure up to 30 s, and the 16 edge
-    #   columns alone give 15 e-.  The CALIB product's own columns 0, 1, and 1023
-    #   sit 23, 45, and 21 e- below their neighbors; the simulator leaves them out.
+    #   15.6 e- (15.3 to 16.0 e-) at every exposure up to 30 s, and columns 0 to 7
+    #   and 1016 to 1023 alone give 15 e-.  The CALIB product's own columns 0, 1,
+    #   and 1023 sit 23, 45, and 21 e- below their neighbors; the simulator leaves
+    #   them out.
     #
     # The per-pixel term, measured 2026-11-06: mostly different per frame (pair
     # correlation 0.33), 9.4 e- rms.  It takes a real CALIB sky off the DN
-    # lattice.  On 30 sky frames at gain state 2 the calibrated sky's
-    # horizontal-difference noise exceeds the raw frame's by 0.01 to 0.06
-    # DN-equivalent (clipped standard deviations, medians 0.63 and 0.61 DN).
+    # lattice.  On 30 sky frames at gain state 2, measured 2026-12-31, the
+    # difference's per-pixel scatter from the differences of horizontally adjacent
+    # pixels is 1.0 e- (median absolute deviation; 1.2 e- as a clipped standard
+    # deviation), and the calibrated sky's noise measured the same way exceeds the
+    # raw frame's by 0.01 to 0.06 DN-equivalent (clipped standard deviations,
+    # medians 0.63 and 0.61 DN).  A 9.4 e- term is 0.31 DN at 30 e-/DN and would
+    # put the calibrated noise near 0.69 DN, so the two measurements disagree
+    # (#1821).
     calibration_column_residual_e: 1.0
     calibration_pixel_residual_e: 9.4
     # The dark-sky ceiling, in I/F above calibrated_sky_if.  The realism
@@ -1259,21 +1268,21 @@ coiss_calib_wac:
     # coiss_calib_nac entry describes.
     # - The column pattern, measured 2026-12-31 on 66 sky frames of 5 ms to 26 s
     #   at gain states 1 and 2: the column-to-column standard deviation has a
-    #   median of 0.99 e- (16th to 84th percentile 0.89 to 1.38 e-), and the
-    #   median of each exposure range lies between 0.9 and 1.0 e-.  It is 1.4 e-
-    #   on 5 frames of 30 to 100 s and 1.2 e- on 4 frames of 180 to 680 s.  The
-    #   median correlation between the frames' patterns is 0.78 (64 frames at
-    #   gain state 2).
+    #   median of 0.99 e- (16th to 84th percentile 0.89 to 1.38 e-), and binned by
+    #   exposure the medians lie between 0.9 and 1.0 e-.  It is 1.4 e- on 5 frames
+    #   of 30 to 100 s and 1.2 e- on 4 frames of 180 to 680 s.  This entry rounds
+    #   the median of 0.99 e- to 1.0 e-.  The median correlation between the
+    #   frames' patterns is 0.78 (64 frames at gain state 2).
     # - The raw frame's first and last columns read 97 and 91 e- above the rest
-    #   (medians), and CISSCAL evens them out, so over all 1024 columns the
-    #   standard deviation of the column means is 5.4 e- (4.4 to 9.1 e-) within
+    #   (medians), and CISSCAL evens them out.  Over all 1024 columns the standard
+    #   deviation of the column means is therefore 5.4 e- (4.4 to 9.1 e-) within
     #   30 s and 37 e- on the frames over 100 s.  Columns 8 to 1015 carry a smooth
-    #   profile that grows with exposure, from 1.9 to 2.0 e- rms within 1 s to
-    #   14.7 e- over 100 s.  As on the NAC, this entry draws only the
-    #   column-to-column term.  The CALIB product's own columns 0 and 1023 sit 28
-    #   and 23 e- below their neighbors.
+    #   profile that grows with exposure: 1.9 to 2.0 e- rms within 1 s, and 14.7 e-
+    #   rms over 100 s.  As on the NAC, this entry draws only the column-to-column
+    #   term.  The CALIB product's own columns 0 and 1023 sit 28 and 23 e- below
+    #   their neighbors.
     # - The per-pixel term, measured 2026-11-06: 30 e- rms on 2 frames, both long
-    #   exposures.
+    #   exposures (#1821).
     calibration_column_residual_e: 1.0
     calibration_pixel_residual_e: 30.0
     # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.

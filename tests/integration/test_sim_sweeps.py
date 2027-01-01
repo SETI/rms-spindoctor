@@ -12,8 +12,8 @@ draw, and its docstring records the spread measured over other draws.  A check w
 outcome moves with the noise draw is asserted on a population of draws instead: the
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
 only the detector's per-frame noise.  The differential-smear sweep and the cliff of the
-calibrated exposure sweep are read that way.  Their own draw is the run the tripwires on
-the same sweeps read, so they stay in this module.
+calibrated exposure sweep are read that way.  Their own draw is the run read by the
+tripwires on the same sweeps, so those tripwires stay in this module.
 The population of irregular shapes runs apart from these sweeps and lives in
 ``test_sim_irregularity_population``.
 

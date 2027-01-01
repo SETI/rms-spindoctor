@@ -1701,8 +1701,8 @@ cannot close, it is recorded here rather than force-fitted:
      and CISSCAL's dark model removes the ramp but not its shot noise;
    - the calibration residual (``calibration_column_residual_e`` and
      ``calibration_pixel_residual_e``): CALIB minus raw carries a
-     column-to-column pattern (NAC 0.93 e-, WAC 0.99 e-, the same at every
-     exposure up to 30 s) and a per-pixel term (NAC 9.4 e-) that the raw
+     column-to-column pattern (NAC 0.93 e-, WAC 0.99 e-, fixed in electrons
+     up to 30 s) and a per-pixel scatter (NAC 1.0 to 1.2 e-) that the raw
      frames don't have.
 
    The matched scenes render each frame's own filter, gain state, and
@@ -3310,8 +3310,8 @@ and it recovers on every noise draw.
      - fails at 64 DN; error at most 0.056 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
      - recovers to 30 ms (about 340 e- at the disc's peak), with the disc carrying
-       it; at 10 ms (about 90 e-) it fails, with every technique flagged spurious, as
-       on 19 of 25 noise draws; fails at 5 ms (about 30 e-)
+       it. At 10 ms (about 90 e-) it fails with every technique flagged spurious, as
+       19 of 25 noise draws do. It fails at 5 ms (about 30 e-).
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; error 0.064 to 0.071 px at every offset
