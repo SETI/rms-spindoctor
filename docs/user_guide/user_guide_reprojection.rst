@@ -518,7 +518,8 @@ refused and the refusal is written to the run's log.
 
 Where no corrected attitude can be used, the recorded pixel offset is applied to
 the field of view instead. That is what happens for a simulated image, which
-records no corrected attitude, for a recorded pointing that cannot be read, for an image whose
+records no corrected attitude, for a recorded pointing that cannot be read, for an
+image whose
 instrument has no SPICE camera frame to check the record against, and for each
 of the refusals above. Where neither form can be used -- there is no metadata
 document, the metadata document is not valid JSON, the navigation did not

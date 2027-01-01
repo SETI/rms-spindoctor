@@ -195,7 +195,8 @@ and the oops-frame correction is ``Z(-s theta) . M``. Here ``Z`` is the rotation
 of the camera frame about +Z, and ``s`` is the handedness of the field of view:
 the sign of the determinant of ``(u, v)`` with respect to the tangent-plane
 ``(x, y)`` at the boresight, +1 for a field of view that keeps the camera's
-handedness and -1 for one that mirrors it. The handedness is read from the field of view rather than kept in a table. A roll
+handedness and -1 for one that mirrors it. The handedness is read from the
+field of view rather than kept in a table. A roll
 of exactly zero leaves ``M`` itself, so a result without a fitted roll keeps
 its matrix bit for bit. The conjugation of the SPICE-to-oops rotation ``R``
 (Step 4) applies to the whole correction, as it does to ``M`` alone.

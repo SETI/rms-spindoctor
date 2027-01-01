@@ -1089,7 +1089,8 @@ and mosaicing -- read this file to correct the image's pointing, and they prefer
 recorded ``pointing.cmatrix``: when the navigation succeeded and a usable corrected
 matrix is present, the image's attitude is replaced with it outright. Where there is
 no usable corrected matrix, as on a simulated image, they fall back to applying the
-top-level ``offset`` as a shift of the field of view. Where neither is usable, the image is left uncorrected, and the
+top-level ``offset`` as a shift of the field of view. Where neither is usable, the
+image is left uncorrected, and the
 reason is written to the log. A metadata document whose ``status`` is not ``success``
 is never used to correct anything.
 

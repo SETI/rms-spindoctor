@@ -3600,7 +3600,8 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific in the stage. The records carry a
-usable C-matrix and take the matrix path rather than the offset fallback. The replacement frame the reader installs is
+usable C-matrix and take the matrix path rather than the offset fallback. The
+replacement frame the reader installs is
 constant across the exposure, which for this instrument is not an
 approximation at all: the navigated attitude was constant to begin with.
 
