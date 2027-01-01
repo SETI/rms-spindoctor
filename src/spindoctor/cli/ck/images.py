@@ -66,7 +66,7 @@ class OmissionReason(Enum):
     Every image appears in the report exactly once, with either the file
     carrying its segment or one of these reasons.  The set is closed: a new
     reason is a schema change for every consumer of the report, and every
-    member is one the generator emits, so a consumer that handles all five
+    member is one the generator emits, so a consumer that handles all four
     handles every report this tool writes.  A reason no run can produce would
     be worse than a missing one, since it asks every consumer to write dead
     code against a case that will never arrive.
@@ -88,7 +88,6 @@ class OmissionReason(Enum):
 
     NOT_ELIGIBLE = 'not_eligible'
     BOTSIM_LOSER = 'botsim_loser'
-    ROTATION_UNSUPPORTED = 'rotation_unsupported'
     NO_REPRODUCING_BASELINE = 'no_reproducing_baseline'
     BASELINE_COVERAGE_GAP = 'baseline_coverage_gap'
 
@@ -104,9 +103,6 @@ class ImageEntry:
             none.
         shutter_mode: The shutter mode it was taken in, or ``None`` when the
             metadata records none.
-        rotation_fitted: True when the navigation fitted a camera rotation,
-            whose pivot no result records and which therefore cannot be
-            expressed as an attitude.
         kernel_basenames: The SPICE kernel basenames recorded for the run that
             navigated it, empty for an image with no pointing to place.
         pointing: Its recorded corrected pointing, or ``None`` when the image
@@ -122,7 +118,6 @@ class ImageEntry:
     status: str
     camera: str | None
     shutter_mode: str | None
-    rotation_fitted: bool
     kernel_basenames: tuple[str, ...]
     pointing: ImagePointing | None
     ineligibility_reason: OmissionReason | None
@@ -150,9 +145,8 @@ class ImageEntry:
         simply not eligible.
 
         The fields read are the top-level ``status``, the ``observation`` block
-        (``image_name``, ``camera``, ``shutter_mode``), the presence of
-        ``navigation_result.rotation_deg``, and, for an eligible image, its
-        ``navigation_result.provenance.spice_kernels`` list and the pointing
+        (``image_name``, ``camera``, ``shutter_mode``) and, for an eligible
+        image, its ``navigation_result.provenance.spice_kernels`` list and the pointing
         and times blocks.  An ineligible image's pointing is not read at all,
         since an image with no corrected matrix has nothing there to read.
 
@@ -181,10 +175,7 @@ class ImageEntry:
         navigation_result: dict[str, Any] = {}
         if 'navigation_result' in metadata:
             navigation_result = read_section(metadata, 'navigation_result', 'metadata')
-        rotation_fitted = 'rotation_deg' in navigation_result
-        reason = _ineligibility_reason(
-            status=status, rotation_fitted=rotation_fitted, result=navigation_result
-        )
+        reason = _ineligibility_reason(status=status, result=navigation_result)
         pointing = None if reason is not None else ImagePointing.from_metadata(metadata)
         basenames: tuple[str, ...] = ()
         if pointing is not None:
@@ -194,26 +185,21 @@ class ImageEntry:
             status=status,
             camera=camera,
             shutter_mode=shutter_mode,
-            rotation_fitted=rotation_fitted,
             kernel_basenames=basenames,
             pointing=pointing,
             ineligibility_reason=reason,
         )
 
 
-def _ineligibility_reason(
-    *, status: str, rotation_fitted: bool, result: dict[str, Any]
-) -> OmissionReason | None:
+def _ineligibility_reason(*, status: str, result: dict[str, Any]) -> OmissionReason | None:
     """Judge one image's eligibility from its own record.
 
     The status is tested first, so an image that did not navigate is reported
-    as not eligible whatever else its record holds; a fitted rotation is
-    reported as such only for an image that would otherwise have been written,
-    where it is the reason the correction cannot be expressed.
+    as not eligible whatever else its record holds.  A fitted camera rotation is
+    no reason for omission: the corrected attitude carries it.
 
     Parameters:
         status: The navigation status recorded for the image.
-        rotation_fitted: True when the result carries a fitted camera rotation.
         result: The image's ``navigation_result`` block, empty for a document
             that has none.
 
@@ -222,8 +208,6 @@ def _ineligibility_reason(
     """
     if status not in ELIGIBLE_STATUSES:
         return OmissionReason.NOT_ELIGIBLE
-    if rotation_fitted:
-        return OmissionReason.ROTATION_UNSUPPORTED
     if 'pointing' not in result:
         return OmissionReason.NOT_ELIGIBLE
     # Read as a section rather than tested for a key, so a pointing block that

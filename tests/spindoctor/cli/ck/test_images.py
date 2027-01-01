@@ -80,7 +80,6 @@ def test_from_metadata_reads_an_eligible_image() -> None:
     assert entry.status == 'success'
     assert entry.camera == 'NAC'
     assert entry.shutter_mode == 'NACONLY'
-    assert entry.rotation_fitted is False
     assert entry.kernel_basenames == _KERNELS
     assert entry.ineligibility_reason is None
     assert entry.is_eligible is True
@@ -104,16 +103,16 @@ def test_a_failed_result_is_not_eligible() -> None:
     assert entry.ineligibility_reason is OmissionReason.NOT_ELIGIBLE
 
 
-def test_a_fitted_rotation_is_reported_as_unsupported() -> None:
-    """A fitted rotation turns about a pivot no result records."""
-    entry = _entry(cmatrix=None, rotation_deg=0.25)
-    assert entry.ineligibility_reason is OmissionReason.ROTATION_UNSUPPORTED
+def test_a_fitted_rotation_does_not_make_an_image_ineligible() -> None:
+    """The corrected matrix carries the roll, so the image gets a segment."""
+    entry = _entry(rotation_deg=0.25)
+    assert entry.is_eligible is True
 
 
-def test_a_fitted_rotation_of_zero_is_still_a_fitted_rotation() -> None:
-    """The field's presence is the fact, not its value."""
-    entry = _entry(cmatrix=None, rotation_deg=0.0)
-    assert entry.ineligibility_reason is OmissionReason.ROTATION_UNSUPPORTED
+def test_a_fitted_rotation_of_zero_does_not_make_an_image_ineligible() -> None:
+    """A zero angle is a fitted angle like any other."""
+    entry = _entry(rotation_deg=0.0)
+    assert entry.is_eligible is True
 
 
 def test_a_failed_result_with_a_fitted_rotation_is_reported_by_its_status() -> None:
@@ -253,7 +252,6 @@ def test_an_entry_cannot_be_both_eligible_and_not() -> None:
             status='success',
             camera='NAC',
             shutter_mode='NACONLY',
-            rotation_fitted=False,
             kernel_basenames=(),
             pointing=pointing,
             ineligibility_reason=OmissionReason.NOT_ELIGIBLE,
@@ -268,7 +266,6 @@ def test_an_entry_needs_a_pointing_or_a_reason() -> None:
             status='success',
             camera='NAC',
             shutter_mode='NACONLY',
-            rotation_fitted=False,
             kernel_basenames=(),
             pointing=None,
             ineligibility_reason=None,
@@ -276,7 +273,7 @@ def test_an_entry_needs_a_pointing_or_a_reason() -> None:
 
 
 def test_the_omission_reason_set_is_closed() -> None:
-    """The reasons a consumer must handle are exactly these five.
+    """The reasons a consumer must handle are exactly these four.
 
     The set is a published schema, so this exists to make adding a member a
     deliberate act rather than an accident of a refactor.
@@ -284,7 +281,6 @@ def test_the_omission_reason_set_is_closed() -> None:
     assert {reason.value for reason in OmissionReason} == {
         'not_eligible',
         'botsim_loser',
-        'rotation_unsupported',
         'no_reproducing_baseline',
         'baseline_coverage_gap',
     }

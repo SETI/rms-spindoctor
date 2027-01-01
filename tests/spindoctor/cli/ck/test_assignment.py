@@ -254,19 +254,20 @@ def test_a_winner_whose_baseline_does_not_reproduce_suppresses_nothing(
     assert assignments[1].omission_reason is None
 
 
-def test_a_fitted_rotation_is_omitted_as_unsupported(pool: KernelPool, tmp_path: Path) -> None:
-    """An image with a fitted rotation is reported without being looked up."""
+def test_an_image_with_a_fitted_rotation_is_assigned_a_segment(
+    pool: KernelPool, tmp_path: Path
+) -> None:
+    """An image whose corrected matrix carries a fitted roll is written like any other."""
     root = tmp_path / 'CK-reconstructed'
     write_candidate(root, TRUE_NAME)
     index = build_ck_index([root], frozen_objects=frozenset())
     entry = image_entry(
         cmatrix_original=cassini_recorded(),
         kernels=(TRUE_NAME,),
-        cmatrix=None,
         rotation_deg=0.25,
     )
     assignments = assign_images([entry], index)
-    assert assignments[0].omission_reason is OmissionReason.ROTATION_UNSUPPORTED
+    assert assignments[0].omission_reason is None
 
 
 def test_an_ineligible_image_keeps_its_own_reason(pool: KernelPool, tmp_path: Path) -> None:

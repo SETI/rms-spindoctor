@@ -78,7 +78,6 @@ import oops  # noqa: E402  (guarded import)
 from spindoctor.cli.ck.assignment import rotation_angle_rad  # noqa: E402  (guarded import)
 from spindoctor.cli.ck.images import (  # noqa: E402  (guarded import)
     ImageEntry,
-    OmissionReason,
 )
 from tests.integration.ck_round_trip import (  # noqa: E402  (guarded import)
     GENERATE,
@@ -549,12 +548,12 @@ def test_a_galileo_frame_still_records_its_uncorrected_attitude(
     assert 'cmatrix_original' in galileo_navigation['navigation_result']['pointing']
 
 
-def test_a_galileo_frame_is_not_omitted_as_rotation_unsupported(
+def test_a_galileo_frame_is_eligible_for_a_segment(
     galileo_navigation: dict[str, Any],
 ) -> None:
     """Galileo frames reach the corrected kernels the mission had none of."""
     entry = ImageEntry.from_metadata(galileo_navigation)
-    assert entry.ineligibility_reason is not OmissionReason.ROTATION_UNSUPPORTED
+    assert entry.ineligibility_reason is None
 
 
 def test_pixel_scales_measures_a_flat_fov() -> None:
