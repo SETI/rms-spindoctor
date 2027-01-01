@@ -5187,7 +5187,7 @@ navigates each frame with every model and technique, as production does, and lea
 navigator's code and settings as they are.
 
 The navigator's ring model leaves out a feature whose two edges lie closer together than
-two pixels of the finest radial resolution along it, and the program scores only the edges
+two pixels of the finest radial resolution along it. The program scores only the edges
 kept by the navigator. To find them, it builds each frame and the navigator's own ring
 model. On ``huygens_gap_catalog``, for example, the navigator leaves out the Strange
 ringlet, 1.7 km wide against 6.1 km for two pixels there.
@@ -5264,10 +5264,6 @@ over the kept edges of a frame, in pixels of the radial resolution where each ed
 ``f_ring_dusty_halo`` is navigated by its stars, 0.011 to 0.032 px from the planted
 offset.
 
-The catalog of ``maxwell_hidden_eccentricity`` gives the Maxwell ringlet a circular orbit,
-and the scene draws the ringlet eccentric. The edge fit follows the drawn ringlet on every
-draw, and its answer is flagged spurious.
-
 The edge fit's error lies mostly along the edges. Its radial miss is a few hundredths to a
 quarter of a pixel, except on the saturated B ring, where the saturated edge reads about
 one radial pixel outward. The reported sigma covers only a small part of the error: the
@@ -5275,7 +5271,8 @@ edge fit lands 16 to 135 times its reported sigma away, at confidence 0.84 to 0.
 medium or high tier. The annulus correlation on the low-opening frame lands within its
 sigma.
 
-The five of those scenes whose answer comes from a ring technique are navigated from 80
+The five of the six matching scenes whose answer comes from a ring technique are navigated
+from 80
 starts across the search window, 16 each. On the saturated B ring, 5 starts are refused as
 overexposed before any technique runs, so they give no answer. The other 75 starts end in
 successes, and each puts every kept edge on its own drawn edge. The start moves the answer
@@ -5306,18 +5303,23 @@ along the edges:
 On the Keeler gap the answer falls into one of two places along the edges, set by the
 start: about 2.1 px or about 4.45 px off, against 1.6 px at the committed offset. The B
 ring frames that are refused are the four whose start puts the u offset at +120 px, and
-the one at (-40, +45) px. On ``maxwell_hidden_eccentricity``, the edge fit follows the
-drawn ringlet from all 16 starts. Its answer is flagged spurious from 15 starts, 4.0 px
-off, and accepted from the start at (+40, -120) px, 0.003 px off.
+the one at (-40, +45) px.
 
-The navigator keeps the narrow gap from about 19.9 km wide, twice the finest radial
-resolution of 9.96 km/px along it, and the narrow ringlet from about 8.7 km wide, twice
-4.35 km/px. The gap 20 km wide is 0.1 km above that width. Where the navigator keeps the
-feature, the edge fit chooses the right edges. The Keeler gap lands 0.212 to 0.669 px off
-from 20 to 75 km wide, with the smallest error at 20 km. The Huygens ringlet lands 3.654
-to 3.762 px off at 19.6 and 40 km. The navigator leaves out the Keeler gap at 5 and 10 km
-and the Huygens ringlet at 2, 4, and 8 km. The edge fit then lands 0.667 to 0.672 px off
-and 2.062 to 2.195 px off on the frame's other edges, and chooses the right ones.
+The catalog of ``maxwell_hidden_eccentricity`` gives the Maxwell ringlet a circular orbit,
+and the scene draws the ringlet eccentric. The edge fit follows the drawn ringlet on every
+draw and from each of the 16 starts. Its answer is flagged spurious on every draw, and
+from 15 starts, 4.0 px off. From the start at (+40, -120) px it is accepted, 0.003 px off.
+
+The navigator keeps the Keeler gap when it is at least 19.93 km wide, twice the
+finest radial resolution of 9.963 km/px along it. It keeps the Huygens ringlet from
+8.70 km wide, twice the ringlet's finest radial resolution of 4.350 km/px. At 20 km the
+gap is only 0.07 km wider than its limit, and the navigator keeps it. Where the navigator
+keeps the feature, the edge fit chooses the right edges. The Keeler gap lands 0.212 to
+0.669 px off from 20 to 75 km wide, with the smallest error at 20 km. The Huygens ringlet
+lands 3.654 to 3.762 px off at 19.6 and 40 km. The navigator leaves out the Keeler gap at
+5 and 10 km and the Huygens ringlet at 2, 4, and 8 km. When the feature is left out, the
+edge fit chooses the right edges among the frame's other edges. It lands 0.667 to 0.672 px
+off on the Keeler gap frames and 2.062 to 2.195 px off on the Huygens ringlet frames.
 
 A catalog that differs from the drawn rings is where the edge fit chooses wrong edges and
 reports them with confidence:

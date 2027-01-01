@@ -68,9 +68,9 @@ detector:
 # the Herschel gap's outer edge, and the Herschel gap and ringlet on the Russell gap.  The
 # fit converges onto the wrong edges, and the answer is not flagged (#346).  Moved to 16
 # starts across the search window, the planted offset decides the outcome: the fit chooses
-# the right edges from 5 starts and these wrong edges from 6, and the frame is refused as
-# overexposed, before any technique runs, from 5 (#373).  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# the right edges from 5 starts and these wrong edges from 6, and from the other 5 the
+# frame is refused as overexposed before any technique runs (#373).  The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws.  The band puts each end max(0.05 px, a fifth of the spread) outside the
 # measured range: [87.105, 87.224] px.  The scene states it as 87.1645 px with a tolerance
 # of 0.0595 px.  The sigma band puts each end max(0.1, a fifth of the spread) outside the

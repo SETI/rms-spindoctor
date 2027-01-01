@@ -460,12 +460,11 @@ OFFSET_KEYS: frozenset[str] = frozenset({'offset_v', 'offset_u'})
 navigator's view of the rings as it is."""
 
 _RADIUS_MATCH_KM = 0.5
-"""How near a traced edge's semimajor axis lies to a kept edge's radius, in km, when the
-traced edge is that kept edge."""
+"""The largest distance, in km, between a predicted edge's semimajor axis and a kept edge's
+radius for the two to count as one edge."""
 
 _NAVIGATOR_EDGES: dict[tuple[str, tuple[tuple[str, Any], ...]], KeptEdges] = {}
-"""The edges of :func:`navigator_edges`, by scene and changes, as measured in this
-process."""
+"""The kept edges measured in this process, by scene and changes (:func:`navigator_edges`)."""
 
 
 def navigator_edges(stem: str, overrides: tuple[tuple[str, Any], ...]) -> KeptEdges:
@@ -473,11 +472,11 @@ def navigator_edges(stem: str, overrides: tuple[tuple[str, Any], ...]) -> KeptEd
 
     The navigator's ring model leaves out a feature whose two edges are too close to
     resolve, and a feature whose fade is squeezed too far by its neighbors' edges.  This
-    builds the frame and the navigator's own ring model on it, and returns each edge, as
-    written in the navigator's catalog, of every feature kept by the model.  The model's
-    record lists the kept features by name, so a feature trimmed to one edge by the fade
-    check would keep both edges here.  On the study's navigations, the fade check does not
-    trim an edge of any two-edge feature.
+    builds the frame and the navigator's own ring model on it, and returns the catalog
+    edges of every feature kept by the model.  The model's record lists the kept features
+    by name, so this function returns both edges of a feature trimmed to one edge by the
+    fade check.  On the study's navigations, the fade check does not trim an edge of any
+    two-edge feature.
 
     Parameters:
         stem: The scene's file stem.
@@ -551,8 +550,9 @@ def record_navigator_edges(record: Mapping[str, Any]) -> KeptEdges:
 def measure_navigator_edges(records: Iterable[Mapping[str, Any]], *, workers: int) -> None:
     """Measure the ring edges kept by the navigator on every record's scene and changes.
 
-    Each scene and set of changes takes a render and a ring model, about 20 s, so the
-    measurements run in parallel before the tables read them.
+    Each scene and set of changes takes a render and a ring model, 34 to 55 s each in one
+    process at a load average of about 5, so the measurements run in parallel before the
+    tables read them.
 
     Parameters:
         records: The records.
@@ -577,7 +577,7 @@ def _is_kept(edge: _Edge, kept: KeptEdges, km_per_px: float) -> bool:
 def edge_landings(
     scene: Mapping[str, Any], error_vu: Sequence[float], *, kept: KeptEdges | None = None
 ) -> list[EdgeLanding]:
-    """Trace each navigable edge, move it by an answer's error, and find where it lands.
+    """Trace each kept edge, move it by an answer's error, and find where it lands.
 
     The navigator predicts each edge where the scene's catalog orbit puts it.  An answer
     whose error is ``(ev, eu)`` puts the predicted edge on the image pixel that shows the
