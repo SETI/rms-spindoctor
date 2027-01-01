@@ -8614,7 +8614,7 @@ at 51 degrees through P60+GRN 0.40, and one at 107 degrees through P120+MT2 0.34
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
 matched body white.  Of the 25 NAC body frames, 22 take an albedo, all but the 3 with a
 clipped disc.  The same measurement made on the matched frame, with the same factor taken
-off, recovers the albedo the matched body is drawn at to 0.3% on the 7 NAC bodies over
+off, recovers the albedo assigned to the matched body to 0.3% on the 7 NAC bodies over
 400 px across, and to 3.2% on 21 of the 22 frames.  Three of the 22 frames were taken
 through a polarizer, and two of them are among the 21.  The third, a small Mimas disc, is
 described below.
@@ -8626,11 +8626,11 @@ PSF, which holds 70% of a point's light and reaches 18.5 px (see :ref:`the Cassi
 chapter <coiss-psf-kernels>`), carries light from the crescent onto the unlit side and
 the sky.  The matched frame, drawn at the albedo measured on the real frame, loses light
 to that wing, and the round trip measures that loss.  The real frame loses light to its
-own wing in the same way, which lowers the albedo the matched body is drawn at.  That
+own wing in the same way, which lowers the albedo assigned to the matched body.  That
 loss is inferred from the model of the wing and is not measured.  A Tethys disc 126 px
 across at 136 degrees phase, of which about 200 pixels count, comes back 3.2% low.  The
 Mimas disc 55 px across at 126 degrees, through P0+MT2, of which about 60 pixels count,
-comes back 4.1% low, at 0.2887 for 0.3010.  The polarizer plays no part in the shortfall.
+comes back 4.1% low, at 0.2887 for 0.3010.  The polarizer does not cause the shortfall.
 A matched Mimas of the same size and phase drawn through CL1+MT2 comes back 4.3% low.
 Drawn with the PSF's core alone, it comes back 1.0% high.
 
@@ -8697,13 +8697,13 @@ more than half the limb, and the real limb counts a vertex there as lit, while t
 matched limb counts only the half its direction leans toward the light.
 
 The three matched bodies whose real disc is clipped render white and overflow the full
-well; their limbs are not compared.  Of the 22 others, one overflows before the
-detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo comes from
-the disc interior, and the law brightens toward the sunlit limb above that, to 1.13
-times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
-model's silhouette (+1.17 px).  The real camera clips a disc without visible bloom,
-while the simulator spreads the charge above its full well along the columns, so a
-matched frame that overflows does not look like a real clipped frame.
+well; their limbs are not compared.  Of the 22 NAC bodies with an albedo, one overflows
+before the detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo
+comes from the disc interior, and the law brightens toward the sunlit limb above that, to
+1.13 times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
+model's silhouette (+1.17 px).  The real camera clips a disc without visible bloom, while
+the simulator spreads the charge above its full well along the columns, so a matched
+frame that overflows does not look like a real clipped frame.
 
 **Which law the limbs follow.**  The photometric-law study below renders a twin of each
 measured real disc under every law, and where the realism match measured the real
