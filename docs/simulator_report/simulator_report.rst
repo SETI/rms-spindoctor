@@ -1700,9 +1700,10 @@ cannot close, it is recorded here rather than force-fitted:
      linearly by 55 e- from the first line to the last at every exposure,
      and CISSCAL's dark model removes the ramp but not its shot noise;
    - the calibration residual (``calibration_column_residual_e`` and
-     ``calibration_pixel_residual_e``): CALIB minus raw carries a column
-     pattern fixed per camera (frame-to-frame correlation 0.93, NAC 15 e-)
-     and a per-pixel term (NAC 9.4 e-) that the raw frames don't have.
+     ``calibration_pixel_residual_e``): CALIB minus raw carries a
+     column-to-column pattern (NAC 0.93 e-, WAC 0.99 e-, the same at every
+     exposure up to 30 s) and a per-pixel term (NAC 9.4 e-) that the raw
+     frames don't have.
 
    The matched scenes render each frame's own filter, gain state, and
    downlink table (``sqrt_lut`` through the 12-to-8-bit table measured from

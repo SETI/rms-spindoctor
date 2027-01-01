@@ -1087,6 +1087,17 @@ Cassini page gives the measured values). A binned pixel sums
 its native pixels: a column's ``b`` rows add coherently and its ``b`` columns
 independently, and the pixel term adds in quadrature.
 
+The column term is fixed in electrons, so in I/F it scales as one over the exposure,
+as the real residual does up to 30 s. It reproduces only the real residual's
+column-to-column part. The real difference's edge columns and smooth column profile
+come from the raw frame, and the simulated raw chain draws even columns, so the map
+leaves them out. Both Cassini entries set the column term to 1.0 e-. On a dark
+``coiss_calib_nac`` frame of 0.05 s through ``CL1+CL2``, at gain state 2 or 3, the
+column pattern about its 31-column running median then measures 1.1 to 1.2 e-
+(2.0e-5 I/F), inside the 0.74 to 2.2 e- that the same measure gives on 15 real 0.05 s
+NAC CALIB frames. The calibrated sky's horizontal-difference noise at gain state 2
+measures 0.61 DN-equivalent, against a median of 0.63 DN on 30 real sky frames.
+
 With the residual off, a calibrated frame's values fall on the whole-DN
 lattice, and at some exposures the subtracted dark pedestal puts a lattice point
 on 0 (10.7 s at the NAC's default gain state). The inverse moves a pixel that
