@@ -139,7 +139,7 @@ def _navigated_record(
         synthetic_baseline(original, oops_from_spice=flip),
         synthetic_fov(),
         offset_px=offset_px,
-        rotation_fitted=False,
+        rotation_rad=None,
     )
     assert solution.cmatrix is not None
     c_oops: np.ndarray = np.asarray(flip, np.float64) @ original

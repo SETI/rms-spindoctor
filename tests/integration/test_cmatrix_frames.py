@@ -49,6 +49,7 @@ from spindoctor.support.cmatrix import (  # noqa: E402
 )
 from spindoctor.support.exceptions import NavPointingError  # noqa: E402  (guarded import)
 from tests.cmatrix_helpers import (  # noqa: E402  (guarded import)
+    motion_from_correction,
     observation_attitude,
     offset_from_correction,
 )
@@ -203,7 +204,7 @@ def test_measured_flip_matches_the_expected_constant(
         ck_frame_id: SPICE id of the object the solution must record.
     """
     obs = _load(obs_class, relative)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     assert solution.baseline.camera_frame == camera_frame
     assert solution.baseline.ck_frame_id == ck_frame_id
@@ -245,7 +246,7 @@ def test_measured_flip_is_identical_at_start_mid_and_stop(
 def test_voyager_records_the_frozen_oops_attitude() -> None:
     """Voyager's uncorrected attitude is the frozen observation frame itself."""
     obs = _load(ObsVoyagerISS, _VOYAGER_NAC)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     frozen = observation_attitude(obs, float(obs.midtime))
     recorded = np.asarray(solution.baseline.cmatrix_original, np.float64)
@@ -267,7 +268,7 @@ def test_voyager_pxform_cannot_reproduce_the_frozen_attitude() -> None:
 def test_voyager_records_its_per_spacecraft_frames() -> None:
     """Voyager frame identities are derived per spacecraft, not per instrument."""
     obs = _load(ObsVoyagerISS, _VOYAGER_NAC)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     assert solution.baseline.camera_frame == 'VG2_ISSNA'
     assert solution.baseline.camera_frame_id == -32101
@@ -277,7 +278,7 @@ def test_voyager_records_its_per_spacecraft_frames() -> None:
 def test_voyager_flip_is_the_identity() -> None:
     """No flip is applied on the Voyager path, by construction."""
     obs = _load(ObsVoyagerISS, _VOYAGER_NAC)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     measured = np.asarray(solution.baseline.oops_from_spice, np.float64)
     assert float(np.max(np.abs(measured - np.eye(3)))) == 0.0
@@ -303,7 +304,7 @@ def test_recorded_times_bracket_the_midtime(
         relative: Holdings-relative path of the image.
     """
     obs = _load(obs_class, relative)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     baseline = solution.baseline
     assert baseline.start_et == float(obs.time[0])
@@ -332,7 +333,7 @@ def test_recorded_clock_strings_are_distinct_and_ordered(
         relative: Holdings-relative path of the image.
     """
     obs = _load(obs_class, relative)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     baseline = solution.baseline
     assert baseline.sclk_start < baseline.sclk_midtime
@@ -398,7 +399,7 @@ def test_recorded_cmatrix_recovers_the_planted_offset(
         relative: Holdings-relative path of the image.
     """
     obs = _load(obs_class, relative)
-    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=None)
     assert solution is not None
     assert solution.cmatrix is not None
     flip = np.asarray(solution.baseline.oops_from_spice, np.float64)
@@ -407,6 +408,54 @@ def test_recorded_cmatrix_recovers_the_planted_offset(
     recovered = offset_from_correction(obs.fov, corrected_oops @ original_oops.T)
     assert recovered[0] == pytest.approx(_OFFSET[0], abs=_RECOVERY_TOL_PX)
     assert recovered[1] == pytest.approx(_OFFSET[1], abs=_RECOVERY_TOL_PX)
+
+
+_ROLL_RAD = 0.01
+_ROLL_TOL_RAD = 1e-4
+
+
+@pytest.mark.parametrize(
+    ('obs_class', 'relative'),
+    [
+        (ObsCassiniISS, _CASSINI_NAC),
+        (ObsNewHorizonsLORRI, _LORRI),
+        (ObsGalileoSSI, _GALILEO_SSI),
+        (ObsVoyagerISS, _VOYAGER_NAC),
+    ],
+    ids=['cassini_nac', 'lorri', 'galileo_ssi', 'voyager_nac'],
+)
+def test_recorded_cmatrix_recovers_a_planted_roll_on_a_real_frame(
+    obs_class: type[ObsSnapshotInst], relative: str
+) -> None:
+    """A roll planted with the offset is read back from the recorded C-matrix.
+
+    The recovery runs on the real FOV and the measured flip.  The roll is a turn
+    about the camera's +Z axis, so it is exact; what the fit reads back differs by the
+    residual of matching one rigid turn to the offset's uniform shift, which the real
+    distortion adds to.  That residual was at most 1.6e-5 rad here (LORRI, the
+    narrowest frame), and the tolerance is 1e-4 rad, 1% of the planted roll.
+
+    Parameters:
+        obs_class: The instrument class the image is loaded through.
+        relative: Holdings-relative path of the image.
+    """
+    obs = _load(obs_class, relative)
+    solution = compute_pointing(obs, offset_px=_OFFSET, rotation_rad=_ROLL_RAD)
+    assert solution is not None
+    assert solution.cmatrix is not None
+    flip = np.asarray(solution.baseline.oops_from_spice, np.float64)
+    corrected_oops = flip @ np.asarray(solution.cmatrix, np.float64)
+    original_oops = flip @ np.asarray(solution.baseline.cmatrix_original, np.float64)
+    shape_v, shape_u = obs.data.shape
+    grid = np.array(
+        [
+            [shape_v * fv, shape_u * fu]
+            for fv in (0.25, 0.4, 0.5, 0.6, 0.75)
+            for fu in (0.25, 0.4, 0.5, 0.6, 0.75)
+        ]
+    )
+    _, roll = motion_from_correction(obs.fov, corrected_oops @ original_oops.T, grid)
+    assert roll == pytest.approx(_ROLL_RAD, abs=_ROLL_TOL_RAD)
 
 
 @pytest.mark.parametrize(
@@ -434,7 +483,7 @@ def test_recorded_cmatrix_recovers_a_sub_pixel_offset(
         relative: Holdings-relative path of the image.
     """
     obs = _load(obs_class, relative)
-    solution = compute_pointing(obs, offset_px=_SMALL_OFFSET, rotation_fitted=False)
+    solution = compute_pointing(obs, offset_px=_SMALL_OFFSET, rotation_rad=None)
     assert solution is not None
     assert solution.cmatrix is not None
     flip = np.asarray(solution.baseline.oops_from_spice, np.float64)

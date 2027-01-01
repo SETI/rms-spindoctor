@@ -167,8 +167,9 @@ normalized, angle ``arctan2(|d x b|, d . b)``, realized with
 ``cspyce.axisar(axis, angle)``. ``axisar`` is the **active** vector rotation
 (``M . d = b``); ``cspyce.rotate`` is the frame rotation and returns the
 transpose. When ``|d x b|`` falls below 1e-12 -- a zero or sub-nanoradian offset
--- ``M`` is exactly the identity, and the corrected matrix is then returned
-bit-identical to the uncorrected one, so that no correction means no change.
+-- ``M`` is exactly the identity; with no fitted roll either (Step 3), the
+corrected matrix is then returned bit-identical to the uncorrected one, so that
+no correction means no change.
 ``M`` is exact by construction; nothing is orthonormalized.
 
 The angle is ``arctan2`` and not the mathematically equivalent
@@ -178,6 +179,31 @@ offset lives in. At a Cassini NAC pixel scale of 6e-6 rad/px: at 0.01 px
 0.001 px it returns **exactly 0.0**, because the cosine of 6e-9 rad rounds to
 1.0 in float64 and the correction would be dropped altogether. ``arctan2``
 returns the true angle in both cases.
+
+Step 3: compose the roll
+------------------------
+
+A result that fitted a camera rotation reports two things: its pixel offset
+``o`` about the boresight ``B``, the image of the camera's +Z axis, and a roll
+angle ``theta`` from +v toward +u. A feature predicted at ``x`` is found at
+``B + T (x - B + o)``, where ``T`` turns the image by ``theta``: the shift
+first, then the turn about ``B``.
+
+The tilt ``M`` above carries the boresight to ``B + o``. A turn of the camera
+about +Z leaves ``B`` where it is, so the roll follows the tilt as that turn,
+and the oops-frame correction is ``Z(-s theta) . M``. Here ``Z`` is the rotation
+of the camera frame about +Z, and ``s`` is the handedness of the field of view:
+the sign of the determinant of ``(u, v)`` with respect to the tangent-plane
+``(x, y)`` at the boresight, +1 for a field of view that keeps the camera's
+handedness and -1 for one that mirrors it. The handedness is read from the
+field of view rather than kept in a table. A roll
+of exactly zero leaves ``M`` itself, so a result without a fitted roll keeps
+its matrix bit for bit. The conjugation of the SPICE-to-oops rotation ``R``
+(Step 4) applies to the whole correction, as it does to ``M`` alone.
+
+A test plants a roll and an offset, builds the corrected matrix, and reads both
+back through ``oops`` field-of-view calls alone. The roll comes back to 1e-6 rad
+and the offset to the second-order residual tabulated below.
 
 An exact rigid rotation is not exactly a uniform tangent-plane shift; the two
 differ at second order in field angle. Measured over a 17x17 pixel grid across
@@ -224,7 +250,7 @@ reading would promise. The wide angle camera is the case to watch -- at a 50 px
 offset this term alone is 9.89e-2 px of total displacement, against a round-trip
 target stated as 0.1 px per axis.
 
-Step 3: express both attitudes in the SPICE convention
+Step 4: express both attitudes in the SPICE convention
 ------------------------------------------------------
 
 With ``C_oops`` the observation frame's J2000-to-camera matrix at the midtime,
@@ -232,13 +258,16 @@ evaluated from the observation's own frame object::
 
     cmatrix_original = pxform('J2000', camera_frame, et_mid)
     R                = C_oops . cmatrix_original^T
-    cmatrix          = (R^T . M . R) . cmatrix_original
+    cmatrix          = (R^T . N . R) . cmatrix_original
+
+where ``N`` is the whole oops-frame correction of Step 3: ``Z(-s theta) . M``
+with a fitted roll, and ``M`` alone without one.
 
 Dropping the conjugation is the error the preceding section describes. The
 conjugation's *direction* cannot be pinned by any real frame, because every
 ``R`` in the table is diagonal and therefore its own inverse; a synthetic
-non-involutory ``R`` is what the test suite uses to hold ``R^T M R`` apart from
-``R M R^T``.
+non-involutory ``R`` is what the test suite uses to hold ``R^T N R`` apart from
+``R N R^T``.
 
 Voyager takes a different path through the same function. The Voyager host
 builds the observation frame as
@@ -283,12 +312,12 @@ Where it is computed, and how it is wired
 =========================================
 
 :func:`~spindoctor.support.cmatrix.compute_pointing` takes the observation, the
-offset and the fitted-rotation flag, and returns a
+offset and the fitted roll, and returns a
 :class:`~spindoctor.support.cmatrix.PointingSolution`: an
 :class:`~spindoctor.support.cmatrix.AttitudeBaseline` carrying the uncorrected
 matrix, the measured ``R``, the frame identities and the exposure times, plus
 the corrected ``cmatrix`` -- which is ``None`` when the navigation produced no
-offset or fitted a camera rotation. It returns ``None`` altogether for a host
+offset. It returns ``None`` altogether for a host
 whose SPICE frames it does not know, which is what a simulated image is.
 
 :class:`~spindoctor.nav_orchestrator.nav_result.NavResult` is constructed inside
@@ -352,7 +381,7 @@ entry point that owns selection, the offset fallback, the pool no-op, reason
 reporting and cache clearing. The matrix mechanism beneath it is one public
 function beside :func:`~spindoctor.support.cmatrix.compute_pointing`:
 :func:`~spindoctor.support.cmatrix.apply_cmatrix_to_obs` -- calling it
-directly bypasses everything the consumer surface owns. It inverts Step 3 of
+directly bypasses everything the consumer surface owns. It inverts Step 4 of
 the derivation above rather than re-deriving anything: the corrected frame is,
 by the writing half's own construction, *the frame in which the unmodified
 field of view holds*, so the reader replaces the observation's frame and
@@ -421,8 +450,8 @@ values, and the per-reason short form), and
 returning an :class:`~spindoctor.cli.reproj.offsets.AppliedPointing` that
 records what the observation now carries (``cmatrix``, ``pool``, ``offset`` or
 ``none``). The offset path is used for every record that has no usable C-matrix
-but has a usable offset. There are three kinds: a fitted-rotation result
-(``no_cmatrix_rotation_fitted``, named for the mechanism, not a mission), a
+but has a usable offset. There are three kinds: a pointing block with no
+C-matrix (``no_cmatrix``), a
 record that has no pointing block (``no_pointing_block``), and a record whose
 pointing block is malformed (``malformed_pointing``). Like a C-matrix that the
 checks above refuse, a malformed pointing block is reported as a warning in both

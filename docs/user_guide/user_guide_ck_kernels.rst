@@ -134,12 +134,6 @@ the corrected file carrying its segment or one of these reasons it has none:
    * - ``not_eligible``
      - The image's navigation status is neither ``success`` nor
        ``conflicted``, or it recorded no corrected matrix.
-   * - ``rotation_unsupported``
-     - The navigation fitted a camera rotation as well as an offset, and a
-       rotation cannot be expressed as a corrected attitude. Whether rotation
-       is fitted is a property of the instrument's configuration: either the
-       instrument fits rotation, in which case no image of it gets a segment,
-       or it does not, in which case no image of it is reported this way.
    * - ``botsim_loser``
      - An instrument that can shutter two cameras at once produces two frames
        sharing one spacecraft attitude, and one attitude cannot carry two

@@ -343,8 +343,7 @@ a frozen segment never reads its baseline's attitude history, and writes its
 own zeros.
 
 **Omission reasons this instrument produces.** ``not_eligible`` and
-``no_reproducing_baseline``. ``rotation_unsupported`` never appears, because
-rotation fitting is off. ``botsim_loser`` cannot appear, since it needs two
+``no_reproducing_baseline``. ``botsim_loser`` cannot appear, since it needs two
 cameras exposed at once and a Voyager exposure uses one.
 ``baseline_coverage_gap`` cannot arise from segment building either, since a
 frozen segment never reads the baseline at its record epochs.

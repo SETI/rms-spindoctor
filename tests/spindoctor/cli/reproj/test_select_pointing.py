@@ -110,7 +110,7 @@ def _recorded_cmatrix(obs: ObsSnapshot) -> np.ndarray:
         The corrected 3x3 rotation the planted offset implies.
     """
     solution = _build_pointing_solution(
-        synthetic_baseline(_IDENTITY), obs.fov, offset_px=_OFFSET_DV_DU, rotation_fitted=False
+        synthetic_baseline(_IDENTITY), obs.fov, offset_px=_OFFSET_DV_DU, rotation_rad=None
     )
     assert solution.cmatrix is not None
     return np.asarray(solution.cmatrix, np.float64)
@@ -222,11 +222,11 @@ def test_the_cmatrix_selection_carries_the_offset_for_fallback() -> None:
 
 
 def test_a_pointing_block_without_a_cmatrix_selects_the_offset() -> None:
-    """A fitted-rotation record -- pointing block, no cmatrix -- takes the offset."""
+    """A pointing block with no cmatrix takes the offset."""
     record = _record(cmatrix_original=_flat(_IDENTITY))
     selection = select_pointing(record)
     assert selection.mechanism is PointingMechanism.OFFSET
-    assert selection.reason == 'no_cmatrix_rotation_fitted'
+    assert selection.reason == 'no_cmatrix'
 
 
 def test_a_record_without_a_pointing_block_selects_the_offset() -> None:

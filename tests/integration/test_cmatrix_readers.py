@@ -74,7 +74,10 @@ from spindoctor.obs import ObsSnapshotInst  # noqa: E402  (guarded import)
 from spindoctor.reproj.bodies import BodyMosaic  # noqa: E402  (guarded import)
 from spindoctor.reproj.rings import RingMosaic  # noqa: E402  (guarded import)
 from spindoctor.support.cmatrix import _oops_correction_matrix  # noqa: E402  (guarded import)
-from tests.cmatrix_helpers import observation_attitude  # noqa: E402  (guarded import)
+from tests.cmatrix_helpers import (  # noqa: E402  (guarded import)
+    motion_from_correction,
+    observation_attitude,
+)
 from tests.integration.ck_round_trip import (  # noqa: E402  (guarded import)
     _MISSION_TO_OBS_CLASS,
     holdings_url,
@@ -928,7 +931,7 @@ def test_the_backplane_geometry_agrees_within_the_bound(
 
 
 # ---------------------------------------------------------------------------
-# The offset fallback on a real fitted-rotation record
+# A real fitted-rotation record takes the C-matrix path
 # ---------------------------------------------------------------------------
 
 
@@ -936,7 +939,7 @@ def test_the_backplane_geometry_agrees_within_the_bound(
 def galileo_metadata(
     rotation_fitting_config: Config, tmp_path_factory: pytest.TempPathFactory
 ) -> dict[str, Any]:
-    """Navigate the Galileo frame fitting a rotation, so its record carries no cmatrix.
+    """Navigate the Galileo frame fitting a rotation.
 
     Parameters:
         rotation_fitting_config: The configuration that turns rotation fitting on.
@@ -952,26 +955,36 @@ def galileo_metadata(
     return metadata
 
 
-def test_a_galileo_record_selects_the_offset_path(galileo_metadata: dict[str, Any]) -> None:
-    """A fitted-rotation record takes the offset mechanism, with its reason."""
+def test_a_galileo_record_selects_the_cmatrix_path(galileo_metadata: dict[str, Any]) -> None:
+    """A fitted-rotation record carries a corrected attitude and takes the C-matrix mechanism."""
     selection = select_pointing(galileo_metadata, subject=_GALILEO_SSI)
-    assert selection.mechanism is PointingMechanism.OFFSET
-    assert selection.reason == 'no_cmatrix_rotation_fitted'
+    assert selection.mechanism is PointingMechanism.CMATRIX
 
 
-def test_a_galileo_product_is_the_offset_product(galileo_metadata: dict[str, Any]) -> None:
-    """The applied pointing is exactly the OffsetFOV the offset path always built.
+def test_a_galileo_product_carries_the_fitted_roll(galileo_metadata: dict[str, Any]) -> None:
+    """The applied frame turns the image about the boresight by the fitted roll.
 
-    The reader must not change a fitted-rotation product: the wrapped FOV
-    carries precisely the recorded offset and the frame is untouched.
+    The corrected and uncorrected frames are compared through oops field-of-view calls
+    alone.  The roll recorded in degrees is compared to 1e-4 rad: the fit of one
+    rigid turn to the offset's uniform shift leaves a residual of order ``|d| x**2``
+    pixels, which reads as a roll error well under that on this frame (the real-frame
+    bound in ``test_cmatrix_frames.py``, 1% of a 0.01 rad roll).
     """
     obs = _load_obs(_GALILEO_SSI)
-    frame_before = obs.frame
+    midtime = float(obs.midtime)
+    before = observation_attitude(obs, midtime)
     selection = select_pointing(galileo_metadata, subject=_GALILEO_SSI)
     applied = apply_pointing_to_obs(obs, selection, subject=_GALILEO_SSI)
-    assert applied.source == 'offset'
-    assert isinstance(obs.fov, oops.fov.OffsetFOV)
-    offset = galileo_metadata['offset']
-    assert float(np.asarray(obs.fov.uv_offset.vals)[0]) == float(offset[1])
-    assert float(np.asarray(obs.fov.uv_offset.vals)[1]) == float(offset[0])
-    assert obs.frame is frame_before
+    assert applied.source == 'cmatrix'
+    after = observation_attitude(obs, midtime)
+    shape_v, shape_u = obs.data.shape
+    grid = np.array(
+        [
+            [shape_v * fv, shape_u * fu]
+            for fv in (0.25, 0.4, 0.5, 0.6, 0.75)
+            for fu in (0.25, 0.4, 0.5, 0.6, 0.75)
+        ]
+    )
+    _, roll = motion_from_correction(obs.fov, after @ before.T, grid)
+    fitted = math.radians(float(galileo_metadata['navigation_result']['rotation_deg']))
+    assert roll == pytest.approx(fitted, abs=1e-4)

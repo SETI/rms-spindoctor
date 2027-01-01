@@ -517,9 +517,9 @@ convention has changed since the image was navigated; the corrected attitude is
 refused and the refusal is written to the run's log.
 
 Where no corrected attitude can be used, the recorded pixel offset is applied to
-the field of view instead. That is what happens for a navigation that fitted a
-camera rotation rather than a shift, for a simulated image, which records no
-corrected attitude, for a recorded pointing that cannot be read, for an image whose
+the field of view instead. That is what happens for a simulated image, which
+records no corrected attitude, for a recorded pointing that cannot be read, for an
+image whose
 instrument has no SPICE camera frame to check the record against, and for each
 of the refusals above. Where neither form can be used -- there is no metadata
 document, the metadata document is not valid JSON, the navigation did not
@@ -603,7 +603,7 @@ fall back to the offset, kernels that already carry the correction, or no
 correction at all -- is also tallied by reason, and the tally is reported at the
 end of the pass::
 
-   Pointing outcomes by reason: {'no_cmatrix_rotation_fitted': 12}
+   Pointing outcomes by reason: {'no_cmatrix': 12}
 
 These are all the reasons that tally can name.
 
@@ -628,8 +628,8 @@ These are all the reasons that tally can name.
     The recorded corrected attitude is not a proper rotation, or the record carries
     no exposure midtime.
 
-``no_cmatrix_rotation_fitted``
-    The navigation fitted a camera rotation, which records no corrected attitude.
+``no_cmatrix``
+    The metadata document's pointing block carries no corrected C-matrix.
 
 ``no_pointing_block``
     The record carries no pointing at all.

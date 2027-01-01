@@ -269,7 +269,6 @@ composed onto the baseline's own pointing at each record epoch.
 
 **Omission reasons this instrument produces.** ``not_eligible``,
 ``no_reproducing_baseline``, and ``baseline_coverage_gap``.
-``rotation_unsupported`` never appears, because rotation fitting is off.
 ``botsim_loser`` cannot appear, since it needs two cameras exposed at once and
 this instrument has one.
 

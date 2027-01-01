@@ -244,8 +244,7 @@ time-varying: the correction is held body-fixed and composed onto the
 baseline's own pointing at each record epoch.
 
 **Omission reasons this instrument produces.** ``not_eligible``, on images
-whose navigation neither succeeded nor conflicted. ``rotation_unsupported``
-never appears, because rotation fitting is off. ``botsim_loser`` cannot appear
+whose navigation neither succeeded nor conflicted. ``botsim_loser`` cannot appear
 either, since it needs two cameras exposed at once and this instrument has one.
 ``no_reproducing_baseline`` and ``baseline_coverage_gap`` are reachable and
 mean what they mean everywhere.

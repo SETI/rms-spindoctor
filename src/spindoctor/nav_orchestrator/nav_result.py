@@ -356,6 +356,8 @@ class NavResult:
         status_reason: NavStatusReason = NavStatusReason.CONFLICTED_TECHNIQUES,
         model_metadata: dict[str, dict[str, Any]] | None = None,
         annotations: Annotations | None = None,
+        rotation_rad: float | None = None,
+        sigma_rotation_rad: float | None = None,
         matched_star_count: int = 0,
     ) -> 'NavResult':
         """Construct a NavResult for a conflicted (best-group reported) navigation.
@@ -386,5 +388,7 @@ class NavResult:
             consensus_techniques=consensus_techniques or [],
             model_metadata=model_metadata or {},
             annotations=annotations if annotations is not None else Annotations(),
+            rotation_rad=rotation_rad,
+            sigma_rotation_rad=sigma_rotation_rad,
             matched_star_count=matched_star_count,
         )

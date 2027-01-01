@@ -102,7 +102,7 @@ POINTING: dict[str, Any] = {
 }
 """A complete recorded pointing block, in the shape its producer writes."""
 
-FITTED_ROTATION_POINTING: dict[str, Any] = {
+NO_CMATRIX_POINTING: dict[str, Any] = {
     'cmatrix_original': CMATRIX_ORIGINAL,
     'camera_frame': 'CASSINI_ISS_NAC',
     'camera_frame_id': -82360,
@@ -118,7 +118,7 @@ VOLUME = 'COISS_2001/data/1461994336_1462054659'
 """Volume and range directory every stub of the fixture tree sits under."""
 
 CMATRIX_STUB = f'{VOLUME}/N100_1_CALIB'
-FITTED_STUB = f'{VOLUME}/N101_1_CALIB'
+NO_CMATRIX_STUB = f'{VOLUME}/N101_1_CALIB'
 NO_POINTING_STUB = f'{VOLUME}/N102_1_CALIB'
 FAILED_STUB = f'{VOLUME}/N103_1_CALIB'
 NO_STATUS_ERROR_STUB = f'{VOLUME}/N115_1_CALIB'
@@ -209,8 +209,8 @@ def reason_tree() -> dict[str, dict[str, Any]]:
     """
     tree: dict[str, dict[str, Any]] = {
         CMATRIX_STUB: document(CMATRIX_STUB, offset=OFFSET, times=TIMES, pointing=POINTING),
-        FITTED_STUB: document(
-            FITTED_STUB, offset=OFFSET, times=TIMES, pointing=FITTED_ROTATION_POINTING
+        NO_CMATRIX_STUB: document(
+            NO_CMATRIX_STUB, offset=OFFSET, times=TIMES, pointing=NO_CMATRIX_POINTING
         ),
         NO_POINTING_STUB: document(NO_POINTING_STUB, offset=OFFSET),
         FAILED_STUB: document(

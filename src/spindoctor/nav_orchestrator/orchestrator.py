@@ -603,7 +603,7 @@ class NavOrchestrator(NavBase):
 
         The uncorrected attitude, frame identities and exposure times are
         recorded for every result; a corrected C-matrix additionally requires
-        an offset and no fitted camera rotation.
+        an offset, and carries the fitted camera rotation when there is one.
 
         A host with no SPICE camera frame this build knows records nothing:
         that is expected for a simulated image, and reported as a warning for
@@ -639,7 +639,7 @@ class NavOrchestrator(NavBase):
             pointing = compute_pointing(
                 obs,
                 offset_px=result.offset_px,
-                rotation_fitted=result.rotation_rad is not None,
+                rotation_rad=result.rotation_rad,
             )
         except NavPointingError as exc:
             # Only the expected class; the docstring above says why every

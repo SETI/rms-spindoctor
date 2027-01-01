@@ -17,14 +17,13 @@ inconsistent to be calibrated out mission-wide needs a small rotation
 fitted as part of each image's solution, which is what
 ``fit_camera_rotation`` enables.
 
-Three things decide the setting for a given instrument, and only the
+Two things decide the setting for a given instrument, and only the
 first is about the measurement: whether the residual is frame-varying
 rather than one common value a fixed frame-kernel correction would
-remove; what the per-frame fit costs, since it turns every technique's
-2x2 covariance into a 3x3 one; and whether the instrument's corrected
-pointing is wanted as a C-kernel. The corrected C-matrix does not yet
-compose a shift with a twist, so an instrument with the flag on writes
-no corrected C-kernels.
+remove; and what the per-frame fit costs, since it turns every technique's
+2x2 covariance into a 3x3 one. The setting does not decide whether a frame
+reaches the corrected C-kernels: the corrected C-matrix composes the shift
+and the twist, so an instrument with the flag on writes them too.
 
 The boresight convention
 ------------------------

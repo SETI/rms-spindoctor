@@ -519,10 +519,9 @@ and one clock.
 with ``max_rotation_deg: 5.0`` carried but unused. That is the measured
 setting rather than a default: the twist is one common value near
 +/-0.01 degrees with a frame-to-frame scatter below 0.04 pixels at the field
-corner, so there is nothing per-frame for a fit to find. Because it is off,
-every image of this instrument is eligible for a corrected C-kernel; turning it
-on would make every image ``rotation_unsupported`` and stop the mission's
-kernels being produced at all.
+corner, so there is nothing per-frame for a fit to find. Either
+setting leaves every image of this instrument eligible for a corrected C-kernel,
+since the corrected attitude carries a fitted roll.
 
 C-kernel specifics
 ==================
@@ -2655,9 +2654,8 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific. The stage reads the recorded
-C-matrix through the shared pointing ladder, and since rotation fitting is off
-for this instrument, its records carry a usable C-matrix and take the matrix
-path rather than the offset fallback.
+C-matrix through the shared pointing ladder; its records carry a usable
+C-matrix and take the matrix path rather than the offset fallback.
 
 **Mosaics.** Nothing instrument-specific.
 
