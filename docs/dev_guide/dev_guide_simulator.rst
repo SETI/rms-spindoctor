@@ -4207,12 +4207,15 @@ planet-body-observer angle ``alpha_p``. The planet is a spheroid. Its polar radi
 semi-axis a, and its equatorial radius is the geometric mean of semi-axes b and c. Its
 sub-observer latitude and in-plane rotation set its pole and the longitude of its
 ascending node, as a ring system's opening and node angles set the ring pole. The planet
-of a ring system therefore has the ring plane as its equator. Every direction is turned
-into the body's own view as the Sun's is.
+of a ring system therefore has the ring plane as its equator. It takes the axes of the
+rings' perspective view, which keeps the node angle at the ring center's image. Off the
+optical axis, these differ from the planet's own view by a turn about the line of sight,
+the turn the renderer adds to the drawn planet's in-plane rotation. Every other direction
+is turned into the body's own view as the Sun's is.
 
 The renderer samples the planet as the body's center sees it, in perspective, on a grid of
 128 by 128 directions across the square that holds the planet's disc. A moon near the
-planet sees less than a hemisphere of it, and each point of the planet it sees has its own
+planet sees less than a hemisphere of it, and each visible point of the planet has its own
 incidence, emission, and phase angles. Each point takes the I/F of the planet as the
 simulator draws it: its law, and the normal albedo of its row of the albedo table at the
 point's own phase angle, rounded to half a degree (see :ref:`sim-photometric-laws`). For
@@ -4227,13 +4230,16 @@ The irradiance on a surface element of the body, as a fraction of the Sun's on a
 facing the Sun, is ``sum(I/F * max(0, cos(n)) * omega) / pi`` over the samples. Here ``n``
 is the angle between the element's normal and the sample's direction, and ``omega`` is the
 sample's solid angle. The renderer tabulates the irradiance on normals 2 degrees apart
-about the planet's direction and interpolates the table at each pixel's normal. The moon
-reflects this light by its own law at the phase ``alpha_p``. The table's value takes the
-place of the incidence cosine. The moon's normal albedo is taken at ``alpha_p``, so a moon
-with a phase curve takes the curve's value there. The terrain does not cast a shadow in
-the planet's light, since the planet spans many degrees. A polyhedral mesh is shaded with
-the planet as a point source at its center, because the mesh shader takes only a point
-light. The source's irradiance is the one on a surface facing that center.
+about the planet's direction and interpolates the table at each pixel's normal. The
+interpolation stops where the light sets wholly below the normal's horizon, and a relief
+normal, which is left unnormalized, scales the table's value by its length, as it scales
+the Sun's incidence cosine. The moon reflects this light by its own law at the phase
+``alpha_p``. The table's value takes the place of the incidence cosine. The moon's normal
+albedo is taken at ``alpha_p``, so a moon with a phase curve takes the curve's value
+there. The terrain does not cast a shadow in the planet's light, since the planet spans
+many degrees. A polyhedral mesh is shaded with the planet as a point source at its center,
+because the mesh shader takes only a point light. The source's irradiance is the one on a
+surface facing that center.
 
 Perspective matters. Seen from 1.5 and 3 planet radii, a white Lambert sphere at full
 phase lights a surface facing it 1.40 and 1.23 times as brightly as the far-field value,
