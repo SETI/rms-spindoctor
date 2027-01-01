@@ -81,6 +81,7 @@ class ObjectTabs:
         fixed_pages: Sequence[tuple[QWidget, str]],
         request_update: Callable[[], None],
         show_message: Callable[[str], None],
+        reload_frame_panel: Callable[[], None],
     ) -> None:
         """Build the tab bar with the fixed tabs and the ``+`` tab.
 
@@ -90,11 +91,14 @@ class ObjectTabs:
             fixed_pages: The page and title of each tab before the first object tab.
             request_update: Asks for a redraw once the edits pause.
             show_message: Shows a sentence in the status bar.
+            reload_frame_panel: Shows the scene's top-level keys again in the General
+                tab's Frame panel, after the ``planet`` key followed its body.
         """
         self._parent = parent
         self._scene = scene
         self._request_update = request_update
         self._show_message = show_message
+        self._reload_frame_panel = reload_frame_panel
         self._fixed_count = len(fixed_pages)
         # The panel of each body, in the order of the scene's bodies list.
         self.body_panels: list[BodyPanel] = []
@@ -354,8 +358,10 @@ class ObjectTabs:
 
         A body's name as validation reads it can change without the operator touching the
         reference: a rename changes it, and a deletion moves every later unnamed body to a
-        new generated name.  Each reference follows its body.  A reference to the body
-        that was deleted is dropped.
+        new generated name.  Each reference follows its body, found by its name in any
+        case, as validation finds it.  A reference to the body that was deleted is
+        dropped.  The Frame panel then shows the top-level reference as it stands, so a
+        later edit of the panel saves it.
 
         Parameters:
             names_before: The bodies' names, as validation reads them, before the edit.
@@ -365,10 +371,12 @@ class ObjectTabs:
         holders = [self._scene()]
         if isinstance(ring_system, dict):
             holders.append(ring_system)
+        upper_before = [name.upper() for name in names_before]
         for holder in holders:
-            if holder.get('planet') not in names_before:
+            reference = holder.get('planet')
+            if not isinstance(reference, str) or reference.upper() not in upper_before:
                 continue
-            position = names_before.index(holder['planet'])
+            position = upper_before.index(reference.upper())
             if deleted is None:
                 holder['planet'] = ring_planet_choices(self._scene())[position]
             elif position == deleted:
@@ -377,6 +385,8 @@ class ObjectTabs:
                 holder['planet'] = ring_planet_choices(self._scene())[
                     position - (position > deleted)
                 ]
+            if holder is self._scene():
+                self._reload_frame_panel()
 
     def rebuild(self, *, selected: tuple[str, int] | None = None) -> None:
         """Rebuild every object tab from the scene, deleting each replaced panel.

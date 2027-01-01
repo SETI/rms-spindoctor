@@ -649,6 +649,33 @@ def test_renaming_the_lighting_planet_carries_the_reference(model: Any) -> None:
     assert scene['planet'] == 'TITAN'
 
 
+def test_a_lighting_planet_written_in_another_case_follows_its_body(model: Any) -> None:
+    """A ``planet`` reference in lower case, which validation matches, follows a rename."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    scene['planet'] = 'sim-body-2'
+    names_before = ring_planet_choices(scene)
+    scene['bodies'][1]['name'] = 'TITAN'
+    model.object_tabs._follow_planets(names_before, None)
+    assert scene['planet'] == 'TITAN'
+
+
+def test_renaming_the_lighting_planet_refreshes_the_frame_row_and_survives_a_frame_edit(
+    model: Any,
+) -> None:
+    """Renaming the lighting planet's body shows the new name in the Frame panel's row, so an
+    edit of the panel saves the new name rather than writing the old one back."""
+    bodies = [{'semi_a_km': 5.0, 'range_km': 1.0e6, 'semi_b_km': 5.0} for _ in range(3)]
+    _loaded(
+        model, dict(_FULL_RING_SYSTEM, planet='SIM-BODY-2'), bodies=bodies, planet='SIM-BODY-2'
+    )
+    row = model.object_tabs.body_panels[1].rows()['name']
+    row.set_check.setChecked(True)
+    row.editor.setText('TITAN')
+    row.editor.editingFinished.emit()
+    model._on_panel_edited(model._general_panel)
+    assert model.sim_params['planet'] == 'TITAN'
+
+
 def test_renaming_the_ring_planet_refreshes_the_planet_row_and_survives_a_ring_edit(
     model: Any,
 ) -> None:
