@@ -2721,9 +2721,9 @@ and ``unknown_moon_beside_body``. These land 0.11 to 0.84 px off. The other fift
 - In ``b_ring_uncataloged_gap``, the navigator's catalog leaves out a drawn gap, and the
   edge fit lands each predicted edge on a drawn edge farther out, 87.156 to 87.174 px off,
   as a medium-confidence success.
-- In ``keeler_gap_narrow_catalog``, the navigator's gap is narrower than the one drawn, and
-  the edge fit lands its two edges on bins of the measured profile, 19.085 to 19.530 px off,
-  as a medium-confidence success.
+- In ``keeler_gap_narrow_catalog``, the navigator's gap is narrower than the one drawn,
+  and the edge fit lands its two edges on bins of the measured profile, 19.085 to 19.530
+  px off, as a medium-confidence success.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 5.26 px would also exceed the 3 px that the emission rule
@@ -5186,14 +5186,20 @@ right edges on the ``dense_rings`` scenes, and how their errors are distributed.
 navigates each frame with every model and technique, as production does, and leaves the
 navigator's code and settings as they are.
 
+The navigator's ring model leaves out a feature whose two edges lie closer together than
+two pixels of the finest radial resolution along it, and the program scores only the edges
+kept by the navigator. To find them, it builds each frame and the navigator's own ring
+model. On ``huygens_gap_catalog``, for example, the navigator leaves out the Strange
+ringlet, 1.7 km wide against 6.1 km for two pixels there.
+
 An answer's error moves every predicted edge by the same amount in the image. For each
-answer, the program traces each navigable edge where the navigator predicts it, moves it
-by the answer's error, and finds the drawn edge nearest to where it lands, at the
-longitude where it lands. Drawn edges within one radial pixel of an edge's own drawn edge
-make one step in the image, so they count as its own. An answer chooses the right edges
-when every navigable edge in the frame lands on its own drawn edge. The error of such an
-answer then splits into a radial miss, the distance from the landed edge to its drawn
-edge, and a part along the edges.
+answer, the program traces each kept edge where the navigator predicts it, moves it by the
+answer's error, and finds the drawn edge nearest to where it lands, at the longitude where
+it lands. Drawn edges within one radial pixel of an edge's own drawn edge make one step in
+the image, so they count as its own. An answer chooses the right edges when every kept
+edge in the frame lands on its own drawn edge. The error of such an answer then splits
+into a radial miss, the distance from the landed edge to its drawn edge, and a part along
+the edges.
 
 The study has four parts:
 
@@ -5210,13 +5216,10 @@ The study has four parts:
   gap beside the measured profile of ``keeler_gap_unlit_ansa`` is given to the navigator
   6, 12, or 24 km wide, while the profile's own bins draw the gap about 34 km wide.
 
-On the seven scenes whose catalog matches the drawn rings, every accepted answer chooses
-the right edges. Over their 24 draws, that is 144 of 144 fused successes, 96 of 96
-edge-fit answers, and 24 of 24 annulus answers. The edge fit's answer on
-``maxwell_hidden_eccentricity`` is flagged spurious on every draw, and it lands on its own
-edges too: it follows the eccentric ringlet drawn by the scene. In the table below, the
-radial miss is the largest over the navigable edges of a frame, in pixels of the radial
-resolution where each edge lands.
+On the six scenes whose catalog matches the drawn rings, every accepted answer chooses the
+right edges. Over their 24 draws, that is 144 of 144 fused successes, 96 of 96 edge-fit
+answers, and 24 of 24 annulus answers. In the table below, the radial miss is the largest
+over the kept edges of a frame, in pixels of the radial resolution where each edge lands.
 
 .. list-table:: Accepted answers where the catalog matches the drawn rings, over 24 draws
    :header-rows: 1
@@ -5261,6 +5264,10 @@ resolution where each edge lands.
 ``f_ring_dusty_halo`` is navigated by its stars, 0.011 to 0.032 px from the planted
 offset.
 
+The catalog of ``maxwell_hidden_eccentricity`` gives the Maxwell ringlet a circular orbit,
+and the scene draws the ringlet eccentric. The edge fit follows the drawn ringlet on every
+draw, and its answer is flagged spurious.
+
 The edge fit's error lies mostly along the edges. Its radial miss is a few hundredths to a
 quarter of a pixel, except on the saturated B ring, where the saturated edge reads about
 one radial pixel outward. The reported sigma covers only a small part of the error: the
@@ -5268,9 +5275,11 @@ edge fit lands 16 to 135 times its reported sigma away, at confidence 0.84 to 0.
 medium or high tier. The annulus correlation on the low-opening frame lands within its
 sigma.
 
-On the six of those scenes whose answer comes from a ring technique, no edge landed on a
-wrong edge from any of the 96 starts across the search window. The start moves the answer
-along the edges instead:
+The five of those scenes whose answer comes from a ring technique are navigated from 80
+starts across the search window, 16 each. On the saturated B ring, 5 starts are refused as
+overexposed before any technique runs, so they give no answer. The other 75 starts end in
+successes, and each puts every kept edge on its own drawn edge. The start moves the answer
+along the edges:
 
 .. list-table:: Accepted answers from 16 starts across the search window
    :header-rows: 1
@@ -5285,7 +5294,7 @@ along the edges instead:
      - 16 successes
      - 0.108 to 0.154
    * - ``b_ring_saturated_plateau``
-     - 11 successes and 5 refusals
+     - 11 successes and 5 refusals as overexposed
      - 1.472 to 1.565
    * - ``huygens_gap_catalog``
      - 16 successes
@@ -5293,21 +5302,22 @@ along the edges instead:
    * - ``keeler_gap_unlit_ansa``
      - 16 successes
      - 2.040 to 2.147 from 11 starts and 4.413 to 4.481 from 5
-   * - ``maxwell_hidden_eccentricity``
-     - 15 refusals and 1 success
-     - 0.003
 
 On the Keeler gap the answer falls into one of two places along the edges, set by the
 start: about 2.1 px or about 4.45 px off, against 1.6 px at the committed offset. The B
 ring frames that are refused are the four whose start puts the u offset at +120 px, and
-the one at (-40, +45) px. On the hidden eccentricity, the edge fit's answer is flagged
-spurious from 15 starts, 4.0 px off, and accepted from the start at (+40, -120) px.
+the one at (-40, +45) px. On ``maxwell_hidden_eccentricity``, the edge fit follows the
+drawn ringlet from all 16 starts. Its answer is flagged spurious from 15 starts, 4.0 px
+off, and accepted from the start at (+40, -120) px, 0.003 px off.
 
-At every width, the edge fit chooses the right edges of the narrow gap and the narrow
-ringlet. The Keeler gap lands 0.212 to
-0.672 px off from 5 to 75 km wide, with the smallest error at 20 km. The Huygens ringlet
-beside the saturated edge lands 2.062 to 2.195 px off from 2 to 8 km wide and 3.654 to
-3.762 px off at 19.6 and 40 km.
+The navigator keeps the narrow gap from about 19.9 km wide, twice the finest radial
+resolution of 9.96 km/px along it, and the narrow ringlet from about 8.7 km wide, twice
+4.35 km/px. The gap 20 km wide is 0.1 km above that width. Where the navigator keeps the
+feature, the edge fit chooses the right edges. The Keeler gap lands 0.212 to 0.669 px off
+from 20 to 75 km wide, with the smallest error at 20 km. The Huygens ringlet lands 3.654
+to 3.762 px off at 19.6 and 40 km. The navigator leaves out the Keeler gap at 5 and 10 km
+and the Huygens ringlet at 2, 4, and 8 km. The edge fit then lands 0.667 to 0.672 px off
+and 2.062 to 2.195 px off on the frame's other edges, and chooses the right ones.
 
 A catalog that differs from the drawn rings is where the edge fit chooses wrong edges and
 reports them with confidence:
@@ -5344,8 +5354,8 @@ whose u offset is -120 px.
 the catalog. From its own planted offset the fit lands 87.156 to 87.174 px off on every
 draw, at the medium tier, confidence 0.840, and 248 to 260 times its reported sigma. Each
 predicted edge lands on a drawn edge farther out. From the 16 starts the fit chooses the
-right edges from 5, 1.52 to 6.05 px off, lands on the same wrong edges from 6, and is
-refused from the other 5.
+right edges from 5, 1.52 to 6.05 px off, and lands on the same wrong edges from 6. The
+frame is refused as overexposed from the other 5, before any technique runs.
 
 .. _sim-perf-budget:
 
