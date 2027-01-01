@@ -10,7 +10,7 @@ exposure_sec: 0.56
 # the A ring's level at each edge).  The gap's inner edge stays on its catalog orbit, and
 # the navigator's outer edge lies about 9 km inside the drawn one.  The scene measures what
 # the edge fit does when the catalog puts an edge about 9 km from where the image shows it,
-# beside a dense field of edges that the catalog leaves out.
+# beside a dense field of edges omitted from the catalog.
 #
 # The Keeler gap on the unlit face, 28 deg from the ansa, with the
 # measured radial profile of the A ring beside it and only the gap's two
@@ -75,9 +75,8 @@ exposure_sec: 0.56
 # those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most
 # common broadband combination and 0.56 s is its median exposure.  An albedo of 0.90 puts
 # the brightest bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
-# against 0.0733 measured.  The photometry is single scattering, which leaves out the
-# light the ring scatters more than once, so the albedo that matches an unlit ring is
-# high.
+# against 0.0733 measured.  The photometry is single scattering, which leaves out light
+# scattered more than once by the ring, so the albedo that matches an unlit ring is high.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
 # with RingEdgeNav the only technique in the consensus. It lands 19.085 to 19.530 px from

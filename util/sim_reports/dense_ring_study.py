@@ -1,7 +1,7 @@
 """Measure how the ring techniques choose among competing edges on the dense ring scenes (#377).
 
-The ``dense_rings`` scenes draw Saturn's rings at real scale, with the cataloged edges the
-navigator knows and the structure unknown to it drawn beside them.  This program
+The ``dense_rings`` scenes draw Saturn's rings at real scale, with the cataloged edges known
+to the navigator and the structure unknown to it drawn beside them.  This program
 navigates those scenes with the full orchestrator and records each ring technique's answer,
 so the tables can say how often an answer puts the navigator's edges on the right edges in
 the image and how its error is distributed.  It leaves the navigator's code and settings as
