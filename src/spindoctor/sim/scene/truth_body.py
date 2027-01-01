@@ -53,7 +53,7 @@ from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.albedo import MinnaertPhaseProfile, WeightedMinnaertCurves
 from spindoctor.sim.shared.body_view import BodyView
-from spindoctor.sim.shared.lighting import PlanetLight
+from spindoctor.sim.shared.lighting import IrradianceTable, PlanetLight
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -909,14 +909,21 @@ class Planetshine:
     """The sunlight a scene's planet reflects onto a body, as the renderer adds it.
 
     Parameters:
-        light: The planet's direction, phase, and angular size seen from the body.
-        irradiance: The planet's irradiance on a surface facing it, over the Sun's on a
-            surface facing the Sun: the mean I/F of the planet's disc at its phase seen
-            from the body, times the square of the sine of its angular radius.
+        light: The planet's direction and phase seen from the body.
+        irradiance: The largest irradiance the planet gives a surface element of any
+            orientation, over the Sun's on a surface facing the Sun.
+        table: The irradiance on a surface of each orientation over ``irradiance``, in the
+            body's observer frame.
     """
 
     light: PlanetLight
     irradiance: float
+    table: IrradianceTable
+
+    @property
+    def facing_irradiance(self) -> float:
+        """The planet's irradiance on a surface facing the planet's center."""
+        return self.irradiance * float(self.table.values[0, 0])
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -119,13 +119,13 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
-    'disc_reflectance',
     'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
     'resolve_body_photometry',
     'scale_by_normal_albedo',
     'shade_surface',
+    'surface_reflectance',
     'surge_factor',
     'table_normal_albedo',
     'table_phase_curve_albedo',
@@ -577,39 +577,45 @@ def effective_normal_albedo(
     return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
 
 
-def disc_reflectance(body: LitBody, *, phase_angle: float) -> float:
-    """The mean I/F over a body's projected disc at a phase, as the renderer shades it.
+def surface_reflectance(
+    body: LitBody,
+    cos_incidence: NDArrayFloatType,
+    cos_emission: NDArrayFloatType,
+    *,
+    phase_angle: float,
+) -> NDArrayFloatType:
+    """The I/F of points on a body's surface at one phase, as the renderer shades them.
 
-    The disc is a sphere's, shaded by the body's own law with its surge (Lambert for a
-    mesh), and scaled by the normal albedo the body renders with at that phase
-    (:func:`effective_normal_albedo`, with a sphere's disc mean).  For a body whose
-    albedo-table row has a published phase curve, the result is the curve's reflectance.
+    The points are shaded by the body's own law with its surge (Lambert for a mesh), and
+    scaled by the normal albedo the body renders with at that phase
+    (:func:`effective_normal_albedo`, with a sphere's disc mean).
 
     Parameters:
         body: The body (its resolved photometry, name, shape model, and surge are read).
-        phase_angle: The phase angle, in radians.
+        cos_incidence: The cosine of each point's incidence angle.
+        cos_emission: The cosine of each point's emission angle.
+        phase_angle: The points' phase angle, in radians.
 
     Returns:
-        The disc's mean I/F, 0 at a phase of pi, where no part of the disc is sunlit.
+        The I/F of each point, 0 on the night side and off the visible hemisphere.
     """
-    if phase_angle >= math.pi:
-        return 0.0
     law = _shading_law(body, None)
     surge = body.opposition_surge
-    mean = _disc_mean_of_law(
-        law,
-        phase_angle,
-        body.photometry.minnaert_k,
-        0.0 if surge is None else value_or(surge.amplitude, 0.0),
-        DEFAULT_SURGE_WIDTH_DEG
+    shaded = shade_surface(
+        cos_incidence,
+        cos_emission,
+        law=law,
+        phase_angle=phase_angle,
+        minnaert_k=body.photometry.minnaert_k,
+        surge_amplitude=0.0 if surge is None else value_or(surge.amplitude, 0.0),
+        surge_width_deg=DEFAULT_SURGE_WIDTH_DEG
         if surge is None
         else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
     )
-    if mean <= 0.0:
-        return 0.0
-    return mean * effective_normal_albedo(
+    albedo = effective_normal_albedo(
         body, phase_angle=phase_angle, law=None if law == body.photometry.law else law
     )
+    return np.asarray(shaded * albedo, dtype=np.float64)
 
 
 def scale_by_normal_albedo(

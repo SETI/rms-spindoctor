@@ -11,9 +11,9 @@ The rings and the haze, both on the image side, use the one Henyey-Greenstein ph
 function here, so a scattering asymmetry ``g`` means the same thing in both.
 
 A scene may also name the planet whose sunlit disc lights the other bodies' surfaces.
-:func:`planet_light` gives a body the direction, the phase angle, and the angular size of
-that planet as seen from the body, and :func:`extended_source_cosine` gives the incidence
-cosine of a surface lit by a source of that size.
+:func:`planet_light` gives a body the direction and the phase angle of that planet as seen
+from the body, and :func:`irradiance_table` gives the irradiance of a light of finite size
+on a surface element against the element's normal.
 
 Every function takes explicit angles and never reads a scene mapping.
 """
@@ -28,14 +28,16 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'FramePlace',
+    'IrradianceTable',
     'PlanetLight',
     'body_light',
     'camera_frame_light',
-    'extended_source_cosine',
     'henyey_greenstein_phase',
     'illumination_vector',
     'in_plane_light_direction',
+    'irradiance_table',
     'planet_light',
+    'tilt_to_observer',
 ]
 
 
@@ -75,7 +77,7 @@ def body_light(
             phase_angle=math.radians(sun_phase_deg),
         )
     )
-    turned = _tilt_to_observer(
+    turned = tilt_to_observer(
         sun, offset_v_px=offset_v_px, offset_u_px=offset_u_px, rad_per_px=rad_per_px, inverse=False
     )
     phase = math.acos(min(1.0, max(-1.0, float(turned[2]))))
@@ -86,7 +88,7 @@ def body_light(
     return math.degrees(illumination) % 360.0, math.degrees(phase)
 
 
-def _tilt_to_observer(
+def tilt_to_observer(
     vector: NDArray[np.float64],
     *,
     offset_v_px: float,
@@ -108,8 +110,11 @@ def _tilt_to_observer(
             an observer-frame vector into the camera frame.
 
     Returns:
-        The turned vector.
+        The turned vector: ``vector`` itself for a body on the boresight or with
+        ``rad_per_px`` of 0, whose two frames are one.
     """
+    if rad_per_px == 0.0 or (offset_v_px == 0.0 and offset_u_px == 0.0):
+        return vector
     # The body-to-observer line, in the frame whose z axis is the boresight.
     to_observer = np.array(
         [-offset_v_px * rad_per_px, -offset_u_px * rad_per_px, 1.0], dtype=np.float64
@@ -164,14 +169,13 @@ def camera_frame_light(
             phase_angle=math.radians(phase_deg),
         )
     )
-    if rad_per_px != 0.0 and (offset_v_px != 0.0 or offset_u_px != 0.0):
-        vector = _tilt_to_observer(
-            vector,
-            offset_v_px=offset_v_px,
-            offset_u_px=offset_u_px,
-            rad_per_px=rad_per_px,
-            inverse=True,
-        )
+    vector = tilt_to_observer(
+        vector,
+        offset_v_px=offset_v_px,
+        offset_u_px=offset_u_px,
+        rad_per_px=rad_per_px,
+        inverse=True,
+    )
     return float(vector[0]), float(vector[1]), float(vector[2])
 
 
@@ -298,13 +302,11 @@ class PlanetLight:
         phase_angle: The planet-body-observer angle, in degrees.
         planet_phase_angle: The Sun-planet-body angle, in degrees: the planet's phase as
             the body sees it, 0 when the body sees the planet's sunlit face whole.
-        angular_radius: The planet's angular radius seen from the body, in radians.
     """
 
     illumination_angle: float
     phase_angle: float
     planet_phase_angle: float
-    angular_radius: float
 
 
 def planet_light(
@@ -316,7 +318,7 @@ def planet_light(
     planet_radius_km: float,
     rad_per_px: float,
 ) -> PlanetLight:
-    """The direction, phase, and angular size of a planet seen from a body.
+    """The direction and phase of a planet seen from a body.
 
     Both centers stand where the camera puts them (:meth:`FramePlace.position_km`).  The
     planet's direction is turned into the body's observer frame as :func:`body_light`
@@ -354,14 +356,13 @@ def planet_light(
     )
     cos_planet_phase = -sum(float(sun[axis] * direction[axis]) for axis in range(3))
     planet_phase = math.acos(min(1.0, max(-1.0, cos_planet_phase)))
-    if body.offset_v_px != 0.0 or body.offset_u_px != 0.0:
-        direction = _tilt_to_observer(
-            direction,
-            offset_v_px=body.offset_v_px,
-            offset_u_px=body.offset_u_px,
-            rad_per_px=rad_per_px,
-            inverse=False,
-        )
+    direction = tilt_to_observer(
+        direction,
+        offset_v_px=body.offset_v_px,
+        offset_u_px=body.offset_u_px,
+        rad_per_px=rad_per_px,
+        inverse=False,
+    )
     phase = math.acos(min(1.0, max(-1.0, float(direction[2]))))
     # The in-plane direction is (-cos(illumination), sin(illumination)) in (v, u).
     illumination = math.atan2(float(direction[1]), -float(direction[0]))
@@ -369,49 +370,184 @@ def planet_light(
         illumination_angle=math.degrees(illumination) % 360.0,
         phase_angle=math.degrees(phase),
         planet_phase_angle=math.degrees(planet_phase),
-        angular_radius=math.asin(planet_radius_km / distance),
     )
 
 
-def extended_source_cosine(
-    cos_incidence: NDArrayFloatType, angular_radius: float
-) -> NDArrayFloatType:
-    """The incidence cosine of a surface lit by a uniformly bright sphere of finite size.
+@dataclass(frozen=True, eq=False)
+class IrradianceTable:
+    """The irradiance a light of finite size gives a surface element, against its normal.
 
-    The irradiance from a sphere of angular radius ``theta`` on a surface element whose
-    normal lies ``psi`` from the sphere's center is the view factor of the sphere times
-    its radiance.  While the whole sphere lies above the element's horizon (``psi`` at
-    most 90 degrees minus ``theta``) the view factor is ``sin(theta)**2 cos(psi)``, as for
-    a point source of the same flux.  While the horizon cuts the sphere it falls smoothly
-    to 0 at ``psi`` of 90 degrees plus ``theta``, by the closed form of the configuration
-    factor between a tilted planar element and a sphere.  The cosine returned is the view
-    factor over ``sin(theta)**2``, so a law shades the surface with it as with a point
-    source's.
+    The values lie on a grid of normals about the direction of the light's center:
+    ``psi`` from that direction, in equal steps from 0 to pi, and ``phi`` about it, in
+    equal steps from 0 to 2 pi, counted from ``across`` toward the cross product of
+    ``center`` and ``across``.  Each value is the irradiance on the element over the
+    largest irradiance on the grid, so the values lie between 0 and 1.
 
     Parameters:
-        cos_incidence: The cosine of the angle between each surface normal and the
-            direction to the sphere's center.
-        angular_radius: The sphere's angular radius, in radians, in (0, pi/2).
+        center: The unit (v, u, z) direction toward the light's center.
+        across: A unit (v, u, z) direction perpendicular to ``center``, where ``phi`` is 0.
+        values: The values, one row per ``psi`` and one column per ``phi``.
+    """
+
+    center: tuple[float, float, float]
+    across: tuple[float, float, float]
+    values: NDArrayFloatType
+
+    def cosines(
+        self, normal_v: NDArrayFloatType, normal_u: NDArrayFloatType, normal_z: NDArrayFloatType
+    ) -> NDArrayFloatType:
+        """The table's value at each normal, interpolated bilinearly in ``psi`` and ``phi``.
+
+        A law shades a surface with these values as with a point source's incidence
+        cosines, the largest irradiance standing for the point source's.
+
+        Parameters:
+            normal_v: V component of each unit normal.
+            normal_u: U component of each unit normal.
+            normal_z: Z (toward-observer) component of each unit normal.
+
+        Returns:
+            The values, 0 where the light lies wholly below the element's horizon.
+        """
+        center, across = self.center, self.across
+        second = _cross(center, across)
+        cos_psi = normal_v * center[0] + normal_u * center[1] + normal_z * center[2]
+        along = normal_v * across[0] + normal_u * across[1] + normal_z * across[2]
+        side = normal_v * second[0] + normal_u * second[1] + normal_z * second[2]
+        psi_count, phi_count = self.values.shape
+        row = np.arccos(np.clip(cos_psi, -1.0, 1.0)) * ((psi_count - 1) / math.pi)
+        column = np.mod(np.arctan2(side, along), 2.0 * math.pi) * (phi_count / (2.0 * math.pi))
+        low_row = np.minimum(np.floor(row).astype(np.intp), psi_count - 2)
+        row_weight = row - low_row
+        low_column = np.floor(column).astype(np.intp)
+        column_weight = column - low_column
+        low_column %= phi_count
+        high_column = (low_column + 1) % phi_count
+        values = self.values
+        near = values[low_row, low_column] * (1.0 - column_weight) + (
+            values[low_row, high_column] * column_weight
+        )
+        far = values[low_row + 1, low_column] * (1.0 - column_weight) + (
+            values[low_row + 1, high_column] * column_weight
+        )
+        return np.asarray(near * (1.0 - row_weight) + far * row_weight, dtype=np.float64)
+
+    def turned(
+        self, *, offset_v_px: float, offset_u_px: float, rad_per_px: float, roll_deg: float
+    ) -> 'IrradianceTable':
+        """The same table for a body's observer frame, turned by the render's roll.
+
+        Parameters:
+            offset_v_px: The body center's offset from the frame center along v, in pixels.
+            offset_u_px: The body center's offset from the frame center along u, in pixels.
+            rad_per_px: The angle one frame pixel spans, in radians.
+            roll_deg: The roll, in degrees, which turns the light's in-plane direction as
+                it turns the Sun's: an illumination angle falls by ``roll_deg``.
+
+        Returns:
+            The table whose axes are this one's camera-frame axes in the body's observer
+            frame, turned about z by the roll.
+        """
+
+        def turn(vector: tuple[float, float, float]) -> tuple[float, float, float]:
+            v, u, z = tilt_to_observer(
+                np.array(vector, dtype=np.float64),
+                offset_v_px=offset_v_px,
+                offset_u_px=offset_u_px,
+                rad_per_px=rad_per_px,
+                inverse=False,
+            )
+            cos_roll = math.cos(math.radians(roll_deg))
+            sin_roll = math.sin(math.radians(roll_deg))
+            return (
+                float(v) * cos_roll - float(u) * sin_roll,
+                float(v) * sin_roll + float(u) * cos_roll,
+                float(z),
+            )
+
+        return IrradianceTable(
+            center=turn(self.center), across=turn(self.across), values=self.values
+        )
+
+
+def _cross(
+    a: tuple[float, float, float], b: tuple[float, float, float]
+) -> tuple[float, float, float]:
+    """Return the cross product of two three-component vectors."""
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def irradiance_table(
+    directions: NDArrayFloatType,
+    weights: NDArrayFloatType,
+    *,
+    center: tuple[float, float, float],
+    psi_count: int,
+    phi_count: int,
+) -> tuple[IrradianceTable, float] | None:
+    """Tabulate the irradiance of a light given as samples of its directions.
+
+    The irradiance on an element of unit normal ``n`` is the sum over the samples of
+    ``weight * max(0, n . direction)``.  Where every sample lies above the element's
+    horizon the sum is ``n`` dotted with the samples' weighted sum of directions, so only
+    the rows of normals whose horizon can cut the light are summed sample by sample.
+
+    Parameters:
+        directions: The unit (v, u, z) direction of each sample, one row per sample.
+        weights: Each sample's weight: its radiance over the Sun's irradiance, times its
+            solid angle, over pi.
+        center: The unit (v, u, z) direction of the light's center.
+        psi_count: The table's rows, at least 2.
+        phi_count: The table's columns.
 
     Returns:
-        The effective incidence cosine at each element, 0 where the sphere lies wholly
-        below the horizon.
+        The table and the largest irradiance on its grid, over the Sun's on an element
+        facing the Sun; or None for a light without a sample of positive weight.
     """
-    cos_psi = np.clip(cos_incidence, -1.0, 1.0)
-    sin_theta = math.sin(angular_radius)
-    cos_theta = math.cos(angular_radius)
-    # Within the band the horizon cuts the sphere: |cos(psi)| < sin(theta).
-    partial = np.abs(cos_psi) < sin_theta
-    psi = np.arccos(np.where(partial, cos_psi, 0.0))
-    sin_psi = np.sin(psi)
-    # x is sqrt(H**2 - 1) and y is -x cot(psi), with H the distance over the radius.
-    x = cos_theta / sin_theta
-    y = np.clip(-x * np.where(partial, cos_psi, 0.0) / sin_psi, -1.0, 1.0)
-    root = np.sqrt(1.0 - y * y)
-    view = (
-        sin_theta**2 * (np.where(partial, cos_psi, 0.0) * np.arccos(y) - x * sin_psi * root)
-        + np.arctan(sin_psi * root / x)
-    ) / math.pi
-    return np.asarray(
-        np.where(partial, view / sin_theta**2, np.maximum(cos_psi, 0.0)), dtype=np.float64
+    dir_v, dir_u, dir_z = directions[:, 0], directions[:, 1], directions[:, 2]
+    if not bool(np.any(weights > 0.0)):
+        return None
+    toward = dir_v * center[0] + dir_u * center[1] + dir_z * center[2]
+    # The axis least aligned with the center, made perpendicular to it.
+    pick = int(np.argmin(np.abs(np.array(center))))
+    axis = [0.0, 0.0, 0.0]
+    axis[pick] = 1.0
+    along_center = axis[pick] * center[pick]
+    raw = tuple(axis[i] - along_center * center[i] for i in range(3))
+    length = math.sqrt(sum(value * value for value in raw))
+    across = (raw[0] / length, raw[1] / length, raw[2] / length)
+    second = _cross(center, across)
+    psi = np.linspace(0.0, math.pi, psi_count)
+    phi = np.arange(phi_count) * (2.0 * math.pi / phi_count)
+    # The largest angle between a sample and the center bounds the rows the horizon cuts.
+    reach = math.acos(min(1.0, max(-1.0, float(np.min(toward)))))
+    mean = (
+        float(np.sum(weights * dir_v)),
+        float(np.sum(weights * dir_u)),
+        float(np.sum(weights * dir_z)),
     )
+    values = np.zeros((psi_count, phi_count), dtype=np.float64)
+    cos_phi, sin_phi = np.cos(phi), np.sin(phi)
+    for index, angle in enumerate(psi):
+        if angle >= 0.5 * math.pi + reach:
+            break
+        sin_psi, cos_psi = math.sin(angle), math.cos(angle)
+        normals = [
+            cos_psi * center[i] + sin_psi * (cos_phi * across[i] + sin_phi * second[i])
+            for i in range(3)
+        ]
+        if angle <= 0.5 * math.pi - reach:
+            values[index] = normals[0] * mean[0] + normals[1] * mean[1] + normals[2] * mean[2]
+            continue
+        dots = (
+            normals[0][:, np.newaxis] * dir_v
+            + normals[1][:, np.newaxis] * dir_u
+            + normals[2][:, np.newaxis] * dir_z
+        )
+        values[index] = np.sum(np.maximum(dots, 0.0) * weights, axis=1)
+    largest = float(np.max(values))
+    return IrradianceTable(center=center, across=across, values=values / largest), largest

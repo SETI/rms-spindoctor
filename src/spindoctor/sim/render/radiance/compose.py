@@ -539,6 +539,7 @@ def place_scene_body(
         planetshine=scene_planetshine(
             scene,
             body_number,
+            grid=grid,
             rad_per_px=frame_rad_per_px(scene, readout),
             roll_deg=pointing.roll_deg,
             filter_name=_scene_filter(scene),

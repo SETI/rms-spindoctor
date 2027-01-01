@@ -111,7 +111,7 @@ from spindoctor.sim.shared.ellipsoid import (
     project_ellipsoid,
     supersampling_scale,
 )
-from spindoctor.sim.shared.lighting import extended_source_cosine
+from spindoctor.sim.shared.lighting import IrradianceTable
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -141,10 +141,10 @@ class EllipsoidBodySpec:
             the observer.
         illumination_angle: In-plane light direction, radians (0 = top).
         phase_angle: Phase angle in radians (0 fully lit, pi backlit).
-        light_angular_radius: The light's angular radius seen from the body, in radians.
-            0 is a point source, the Sun.  A light of finite size is a uniformly bright
-            sphere: the surface takes its extended-source incidence cosine
-            (:func:`~spindoctor.sim.shared.lighting.extended_source_cosine`), and the
+        light_table: The irradiance of a light of finite size against the surface normal,
+            or None for a point source, the Sun.  The surface takes the table's value as
+            its incidence cosine
+            (:meth:`~spindoctor.sim.shared.lighting.IrradianceTable.cosines`), and the
             relief casts no shadow in its light.
         crater_fill: Approximate crater coverage fraction (0 = none).
         crater_min_radius: Minimum crater radius as a fraction of ``semi_a_px``.
@@ -189,7 +189,7 @@ class EllipsoidBodySpec:
     sub_observer_lon: float = 0.0
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
-    light_angular_radius: float = 0.0
+    light_table: IrradianceTable | None = None
     crater_fill: float = 0.0
     crater_min_radius: float = 0.05
     crater_max_radius: float = 0.25
@@ -646,23 +646,28 @@ def _apply_law(
 
 
 def _lit_cosines(
-    cos_i: NDArrayFloatType, shadowed: NDArrayBoolType | None, spec: EllipsoidBodySpec
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+    shadowed: NDArrayBoolType | None,
+    spec: EllipsoidBodySpec,
 ) -> NDArrayFloatType:
     """The incidence cosines the law shades with: relief-shadowed, or of a large light.
 
     Parameters:
-        cos_i: The cosine of the angle between each normal and the light's direction.  It
-            is updated in place for a point source.
+        normals: The unit normals ``(v, u, z)`` per pixel.
         shadowed: The pixels the relief shadows from the light, or None for a smooth body.
-        spec: The body spec (the light's angular radius is read).
+        spec: The body spec (the light's direction and table are read).
 
     Returns:
-        ``cos_i`` with -1 at each shadowed pixel for a point source, whose cast shadow is
-        night like the far side of the terminator.  For a light of finite size, the
-        extended-source cosines, without cast shadows.
+        For a point source, the cosine of the angle between each normal and the light's
+        direction, with -1 at each shadowed pixel, whose cast shadow is night like the far
+        side of the terminator.  For a light of finite size, the table's values, without
+        cast shadows.
     """
-    if spec.light_angular_radius > 0.0:
-        return extended_source_cosine(cos_i, spec.light_angular_radius)
+    if spec.light_table is not None:
+        return spec.light_table.cosines(*normals)
+    cos_i = incidence_cosines(
+        *normals, illumination_angle=spec.illumination_angle, phase_angle=spec.phase_angle
+    )
     if shadowed is not None:
         np.copyto(cos_i, -1.0, where=shadowed)
     return cos_i
@@ -724,16 +729,8 @@ def _shade_disc(
             *normals,
             *_crater_slopes(spec, detector_grid=detector_grid, scale=scale, craters=craters),
         )
-    normal_v, normal_u, normal_z = normals
-    cos_i = incidence_cosines(
-        normal_v,
-        normal_u,
-        normal_z,
-        illumination_angle=spec.illumination_angle,
-        phase_angle=spec.phase_angle,
-    )
-    cos_i = _lit_cosines(cos_i, shadowed, spec)
-    intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
+    cos_i = _lit_cosines(normals, shadowed, spec)
+    intensity = _apply_law(cos_i, _emission_cosines(grid, normals), spec)
     light_crossed_pixels(intensity, inside, edge)
     factor = _texture_factor(grid, spec, scale=scale)
     return _apply_surface_textures(
@@ -830,14 +827,7 @@ def _shade_disc_with_detector_detail(
             bilinear_upsample(crater_slopes[0], up_factor),
             bilinear_upsample(crater_slopes[1], up_factor),
         )
-    cos_i = incidence_cosines(
-        normal_v,
-        normal_u,
-        normal_z,
-        illumination_angle=spec.illumination_angle,
-        phase_angle=spec.phase_angle,
-    )
-    cos_i = _lit_cosines(cos_i, band_shadowed, spec)
+    cos_i = _lit_cosines((normal_v, normal_u, normal_z), band_shadowed, spec)
     intensity = _apply_law(
         cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
     )

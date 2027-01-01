@@ -871,7 +871,7 @@ def _place_ellipsoid_body(
                     ellipsoid_spec,
                     illumination_angle=math.radians(light.illumination_angle),
                     phase_angle=math.radians(light.phase_angle),
-                    light_angular_radius=light.angular_radius,
+                    light_table=body.planetshine.table,
                 )
             ).intensity,
             body,

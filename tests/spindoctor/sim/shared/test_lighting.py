@@ -6,6 +6,8 @@ for a forward scatterer, and holds its denominator at a caller's floor.
 """
 
 import math
+from dataclasses import replace
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -16,9 +18,9 @@ from spindoctor.sim.shared.lighting import (
     FramePlace,
     body_light,
     camera_frame_light,
-    extended_source_cosine,
     henyey_greenstein_phase,
     illumination_vector,
+    irradiance_table,
     planet_light,
 )
 
@@ -127,31 +129,71 @@ def test_camera_frame_light_on_the_boresight_is_the_light() -> None:
     assert result == pytest.approx(expected, abs=1e-12)
 
 
-def _sphere_view_cosine(psi_deg: float, angular_radius: float) -> float:
-    """The irradiance of a uniform sphere on a tilted element, by direct quadrature.
+def _sphere_view_factor(psi: float, angular_radius: float) -> float:
+    """The closed-form view factor of a sphere from an element tilted ``psi`` from it.
 
-    The sphere's disc is integrated in rings and azimuths about its center, each direction
-    weighted by its solid angle and its cosine to the normal, and the sum is divided by
-    ``pi sin(theta)**2``, the irradiance on an element facing the sphere.
+    While the whole sphere lies above the element's horizon it is ``sin(theta)**2
+    cos(psi)``; while the horizon cuts the sphere it is the closed form of the
+    configuration factor between a tilted planar element and a sphere.
     """
-    count = 1000
+    sin_theta, cos_theta = math.sin(angular_radius), math.cos(angular_radius)
+    cos_psi, sin_psi = math.cos(psi), math.sin(psi)
+    if cos_psi >= sin_theta:
+        return sin_theta**2 * cos_psi
+    if cos_psi <= -sin_theta:
+        return 0.0
+    x = cos_theta / sin_theta
+    y = -x * cos_psi / sin_psi
+    root = math.sqrt(1.0 - y * y)
+    return (
+        sin_theta**2 * (cos_psi * math.acos(y) - x * sin_psi * root) + math.atan(sin_psi * root / x)
+    ) / math.pi
+
+
+@lru_cache(maxsize=2)
+def _uniform_sphere_table(angular_radius: float) -> Any:
+    """The irradiance table of a sphere of unit radiance about +z, sampled in rings."""
+    count = 60
     ring = (np.arange(count) + 0.5) * (angular_radius / count)
     azimuth = (np.arange(4 * count) + 0.5) * (2.0 * math.pi / (4 * count))
-    off, around = np.meshgrid(ring, azimuth, indexing='ij')
-    psi = math.radians(psi_deg)
-    cosine = np.sin(off) * np.cos(around) * math.sin(psi) + np.cos(off) * math.cos(psi)
+    off, around = (grid.ravel() for grid in np.meshgrid(ring, azimuth, indexing='ij'))
+    directions = np.stack(
+        [np.sin(off) * np.cos(around), np.sin(off) * np.sin(around), np.cos(off)], axis=1
+    )
     solid_angle = np.sin(off) * (angular_radius / count) * (2.0 * math.pi / (4 * count))
-    total = float(np.sum(np.maximum(cosine, 0.0) * solid_angle))
-    return total / (math.pi * math.sin(angular_radius) ** 2)
+    return irradiance_table(
+        directions, solid_angle / math.pi, center=(0.0, 0.0, 1.0), psi_count=91, phi_count=180
+    )
 
 
-@pytest.mark.parametrize('psi_deg', [60.0, 80.0, 90.0, 100.0])
-def test_extended_source_cosine_matches_quadrature(psi_deg: float) -> None:
-    """A sphere of 19 degrees, Saturn from Mimas, lights a tilted element as the integral
-    gives."""
+@pytest.mark.parametrize('psi_deg', [0.0, 60.0, 80.0, 90.0, 100.0])
+def test_irradiance_table_of_a_uniform_sphere_is_its_view_factor(psi_deg: float) -> None:
+    """A uniformly bright sphere of 19 degrees, Saturn from Mimas, lights a tilted element
+    by the closed-form view factor, horizon cut included."""
     angular_radius = math.radians(19.0)
-    value = extended_source_cosine(np.array([math.cos(math.radians(psi_deg))]), angular_radius)
-    assert float(value[0]) == pytest.approx(_sphere_view_cosine(psi_deg, angular_radius), abs=1e-5)
+    table, largest = _uniform_sphere_table(angular_radius)
+    psi = math.radians(psi_deg)
+    value = table.cosines(
+        np.array([math.sin(psi) * 0.6]), np.array([math.sin(psi) * 0.8]), np.array([math.cos(psi)])
+    )
+    assert largest * float(value[0]) == pytest.approx(
+        _sphere_view_factor(psi, angular_radius), abs=2e-5
+    )
+
+
+def test_a_turned_irradiance_table_follows_the_light() -> None:
+    """The table turned into a body's frame and by the roll centers on the light there."""
+    table, _ = _uniform_sphere_table(math.radians(10.0))
+    sun = np.array(
+        illumination_vector(illumination_angle=math.radians(40.0), phase_angle=math.radians(35.0))
+    )
+    lit = replace(table, center=(float(sun[0]), float(sun[1]), float(sun[2])))
+    offsets = {'offset_v_px': 100.0, 'offset_u_px': -60.0, 'rad_per_px': 1e-3}
+    illumination, phase = body_light(40.0, 35.0, **offsets)
+    expected = illumination_vector(
+        illumination_angle=math.radians(illumination - 30.0), phase_angle=math.radians(phase)
+    )
+    assert lit.turned(**offsets, roll_deg=30.0).center == pytest.approx(expected, abs=1e-12)
 
 
 def test_planet_light_to_the_right_of_a_boresight_body() -> None:
@@ -165,19 +207,6 @@ def test_planet_light_to_the_right_of_a_boresight_body() -> None:
         rad_per_px=1.0e-6,
     )
     assert light.illumination_angle == pytest.approx(90.0)
-
-
-def test_planet_light_angular_radius() -> None:
-    """The planet's angular radius is the arcsine of its radius over its distance."""
-    light = planet_light(
-        0.0,
-        0.0,
-        body=FramePlace(0.0, 0.0, 1.0e6),
-        planet=FramePlace(0.0, 0.0, 1.2e6),
-        planet_radius_km=1.0e5,
-        rad_per_px=1.0e-6,
-    )
-    assert light.angular_radius == pytest.approx(math.asin(0.5))
 
 
 def test_planet_light_inside_the_planet_is_refused() -> None:

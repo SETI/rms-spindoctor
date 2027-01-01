@@ -162,6 +162,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 __all__ = [
     'RingSystemMaps',
     'render_ring_system',
+    'ring_tau_field',
 ]
 
 
@@ -755,8 +756,7 @@ def _shadow_caster(
 ) -> RingShadowCaster | None:
     """Return what the planet's renderer needs to cast the rings' shadow on it.
 
-    The features are placed in the ring plane, without the shift the observer's view
-    gives an inclination mode's height, since the shadow follows the Sun's rays.
+    The optical depth is :func:`ring_tau_field`'s.
 
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
@@ -774,8 +774,47 @@ def _shadow_caster(
         The caster, or None when there is no planet, no feature, or the Sun stands in
         the ring plane, where no sunlight crosses the rings.
     """
+    field = ring_tau_field(
+        ring_system, grid=grid, km_per_pixel=km_per_pixel, epoch=epoch, time=time
+    )
+    if planet is None or field is None or sun.mu0 == 0.0:
+        return None
+    return RingShadowCaster(
+        planet_name=planet.name,
+        frame=frame,
+        projection=projection,
+        planet_projection=planet_view_projection(planet, rings=projection),
+        sun=sun,
+        planet=planet.shape,
+        field=field,
+    )
+
+
+def ring_tau_field(
+    ring_system: RingSystem,
+    *,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    epoch: float,
+    time: float,
+) -> RingTauField | None:
+    """Return the optical depth of a ring system's features, for the shadows they cast.
+
+    The features are placed in the ring plane, without the shift the observer's view
+    gives an inclination mode's height, since a shadow follows the Sun's rays.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block, its populations drawn.
+        grid: The render grid.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
+
+    Returns:
+        The optical depth, or None for a system without a feature.
+    """
     features = ring_system.features or ()
-    if planet is None or not features or sun.mu0 == 0.0:
+    if not features:
         return None
     placed = tuple(
         place_feature(
@@ -788,19 +827,11 @@ def _shadow_caster(
         )
         for feature in features
     )
-    return RingShadowCaster(
-        planet_name=planet.name,
-        frame=frame,
-        projection=projection,
-        planet_projection=planet_view_projection(planet, rings=projection),
-        sun=sun,
-        planet=planet.shape,
-        field=RingTauField(
-            placed=placed,
-            moonlets=tuple(ring_system.moonlets or ()),
-            grid=grid,
-            km_per_pixel=km_per_pixel,
-            epoch=epoch,
-            time=time,
-        ),
+    return RingTauField(
+        placed=placed,
+        moonlets=tuple(ring_system.moonlets or ()),
+        grid=grid,
+        km_per_pixel=km_per_pixel,
+        epoch=epoch,
+        time=time,
     )

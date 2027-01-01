@@ -425,6 +425,7 @@ def place_mesh_body(
             ).intensity,
             body,
             law='lambert',
+            point_source=True,
         )
     placed = place_single_body(
         image_shape,
