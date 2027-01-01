@@ -30,14 +30,16 @@ ran, with its covariance, confidence, and ``spurious`` flag.
 
 The tables (``--tables``) read the records.  For each answer, :func:`edge_landings` traces
 each navigable edge where the navigator predicts it, moves it by the answer's error, and
-finds the drawn edge nearest to where it lands.  An answer selects the right edge when every
-navigable edge in the frame lands nearest its own drawn edge.  The error is then split into
+finds the drawn edge nearest to where it lands.  An answer chooses the right edges when
+every navigable edge in the frame lands nearest its own drawn edge.  The error is then split into
 its radial part, the distance in km between the landed edge and its drawn edge, and the
 rest, which lies along the edges.
 
-Invoked as ``python -m util.sim_reports.dense_ring_study --results FILE --parts ...`` to
-navigate and ``python -m util.sim_reports.dense_ring_study --results FILE --tables`` to
-print the tables.  Run the navigation through the shared heavy-run slot.
+Invoked as ``python -m util.sim_reports.dense_ring_study --parts ...`` to navigate and
+``python -m util.sim_reports.dense_ring_study --tables`` to print the tables.  Both read
+and write :data:`RESULTS_PATH` unless ``--results`` gives another file.  The committed
+results file holds the records behind the numbers in the simulator guide.  Run the
+navigation through the shared heavy-run slot.
 """
 
 from __future__ import annotations
@@ -61,6 +63,9 @@ import numpy as np
 
 SCENES_DIR = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_scenes' / 'dense_rings'
 """The scene class the study navigates."""
+
+RESULTS_PATH = Path(__file__).parent / 'results' / 'dense_ring_study.jsonl'
+"""The committed results file, one record per navigation."""
 
 PARTS: tuple[str, ...] = ('draws', 'starts', 'widths', 'catalog')
 """The parts of the study, in the order they run."""
@@ -158,9 +163,11 @@ def _navigable_indices(scene: Mapping[str, Any]) -> list[int]:
 
 
 def _feature_name(scene: Mapping[str, Any], index: int) -> str:
-    """Return a ring feature's name, or the name an unnamed feature takes."""
+    """Return a ring feature's name, or the name given to an unnamed feature."""
+    from spindoctor.sim.scene.fields import default_ring_feature_name
+
     name = scene['ring_system']['features'][index].get('name')
-    return str(name) if name is not None else f'RING-FEATURE-{index + 1}'
+    return str(name) if name is not None else default_ring_feature_name(index)
 
 
 def _width_tasks(part: str, studies: Iterable[WidthStudy], label: str) -> list[Task]:
@@ -271,7 +278,7 @@ def run_task(task: Task) -> dict[str, Any]:
         task: The task.
 
     Returns:
-        The record.  A navigation that raised carries ``error`` and none of the result's
+        The record.  A navigation that raised carries ``error`` instead of the result's
         fields.
     """
     from pdslogger import NullLogger
@@ -331,7 +338,8 @@ def run_task(task: Task) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------
 
 _TRACE_SAMPLES = 20000
-"""The longitudes at which a predicted edge is traced around the ring."""
+"""The number of longitudes, evenly spaced around the ring, at which a predicted edge is
+traced."""
 
 
 @dataclass(frozen=True)
@@ -452,11 +460,11 @@ def edge_landings(scene: Mapping[str, Any], error_vu: Sequence[float]) -> list[E
     radius at that point's longitude is nearest the point's radius.  Drawn edges within one
     radial pixel of the edge's own drawn edge are one step in the image, so a point that
     lands nearest any of them lands on its own edge.  Each traced point votes, and the
-    drawn edge with the most votes is where the edge lands.  The planted roll,
-    a few thousandths of a degree on these scenes, is left out.
+    drawn edge with the most votes is where the edge lands.  The planted roll, 0.0115 deg
+    on these scenes, is left out.
 
     Parameters:
-        scene: The scene mapping the answer navigated.
+        scene: The scene mapping that was navigated.
         error_vu: The answer's offset minus the planted offset, in pixels.
 
     Returns:
@@ -644,6 +652,13 @@ def _span(values: Sequence[float], digits: int = 3) -> str:
     return f'{low:.{digits}f} to {high:.{digits}f}'
 
 
+def _sigma_span(values: Sequence[float]) -> str:
+    """Return :func:`_span` of errors in sigmas: three decimals below 1, two below 10, one
+    above."""
+    top = max(values) if values else 0.0
+    return _span(values, 3 if top < 1.0 else 2 if top < 10.0 else 1)
+
+
 def _row(cells: Sequence[object]) -> str:
     """Return one Markdown table row."""
     return '| ' + ' | '.join(str(c) for c in cells) + ' |'
@@ -715,7 +730,7 @@ def draws_table(records: Sequence[Mapping[str, Any]]) -> list[str]:
                         _span(
                             [a.worst_radial_px for a in chosen if a.worst_radial_px is not None], 2
                         ),
-                        _span([a.sigmas for a in chosen if a.sigmas is not None], 1),
+                        _sigma_span([a.sigmas for a in chosen if a.sigmas is not None]),
                         _span([a.confidence for a in chosen]),
                         ', '.join(f'{k} {v}' for k, v in sorted(tiers.items())) or '-',
                         (
@@ -863,7 +878,9 @@ def main(argv: list[str] | None = None) -> int:
         The exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--results', type=Path, required=True, help='JSON Lines results file')
+    parser.add_argument(
+        '--results', type=Path, default=RESULTS_PATH, help='JSON Lines results file'
+    )
     parser.add_argument('--parts', nargs='*', default=list(PARTS), choices=list(PARTS))
     parser.add_argument('--scenes', nargs='*', help='navigate only these scene stems')
     parser.add_argument('--workers', type=int, default=4)
@@ -876,8 +893,9 @@ def main(argv: list[str] | None = None) -> int:
     todo = pending(study_tasks(args.parts), records)
     if args.scenes:
         todo = [task for task in todo if task.scene in args.scenes]
-    # The longest scenes first, so the last workers do not wait on one long navigation.
-    todo.sort(key=lambda task: task.scene != 'keeler_gap_unlit_ansa')
+    # The Keeler gap scenes first, the longest to navigate, so the last workers do not wait
+    # on one long navigation.
+    todo.sort(key=lambda task: not task.scene.startswith('keeler_gap'))
     print(f'{len(todo)} navigations to run', flush=True)
     args.results.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()

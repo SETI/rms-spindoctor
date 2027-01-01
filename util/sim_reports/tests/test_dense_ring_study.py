@@ -8,12 +8,12 @@ from util.sim_reports import dense_ring_study as study
 
 
 def _scene(stem: str) -> dict[str, object]:
-    """The committed scene a study task navigates on the committed draw."""
+    """The committed scene, as navigated by a study task on the committed draw."""
     return study.task_scene(study.Task('draws', stem, 'as_drawn', (), 0))
 
 
 def test_study_tasks_navigate_every_scene_on_every_draw() -> None:
-    """The draws part navigates each of the seven scenes on the 24 draws."""
+    """The draws part navigates each dense_rings scene on the 24 draws."""
     tasks = study.study_tasks(['draws'])
     assert Counter(t.scene for t in tasks) == {p.stem: 24 for p in study.scene_paths()}
 
@@ -84,13 +84,13 @@ def test_task_scene_keeps_the_committed_scene_on_the_committed_draw() -> None:
 
 
 def test_edge_landings_put_every_edge_on_its_own_at_zero_error() -> None:
-    """With no error, every navigable edge lands on its own drawn edge."""
+    """At zero error, every navigable edge lands on its own drawn edge."""
     landings = study.edge_landings(_scene('a_ring_low_opening'), (0.0, 0.0))
     assert [x.correct for x in landings] == [True] * 5
 
 
 def test_edge_landings_miss_nothing_radially_at_zero_error() -> None:
-    """With no error, no edge lands away from its drawn edge."""
+    """At zero error, every edge lands on its drawn edge."""
     landings = study.edge_landings(_scene('b_ring_saturated_plateau'), (0.0, 0.0))
     assert max(abs(x.radial_miss_km) for x in landings) < 1.0e-6
 
@@ -110,14 +110,14 @@ def test_edge_landings_count_a_coincident_drawn_edge_as_the_edge_itself() -> Non
 
 
 def test_edge_landings_follow_a_drawn_eccentricity() -> None:
-    """The navigator's circular orbit misses the eccentric ringlet the scene draws."""
+    """The navigator's circular orbit misses the eccentric ringlet drawn by the scene."""
     landings = study.edge_landings(_scene('maxwell_hidden_eccentricity'), (0.0, 0.0))
     ringlet = next(x for x in landings if x.feature == 'MAXWELL_RINGLET')
     assert abs(ringlet.radial_miss_km) > 5.0
 
 
 def test_pending_skips_the_recorded_navigations() -> None:
-    """A task whose key a results file holds is not run again."""
+    """A task whose key is in the results file is not run again."""
     tasks = study.study_tasks(['catalog'])
     assert study.pending(tasks, [{'key': tasks[0].key}]) == tasks[1:]
 
@@ -130,3 +130,9 @@ def test_span_gives_one_value_when_the_ends_agree() -> None:
 def test_span_gives_both_ends() -> None:
     """A span prints its low and high ends."""
     assert study._span([2.0, 1.0]) == '1.000 to 2.000'
+
+
+def test_committed_results_hold_every_navigation() -> None:
+    """The committed results file holds a record for every task of every part."""
+    records = study.read_records(study.RESULTS_PATH)
+    assert study.pending(study.study_tasks(study.PARTS), records) == []
