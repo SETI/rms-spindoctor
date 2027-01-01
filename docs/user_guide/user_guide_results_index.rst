@@ -1255,7 +1255,7 @@ pair with ``ON DELETE CASCADE``.
    * - ``cmatrix``, ``cmatrix_original``
      - JSON
      - Corrected and as-flown camera attitude, nine floats row-major.
-       ``cmatrix`` is absent where the navigation fitted a camera rotation.
+       ``cmatrix`` is absent where the navigation produced no offset.
        Absent means SQL NULL here and in every JSON column, so
        ``WHERE cmatrix IS NOT NULL`` selects the images that carry one; an
        empty list or object, where one appears, is a value rather than an

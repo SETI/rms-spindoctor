@@ -361,9 +361,9 @@ def _success_document() -> dict[str, Any]:
 def _rotation_document() -> dict[str, Any]:
     """The written document for a success that fitted a camera rotation.
 
-    A fitted rotation records no corrected attitude, so the pointing block
-    carries ``cmatrix_original`` only; the rotation keys appear at both the
-    combined and the per-technique level.
+    The corrected attitude carries the fitted rotation, so the pointing block
+    holds ``cmatrix`` as well as ``cmatrix_original``; the rotation keys appear
+    at both the combined and the per-technique level.
     """
     result = NavResult.success(
         offset_px=(-1.1201, -5.9495),
@@ -379,7 +379,7 @@ def _rotation_document() -> dict[str, Any]:
         rotation_rad=0.001,
         sigma_rotation_rad=0.0005,
     )
-    return _document(_with_pointing(result, corrected=False))
+    return _document(_with_pointing(result, corrected=True))
 
 
 def _failed_document() -> dict[str, Any]:

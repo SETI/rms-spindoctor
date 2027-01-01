@@ -300,8 +300,7 @@ def galileo_selections(
     what is compared is the classification and the values a product would be
     built from rather than a product.  What it contributes is the row shape:
     a real record of a navigation that fitted a camera rotation, stored by the
-    real ingest, is the case a NULL ``cmatrix`` alone cannot tell from a record
-    that carried no pointing block.
+    real ingest, carries a corrected attitude like any other.
 
     Parameters:
         rotation_fitting_config: The configuration that turns rotation fitting on.
@@ -386,63 +385,46 @@ def test_the_ring_backplanes_are_not_empty(ring_backplanes: dict[str, Any]) -> N
     assert len(ring_backplanes['file_planes']) > 0
 
 
-def test_a_real_fitted_rotation_record_stores_no_corrected_attitude(
+def test_a_real_fitted_rotation_record_stores_a_corrected_attitude(
     galileo_selections: dict[str, Any],
 ) -> None:
-    """The row that shape produces, from a real navigation of a real frame."""
-    assert galileo_selections['row'].cmatrix is None
+    """The row of a navigation that fitted a roll holds the attitude that carries it."""
+    assert galileo_selections['row'].cmatrix is not None
 
 
 def test_a_real_fitted_rotation_record_stores_its_baseline(
     galileo_selections: dict[str, Any],
 ) -> None:
-    """Which is what separates it from a record that had no pointing block.
-
-    Both leave ``cmatrix`` NULL; only this one leaves the baseline behind.
-    """
+    """The uncorrected attitude is stored beside the corrected one."""
     assert galileo_selections['row'].cmatrix_original is not None
 
 
-def test_the_fitted_rotation_frame_falls_back_to_the_offset_through_the_index(
+def test_the_fitted_rotation_frame_takes_the_cmatrix_path_through_the_index(
     galileo_selections: dict[str, Any],
 ) -> None:
-    """A record with a baseline and no corrected attitude takes the offset path."""
-    assert galileo_selections['index'].mechanism is PointingMechanism.OFFSET
+    """A record with a corrected attitude selects the C-matrix mechanism."""
+    assert galileo_selections['index'].mechanism is PointingMechanism.CMATRIX
 
 
 def test_the_fitted_rotation_frame_takes_the_same_mechanism_from_files(
     galileo_selections: dict[str, Any],
 ) -> None:
     """As reading its document does."""
-    assert galileo_selections['file'].mechanism is PointingMechanism.OFFSET
+    assert galileo_selections['file'].mechanism is PointingMechanism.CMATRIX
 
 
-def test_the_fitted_rotation_frame_names_the_same_reason_either_way(
+def test_the_fitted_rotation_frame_carries_the_same_cmatrix_either_way(
     galileo_selections: dict[str, Any],
 ) -> None:
-    """And is reported under the reason that says why, not a bare absence."""
-    assert galileo_selections['index'].reason == galileo_selections['file'].reason
+    """The corrected attitude, roll included, survives storage exactly."""
+    assert np.array_equal(galileo_selections['index'].cmatrix, galileo_selections['file'].cmatrix)
 
 
-def test_the_fitted_rotation_reason_names_the_fitted_rotation(
+def test_the_fitted_rotation_frame_has_a_cmatrix_to_carry(
     galileo_selections: dict[str, Any],
 ) -> None:
-    """A guard on the comparison above, which two wrong reasons would satisfy."""
-    assert galileo_selections['index'].reason == 'no_cmatrix'
-
-
-def test_the_fitted_rotation_frame_carries_the_same_offset_either_way(
-    galileo_selections: dict[str, Any],
-) -> None:
-    """The value a product would be built from survives storage exactly."""
-    assert galileo_selections['index'].offset == galileo_selections['file'].offset
-
-
-def test_the_fitted_rotation_frame_has_an_offset_to_carry(
-    galileo_selections: dict[str, Any],
-) -> None:
-    """A guard on the comparison above, which two absent offsets would satisfy."""
-    assert galileo_selections['file'].offset is not None
+    """A guard on the comparison above, which two absent matrices would satisfy."""
+    assert galileo_selections['file'].cmatrix is not None
 
 
 def _reprojected(image_id: str, source: PointingSource) -> RingReprojResult:

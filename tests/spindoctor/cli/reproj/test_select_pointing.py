@@ -222,7 +222,7 @@ def test_the_cmatrix_selection_carries_the_offset_for_fallback() -> None:
 
 
 def test_a_pointing_block_without_a_cmatrix_selects_the_offset() -> None:
-    """A fitted-rotation record -- pointing block, no cmatrix -- takes the offset."""
+    """A pointing block with no cmatrix takes the offset."""
     record = _record(cmatrix_original=_flat(_IDENTITY))
     selection = select_pointing(record)
     assert selection.mechanism is PointingMechanism.OFFSET

@@ -537,7 +537,7 @@ def test_a_galileo_frame_fits_no_camera_rotation(galileo_navigation: dict[str, A
 def test_a_galileo_frame_records_a_corrected_attitude(
     galileo_navigation: dict[str, Any],
 ) -> None:
-    """With no fitted rotation the corrected C-matrix is built and recorded."""
+    """The corrected C-matrix is built and recorded."""
     assert 'cmatrix' in galileo_navigation['navigation_result']['pointing']
 
 

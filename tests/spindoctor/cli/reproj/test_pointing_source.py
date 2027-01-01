@@ -28,8 +28,8 @@ from tests.spindoctor.cli.reproj.conftest import (
     CMATRIX_ORIGINAL,
     CMATRIX_STUB,
     FAILED_STUB,
-    FITTED_STUB,
     MIDTIME_ET,
+    NO_CMATRIX_STUB,
     NO_POINTING_STUB,
     NO_STATUS_ERROR_STUB,
     OFFSET,
@@ -80,7 +80,7 @@ def _selection(sources: dict[str, PointingSource], mode: str, stub: str) -> Poin
 
 _SAME_REASON = [
     (CMATRIX_STUB, None),
-    (FITTED_STUB, 'no_cmatrix'),
+    (NO_CMATRIX_STUB, 'no_cmatrix'),
     (NO_POINTING_STUB, 'no_pointing_block'),
     (FAILED_STUB, 'navigation_did_not_succeed'),
     (ZERO_OFFSET_STUB, 'no_pointing_block'),
@@ -102,7 +102,7 @@ def test_both_paths_report_the_same_reason(
     ('stub', 'mechanism'),
     [
         (CMATRIX_STUB, PointingMechanism.CMATRIX),
-        (FITTED_STUB, PointingMechanism.OFFSET),
+        (NO_CMATRIX_STUB, PointingMechanism.OFFSET),
         (NO_POINTING_STUB, PointingMechanism.OFFSET),
         (FAILED_STUB, PointingMechanism.NONE),
         (ZERO_OFFSET_STUB, PointingMechanism.OFFSET),
@@ -441,16 +441,16 @@ def test_the_file_path_calls_that_same_document_something_else(tmp_path: Path) -
 # ---------------------------------------------------------------------------
 
 
-def test_a_fitted_rotation_row_is_not_read_as_a_missing_pointing_block(
+def test_a_row_with_a_baseline_and_no_cmatrix_is_not_read_as_a_missing_pointing_block(
     sources: dict[str, PointingSource],
 ) -> None:
-    """A result that fitted a camera rotation stores no cmatrix and a baseline.
+    """A record with a pointing block and no cmatrix stores a baseline only.
 
     Both that record and one with no pointing block at all leave ``cmatrix``
     NULL, so the column cannot separate them; the recorded baseline can, and
     the reason is what a run-level tally counts each class under.
     """
-    assert _selection(sources, 'index', FITTED_STUB).reason == 'no_cmatrix'
+    assert _selection(sources, 'index', NO_CMATRIX_STUB).reason == 'no_cmatrix'
 
 
 def test_a_record_with_no_pointing_block_is_not_read_as_a_fitted_rotation(
