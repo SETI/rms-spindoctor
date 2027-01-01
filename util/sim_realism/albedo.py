@@ -17,13 +17,14 @@ A matched scene that states the real frame's sky level adds that level to every 
 The caller passes the level in I/F, and it comes off each disc pixel's I/F before the
 division, so the matched disc carries the level once.
 
-A camera whose calibration divides a polarizer frame by the efficiency of its clear
-counterpart leaves the ratio of the two combinations' throughputs on the frame's I/F
-(:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`),
-and a matched frame through the same filter carries the same ratio.  The caller passes
-that ratio, and each disc pixel's I/F, less the sky level, is divided by it.  The albedo
-is therefore the surface's, and the matched body, drawn at that albedo and calibrated
-through the same filter, reads the real disc's I/F.
+Some cameras' calibration divides a polarizer frame by the efficiency of the combination
+with the clear element in the polarizer's place.  The frame's I/F then carries the
+polarizer combination's throughput over the clear combination's
+(:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`).  A
+matched frame through the same filter carries the same ratio.  The caller passes that
+ratio.  Each disc pixel's I/F, less the sky level, is divided by it, so the albedo is the
+surface's.  The matched body, drawn at that albedo and calibrated through the same
+filter, reads the real disc's I/F.
 """
 
 from __future__ import annotations

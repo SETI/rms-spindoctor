@@ -162,7 +162,10 @@ def test_the_albedo_leaves_out_the_pixels_something_hides() -> None:
 
 
 def test_a_polarizer_frames_albedo_is_the_surfaces() -> None:
-    """A disc read at half its surface's I/F, with a calibration factor of 0.5, measures 0.6."""
+    """A disc drawn at 0.3 and read with a calibration factor of 0.5 measures 0.6.
+
+    A factor of 0.5 means the frame holds half of its surface's I/F.
+    """
     frame = _real_frame(0.3)
     body = real_body(
         frame,

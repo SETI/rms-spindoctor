@@ -885,6 +885,8 @@ position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show th
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
+.. _coiss-psf-kernels:
+
 **PSF kernels.** ``coiss_nac`` is a Gaussian core of sigma 0.754 pixels with a
 power-law wing that holds 70.5% of the light:
 ``{sigma_v: 0.754, sigma_u: 0.754, w: 0.705, wing: {form: power_law, index: 2.67,

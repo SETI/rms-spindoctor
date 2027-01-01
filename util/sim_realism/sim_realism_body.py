@@ -28,10 +28,11 @@ each image pixel's center after moving the frame by its verified offset
 (:func:`offset_backplane`), and passes the disc's I/F and the two cosines to
 :func:`util.sim_realism.albedo.disc_normal_albedo`.  The disc leaves out the pixels
 a nearer body, the planet's main rings, or the planet's shadow covers, as the disc fits
-of the photometric-law study do.  A polarizer frame's calibration leaves a factor on
-its I/F, which comes off first, so the albedo is the surface's.  Only a
-calibrated product is in I/F, and a clipped disc's I/F is the clip level, so a raw
-product or a clipped disc does not give an albedo, and the matched body stays white.
+of the photometric-law study do.  The calibration of a polarizer frame leaves a factor on
+its I/F.  That factor is divided out before the albedo is measured, so the albedo is the
+surface's.  Only a calibrated product is in I/F, and a clipped disc's I/F is the clip
+level, so a raw product or a clipped disc does not give an albedo, and the matched body
+stays white.
 
 **Whether the navigator places its limb.**  The navigator emits no limb for a resolved
 body it treats as highly irregular, such as Prometheus, or for one whose shape lies too
