@@ -5271,12 +5271,11 @@ edge fit lands 16 to 135 times its reported sigma away, at confidence 0.84 to 0.
 medium or high tier. The annulus correlation on the low-opening frame lands within its
 sigma.
 
-The five of the six matching scenes whose answer comes from a ring technique are navigated
-from 80
-starts across the search window, 16 each. On the saturated B ring, 5 starts are refused as
-overexposed before any technique runs, so they give no answer. The other 75 starts end in
-successes, and each puts every kept edge on its own drawn edge. The start moves the answer
-along the edges:
+Five of the six matching scenes take their answer from a ring technique. They are
+navigated from 80 starts across the search window, 16 each. On the saturated B ring, 5
+starts are refused as overexposed before any technique runs, so they give no answer. The
+other 75 starts end in successes, and each puts every kept edge on its own drawn edge. The
+start moves the answer along the edges:
 
 .. list-table:: Accepted answers from 16 starts across the search window
    :header-rows: 1
