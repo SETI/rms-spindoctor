@@ -272,8 +272,8 @@ def _planet_axes(
     (:func:`~spindoctor.sim.shared.ring_projection.ring_camera_axes`), whose node angle is
     kept at the ring center's image.  Off the optical axis, these differ from the observer
     frame's by a turn about the line of sight
-    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`), the turn the
-    renderer adds to the drawn planet's rotation.
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`), the turn added
+    by the renderer to the drawn planet's rotation.
 
     Parameters:
         scene: The typed scene.

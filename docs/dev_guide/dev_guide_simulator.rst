@@ -4210,8 +4210,8 @@ ascending node, as a ring system's opening and node angles set the ring pole. Th
 of a ring system therefore has the ring plane as its equator. It takes the axes of the
 rings' perspective view, which keeps the node angle at the ring center's image. Off the
 optical axis, these differ from the planet's own view by a turn about the line of sight,
-the turn the renderer adds to the drawn planet's in-plane rotation. Every other direction
-is turned into the body's own view as the Sun's is.
+the turn added by the renderer to the drawn planet's in-plane rotation. Every other
+direction is turned into the body's own view as the Sun's is.
 
 The renderer samples the planet as the body's center sees it, in perspective, on a grid of
 128 by 128 directions across the square that holds the planet's disc. A moon near the

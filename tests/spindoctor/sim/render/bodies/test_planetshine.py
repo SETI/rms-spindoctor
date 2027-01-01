@@ -187,7 +187,8 @@ def test_the_rings_shadow_on_the_planet_dims_the_moons_light() -> None:
 
 def test_a_ring_planet_off_the_axis_takes_the_axes_of_its_drawing() -> None:
     """A ring system's planet far off the optical axis is sampled with the pole and node of
-    the planet the renderer draws: its stated rotation plus the turn of the rings' view."""
+    the planet drawn by the renderer, whose rotation is the stated one plus the turn of the
+    rings' view."""
     offset = 3.0 * _PLANET_OFFSET_PX
     planet = {
         **_planet(),
