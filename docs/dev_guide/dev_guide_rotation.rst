@@ -23,7 +23,7 @@ rather than one common value a fixed frame-kernel correction would
 remove; and what the per-frame fit costs, since it turns every technique's
 2x2 covariance into a 3x3 one. The setting does not decide whether a frame
 reaches the corrected C-kernels: the corrected C-matrix composes the shift
-and the twist, so an instrument with the flag on still writes them.
+and the twist, so an instrument with the flag on writes them too.
 
 The boresight convention
 ------------------------

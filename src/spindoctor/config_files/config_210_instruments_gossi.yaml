@@ -24,7 +24,7 @@ instruments:
     # Galileo SSI carries non-negligible attitude rotation residuals, and they
     # are deliberately left unfitted.  A fitted rotation would be usable: every
     # technique reports its translation about the boresight, and the corrected
-    # C-matrix carries the fitted roll, so the frame would still reach the corrected
+    # C-matrix carries the fitted roll, so the frame would reach the corrected
     # kernels.  With fitting off, the twist is absorbed into the reported translation.
     fit_camera_rotation: false
     max_rotation_deg: 5.0

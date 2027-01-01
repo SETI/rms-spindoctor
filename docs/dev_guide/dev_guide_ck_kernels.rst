@@ -182,26 +182,27 @@ returns the true angle in both cases.
 Step 3: compose the roll
 ------------------------
 
-A result that fitted a camera rotation reports its offset ``d`` about the
-boresight ``B``, the image of the camera's +Z axis, and a roll ``R`` from +v
-toward +u, with a feature predicted at ``x`` found at ``B + R (x - B + d)``: the
-shift first, then the roll about ``B``. The tilt ``M`` above carries the
-boresight to ``B + d``, and a turn of the camera about +Z leaves ``B`` where it
-is, so the roll follows the tilt as that turn. The oops-frame correction is
-``Z(-s theta) . M``, with ``Z`` the rotation of the camera frame about +Z,
-``theta`` the fitted roll, and ``s`` the handedness of the field of view: the
-sign of the determinant of ``(u, v)`` with respect to the tangent-plane
+A result that fitted a camera rotation reports two things: its pixel offset
+``o`` about the boresight ``B``, the image of the camera's +Z axis, and a roll
+angle ``theta`` from +v toward +u. A feature predicted at ``x`` is found at
+``B + T (x - B + o)``, where ``T`` turns the image by ``theta``: the shift
+first, then the turn about ``B``.
+
+The tilt ``M`` above carries the boresight to ``B + o``. A turn of the camera
+about +Z leaves ``B`` where it is, so the roll follows the tilt as that turn,
+and the oops-frame correction is ``Z(-s theta) . M``. Here ``Z`` is the rotation
+of the camera frame about +Z, and ``s`` is the handedness of the field of view:
+the sign of the determinant of ``(u, v)`` with respect to the tangent-plane
 ``(x, y)`` at the boresight, +1 for a field of view that keeps the camera's
 handedness and -1 for one that mirrors it (New Horizons LORRI's does). The
 handedness is read from the field of view rather than kept in a table. A roll
-of exactly zero leaves ``M`` itself, so a result that fitted no roll keeps its
-matrix bit for bit. The conjugation by ``R`` of the SPICE-to-oops flip then
-applies to the whole correction, as it does to ``M`` alone.
+of exactly zero leaves ``M`` itself, so a result without a fitted roll keeps
+its matrix bit for bit. The conjugation of the SPICE-to-oops rotation ``R``
+(Step 4) applies to the whole correction, as it does to ``M`` alone.
 
 A test plants a roll and an offset, builds the corrected matrix, and reads both
-back through ``oops`` field-of-view calls alone. The roll comes back exactly for
-a flat field of view; the offset comes back to the second-order residual of the
-next paragraph.
+back through ``oops`` field-of-view calls alone. The roll comes back to 1e-6 rad
+and the offset to the second-order residual tabulated below.
 
 An exact rigid rotation is not exactly a uniform tangent-plane shift; the two
 differ at second order in field angle. Measured over a 17x17 pixel grid across
@@ -248,7 +249,7 @@ reading would promise. The wide angle camera is the case to watch -- at a 50 px
 offset this term alone is 9.89e-2 px of total displacement, against a round-trip
 target stated as 0.1 px per axis.
 
-Step 3: express both attitudes in the SPICE convention
+Step 4: express both attitudes in the SPICE convention
 ------------------------------------------------------
 
 With ``C_oops`` the observation frame's J2000-to-camera matrix at the midtime,
@@ -376,7 +377,7 @@ entry point that owns selection, the offset fallback, the pool no-op, reason
 reporting and cache clearing. The matrix mechanism beneath it is one public
 function beside :func:`~spindoctor.support.cmatrix.compute_pointing`:
 :func:`~spindoctor.support.cmatrix.apply_cmatrix_to_obs` -- calling it
-directly bypasses everything the consumer surface owns. It inverts Step 3 of
+directly bypasses everything the consumer surface owns. It inverts Step 4 of
 the derivation above rather than re-deriving anything: the corrected frame is,
 by the writing half's own construction, *the frame in which the unmodified
 field of view holds*, so the reader replaces the observation's frame and
