@@ -354,8 +354,8 @@ class ObjectTabs:
 
         A body's name as validation reads it can change without the operator touching the
         reference: a rename changes it, and a deletion moves every later unnamed body to a
-        new generated name.  Each reference follows the body it gave.  A reference to the
-        body that was deleted is dropped.
+        new generated name.  Each reference follows the body it refers to.  A reference to
+        the body that was deleted is dropped.
 
         Parameters:
             names_before: The bodies' names, as validation reads them, before the edit.

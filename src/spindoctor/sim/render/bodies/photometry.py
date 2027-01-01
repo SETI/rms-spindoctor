@@ -48,9 +48,9 @@ knob for the realism match, planting the surge's brightness-versus-phase
 signature.  It is 1 at opposition, so a scene far from opposition renders
 darker by ``1 / (1 + amplitude)``.
 
-None of the laws has a night-side term, so the night side of the visible
-hemisphere renders black, as does the far hemisphere, except where a scene's planet lights
-it (:mod:`spindoctor.sim.render.bodies.planetshine`).
+None of the laws has a night-side term.  The night side of the visible hemisphere and the
+far hemisphere render black, except where a scene's planet lights them
+(:mod:`spindoctor.sim.render.bodies.planetshine`).
 
 :func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
@@ -587,7 +587,7 @@ def surface_reflectance(
     """The I/F of points on a body's surface at one phase, as the renderer shades them.
 
     The points are shaded by the body's own law with its surge (Lambert for a mesh), and
-    scaled by the normal albedo the body renders with at that phase
+    scaled by the body's rendered normal albedo at that phase
     (:func:`effective_normal_albedo`, with a sphere's disc mean).
 
     Parameters:

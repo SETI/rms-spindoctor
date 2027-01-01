@@ -1478,7 +1478,7 @@ def _apply_body_atmosphere(
     share, and the light of the scene's planet is added to it.  The exponential haze
     layer evaluates over the reference-centered disc after shading.  The on-disc haze
     joins the opaque disc paint, and the above-limb glow rides along as a translucent
-    halo screen the radiance stage composites.  A body that has no ``atmosphere`` block
+    halo screen composited by the radiance stage.  A body that has no ``atmosphere`` block
     never enters the haze code and renders hard-limbed.
 
     Parameters:

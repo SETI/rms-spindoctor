@@ -1,4 +1,4 @@
-"""The sunlight a scene's planet reflects onto the other bodies.
+"""The sunlight reflected by a scene's planet onto the other bodies.
 
 A scene's ``planet`` key gives the body whose sunlit disc lights the others, as a giant
 planet lights its moons.  :func:`scene_planetshine` gives one body that light: the
@@ -7,12 +7,13 @@ planet's direction and phase seen from the body
 surface element against the element's normal
 (:class:`~spindoctor.sim.shared.lighting.IrradianceTable`).
 
-The planet is sampled as the body's center sees it (:func:`planet_sky`): a spheroid whose
-pole is the planet's own and whose equatorial radius is the geometric mean of its two
-equatorial semi-axes, seen in perspective, so a near planet shows the body less than a
-hemisphere and each sample has its own incidence, emission, and phase angles.  Each sample
-takes the I/F the renderer draws the planet with at its own phase, rounded to half a
-degree (:func:`~spindoctor.sim.render.bodies.photometry.surface_reflectance`).  When the
+The planet is sampled as the body's center sees it (:func:`planet_sky`).  It is a
+spheroid that has the planet's own pole.  Its equatorial radius is the geometric mean of
+its two equatorial semi-axes.  It is seen in perspective, so a near planet shows the body
+less than a hemisphere, and each sample has its own incidence, emission, and phase angles.
+Each sample takes the planet's I/F as drawn by the renderer, at the sample's own phase,
+rounded to half a degree
+(:func:`~spindoctor.sim.render.bodies.photometry.surface_reflectance`).  When the
 scene's ring system circles the planet, its features cast their shadow on the planet: the
 sunlight reaching a sample on the far side of the ring plane from the Sun is attenuated
 by ``exp(-tau / mu0)``, ``tau`` the features' composed optical depth where the sample's
@@ -23,14 +24,15 @@ The body renderers draw the body a second time with the planet as its light, at 
 albedo, and :func:`planetshine_surface` scales that drawing by the irradiance and by the
 body's normal albedo at its phase to the planet.  An ellipsoid body takes the table's
 value at each normal as its incidence cosine, and the terrain does not cast a shadow in
-the planet's light; a mesh body takes the planet as a point source at its center, of the
-irradiance on a surface facing that center.  The sum of the two drawings is the body's
-surface.
+the planet's light.  A mesh body takes the planet as a point source at its center.  The
+source's irradiance is the one on a surface facing that center.  The sum of the two
+drawings is the body's surface.
 
-These are truth keys of the image side: the navigator's predicted body takes the Sun
-alone.
-The module exists apart from the body renderers because three of them use it (the scene
-composer, the ellipsoid placement, and the mesh placement).
+The ``planet`` key is a truth key of the image side.  The navigator's predicted body is
+lit by the Sun alone.
+
+The module exists apart from the body renderers because three modules use it: the scene
+composer, the ellipsoid placement, and the mesh placement.
 """
 
 import math
@@ -82,7 +84,7 @@ _SAMPLES_ACROSS = 128
 # columns about it, both in steps of 2 degrees.
 _PSI_COUNT = 91
 _PHI_COUNT = 180
-# The step the samples' phase angles are rounded to for the planet's photometry.
+# The rounding step of the samples' phase angles, in degrees, for the planet's photometry.
 _PHASE_STEP_DEG = 0.5
 
 Reflectance = Callable[[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType], NDArrayFloatType]
@@ -173,7 +175,7 @@ def scene_planetshine(
 
     Returns:
         The planetshine, or None for a scene without a ``planet`` key, for the planet
-        itself, and for a body that sees none of the planet's sunlit face.
+        itself, and for a body that does not see any of the planet's sunlit face.
     """
     index = planet_index(scene)
     if index is None or index == body_number:
@@ -329,8 +331,8 @@ def _ring_tau(scene: Scene, grid: RenderGrid, *, planet_name: str) -> RingTau | 
         planet_name: The lighting planet's name.
 
     Returns:
-        The optical depth at ring-plane radii in km, or None when the scene's ring system
-        does not circle the planet or has no feature.
+        The optical depth at ring-plane radii in km and longitudes in radians, or None
+        when the scene's ring system does not circle the planet or has no feature.
     """
     ring_system = scene.ring_system
     if (
@@ -379,7 +381,8 @@ def planet_sky(
             and phase angles.
         ring_tau: The rings' normal optical depth in the planet's equatorial plane, or None
             for a planet without rings.
-        samples_across: The directions along each side of the square.
+        samples_across: The number of directions along each side of the square.  The
+            default is 128.
 
     Returns:
         The sunlit samples.
@@ -445,7 +448,7 @@ def planetshine_surface(
     law: str | None = None,
     point_source: bool = False,
 ) -> NDArrayFloatType:
-    """A body's drawing in its planet's light, scaled to the light the body reflects.
+    """A body's drawing in its planet's light, scaled to the light reflected by the body.
 
     Parameters:
         intensity: The body drawn at unit albedo with the planet as its light: 1 where the
@@ -453,10 +456,10 @@ def planetshine_surface(
             zero phase.  It is only read.
         body: The body, with its planetshine set.
         law: The law that shaded the drawing, or None for the body's own.
-        point_source: Whether the drawing takes the planet as a point source at its
+        point_source: True when the drawing takes the planet as a point source at its
             center, whose irradiance is the one on a surface facing that center
-            (:attr:`~spindoctor.sim.scene.truth_body.Planetshine.facing_irradiance`), or
-            the table's values as its incidence cosines.
+            (:attr:`~spindoctor.sim.scene.truth_body.Planetshine.facing_irradiance`).
+            False when the drawing takes the table's values as its incidence cosines.
 
     Returns:
         The drawing times the planet's irradiance and the body's normal albedo at its
@@ -469,7 +472,7 @@ def planetshine_surface(
     """
     shine = body.planetshine
     if shine is None:
-        raise ValueError(f'body {body.name!r} takes no planetshine')
+        raise ValueError(f'body {body.name!r} has no planetshine')
     albedo = effective_normal_albedo(
         body, phase_angle=math.radians(shine.light.phase_angle), law=law
     )

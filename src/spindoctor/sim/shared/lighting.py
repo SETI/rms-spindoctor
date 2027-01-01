@@ -10,7 +10,7 @@ convention.
 The rings and the haze, both on the image side, use the one Henyey-Greenstein phase
 function here, so a scattering asymmetry ``g`` means the same thing in both.
 
-A scene may also name the planet whose sunlit disc lights the other bodies' surfaces.
+A scene may also set the planet whose sunlit disc lights the other bodies' surfaces.
 :func:`planet_light` gives a body the direction and the phase angle of that planet as seen
 from the body, and :func:`irradiance_table` gives the irradiance of a light of finite size
 on a surface element against the element's normal.
@@ -375,7 +375,7 @@ def planet_light(
 
 @dataclass(frozen=True, eq=False)
 class IrradianceTable:
-    """The irradiance a light of finite size gives a surface element, against its normal.
+    """The irradiance of a light of finite size on a surface element, against its normal.
 
     The values lie on a grid of normals about the direction of the light's center:
     ``psi`` from that direction, in equal steps from 0 to pi, and ``phi`` about it, in
@@ -445,8 +445,8 @@ class IrradianceTable:
                 it turns the Sun's: an illumination angle falls by ``roll_deg``.
 
         Returns:
-            The table whose axes are this one's camera-frame axes in the body's observer
-            frame, turned about z by the roll.
+            This table with its camera-frame axes turned into the body's observer frame,
+            and then turned about z by the roll.
         """
 
         def turn(vector: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -501,8 +501,8 @@ def irradiance_table(
         weights: Each sample's weight: its radiance over the Sun's irradiance, times its
             solid angle, over pi.
         center: The unit (v, u, z) direction of the light's center.
-        psi_count: The table's rows, at least 2.
-        phi_count: The table's columns.
+        psi_count: The number of table rows, from psi of 0 to pi; at least 2.
+        phi_count: The number of table columns, over 2 pi of phi.
 
     Returns:
         The table and the largest irradiance on its grid, over the Sun's on an element
@@ -523,7 +523,7 @@ def irradiance_table(
     second = _cross(center, across)
     psi = np.linspace(0.0, math.pi, psi_count)
     phi = np.arange(phi_count) * (2.0 * math.pi / phi_count)
-    # The largest angle between a sample and the center bounds the rows the horizon cuts.
+    # The largest angle from the center to a sample bounds the rows cut by the horizon.
     reach = math.acos(min(1.0, max(-1.0, float(np.min(toward)))))
     mean = (
         float(np.sum(weights * dir_v)),

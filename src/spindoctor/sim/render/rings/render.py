@@ -756,7 +756,8 @@ def _shadow_caster(
 ) -> RingShadowCaster | None:
     """Return what the planet's renderer needs to cast the rings' shadow on it.
 
-    The optical depth is :func:`ring_tau_field`'s.
+    The optical depth is that of the features placed in the ring plane
+    (:func:`ring_tau_field`).
 
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
@@ -798,7 +799,7 @@ def ring_tau_field(
     epoch: float,
     time: float,
 ) -> RingTauField | None:
-    """Return the optical depth of a ring system's features, for the shadows they cast.
+    """Return the optical depth of a ring system's features, for the shadows cast by them.
 
     The features are placed in the ring plane, without the shift the observer's view
     gives an inclination mode's height, since a shadow follows the Sun's rays.

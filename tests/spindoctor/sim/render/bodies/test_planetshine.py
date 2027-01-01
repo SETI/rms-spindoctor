@@ -1,14 +1,14 @@
-"""Planetshine: the sunlight a scene's planet reflects onto the other bodies.
+"""Planetshine: the sunlight reflected by a scene's planet onto the other bodies.
 
 The scenes here hold a moon at the frame center, lit from behind by the Sun so that its
 visible face is night but for a thin crescent at the top, and a planet far outside the
-frame to its right.  The planet and the moon are white Lambert spheres.  The light the
-moon's night side takes is checked against the planet's sunlit face integrated over the
+frame to its right.  The planet and the moon are white Lambert spheres.  The light taken
+by the moon's night side is checked against the planet's sunlit face integrated over the
 planet's surface, point by point.
 
 The planet's sampling is checked against two closed forms: the irradiance of a Lambert
-sphere at full phase seen from a finite distance, and the share of that irradiance an
-opaque ring plane removes, seen from far away.
+sphere at full phase seen from a finite distance, and the share of that irradiance removed
+by an opaque ring plane, seen from far away.
 """
 
 import math
@@ -37,8 +37,8 @@ _PLANET_OFFSET_PX = 30000.0
 _PLANET_RADIUS_KM = 60000.0
 _SUN = {'illumination_angle': 0.0, 'phase_angle': 170.0}
 # A night-side pixel on the planet's side, 8.5 px from the center along u, and one on the
-# far side, 16.5 px from it, whose normal lies 40 degrees past the planet's horizon.  Both
-# lie on the row through the center.
+# far side, 16.5 px from it, whose horizon lies about 31 degrees above the planet's
+# nearest limb.  Both lie on the row through the center.
 _NEAR_PIXEL = (32, 40)
 _FAR_PIXEL = (32, 15)
 
@@ -196,7 +196,7 @@ def test_a_planet_that_is_not_a_body_is_refused() -> None:
 
 
 def test_a_planet_other_than_the_closest_planet_is_refused() -> None:
-    """The planet that lights the bodies is the planet the frame reports as closest."""
+    """The lighting planet is the planet reported as closest by the frame."""
     scene = frame_scene(
         size=_SIZE,
         bodies=[_moon(), _planet()],

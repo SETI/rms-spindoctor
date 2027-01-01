@@ -145,7 +145,7 @@ class EllipsoidBodySpec:
             or None for a point source, the Sun.  The surface takes the table's value as
             its incidence cosine
             (:meth:`~spindoctor.sim.shared.lighting.IrradianceTable.cosines`), and the
-            relief casts no shadow in its light.
+            relief does not cast a shadow in its light.
         crater_fill: Approximate crater coverage fraction (0 = none).
         crater_min_radius: Minimum crater radius as a fraction of ``semi_a_px``.
         crater_max_radius: Maximum crater radius as a fraction of ``semi_a_px``.
@@ -650,11 +650,15 @@ def _lit_cosines(
     shadowed: NDArrayBoolType | None,
     spec: EllipsoidBodySpec,
 ) -> NDArrayFloatType:
-    """The incidence cosines the law shades with: relief-shadowed, or of a large light.
+    """The incidence cosines used by the law.
+
+    They are the point source's cosines with relief shadows, or the values of a large
+    light's table.
 
     Parameters:
         normals: The unit normals ``(v, u, z)`` per pixel.
-        shadowed: The pixels the relief shadows from the light, or None for a smooth body.
+        shadowed: The pixels shadowed from the light by the relief, or None for a smooth
+            body.
         spec: The body spec (the light's direction and table are read).
 
     Returns:

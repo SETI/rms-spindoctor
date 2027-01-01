@@ -796,7 +796,7 @@ class Scene(IdealizedScene):
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise,
                 the ring planet breaks a rule of :func:`_check_ring_planet`, the planet
-                that lights the bodies breaks one of :func:`_check_lighting_planet`, a
+                that lights the bodies breaks a rule of :func:`_check_lighting_planet`, a
                 scene that forces the orthographic projection has a navigable ring
                 feature, or a body named TITAN is a polyhedral mesh.
         """
@@ -872,8 +872,8 @@ def _check_lighting_planet(scene: Scene) -> None:
     """Refuse a lighting planet outside the bodies, or other than the scene's planet.
 
     A frame shows one planet's system, so the planet that lights the bodies is the planet
-    the rings circle and the planet the frame reports as closest, when the scene states
-    either.
+    circled by the rings and the planet reported as closest by the frame, when the scene
+    states either.
 
     Parameters:
         scene: The scene.

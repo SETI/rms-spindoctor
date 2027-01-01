@@ -906,12 +906,12 @@ class BodyPhotometry:
 
 @dataclass(frozen=True)
 class Planetshine:
-    """The sunlight a scene's planet reflects onto a body, as the renderer adds it.
+    """The sunlight reflected by a scene's planet onto a body, as the renderer adds it.
 
     Parameters:
         light: The planet's direction and phase seen from the body.
-        irradiance: The largest irradiance the planet gives a surface element of any
-            orientation, over the Sun's on a surface facing the Sun.
+        irradiance: The largest irradiance given by the planet to a surface element of
+            any orientation, over the Sun's on a surface facing the Sun.
         table: The irradiance on a surface of each orientation over ``irradiance``, in the
             body's observer frame.
     """
