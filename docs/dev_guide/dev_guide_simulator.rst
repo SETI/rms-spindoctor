@@ -4374,9 +4374,9 @@ edge of its search.
 
 The moons' albedo is a known gap. The simulator takes the midsize moons' phase curves at
 549 nm (see :ref:`sim-photometric-laws`), while the effective wavelength of CL1+CL2 is
-longer on both Cassini cameras (see :ref:`coiss-effective-wavelengths`). The moons' night
-sides are therefore shaded with an albedo measured at a shorter wavelength than the
-frames.
+longer on both Cassini cameras (see the :ref:`Cassini ISS chapter
+<coiss-effective-wavelengths>`). The moons' night sides are therefore shaded with an
+albedo measured at a shorter wavelength than the frames.
 
 .. A moon in its planet's shadow is #1819.
 
