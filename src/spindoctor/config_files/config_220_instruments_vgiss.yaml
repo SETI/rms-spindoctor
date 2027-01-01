@@ -50,7 +50,7 @@ instruments:
       star_psf_sizes:
         100: [7, 7]
       # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not cost a frame its corrected C-matrix
+      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
       # or its C-kernel segment, which carry the fitted roll; whether the rotation search
       # is fast enough to turn on has not been decided.
       fit_camera_rotation: false
@@ -128,7 +128,7 @@ instruments:
       star_psf_sizes:
         100: [7, 7]
       # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not cost a frame its corrected C-matrix
+      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
       # or its C-kernel segment, which carry the fitted roll; whether the rotation search
       # is fast enough to turn on has not been decided.
       fit_camera_rotation: false
@@ -209,7 +209,7 @@ instruments:
       star_psf_sizes:
         100: [7, 7]
       # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not cost a frame its corrected C-matrix
+      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
       # or its C-kernel segment, which carry the fitted roll; whether the rotation search
       # is fast enough to turn on has not been decided.
       fit_camera_rotation: false
@@ -282,7 +282,7 @@ instruments:
       star_psf_sizes:
         100: [7, 7]
       # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not cost a frame its corrected C-matrix
+      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
       # or its C-kernel segment, which carry the fitted roll; whether the rotation search
       # is fast enough to turn on has not been decided.
       fit_camera_rotation: false
