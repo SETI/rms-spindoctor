@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 
+import pytest
 from util.sim_reports import dense_ring_study as study
 
 
@@ -114,6 +116,27 @@ def test_edge_landings_follow_a_drawn_eccentricity() -> None:
     landings = study.edge_landings(_scene('maxwell_hidden_eccentricity'), (0.0, 0.0))
     ringlet = next(x for x in landings if x.feature == 'MAXWELL_RINGLET')
     assert abs(ringlet.radial_miss_km) > 5.0
+
+
+def test_edge_landings_trace_only_the_kept_edges() -> None:
+    """An edge of a feature left out by the navigator is not traced."""
+    scene = _scene('a_ring_low_opening')
+    _, _, predicted, km_per_px, _, _ = study._ring_geometry(json.dumps(scene, sort_keys=True))
+    kept = frozenset(
+        (edge.label.split(':')[0], float(edge.orbit.a) * km_per_px)
+        for edge in predicted
+        if not edge.label.startswith('KEELER:')
+    )
+    landings = study.edge_landings(scene, (0.0, 0.0), kept=kept)
+    assert {x.feature for x in landings} == {'A_RING', 'ENCKE'}
+
+
+@pytest.mark.integration
+@pytest.mark.sim_integration
+def test_navigator_edges_leave_out_a_gap_too_narrow_to_resolve() -> None:
+    """The navigator leaves out the Keeler gap drawn 10 km wide at 10 km/px."""
+    kept = study.navigator_edges('a_ring_edge_f_ring', (('ring_system.features.2.width_km', 10.0),))
+    assert {name for name, _ in kept} == {'A_RING', 'ENCKE'}
 
 
 def test_pending_skips_the_recorded_navigations() -> None:

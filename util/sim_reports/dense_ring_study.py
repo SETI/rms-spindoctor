@@ -28,12 +28,14 @@ run loses only the navigations in flight and the next run skips the ones done.  
 holds the planted offset and the answer of the fused result and of every technique that
 ran, with its covariance, confidence, and ``spurious`` flag.
 
-The tables (``--tables``) read the records.  For each answer, :func:`edge_landings` traces
-each navigable edge where the navigator predicts it, moves it by the answer's error, and
-finds the drawn edge nearest to where it lands.  An answer chooses the right edges when
-every navigable edge in the frame lands nearest its own drawn edge.  The error is then split into
-its radial part, the distance in km between the landed edge and its drawn edge, and the
-rest, which lies along the edges.
+The tables (``--tables``) read the records.  The navigator's ring model leaves out a
+navigable feature too narrow to resolve, so the tables first build each scene's frame and
+ring model to find the edges kept by the navigator (:func:`navigator_edges`).  For each
+answer, :func:`edge_landings` traces each kept edge where the navigator predicts it, moves
+it by the answer's error, and finds the drawn edge nearest to where it lands.  An answer
+chooses the right edges when every kept edge in the frame lands nearest its own drawn
+edge.  The error is then split into its radial part, the distance in km between the
+landed edge and its drawn edge, and the rest, which lies along the edges.
 
 Invoked as ``python -m util.sim_reports.dense_ring_study --parts ...`` to navigate and
 ``python -m util.sim_reports.dense_ring_study --tables`` to print the tables.  Both read
@@ -450,7 +452,131 @@ def _ring_geometry(scene_json: str) -> tuple[Any, list[_Edge], list[_Edge], floa
     )
 
 
-def edge_landings(scene: Mapping[str, Any], error_vu: Sequence[float]) -> list[EdgeLanding]:
+KeptEdges = frozenset[tuple[str, float]]
+"""Ring edges kept by the navigator, each as its feature's name and its radius in km."""
+
+OFFSET_KEYS: frozenset[str] = frozenset({'offset_v', 'offset_u'})
+"""The scene keys of the planted offset, which moves the image alone and leaves the
+navigator's view of the rings as it is."""
+
+_RADIUS_MATCH_KM = 0.5
+"""How near a traced edge's semimajor axis lies to a kept edge's radius, in km, when the
+traced edge is that kept edge."""
+
+_NAVIGATOR_EDGES: dict[tuple[str, tuple[tuple[str, Any], ...]], KeptEdges] = {}
+"""The edges of :func:`navigator_edges`, by scene and changes, as measured in this
+process."""
+
+
+def navigator_edges(stem: str, overrides: tuple[tuple[str, Any], ...]) -> KeptEdges:
+    """Return the ring edges kept by the navigator on a scene with some changes.
+
+    The navigator's ring model leaves out a feature whose two edges are too close to
+    resolve, and a feature whose fade is squeezed too far by its neighbors' edges.  This
+    builds the frame and the navigator's own ring model on it, and returns each edge, as
+    written in the navigator's catalog, of every feature kept by the model.  The model's
+    record lists the kept features by name, so a feature trimmed to one edge by the fade
+    check would keep both edges here.  On the study's navigations, the fade check does not
+    trim an edge of any two-edge feature.
+
+    Parameters:
+        stem: The scene's file stem.
+        overrides: The task's changes, without the planted offset.  The kept edges are
+            the same on every draw and at every planted offset, because a draw changes
+            only the noise and the random content, and the planted offset moves the image
+            alone.
+
+    Returns:
+        The kept edges.
+    """
+    from pdslogger import NullLogger
+
+    from spindoctor.config.log_scope import image_scope
+    from spindoctor.nav_model.nav_model import build_models_for_obs
+    from spindoctor.nav_model.nav_model_rings import NavModelRings
+    from spindoctor.nav_model.rings import RingFeature
+    from spindoctor.obs.obs_inst_sim import ObsSim
+
+    scene = task_scene(Task('edges', stem, 'edges', overrides, 0))
+    kept: set[tuple[str, float]] = set()
+    with image_scope(NullLogger()):
+        obs = ObsSim.from_file('/tmp/dense_ring_study.json', sim_params=scene)
+        for model in build_models_for_obs(obs):
+            if not isinstance(model, NavModelRings):
+                continue
+            model.create_model()
+            survivors = {str(entry['name']) for entry in model.metadata.get('features', [])}
+            planet = model.metadata.get('planet')
+            if not survivors or planet is None:
+                continue
+            catalog = obs.ring_catalog(str(planet), obs.config.sky.rings.ring_features)
+            if catalog is None:
+                continue
+            for key, entry in catalog.features.items():
+                feature = RingFeature.from_entry(key, entry)
+                if feature.name not in survivors:
+                    continue
+                for edge in (feature.inner_edge, feature.outer_edge):
+                    if edge is not None:
+                        kept.add((str(feature.name), float(edge.base_radius)))
+    return frozenset(kept)
+
+
+def _geometry(record: Mapping[str, Any]) -> tuple[str, tuple[tuple[str, Any], ...]]:
+    """Return a record's scene and its changes without the planted offset."""
+    overrides = tuple((str(k), v) for k, v in record['overrides'] if k not in OFFSET_KEYS)
+    return str(record['scene']), overrides
+
+
+def _navigator_edges_task(geometry: tuple[str, tuple[tuple[str, Any], ...]]) -> KeptEdges:
+    """Return :func:`navigator_edges` of a scene and its changes, in a worker process."""
+    return navigator_edges(*geometry)
+
+
+def record_navigator_edges(record: Mapping[str, Any]) -> KeptEdges:
+    """Return the ring edges kept by the navigator on a record's navigation.
+
+    Parameters:
+        record: One navigation's record.
+
+    Returns:
+        The kept edges, measured once per scene and changes in this process.
+    """
+    geometry = _geometry(record)
+    if geometry not in _NAVIGATOR_EDGES:
+        _NAVIGATOR_EDGES[geometry] = navigator_edges(*geometry)
+    return _NAVIGATOR_EDGES[geometry]
+
+
+def measure_navigator_edges(records: Iterable[Mapping[str, Any]], *, workers: int) -> None:
+    """Measure the ring edges kept by the navigator on every record's scene and changes.
+
+    Each scene and set of changes takes a render and a ring model, about 20 s, so the
+    measurements run in parallel before the tables read them.
+
+    Parameters:
+        records: The records.
+        workers: The number of worker processes.
+    """
+    todo = sorted(
+        {_geometry(r) for r in records if 'error' not in r} - _NAVIGATOR_EDGES.keys(),
+        key=str,
+    )
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for geometry, kept in zip(todo, pool.map(_navigator_edges_task, todo), strict=True):
+            _NAVIGATOR_EDGES[geometry] = kept
+
+
+def _is_kept(edge: _Edge, kept: KeptEdges, km_per_px: float) -> bool:
+    """Return whether a predicted edge is one of the edges kept by the navigator."""
+    name = edge.label.split(':')[0]
+    radius_km = float(edge.orbit.a) * km_per_px
+    return any(n == name and abs(r - radius_km) <= _RADIUS_MATCH_KM for n, r in kept)
+
+
+def edge_landings(
+    scene: Mapping[str, Any], error_vu: Sequence[float], *, kept: KeptEdges | None = None
+) -> list[EdgeLanding]:
     """Trace each navigable edge, move it by an answer's error, and find where it lands.
 
     The navigator predicts each edge where the scene's catalog orbit puts it.  An answer
@@ -466,9 +592,13 @@ def edge_landings(scene: Mapping[str, Any], error_vu: Sequence[float]) -> list[E
     Parameters:
         scene: The scene mapping that was navigated.
         error_vu: The answer's offset minus the planted offset, in pixels.
+        kept: The edges kept by the navigator, from :func:`navigator_edges`.  A navigable
+            edge is traced only when its feature has the same name as a kept edge's and
+            its semimajor axis lies within 0.5 km of that edge's radius.  None traces
+            every navigable edge.
 
     Returns:
-        One landing per navigable edge with a traced point inside the frame.
+        One landing per traced edge with a traced point inside the frame.
     """
     from spindoctor.sim.shared.ring import compute_orbit_radii
     from spindoctor.sim.shared.ring_projection import (
@@ -487,6 +617,8 @@ def edge_landings(scene: Mapping[str, Any], error_vu: Sequence[float]) -> list[E
     labels = [edge.label for edge in drawn]
     landings: list[EdgeLanding] = []
     for edge in predicted:
+        if kept is not None and not _is_kept(edge, kept, km_per_px):
+            continue
         radius = compute_orbit_radii(lam, edge.orbit, epoch=epoch, time=scene_time)
         dv, du = ring_sky_from_plane(radius, lam, projection=view)
         v, u = dv + center_v, du + center_u
@@ -558,7 +690,7 @@ class Answer:
         sigmas: That error in units of the reported covariance, or None without one.
         confidence: The reported confidence.
         tier: The fused tier, or ``''`` for a technique's answer.
-        landings: Where each navigable edge landed.
+        landings: Where each edge kept by the navigator landed.
     """
 
     record: Mapping[str, Any]
@@ -572,7 +704,7 @@ class Answer:
 
     @property
     def right_edges(self) -> bool | None:
-        """Whether every navigable edge landed on its own drawn edge; None without one."""
+        """Whether every kept edge landed on its own drawn edge; None without one."""
         if not self.landings:
             return None
         return all(landing.correct for landing in self.landings)
@@ -613,6 +745,7 @@ def record_answers(record: Mapping[str, Any]) -> list[Answer]:
             int(record['draw']),
         )
     )
+    kept = record_navigator_edges(record)
     fused = record['fused']
     sources: list[tuple[str, Mapping[str, Any], str, bool]] = [
         ('fused', fused, str(fused['confidence_rank']), fused['status'] == 'success')
@@ -636,7 +769,7 @@ def record_answers(record: Mapping[str, Any]) -> list[Answer]:
                 sigmas=mahalanobis(offset, entry['covariance'], planted),
                 confidence=float(entry['confidence']),
                 tier=tier,
-                landings=tuple(edge_landings(scene, error)),
+                landings=tuple(edge_landings(scene, error, kept=kept)),
             )
         )
     return answers
@@ -888,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     records = read_records(args.results)
     if args.tables:
+        measure_navigator_edges(records, workers=args.workers)
         sys.stdout.write(tables(records))
         return 0
     todo = pending(study_tasks(args.parts), records)
