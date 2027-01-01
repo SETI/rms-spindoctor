@@ -80,7 +80,7 @@ def _selection(sources: dict[str, PointingSource], mode: str, stub: str) -> Poin
 
 _SAME_REASON = [
     (CMATRIX_STUB, None),
-    (FITTED_STUB, 'no_cmatrix_rotation_fitted'),
+    (FITTED_STUB, 'no_cmatrix'),
     (NO_POINTING_STUB, 'no_pointing_block'),
     (FAILED_STUB, 'navigation_did_not_succeed'),
     (ZERO_OFFSET_STUB, 'no_pointing_block'),
@@ -450,7 +450,7 @@ def test_a_fitted_rotation_row_is_not_read_as_a_missing_pointing_block(
     NULL, so the column cannot separate them; the recorded baseline can, and
     the reason is what a run-level tally counts each class under.
     """
-    assert _selection(sources, 'index', FITTED_STUB).reason == 'no_cmatrix_rotation_fitted'
+    assert _selection(sources, 'index', FITTED_STUB).reason == 'no_cmatrix'
 
 
 def test_a_record_with_no_pointing_block_is_not_read_as_a_fitted_rotation(

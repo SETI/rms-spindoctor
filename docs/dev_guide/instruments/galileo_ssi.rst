@@ -951,8 +951,7 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific in the stage itself. A navigated
-image records a corrected C-matrix and the stage takes the C-matrix path;
-``no_cmatrix_rotation_fitted`` is not counted, since no rotation is fitted.
+image records a corrected C-matrix and the stage takes the C-matrix path.
 
 **Mosaics.** As for backplanes.
 

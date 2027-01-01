@@ -95,10 +95,9 @@ from spindoctor.support.types import NDArrayFloatType
 
 # The degraded-selection reasons this module classifies, beyond the gate and
 # malformed-record reasons ``spindoctor.support.cmatrix`` stamps on its
-# refusals.  ``no_cmatrix_rotation_fitted`` keys on the mechanism -- a result
-# that fitted a camera rotation records no corrected attitude -- not on any
-# mission.
-NO_CMATRIX_ROTATION_FITTED = 'no_cmatrix_rotation_fitted'
+# refusals.  ``no_cmatrix`` keys on the record shape -- a pointing block that
+# carries no corrected attitude -- not on any mission.
+NO_CMATRIX = 'no_cmatrix'
 NO_POINTING_BLOCK = 'no_pointing_block'
 
 NO_METADATA = 'no_metadata'
@@ -280,7 +279,7 @@ def _parse_pointing_values(
         carries a usable one, or the selection reason that classifies why it
         does not: :data:`NO_POINTING_BLOCK` when there is no
         ``navigation_result`` or no ``pointing`` block at all,
-        :data:`NO_CMATRIX_ROTATION_FITTED` when the block exists with no
+        :data:`NO_CMATRIX` when the block exists with no
         ``cmatrix`` key, and :data:`MALFORMED_POINTING` when a ``cmatrix`` is
         present but the block cannot be used (a malformed matrix, an absent or
         malformed ``cmatrix_original``, or an absent or non-finite
@@ -294,7 +293,7 @@ def _parse_pointing_values(
     if not isinstance(pointing, dict):
         return NO_POINTING_BLOCK
     if 'cmatrix' not in pointing:
-        return NO_CMATRIX_ROTATION_FITTED
+        return NO_CMATRIX
     times = nav_result.get('times')
     try:
         cmatrix = _parse_record_rotation(pointing['cmatrix'], 'cmatrix')
@@ -362,8 +361,8 @@ def select_pointing(nav_metadata: dict[str, Any], *, subject: str = '') -> Point
 
     The ladder, in order: a usable ``pointing.cmatrix`` selects the C-matrix
     mechanism (the exact form, and what a consumer of the corrected kernels
-    sees); a record without one -- a fitted-rotation result
-    (``no_cmatrix_rotation_fitted``), a record with no ``pointing`` block at
+    sees); a record without one -- a pointing block with no
+    ``cmatrix`` (``no_cmatrix``), a record with no ``pointing`` block at
     all (``no_pointing_block``), or a pointing block the gates cannot run on
     (``malformed_pointing``) -- selects the offset mechanism when a usable
     offset exists; and a record with no usable pointing of either kind
@@ -428,7 +427,7 @@ def select_pointing(nav_metadata: dict[str, Any], *, subject: str = '') -> Point
         )
 
     if offset is not None:
-        if reason in (NO_CMATRIX_ROTATION_FITTED, NO_POINTING_BLOCK):
+        if reason in (NO_CMATRIX, NO_POINTING_BLOCK):
             IMAGE_LOGGER.info(
                 'Nav metadata for %s records no corrected attitude (%s); the offset path applies.',
                 subject,

@@ -428,7 +428,7 @@ def test_the_fitted_rotation_reason_names_the_fitted_rotation(
     galileo_selections: dict[str, Any],
 ) -> None:
     """A guard on the comparison above, which two wrong reasons would satisfy."""
-    assert galileo_selections['index'].reason == 'no_cmatrix_rotation_fitted'
+    assert galileo_selections['index'].reason == 'no_cmatrix'
 
 
 def test_the_fitted_rotation_frame_carries_the_same_offset_either_way(

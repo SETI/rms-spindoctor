@@ -603,7 +603,7 @@ fall back to the offset, kernels that already carry the correction, or no
 correction at all -- is also tallied by reason, and the tally is reported at the
 end of the pass::
 
-   Pointing outcomes by reason: {'no_cmatrix_rotation_fitted': 12}
+   Pointing outcomes by reason: {'no_cmatrix': 12}
 
 These are all the reasons that tally can name.
 
@@ -628,8 +628,8 @@ These are all the reasons that tally can name.
     The recorded corrected attitude is not a proper rotation, or the record carries
     no exposure midtime.
 
-``no_cmatrix_rotation_fitted``
-    The navigation fitted a camera rotation, which records no corrected attitude.
+``no_cmatrix``
+    The metadata document's pointing block carries no corrected C-matrix.
 
 ``no_pointing_block``
     The record carries no pointing at all.

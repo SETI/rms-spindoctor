@@ -226,7 +226,7 @@ def test_a_pointing_block_without_a_cmatrix_selects_the_offset() -> None:
     record = _record(cmatrix_original=_flat(_IDENTITY))
     selection = select_pointing(record)
     assert selection.mechanism is PointingMechanism.OFFSET
-    assert selection.reason == 'no_cmatrix_rotation_fitted'
+    assert selection.reason == 'no_cmatrix'
 
 
 def test_a_record_without_a_pointing_block_selects_the_offset() -> None:

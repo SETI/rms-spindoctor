@@ -956,7 +956,7 @@ def test_a_galileo_record_selects_the_offset_path(galileo_metadata: dict[str, An
     """A fitted-rotation record takes the offset mechanism, with its reason."""
     selection = select_pointing(galileo_metadata, subject=_GALILEO_SSI)
     assert selection.mechanism is PointingMechanism.OFFSET
-    assert selection.reason == 'no_cmatrix_rotation_fitted'
+    assert selection.reason == 'no_cmatrix'
 
 
 def test_a_galileo_product_is_the_offset_product(galileo_metadata: dict[str, Any]) -> None:

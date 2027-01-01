@@ -446,7 +446,7 @@ returning an :class:`~spindoctor.cli.reproj.offsets.AppliedPointing` that
 records what the observation now carries (``cmatrix``, ``pool``, ``offset`` or
 ``none``). The offset path is used for every record that has no usable C-matrix
 but has a usable offset. There are three kinds: a pointing block with no
-C-matrix (``no_cmatrix_rotation_fitted``), a
+C-matrix (``no_cmatrix``), a
 record that has no pointing block (``no_pointing_block``), and a record whose
 pointing block is malformed (``malformed_pointing``). Like a C-matrix that the
 checks above refuse, a malformed pointing block is reported as a warning in both
