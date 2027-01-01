@@ -152,4 +152,4 @@ expected:
     # shade lunar-Lambert and carry a known error in their expected blocks (#1110).
     # The large-offset scene fails as its expected block declares (#785).
     fused:
-      tolerance: {error_px: 0.017, worst_px: 0.022, spread_px: 0.010, margin_px: 0.05}
+      tolerance: {error_px: 0.010, worst_px: 0.012, spread_px: 0.008, margin_px: 0.05}
