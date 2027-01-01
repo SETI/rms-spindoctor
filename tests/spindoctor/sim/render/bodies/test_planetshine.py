@@ -13,6 +13,7 @@ by an opaque ring plane, seen from far away.
 
 import math
 import re
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -21,11 +22,13 @@ from scipy import integrate
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
-from spindoctor.sim.render.bodies.planetshine import PlanetSpheroid, planet_sky
-from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.bodies.planetshine import PlanetSpheroid, _planet_axes, planet_sky
+from spindoctor.sim.render.radiance.compose import _ring_planet_twist_deg, compose_scene_radiance
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.lighting import irradiance_table
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_view_twist_deg
 
 _SIZE = 64
 _CENTER = 32.0
@@ -180,6 +183,60 @@ def test_the_rings_shadow_on_the_planet_dims_the_moons_light() -> None:
         for features in ([ring], [])
     ]
     assert signals[0] < signals[1]
+
+
+def test_a_ring_planet_off_the_axis_takes_the_axes_of_its_drawing() -> None:
+    """A ring system's planet far off the optical axis is sampled with the pole and node of
+    the planet the renderer draws: its stated rotation plus the turn of the rings' view."""
+    offset = 3.0 * _PLANET_OFFSET_PX
+    planet = {
+        **_planet(),
+        'center_v': _CENTER + offset,
+        'center_u': _CENTER + offset,
+        'sub_observer_lat_deg': 20.0,
+        'rotation_z': 150.0,
+    }
+    ring_system = _ring_system([])
+    ring_system['geometry'] = {
+        'center_v': _CENTER + offset,
+        'center_u': _CENTER + offset,
+        'opening_deg_obs': 20.0,
+        'node_deg': 30.0,
+    }
+    scene = parse_scene(
+        frame_scene(
+            size=_SIZE,
+            bodies=[_moon(), planet],
+            sun=_SUN,
+            planet='PLANET',
+            ring_system=ring_system,
+        ),
+        source='probe',
+    )
+    rad_per_px = resolve_frame_rad_per_px('coiss_nac', 1)
+    entry = replace((scene.bodies or ())[1], name='PLANET')
+    place = entry.frame_place((_SIZE, _SIZE))
+    twist = _ring_planet_twist_deg(
+        scene,
+        1,
+        BodyView(1.0 / rad_per_px, axis_dv=place.offset_v_px, axis_du=place.offset_u_px),
+        roll_deg=0.0,
+    )
+    drawn = replace(entry, rotation_z=150.0 + twist)
+    sampled = _planet_axes(scene, entry, place, rad_per_px)
+    expected = _planet_axes(replace(scene, ring_system=None), drawn, place, rad_per_px)
+    assert np.array(sampled) == pytest.approx(np.array(expected), abs=1e-12)
+
+
+def test_the_ring_planet_test_is_off_the_axis_enough_to_turn() -> None:
+    """The off-axis ring planet's place turns the rings' view by more than a degree, so the
+    off-axis test tells the drawing's axes from those of the stated rotation."""
+    rad_per_px = resolve_frame_rad_per_px('coiss_nac', 1)
+    offset = 3.0 * _PLANET_OFFSET_PX
+    twist = ring_view_twist_deg(
+        RingProjection(20.0, 30.0, distance=1.0 / rad_per_px, axis_dv=offset, axis_du=offset)
+    )
+    assert abs(twist) > 1.0
 
 
 def test_a_mesh_moon_takes_the_planets_light() -> None:

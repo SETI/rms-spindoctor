@@ -181,6 +181,34 @@ def test_irradiance_table_of_a_uniform_sphere_is_its_view_factor(psi_deg: float)
     )
 
 
+def _tilted_normal(psi: float, *, length: float = 1.0) -> tuple[np.ndarray, ...]:
+    """A normal tilted ``psi`` from +z, of the given length."""
+    return (
+        np.array([length * math.sin(psi) * 0.6]),
+        np.array([length * math.sin(psi) * 0.8]),
+        np.array([length * math.cos(psi)]),
+    )
+
+
+def test_an_irradiance_table_is_dark_just_past_the_horizons_reach() -> None:
+    """An element whose horizon the light has just set below takes no light, though the
+    table's next row lies 2 degrees farther."""
+    table, _ = _uniform_sphere_table(math.radians(19.0))
+    psi = 0.5 * math.pi + table.reach + math.radians(0.25)
+    assert float(table.cosines(*_tilted_normal(psi))[0]) == 0.0
+
+
+def test_a_normals_length_scales_its_irradiance() -> None:
+    """A relief normal left shorter than unit length, with the horizon cutting the light,
+    takes its direction's value scaled by its length, as a point source's cosine is."""
+    table, _ = _uniform_sphere_table(math.radians(19.0))
+    psi = math.radians(100.0)
+    unit = float(table.cosines(*_tilted_normal(psi))[0])
+    assert float(table.cosines(*_tilted_normal(psi, length=0.9))[0]) == pytest.approx(
+        0.9 * unit, rel=1e-12
+    )
+
+
 def test_a_turned_irradiance_table_follows_the_light() -> None:
     """The table turned into a body's frame and by the roll centers on the light there."""
     table, _ = _uniform_sphere_table(math.radians(10.0))

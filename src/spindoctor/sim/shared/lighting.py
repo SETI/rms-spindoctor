@@ -381,17 +381,21 @@ class IrradianceTable:
     ``psi`` from that direction, in equal steps from 0 to pi, and ``phi`` about it, in
     equal steps from 0 to 2 pi, counted from ``across`` toward the cross product of
     ``center`` and ``across``.  Each value is the irradiance on the element over the
-    largest irradiance on the grid, so the values lie between 0 and 1.
+    largest irradiance on the grid, so the values lie between 0 and 1.  The light lies
+    wholly below the horizon of an element whose ``psi`` reaches 90 degrees plus
+    ``reach``.
 
     Parameters:
         center: The unit (v, u, z) direction toward the light's center.
         across: A unit (v, u, z) direction perpendicular to ``center``, where ``phi`` is 0.
         values: The values, one row per ``psi`` and one column per ``phi``.
+        reach: The largest angle between ``center`` and a point of the light, in radians.
     """
 
     center: tuple[float, float, float]
     across: tuple[float, float, float]
     values: NDArrayFloatType
+    reach: float
 
     def cosines(
         self, normal_v: NDArrayFloatType, normal_u: NDArrayFloatType, normal_z: NDArrayFloatType
@@ -399,23 +403,27 @@ class IrradianceTable:
         """The table's value at each normal, interpolated bilinearly in ``psi`` and ``phi``.
 
         A law shades a surface with these values as with a point source's incidence
-        cosines, the largest irradiance standing for the point source's.
+        cosines, the largest irradiance standing for the point source's.  A normal's
+        length scales its value, as it scales a point source's cosine, so a relief normal
+        left unnormalized shades alike in both lights.
 
         Parameters:
-            normal_v: V component of each unit normal.
-            normal_u: U component of each unit normal.
-            normal_z: Z (toward-observer) component of each unit normal.
+            normal_v: V component of each normal.
+            normal_u: U component of each normal.
+            normal_z: Z (toward-observer) component of each normal.
 
         Returns:
             The values, 0 where the light lies wholly below the element's horizon.
         """
         center, across = self.center, self.across
         second = _cross(center, across)
-        cos_psi = normal_v * center[0] + normal_u * center[1] + normal_z * center[2]
+        length = np.sqrt(normal_v * normal_v + normal_u * normal_u + normal_z * normal_z)
+        cos_psi = (normal_v * center[0] + normal_u * center[1] + normal_z * center[2]) / length
         along = normal_v * across[0] + normal_u * across[1] + normal_z * across[2]
         side = normal_v * second[0] + normal_u * second[1] + normal_z * second[2]
         psi_count, phi_count = self.values.shape
-        row = np.arccos(np.clip(cos_psi, -1.0, 1.0)) * ((psi_count - 1) / math.pi)
+        psi = np.arccos(np.clip(cos_psi, -1.0, 1.0))
+        row = psi * ((psi_count - 1) / math.pi)
         column = np.mod(np.arctan2(side, along), 2.0 * math.pi) * (phi_count / (2.0 * math.pi))
         low_row = np.minimum(np.floor(row).astype(np.intp), psi_count - 2)
         row_weight = row - low_row
@@ -430,7 +438,11 @@ class IrradianceTable:
         far = values[low_row + 1, low_column] * (1.0 - column_weight) + (
             values[low_row + 1, high_column] * column_weight
         )
-        return np.asarray(near * (1.0 - row_weight) + far * row_weight, dtype=np.float64)
+        # Between the last lit row and the first dark one, interpolation would carry light
+        # past the horizon's reach.
+        lit = psi < 0.5 * math.pi + self.reach
+        value = (near * (1.0 - row_weight) + far * row_weight) * length
+        return np.asarray(np.where(lit, value, 0.0), dtype=np.float64)
 
     def turned(
         self, *, offset_v_px: float, offset_u_px: float, rad_per_px: float, roll_deg: float
@@ -466,7 +478,10 @@ class IrradianceTable:
             )
 
         return IrradianceTable(
-            center=turn(self.center), across=turn(self.across), values=self.values
+            center=turn(self.center),
+            across=turn(self.across),
+            values=self.values,
+            reach=self.reach,
         )
 
 
@@ -550,4 +565,5 @@ def irradiance_table(
         )
         values[index] = np.sum(np.maximum(dots, 0.0) * weights, axis=1)
     largest = float(np.max(values))
-    return IrradianceTable(center=center, across=across, values=values / largest), largest
+    table = IrradianceTable(center=center, across=across, values=values / largest, reach=reach)
+    return table, largest

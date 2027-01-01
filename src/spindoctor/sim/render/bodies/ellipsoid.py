@@ -656,7 +656,8 @@ def _lit_cosines(
     light's table.
 
     Parameters:
-        normals: The unit normals ``(v, u, z)`` per pixel.
+        normals: The normals ``(v, u, z)`` per pixel: unit normals on a smooth body, and
+            the relief normals, left unnormalized, on a body with relief.
         shadowed: The pixels shadowed from the light by the relief, or None for a smooth
             body.
         spec: The body spec (the light's direction and table are read).

@@ -55,7 +55,7 @@ from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedBody, ring_km_per_pixel
 from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_body import LitBody, Planetshine
-from spindoctor.sim.scene.truth_ring import drawn_ring_system
+from spindoctor.sim.scene.truth_ring import RingSystem, drawn_ring_system
 from spindoctor.sim.shared.lighting import (
     FramePlace,
     illumination_vector,
@@ -63,7 +63,11 @@ from spindoctor.sim.shared.lighting import (
     planet_light,
     tilt_to_observer,
 )
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_view_axes
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_camera_axes,
+    ring_view_axes,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -211,7 +215,7 @@ def scene_planetshine(
         km_per_pixel=1.0,
     )
     to_planet = planet_place.position_km(rad_per_px) - body_place.position_km(rad_per_px)
-    node_axis, plane_axis, pole = _planet_axes(planet, planet_place, rad_per_px)
+    node_axis, plane_axis, pole = _planet_axes(scene, planet, planet_place, rad_per_px)
     sky = planet_sky(
         PlanetSpheroid(
             to_planet_km=(float(to_planet[0]), float(to_planet[1]), float(to_planet[2])),
@@ -256,16 +260,23 @@ def scene_planetshine(
 
 
 def _planet_axes(
-    planet: IdealizedBody, place: FramePlace, rad_per_px: float
+    scene: Scene, planet: IdealizedBody, place: FramePlace, rad_per_px: float
 ) -> tuple[Vec3, Vec3, Vec3]:
     """The planet's node axis, equatorial axis at 90 degrees, and pole, in the camera frame.
 
     The planet's sub-observer latitude tips its pole toward the observer, and its in-plane
-    rotation turns it as a ring system's node angle does, by ``180 - rotation_z`` degrees,
-    so a ring system's planet has the ring frame's axes.  The axes are in the planet's
-    observer frame and are turned into the camera frame.
+    rotation turns it as a ring system's node angle does, by ``180 - rotation_z`` degrees.
+    The axes are in the planet's observer frame and are turned into the camera frame.
+
+    The planet of the scene's ring system takes the axes of the rings' pinhole view
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_camera_axes`), whose node angle is
+    kept at the ring center's image.  Off the optical axis, these differ from the observer
+    frame's by a turn about the line of sight
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_view_twist_deg`), the turn the
+    renderer adds to the drawn planet's rotation.
 
     Parameters:
+        scene: The typed scene.
         planet: The planet's scene entry.
         place: Where the planet stands.
         rad_per_px: The angle one frame pixel spans, in radians.
@@ -273,6 +284,21 @@ def _planet_axes(
     Returns:
         The three unit axes in (v, u, z) components.
     """
+    ring_system = _planet_ring_system(scene, planet_name=planet.name or '')
+    if ring_system is not None:
+        geometry = ring_system.geometry
+        view_axes = ring_camera_axes(
+            RingProjection(
+                float(geometry.opening_deg_obs),
+                float(declared_value(geometry, 'node_deg')),
+                distance=1.0 / rad_per_px,
+                axis_dv=place.offset_v_px,
+                axis_du=place.offset_u_px,
+            )
+        )
+        # Camera space is (u, v, k), with k along the optical axis, away from the camera.
+        node, plane, pole = ((axis[1], axis[0], -axis[2]) for axis in view_axes)
+        return node, plane, pole
     axes = ring_view_axes(
         RingProjection(
             float(value_or(planet.sub_observer_lat_deg, 0.0)),
@@ -322,6 +348,26 @@ def _planet_reflectance(planet: LitBody) -> Reflectance:
     return reflectance
 
 
+def _planet_ring_system(scene: Scene, *, planet_name: str) -> RingSystem | None:
+    """The scene's ring system when it circles the lighting planet.
+
+    Parameters:
+        scene: The typed scene.
+        planet_name: The lighting planet's name.
+
+    Returns:
+        The ring system, or None when the scene's ring system does not circle the planet.
+    """
+    ring_system = scene.ring_system
+    if (
+        ring_system is None
+        or ring_system.planet is None
+        or ring_system.planet.upper() != planet_name.upper()
+    ):
+        return None
+    return ring_system
+
+
 def _ring_tau(scene: Scene, grid: RenderGrid, *, planet_name: str) -> RingTau | None:
     """The optical depth of the ring system that circles the lighting planet.
 
@@ -334,12 +380,8 @@ def _ring_tau(scene: Scene, grid: RenderGrid, *, planet_name: str) -> RingTau | 
         The optical depth at ring-plane radii in km and longitudes in radians, or None
         when the scene's ring system does not circle the planet or has no feature.
     """
-    ring_system = scene.ring_system
-    if (
-        ring_system is None
-        or ring_system.planet is None
-        or ring_system.planet.upper() != planet_name.upper()
-    ):
+    ring_system = _planet_ring_system(scene, planet_name=planet_name)
+    if ring_system is None:
         return None
     km_per_pixel = ring_km_per_pixel(scene, scene_readout(scene))
     field = ring_tau_field(
