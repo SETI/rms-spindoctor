@@ -5082,8 +5082,85 @@ navigates holds its answer to its known-error band; a scene whose techniques
 disagree is returned as conflicted, and each technique's answer is held to its
 own band instead (see :ref:`sim-expected`).
 
-The instrument chapters list each camera's ring scenes and their measured
-outcomes.
+The class holds full-size frames of Cassini's narrow angle camera. Each has a pointing
+error of 21 to 34 px and the camera's measured twist of 0.0115 degrees, with roll fitting
+off as the camera ships. Over the 24 draws of each scene:
+
+- ``keeler_gap_unlit_ansa`` draws the Keeler gap on the unlit face, 28 degrees from the
+  ansa, from 250,000 km, beside 453 one-kilometer bins of a radial profile measured on a
+  library frame. The radial scale at the frame center is 1.46 km/px and the gap is 25 px
+  wide. Its edges curve with a radius of about 7,000 px, bending 24 px across the frame.
+  The ring albedo of 0.90 puts the brightest bin and the median bin at the frame's
+  measured I/F. The detector settings are not the frame's. The scene is shot through
+  CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of the C to A
+  rings at this ring opening, Sun elevation, and phase. The edge fit lands 1.595 to 1.619
+  px off at 30.1 to 32.0 times its reported sigma, a success at medium confidence, 0.840,
+  on every draw.
+- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face, with the
+  observer 18 degrees from the ring plane, the Sun 26.7 degrees above it on the other
+  side, and a phase of 156 degrees. The F ring lies 344 px outside the A ring's edge, and
+  the Encke gap's central ringlet sits inside the gap. The F ring is the core, the two
+  strands, and the three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third
+  strand 42 km inside the core's centroid, drawn on the image alone: the ring catalog and
+  the navigator's view leave all of it out. Its optical depths were solved on a render of
+  ``f_ring_dusty_halo`` whose line of sight meets the F ring core 49.5 degrees below the
+  ring plane, with the Sun 26.7 degrees above it, the Sun elevation used here, so its
+  brightness here follows from them. Saturn's shadow ends about 123,700 km from the
+  planet's center, short of the frame. The stacked profile peaks at I/F 0.162, 4.0 times
+  the A ring bulk's I/F of 0.041, and the envelope peaks at 0.97 times it. The scene is
+  shot through CL1+CL2 for 0.82 s, the median exposure of the most common filter
+  combination among real full-frame frames of the unlit face at this ring opening, Sun
+  elevation, and phase; the F ring's core clips in 1,616 pixels. The core and each strand
+  carry two kinks, whose amplitudes, widths, and longitudes are illustrative. The A ring's
+  edge bows 100 px across the frame. The edge fit lands 0.598 to 0.607 px off, mostly
+  along the edges (0.152 to 0.154 px along their normal), at 16.41 to 16.57 times its
+  reported sigma, on every draw. It is a success at confidence 0.84, the medium tier, on 6
+  draws and at 0.941, the high tier, on 18. On the committed draw the answer lands at the
+  same error and sigma with the F ring or its kinks left out.
+- ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring and
+  Encke ringlet of its own, at a ring opening of 2.5 degrees. The edges become nested
+  hairpins about the ansa, and along their arms the rings' radial direction is squeezed by
+  sin(B), 0.044, so the Keeler gap is narrower than a pixel over most of its arc. The
+  frame succeeds at medium confidence, 0.915, on every draw, 0.081 to 0.083 px off at 0.15
+  to 0.16 times its reported sigma. The annulus correlation is the only technique in the
+  consensus.
+- ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured eccentricity
+  while the navigator's orbit for it is circular, 4.04 to 5.86 px inward of that orbit.
+  The edge fit follows the drawn ringlet and lands 5.669 to 5.671 px off. It flags the
+  answer spurious on every draw, and the ensemble refuses the frame.
+- In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
+  into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
+  Cassini Division beyond it. The exposure is the median of the real frames of these edges
+  whose B ring reads the saturation level. In the frame, 77% of the pixels read it. The
+  saturated edge reads farther out than the same edge unsaturated, and the edge fit lands
+  3.095 to 3.711 px off at 85.0 to 133.8 times its reported sigma, a success at medium
+  confidence, 0.94, on every draw. The high tier needs a reported sigma of 0.5 px at most,
+  and the fit reports 0.513 px on the committed draw.
+- ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the ring
+  catalog in km, with every radial and inclination mode of its edges, and draws it in
+  perspective from 333,000 km. The edge fit sits at a coarse near-tie between two
+  alignments and lands 4.538 to 4.540 px off on every draw, at 95.0 to 96.2 times its
+  reported sigma, a success at medium confidence, 0.84.
+- ``f_ring_dusty_halo`` draws the F ring alone at 2.0 km/px across and 2.6 km/px radially,
+  its core, two strands, and dust envelope, over background stars. The navigator knows the
+  stars and the core. The star techniques carry the answer, which lands 0.011 to 0.032 px
+  off at 0.03 to 0.10 times its reported sigma, a success at high confidence, 0.95, on
+  every draw.
+- ``keeler_gap_narrow_catalog`` is ``keeler_gap_unlit_ansa`` with the navigator's Keeler
+  gap 24 km wide, against about 34 km drawn by the profile. The edge fit lands each edge
+  on a bin of the profile, 19.085 to 19.530 px off at 37.4 to 41.3 times its reported
+  sigma, a success at medium confidence, 0.840, on every draw.
+- ``b_ring_uncataloged_gap`` is ``b_ring_saturated_plateau`` with the Russell gap drawn
+  but left out of the navigator's ring catalog. The edge fit lands each predicted edge on
+  a drawn edge farther out, 87.156 to 87.174 px off at 248.0 to 260.2 times its reported
+  sigma, a success at medium confidence, 0.840, on every draw.
+
+Turning a frame about the boresight slides a curved ring edge along itself by about the
+twist angle times the edge's radius of curvature on the sky. For the A ring edge beside
+the F ring, at 10 km/px and a ring opening of 18 degrees, that is about 0.26 px, and the
+navigator's reported sigma leaves it out. The twist does not put these scenes above three
+sigma: with the twist removed, the committed draw of ``a_ring_edge_f_ring`` lands 0.821 px
+off at 28.3 times its reported sigma.
 
 One scene, ``huygens_gap_catalog``, takes its features straight from the ring
 catalog in km through the catalog importer, every radial and inclination mode
@@ -6080,10 +6157,18 @@ with an opening angle of 20 degrees and a node angle of 0. The turn there is -3.
 degrees. Without it, the planet's pole would lie 3.72 degrees from the ring pole. The
 planet in the simulated frame's oops geometry takes the same turn.
 
-The perspective view is written in the simulator and tested against the ring
-geometry that oops computes for a real frame; the measured agreement is in the
-instrument chapters. The simulated frame's oops geometry uses the same camera, so the two
-agree to rounding.
+The perspective view is written in the simulator and tested against the ring geometry that
+oops computes for a real frame. For W1592117070, a Cassini wide angle view of the main
+rings from 1.1e6 km at B = 27.5 degrees, the view built from oops's ring center pixel,
+opening angle, range, and pixel scale, with only the node angle fitted, places ring radii
+within 0.023 px RMS of oops's, measured in image pixels through the local radial scale,
+and ring longitudes within 0.008 px RMS, measured as arc length in the ring plane after
+removing one constant longitude offset. Both comparisons set oops's lens distortion aside.
+An orthographic projection fitted to the same radii, its center, opening angle, node, and
+scale all free, leaves 3.7 px RMS and 17 px at most. Keeping the simulator's geometry
+apart from the code used by the production ring model means that a geometry error in that
+code cannot cancel out of every simulated test. The simulated frame's oops geometry uses
+the same camera, so the two agree to rounding.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
 ``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default
