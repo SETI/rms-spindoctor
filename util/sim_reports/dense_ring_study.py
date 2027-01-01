@@ -1,10 +1,11 @@
 """Measure how the ring techniques choose among competing edges on the dense ring scenes (#377).
 
 The ``dense_rings`` scenes draw Saturn's rings at real scale, with the cataloged edges the
-navigator knows and the structure it does not know drawn beside them.  This program
+navigator knows and the structure unknown to it drawn beside them.  This program
 navigates those scenes with the full orchestrator and records each ring technique's answer,
 so the tables can say how often an answer puts the navigator's edges on the right edges in
-the image and how its error is distributed.  It changes no navigator code or setting.
+the image and how its error is distributed.  It leaves the navigator's code and settings as
+they are.
 
 The study has four parts, each a list of navigations of a committed scene with a change:
 
@@ -141,7 +142,7 @@ class Task:
 
     @property
     def key(self) -> str:
-        """The key that names the navigation in a results file."""
+        """The key that identifies the navigation in a results file."""
         return f'{self.part}|{self.scene}|{self.variant}|{self.draw}'
 
 
@@ -227,7 +228,7 @@ def _set_dotted(params: dict[str, Any], dotted: str, value: Any) -> None:
 
 
 def task_scene(task: Task) -> dict[str, Any]:
-    """Return the scene a task navigates: the committed scene with its changes and draw.
+    """Return the scene navigated by a task: the committed scene with its changes and draw.
 
     Parameters:
         task: The task.
@@ -648,9 +649,9 @@ def _row(cells: Sequence[object]) -> str:
     return '| ' + ' | '.join(str(c) for c in cells) + ' |'
 
 
-def _header(*names: str) -> list[str]:
+def _header(*titles: str) -> list[str]:
     """Return a Markdown table header."""
-    return [_row(names), _row(['---'] * len(names))]
+    return [_row(titles), _row(['---'] * len(titles))]
 
 
 def _part(records: Iterable[Mapping[str, Any]], part: str) -> list[Mapping[str, Any]]:
@@ -847,7 +848,7 @@ def tables(records: Sequence[Mapping[str, Any]]) -> str:
 
 
 def pending(tasks: Iterable[Task], records: Iterable[Mapping[str, Any]]) -> list[Task]:
-    """Return the tasks a results file holds no record for, in order."""
+    """Return the tasks without a record in the results file, in order."""
     done = {str(record['key']) for record in records}
     return [task for task in tasks if task.key not in done]
 

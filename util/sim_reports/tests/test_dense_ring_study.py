@@ -79,7 +79,7 @@ def test_task_scene_sets_the_draw_seed() -> None:
 
 
 def test_task_scene_keeps_the_committed_scene_on_the_committed_draw() -> None:
-    """The committed draw of an unchanged scene keeps its expected block."""
+    """The committed draw of a scene without changes keeps its expected block."""
     assert 'expected' in _scene('a_ring_low_opening')
 
 
