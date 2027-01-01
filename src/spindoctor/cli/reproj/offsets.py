@@ -5,10 +5,10 @@ recorded pointing it carries, and apply that pointing to the observation.  The
 recorded ``cmatrix`` -- the corrected camera attitude -- is the senior form
 and is applied by replacing the observation's frame; the pixel ``offset`` is
 its first-order approximation and remains the documented mechanism for every
-record that carries no usable C-matrix (a simulated
-image, a malformed pointing block, or a record that fails the reader's
-gates).  This module serves both the mosaic drivers (``sd_mosaic`` and its
-cloud-task worker) and the backplane stage.
+record without a usable C-matrix (a simulated image, a malformed pointing
+block, or a record that fails the reader's gates).  This module serves both
+the mosaic drivers (``sd_mosaic`` and its cloud-task worker) and the backplane
+stage.
 
 :func:`select_pointing` is the whole classifier and takes a parsed record, so
 it is equally the classifier for a record that never was a file.  Which storage

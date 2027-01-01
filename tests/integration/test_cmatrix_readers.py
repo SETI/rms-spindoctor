@@ -964,8 +964,8 @@ def test_a_galileo_record_selects_the_cmatrix_path(galileo_metadata: dict[str, A
 def test_a_galileo_product_carries_the_fitted_roll(galileo_metadata: dict[str, Any]) -> None:
     """The applied frame turns the image about the boresight by the fitted roll.
 
-    The corrected frame is compared with the uncorrected one through oops field-of-view
-    calls alone.  The roll recorded in degrees is compared to 1e-4 rad: the fit of one
+    The corrected and uncorrected frames are compared through oops field-of-view calls
+    alone.  The roll recorded in degrees is compared to 1e-4 rad: the fit of one
     rigid turn to the offset's uniform shift leaves a residual of order ``|d| x**2``
     pixels, which reads as a roll error well under that on this frame (the real-frame
     bound in ``test_cmatrix_frames.py``, 1% of a 0.01 rad roll).
