@@ -49,10 +49,10 @@ instruments:
       one_star_ellipse_fraction: 0.6
       star_psf_sizes:
         100: [7, 7]
-      # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
-      # or its C-kernel segment, which carry the fitted roll; whether the rotation search
-      # is fast enough to turn on has not been decided.
+      # Rotation fitting is off.  The measured Voyager 2 frames carry attitude rotation
+      # residuals of 0.02 to 0.51 degree.  A frame that fits a roll keeps its corrected
+      # C-matrix and C-kernel segment, which carry the roll; whether the rotation search
+      # is fast enough to turn fitting on has not been decided.
       fit_camera_rotation: false
       max_rotation_deg: 5.0
       # The images are read in I/F, so the block has no saturation level, read
@@ -127,10 +127,10 @@ instruments:
       one_star_ellipse_fraction: 0.6
       star_psf_sizes:
         100: [7, 7]
-      # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
-      # or its C-kernel segment, which carry the fitted roll; whether the rotation search
-      # is fast enough to turn on has not been decided.
+      # Rotation fitting is off.  The measured Voyager 2 frames carry attitude rotation
+      # residuals of 0.02 to 0.51 degree.  A frame that fits a roll keeps its corrected
+      # C-matrix and C-kernel segment, which carry the roll; whether the rotation search
+      # is fast enough to turn fitting on has not been decided.
       fit_camera_rotation: false
       max_rotation_deg: 5.0
       # The images are read in I/F, so the block has no saturation level, read
@@ -208,10 +208,10 @@ instruments:
       one_star_ellipse_fraction: 0.6
       star_psf_sizes:
         100: [7, 7]
-      # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
-      # or its C-kernel segment, which carry the fitted roll; whether the rotation search
-      # is fast enough to turn on has not been decided.
+      # Rotation fitting is off.  The measured Voyager 2 frames carry attitude rotation
+      # residuals of 0.02 to 0.51 degree.  A frame that fits a roll keeps its corrected
+      # C-matrix and C-kernel segment, which carry the roll; whether the rotation search
+      # is fast enough to turn fitting on has not been decided.
       fit_camera_rotation: false
       max_rotation_deg: 5.0
       # The images are read in I/F, so the block has no saturation level, read
@@ -281,10 +281,10 @@ instruments:
       one_star_ellipse_fraction: 0.6
       star_psf_sizes:
         100: [7, 7]
-      # Rotation fitting is off.  Voyager ISS carries attitude rotation residuals of up
-      # to 0.5 degree.  Turning fitting on would not remove a frame's corrected C-matrix
-      # or its C-kernel segment, which carry the fitted roll; whether the rotation search
-      # is fast enough to turn on has not been decided.
+      # Rotation fitting is off.  The measured Voyager 2 frames carry attitude rotation
+      # residuals of 0.02 to 0.51 degree.  A frame that fits a roll keeps its corrected
+      # C-matrix and C-kernel segment, which carry the roll; whether the rotation search
+      # is fast enough to turn fitting on has not been decided.
       fit_camera_rotation: false
       max_rotation_deg: 5.0
       # The images are read in I/F, so the block has no saturation level, read

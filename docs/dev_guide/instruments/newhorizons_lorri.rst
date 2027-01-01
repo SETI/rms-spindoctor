@@ -269,9 +269,13 @@ and one clock.
 ``max_rotation_deg: 5.0`` carried but unused. That is the measured setting: the
 twist is large but static, at +0.191 degrees with a corner scatter of only
 0.027 pixels, so a fixed frame-kernel correction is the right instrument for it
-and a per-frame fit would be finding one number over and over. Because rotation
-fitting is off, every image of this instrument is eligible for a corrected
-C-kernel.
+and a per-frame fit would be finding one number over and over.
+
+**Field-of-view handedness.** The oops field of view mirrors the camera's
+``(x, y)`` plane onto ``(u, v)``, so a roll from +v toward +u is a turn of the
+camera about +Z by ``+theta`` rather than ``-theta``. The corrected C-matrix
+reads this from the field of view, so a run that turns rotation fitting on gets
+the roll's sign right.
 
 C-kernel specifics
 ==================
@@ -731,9 +735,8 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific. The stage reads the recorded
-C-matrix through the shared pointing ladder, and since rotation fitting is off
-for this instrument, its records carry a usable C-matrix and take the matrix
-path rather than the offset fallback.
+C-matrix through the shared pointing ladder; its records carry a usable
+C-matrix and take the matrix path rather than the offset fallback.
 
 **Mosaics.** Nothing instrument-specific.
 

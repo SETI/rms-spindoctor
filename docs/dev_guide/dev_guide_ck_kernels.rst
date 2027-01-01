@@ -167,8 +167,9 @@ normalized, angle ``arctan2(|d x b|, d . b)``, realized with
 ``cspyce.axisar(axis, angle)``. ``axisar`` is the **active** vector rotation
 (``M . d = b``); ``cspyce.rotate`` is the frame rotation and returns the
 transpose. When ``|d x b|`` falls below 1e-12 -- a zero or sub-nanoradian offset
--- ``M`` is exactly the identity, and the corrected matrix is then returned
-bit-identical to the uncorrected one, so that no correction means no change.
+-- ``M`` is exactly the identity; with no fitted roll either (Step 3), the
+corrected matrix is then returned bit-identical to the uncorrected one, so that
+no correction means no change.
 ``M`` is exact by construction; nothing is orthonormalized.
 
 The angle is ``arctan2`` and not the mathematically equivalent
@@ -194,8 +195,7 @@ and the oops-frame correction is ``Z(-s theta) . M``. Here ``Z`` is the rotation
 of the camera frame about +Z, and ``s`` is the handedness of the field of view:
 the sign of the determinant of ``(u, v)`` with respect to the tangent-plane
 ``(x, y)`` at the boresight, +1 for a field of view that keeps the camera's
-handedness and -1 for one that mirrors it (New Horizons LORRI's does). The
-handedness is read from the field of view rather than kept in a table. A roll
+handedness and -1 for one that mirrors it. The handedness is read from the field of view rather than kept in a table. A roll
 of exactly zero leaves ``M`` itself, so a result without a fitted roll keeps
 its matrix bit for bit. The conjugation of the SPICE-to-oops rotation ``R``
 (Step 4) applies to the whole correction, as it does to ``M`` alone.
@@ -257,13 +257,16 @@ evaluated from the observation's own frame object::
 
     cmatrix_original = pxform('J2000', camera_frame, et_mid)
     R                = C_oops . cmatrix_original^T
-    cmatrix          = (R^T . M . R) . cmatrix_original
+    cmatrix          = (R^T . N . R) . cmatrix_original
+
+where ``N`` is the whole oops-frame correction of Step 3: ``Z(-s theta) . M``
+with a fitted roll, and ``M`` alone without one.
 
 Dropping the conjugation is the error the preceding section describes. The
 conjugation's *direction* cannot be pinned by any real frame, because every
 ``R`` in the table is diagonal and therefore its own inverse; a synthetic
-non-involutory ``R`` is what the test suite uses to hold ``R^T M R`` apart from
-``R M R^T``.
+non-involutory ``R`` is what the test suite uses to hold ``R^T N R`` apart from
+``R N R^T``.
 
 Voyager takes a different path through the same function. The Voyager host
 builds the observation frame as

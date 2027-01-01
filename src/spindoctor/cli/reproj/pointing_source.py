@@ -100,7 +100,7 @@ describes the row that ingest actually wrote:
 +---------------------------------------+------------------------------------------+
 | ``no_pointing_block``                 | row with no pointing column set          |
 +---------------------------------------+------------------------------------------+
-| ``no_cmatrix``        | row with a pointing column set and       |
+| ``no_cmatrix``                        | row with a pointing column set and       |
 |                                       | ``cmatrix`` NULL                         |
 +---------------------------------------+------------------------------------------+
 | ``malformed_pointing``                | row carrying a ``cmatrix`` the validator |

@@ -3600,8 +3600,7 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific in the stage. The records carry a
-usable C-matrix, since rotation fitting is off, so they take the matrix path
-rather than the offset fallback. The replacement frame the reader installs is
+usable C-matrix and take the matrix path rather than the offset fallback. The replacement frame the reader installs is
 constant across the exposure, which for this instrument is not an
 approximation at all: the navigated attitude was constant to begin with.
 
@@ -3623,9 +3622,8 @@ Open items
 * Every value marked ``# PLACEHOLDER`` in ``config_220_instruments_vgiss.yaml``:
   ``blank_max_if``, ``noisy_threshold_if``, and the ``mag_offset_table`` entry.
 * ``fit_camera_rotation`` is off for cost against a measurement that says it
-  should be on. Revisiting it means both speeding the rotation search and
-  accepting the loss of corrected C-kernels for this instrument, or recording
-  the rotation pivot so the two can coexist.
+  should be on. Revisiting it means deciding whether the rotation search is fast
+  enough; a frame that fits a roll keeps its corrected C-kernel segment.
 * The Voyager 1 star limits are scaled from Voyager 2 by bench sensitivities, and
   the Voyager 1 narrow-angle star sigma rests on 8 frames.
 * The wide-angle rate rests on 13 bright stars, and fainter stars read brighter than

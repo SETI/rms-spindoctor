@@ -2654,9 +2654,8 @@ Backplanes, mosaics, and statistics
 ===================================
 
 **Backplanes.** Nothing instrument-specific. The stage reads the recorded
-C-matrix through the shared pointing ladder, and since rotation fitting is off
-for this instrument, its records carry a usable C-matrix and take the matrix
-path rather than the offset fallback.
+C-matrix through the shared pointing ladder; its records carry a usable
+C-matrix and take the matrix path rather than the offset fallback.
 
 **Mosaics.** Nothing instrument-specific.
 
