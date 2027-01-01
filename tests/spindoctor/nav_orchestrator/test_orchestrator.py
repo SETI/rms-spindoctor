@@ -1749,7 +1749,7 @@ def test_orchestrator_stamps_pointing_on_a_successful_result(
     pointing = sentinel_pointing
     monkeypatch.setattr(
         'spindoctor.nav_orchestrator.orchestrator.compute_pointing',
-        lambda obs, *, offset_px, rotation_fitted: pointing,
+        lambda obs, *, offset_px, rotation_rad: pointing,
     )
     obs = fake_obs
     model = _FakeStarModel(obs, feature_count=3)
@@ -1766,7 +1766,7 @@ def test_orchestrator_stamps_pointing_on_a_short_circuited_failure(
     pointing = sentinel_pointing
     monkeypatch.setattr(
         'spindoctor.nav_orchestrator.orchestrator.compute_pointing',
-        lambda obs, *, offset_px, rotation_fitted: pointing,
+        lambda obs, *, offset_px, rotation_rad: pointing,
     )
     obs = _FakeObs(image=np.zeros((64, 64), np.float64))
     model = _FakeStarModel(obs, feature_count=3)
@@ -1779,12 +1779,12 @@ def test_orchestrator_stamps_pointing_on_a_short_circuited_failure(
 def test_orchestrator_passes_the_fitted_rotation_flag_through(
     fake_obs: _FakeObs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The fitted-rotation flag reflects whether the result carries a rotation."""
+    """The pointing gets no angle when the result carries no rotation."""
     seen: dict[str, Any] = {}
 
-    def _record(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _record(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         seen['offset_px'] = offset_px
-        seen['rotation_fitted'] = rotation_fitted
+        seen['rotation_rad'] = rotation_rad
         return None
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _record)
@@ -1793,24 +1793,22 @@ def test_orchestrator_passes_the_fitted_rotation_flag_through(
     orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
     result = orch.navigate(obs)  # type: ignore[arg-type]
     assert seen['offset_px'] == result.offset_px
-    assert seen['rotation_fitted'] is False
+    assert seen['rotation_rad'] is None
 
 
 def test_orchestrator_reports_a_fitted_rotation_to_the_pointing(
     fake_obs: _FakeObs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A result carrying a fitted rotation is reported as one.
+    """A result carrying a fitted rotation passes its angle to the pointing.
 
-    The rotation turns about a per-technique pivot that no result records, so
-    an attitude cannot express it and none is claimed.  Reporting such a result
-    as unrotated would publish a C-matrix computed from the translation alone,
-    with the rotation silently dropped -- and the metadata is a product in its
-    own right, whatever the kernel writer later does with it.
+    Reporting such a result as unrotated would publish a C-matrix computed from
+    the translation alone, with the rotation silently dropped -- and the metadata
+    is a product in its own right, whatever the kernel writer later does with it.
     """
     seen: dict[str, Any] = {}
 
-    def _record(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
-        seen['rotation_fitted'] = rotation_fitted
+    def _record(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
+        seen['rotation_rad'] = rotation_rad
         return None
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _record)
@@ -1820,7 +1818,7 @@ def test_orchestrator_reports_a_fitted_rotation_to_the_pointing(
     result = orch.navigate(obs)  # type: ignore[arg-type]
     seen.clear()
     orch.with_pointing(replace(result, rotation_rad=0.0035), obs)  # type: ignore[arg-type]
-    assert seen['rotation_fitted'] is True
+    assert seen['rotation_rad'] == 0.0035
 
 
 def test_orchestrator_reports_but_survives_a_failed_pointing_computation(
@@ -1828,7 +1826,7 @@ def test_orchestrator_reports_but_survives_a_failed_pointing_computation(
 ) -> None:
     """A pointing computation that raises is logged and leaves the result usable."""
 
-    def _boom(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _boom(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         raise NavPointingError('cmatrix is not a proper rotation')
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _boom)
@@ -1850,7 +1848,7 @@ def test_orchestrator_reports_a_failed_pointing_to_the_run_log(
     per-image log to learn that pointing stopped being recorded.
     """
 
-    def _boom(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _boom(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         raise NavPointingError('the furnished kernels cannot supply the rotation')
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _boom)
@@ -1870,7 +1868,7 @@ def test_orchestrator_does_not_swallow_a_defect_in_the_pointing_computation(
     entire batch while every image still reported success.
     """
 
-    def _typo(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _typo(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         raise AttributeError("'NoneType' object has no attribute 'vals'")
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _typo)
@@ -1899,7 +1897,7 @@ def test_orchestrator_does_not_swallow_an_ordinary_exception_from_the_pointing_c
     everything else propagates.
     """
 
-    def _defective(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _defective(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         raise defect('index 3 is out of bounds for axis 0 with size 3')
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _defective)
@@ -1924,7 +1922,7 @@ def test_orchestrator_warns_when_a_registered_instrument_has_no_frame_mapping(
     )
     monkeypatch.setattr(
         'spindoctor.nav_orchestrator.orchestrator.compute_pointing',
-        lambda obs, *, offset_px, rotation_fitted: None,
+        lambda obs, *, offset_px, rotation_rad: None,
     )
     obs = fake_obs
     model = _FakeStarModel(obs, feature_count=3)
@@ -1943,7 +1941,7 @@ def test_orchestrator_does_not_warn_for_a_simulated_image(
     )
     monkeypatch.setattr(
         'spindoctor.nav_orchestrator.orchestrator.compute_pointing',
-        lambda obs, *, offset_px, rotation_fitted: None,
+        lambda obs, *, offset_px, rotation_rad: None,
     )
     obs = fake_obs
     model = _FakeStarModel(obs, feature_count=3)

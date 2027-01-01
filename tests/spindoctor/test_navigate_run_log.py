@@ -285,7 +285,7 @@ def test_a_failed_pointing_computation_is_reported_to_the_run_log_file(
     the message was emitted somewhere.
     """
 
-    def _boom(obs: Any, *, offset_px: Any, rotation_fitted: bool) -> None:
+    def _boom(obs: Any, *, offset_px: Any, rotation_rad: float | None) -> None:
         raise NavPointingError('the furnished kernels cannot supply the rotation')
 
     monkeypatch.setattr('spindoctor.nav_orchestrator.orchestrator.compute_pointing', _boom)

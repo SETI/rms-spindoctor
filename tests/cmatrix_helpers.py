@@ -162,3 +162,48 @@ def synthetic_frame_identity(flip: np.ndarray) -> _FrameIdentity:
         clock_count_sclk=None,
         ck_tolerance_ticks=None,
     )
+
+
+def motion_from_correction(
+    fov: oops.fov.FOV, correction: np.ndarray, points_vu: np.ndarray
+) -> tuple[tuple[float, float], float]:
+    """Recover the offset and roll a correction rotation moves the image by.
+
+    A predicted pixel ``x`` sees the direction ``fov.los_from_uv(x)`` in the
+    uncorrected frame, and the corrected frame sees that direction at
+    ``fov.uv_from_los(correction @ direction)``.  The navigator states the motion
+    as ``B + R (x - B + d)``, with ``B`` the boresight, so the moved points are fit
+    for ``R`` (an angle from +v toward +u) and ``d`` by linear least squares.  Only
+    oops FOV primitives are used.
+
+    Parameters:
+        fov: The observation's unmodified oops FOV.
+        correction: The 3x3 correction rotation in oops observation frame
+            coordinates.
+        points_vu: ``(n, 2)`` predicted pixel positions ``(v, u)``, spread about the
+            boresight.
+
+    Returns:
+        ``((dv, du), roll_rad)``, the offset about the boresight and the roll.
+    """
+    boresight_uv = np.asarray(fov.uv_from_los(oops.Vector3.ZAXIS).vals, np.float64)
+    boresight = np.array([boresight_uv[1], boresight_uv[0]])
+    points = np.asarray(points_vu, np.float64)
+    uv = oops.Pair(np.stack([points[:, 1], points[:, 0]], axis=-1))
+    directions = np.asarray(fov.los_from_uv(uv).unit().vals, np.float64)
+    moved_uv = np.asarray(fov.uv_from_los(oops.Vector3(directions @ correction.T)).vals, np.float64)
+    moved = np.stack([moved_uv[:, 1], moved_uv[:, 0]], axis=-1) - boresight
+    rel = points - boresight
+    # moved = R rel + t, with R = [[a, -b], [b, a]] and t = R d.
+    rows = []
+    rhs = []
+    for (v, u), (mv, mu) in zip(rel, moved, strict=True):
+        rows.append([v, -u, 1.0, 0.0])
+        rhs.append(mv)
+        rows.append([u, v, 0.0, 1.0])
+        rhs.append(mu)
+    a, b, t_v, t_u = np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)[0]
+    roll = float(np.arctan2(b, a))
+    cos_r, sin_r = np.cos(roll), np.sin(roll)
+    offset = np.array([[cos_r, sin_r], [-sin_r, cos_r]]) @ np.array([t_v, t_u])
+    return (float(offset[0]), float(offset[1])), roll

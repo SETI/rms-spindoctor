@@ -639,7 +639,7 @@ class NavOrchestrator(NavBase):
             pointing = compute_pointing(
                 obs,
                 offset_px=result.offset_px,
-                rotation_fitted=result.rotation_rad is not None,
+                rotation_rad=result.rotation_rad,
             )
         except NavPointingError as exc:
             # Only the expected class; the docstring above says why every

@@ -19,6 +19,9 @@ import numpy as np
 import oops
 import pytest
 from tests.cmatrix_helpers import (
+    PIXEL_RAD,
+    SHAPE,
+    motion_from_correction,
     offset_from_correction,
     some_attitude,
     synthetic_baseline,
@@ -108,7 +111,7 @@ def test_planted_offset_is_recovered_from_the_recorded_cmatrix() -> None:
     fov = synthetic_fov()
     original = some_attitude()
     solution = _build_pointing_solution(
-        synthetic_baseline(original), fov, offset_px=_PLANTED_OFFSET, rotation_fitted=False
+        synthetic_baseline(original), fov, offset_px=_PLANTED_OFFSET, rotation_rad=None
     )
     assert solution.cmatrix is not None
     correction = np.asarray(solution.cmatrix, np.float64) @ original.T
@@ -121,7 +124,7 @@ def test_zero_offset_leaves_the_cmatrix_identical_to_the_original() -> None:
     """A zero offset takes the identity guard and changes nothing at all."""
     original = some_attitude()
     solution = _build_pointing_solution(
-        synthetic_baseline(original), synthetic_fov(), offset_px=(0.0, 0.0), rotation_fitted=False
+        synthetic_baseline(original), synthetic_fov(), offset_px=(0.0, 0.0), rotation_rad=None
     )
     assert solution.cmatrix is not None
     assert np.array_equal(solution.cmatrix, solution.baseline.cmatrix_original)
@@ -147,7 +150,7 @@ def test_cassini_style_flip_reproduces_the_offset_in_the_spice_convention() -> N
         synthetic_baseline(original, oops_from_spice=_CASSINI_FLIP),
         fov,
         offset_px=_PLANTED_OFFSET,
-        rotation_fitted=False,
+        rotation_rad=None,
     )
     assert solution.cmatrix is not None
     corrected_oops = _CASSINI_FLIP @ np.asarray(solution.cmatrix, np.float64)
@@ -171,24 +174,83 @@ def test_flip_conjugation_changes_the_recorded_cmatrix() -> None:
     assert float(np.max(np.abs(conjugated - unconjugated))) > 1e-6
 
 
-def test_fitted_rotation_records_the_original_but_no_corrected_cmatrix() -> None:
-    """A result carrying a fitted camera rotation gets no corrected attitude."""
+# Predicted pixels spread about the synthetic camera's boresight (pixel (512, 512)), 200 to
+# 400 px out on each axis, at which a planted roll and shift are read back.
+_GRID_VU = np.array(
+    [[512.0 + v, 512.0 + u] for v in (-400, -200, 0, 200, 400) for u in (-400, -200, 0, 200, 400)]
+)
+
+# A planted roll from +v toward +u, 0.5 degree, with the sign a swapped axis would flip.
+_PLANTED_ROLL_RAD = math.radians(0.5)
+
+# A rigid turn moves a pixel at tangent-plane distance ``x`` by ``1 + x**2`` times what a
+# uniform shift of the offset's size does, so planting an offset ``d`` leaves a residual of
+# at most ``|d| * x**2`` pixels at the farthest grid point, 400 * sqrt(2) px out.
+_OFFSET_TOL_PX = math.hypot(*_PLANTED_OFFSET) * (400.0 * math.sqrt(2.0) * PIXEL_RAD) ** 2
+
+# The residual reads as a roll error no larger than itself over the nearest grid lever, 200 px.
+_ROLL_TOL_RAD = _OFFSET_TOL_PX / 200.0
+
+
+def _recorded_motion(
+    offset_px: tuple[float, float], rotation_rad: float | None
+) -> tuple[tuple[float, float], float]:
+    """Read the offset and roll back out of the recorded corrected C-matrix.
+
+    The recovery undoes the Cassini flip, so a missing conjugation would show.
+    """
+    fov = synthetic_fov()
     original = some_attitude()
     solution = _build_pointing_solution(
-        synthetic_baseline(original),
-        synthetic_fov(),
-        offset_px=_PLANTED_OFFSET,
-        rotation_fitted=True,
+        synthetic_baseline(original, oops_from_spice=_CASSINI_FLIP),
+        fov,
+        offset_px=offset_px,
+        rotation_rad=rotation_rad,
     )
-    assert solution.cmatrix is None
-    assert np.array_equal(solution.baseline.cmatrix_original, original)
+    assert solution.cmatrix is not None
+    correction = _CASSINI_FLIP @ np.asarray(solution.cmatrix, np.float64) @ original.T
+    correction = correction @ _CASSINI_FLIP.T
+    return motion_from_correction(fov, correction, _GRID_VU)
+
+
+def test_a_planted_roll_and_offset_are_both_recovered_from_the_recorded_cmatrix() -> None:
+    """The recorded matrix carries the roll about the boresight and the shift before it."""
+    offset, roll = _recorded_motion(_PLANTED_OFFSET, _PLANTED_ROLL_RAD)
+    assert offset[0] == pytest.approx(_PLANTED_OFFSET[0], abs=_OFFSET_TOL_PX)
+    assert offset[1] == pytest.approx(_PLANTED_OFFSET[1], abs=_OFFSET_TOL_PX)
+    assert roll == pytest.approx(_PLANTED_ROLL_RAD, abs=_ROLL_TOL_RAD)
+
+
+def test_a_negative_roll_is_recovered_with_its_sign() -> None:
+    """A roll toward -u is not read back as the positive one."""
+    _, roll = _recorded_motion(_PLANTED_OFFSET, -_PLANTED_ROLL_RAD)
+    assert roll == pytest.approx(-_PLANTED_ROLL_RAD, abs=_ROLL_TOL_RAD)
+
+
+def test_a_roll_with_no_shift_is_an_exact_turn_about_the_boresight() -> None:
+    """A flat camera turned about its axis turns every pixel about the boresight exactly."""
+    offset, roll = _recorded_motion((0.0, 0.0), _PLANTED_ROLL_RAD)
+    assert roll == pytest.approx(_PLANTED_ROLL_RAD, abs=1e-12)
+    assert offset == pytest.approx((0.0, 0.0), abs=1e-9)
+
+
+def test_a_fitted_roll_of_zero_gives_the_matrix_of_no_roll() -> None:
+    """A result that fitted a zero roll records the matrix an offset-only result does."""
+    original = some_attitude()
+    baseline = synthetic_baseline(original)
+    fov = synthetic_fov()
+    fitted = _build_pointing_solution(baseline, fov, offset_px=_PLANTED_OFFSET, rotation_rad=0.0)
+    unfitted = _build_pointing_solution(baseline, fov, offset_px=_PLANTED_OFFSET, rotation_rad=None)
+    assert fitted.cmatrix is not None
+    assert unfitted.cmatrix is not None
+    assert np.array_equal(fitted.cmatrix, unfitted.cmatrix)
 
 
 def test_missing_offset_records_the_original_but_no_corrected_cmatrix() -> None:
     """A result with no offset gets no corrected attitude."""
     original = some_attitude()
     solution = _build_pointing_solution(
-        synthetic_baseline(original), synthetic_fov(), offset_px=None, rotation_fitted=False
+        synthetic_baseline(original), synthetic_fov(), offset_px=None, rotation_rad=None
     )
     assert solution.cmatrix is None
     assert np.array_equal(solution.baseline.cmatrix_original, original)
@@ -203,7 +265,7 @@ def test_baseline_with_a_bad_determinant_raises() -> None:
             synthetic_baseline(reflected),
             synthetic_fov(),
             offset_px=_PLANTED_OFFSET,
-            rotation_fitted=False,
+            rotation_rad=None,
         )
 
 
@@ -215,7 +277,7 @@ def test_baseline_that_is_not_orthonormal_raises() -> None:
             synthetic_baseline(sheared),
             synthetic_fov(),
             offset_px=_PLANTED_OFFSET,
-            rotation_fitted=False,
+            rotation_rad=None,
         )
 
 
@@ -225,7 +287,7 @@ def test_baseline_with_a_bad_determinant_raises_without_an_offset() -> None:
     reflected[0] = -reflected[0]
     with pytest.raises(NavPointingError, match='cmatrix_original is not a proper rotation'):
         _build_pointing_solution(
-            synthetic_baseline(reflected), synthetic_fov(), offset_px=None, rotation_fitted=False
+            synthetic_baseline(reflected), synthetic_fov(), offset_px=None, rotation_rad=None
         )
 
 
@@ -247,7 +309,7 @@ def test_recorded_matrices_are_read_only() -> None:
         synthetic_baseline(some_attitude()),
         synthetic_fov(),
         offset_px=_PLANTED_OFFSET,
-        rotation_fitted=False,
+        rotation_rad=None,
     )
     assert solution.cmatrix is not None
     with pytest.raises(ValueError, match='read-only'):
@@ -289,7 +351,7 @@ def test_conjugation_direction_is_pinned_by_a_non_involutory_flip() -> None:
         synthetic_baseline(original, oops_from_spice=flip),
         fov,
         offset_px=_PLANTED_OFFSET,
-        rotation_fitted=False,
+        rotation_rad=None,
     )
     assert solution.cmatrix is not None
     recovered = offset_from_correction(
@@ -317,7 +379,7 @@ def test_a_nan_baseline_is_rejected() -> None:
             synthetic_baseline(corrupted),
             synthetic_fov(),
             offset_px=_PLANTED_OFFSET,
-            rotation_fitted=False,
+            rotation_rad=None,
         )
 
 
@@ -327,7 +389,7 @@ def test_an_infinite_baseline_is_rejected() -> None:
     corrupted[0, 2] = np.inf
     with pytest.raises(NavPointingError, match='cmatrix_original holds a non-finite value'):
         _build_pointing_solution(
-            synthetic_baseline(corrupted), synthetic_fov(), offset_px=None, rotation_fitted=False
+            synthetic_baseline(corrupted), synthetic_fov(), offset_px=None, rotation_rad=None
         )
 
 
@@ -529,7 +591,7 @@ def test_a_host_with_no_spice_camera_frame_records_nothing() -> None:
     navigation runs unchanged.
     """
     unmapped = cast(ObsSnapshotInst, object())
-    assert compute_pointing(unmapped, offset_px=_PLANTED_OFFSET, rotation_fitted=False) is None
+    assert compute_pointing(unmapped, offset_px=_PLANTED_OFFSET, rotation_rad=None) is None
 
 
 def test_a_determinant_just_inside_tolerance_is_accepted() -> None:
@@ -582,7 +644,7 @@ def test_an_offset_that_is_not_a_pair_is_refused(offset: tuple[float, ...]) -> N
     """
     unmapped = cast(ObsSnapshotInst, object())
     with pytest.raises(ValueError, match=r'must hold exactly \(dv, du\)'):
-        compute_pointing(unmapped, offset_px=cast(Any, offset), rotation_fitted=False)
+        compute_pointing(unmapped, offset_px=cast(Any, offset), rotation_rad=None)
 
 
 @pytest.mark.parametrize('offset', [(math.nan, 0.0), (0.0, math.inf)], ids=['nan', 'inf'])
@@ -595,7 +657,7 @@ def test_a_non_finite_offset_is_refused(offset: tuple[float, float]) -> None:
     """
     unmapped = cast(ObsSnapshotInst, object())
     with pytest.raises(ValueError, match='holds a non-finite value'):
-        compute_pointing(unmapped, offset_px=offset, rotation_fitted=False)
+        compute_pointing(unmapped, offset_px=offset, rotation_rad=None)
 
 
 class _StubTimedObs:
@@ -671,3 +733,16 @@ def test_pointing_solution_refuses_a_non_rotation_corrected_matrix_at_constructi
         PointingSolution(
             baseline=synthetic_baseline(some_attitude()), cmatrix=np.diag([1.0, 1.0, 2.0])
         )
+
+
+def test_a_mirrored_fov_reverses_the_turn_that_rolls_the_image() -> None:
+    """A FOV that maps its y axis against v reads the same roll from the opposite turn."""
+    fov = oops.fov.FlatFOV((PIXEL_RAD, -PIXEL_RAD), SHAPE)
+    original = some_attitude()
+    solution = _build_pointing_solution(
+        synthetic_baseline(original), fov, offset_px=(0.0, 0.0), rotation_rad=_PLANTED_ROLL_RAD
+    )
+    assert solution.cmatrix is not None
+    correction = np.asarray(solution.cmatrix, np.float64) @ original.T
+    _, roll = motion_from_correction(fov, correction, _GRID_VU)
+    assert roll == pytest.approx(_PLANTED_ROLL_RAD, abs=1e-12)

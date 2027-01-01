@@ -133,6 +133,10 @@ _IDENTITY.setflags(write=False)
 # its expected constant value and for that value being epoch-independent.
 _FLIP_TOL = 1e-9
 
+# Half-width, in tangent-plane radians, of the central difference that reads a FOV's
+# handedness.  Under a pixel for every camera, and far above float64 resolution.
+_HANDEDNESS_STEP = 1e-6
+
 # A C-matrix must be a proper rotation to this tolerance; anything looser is a
 # defect in the frame chain rather than something to orthonormalize away.
 _ROTATION_TOL = 1e-9
@@ -248,8 +252,7 @@ class PointingSolution:
         baseline: The uncorrected attitude, frame identities, and times.
         cmatrix: Corrected J2000-to-camera rotation at the exposure midtime,
             in the SPICE camera frame convention.  ``None`` when the result
-            carried no offset, or carried a fitted camera rotation whose pivot
-            is not recorded and therefore cannot be expressed as an attitude.
+            carried no offset.
     """
 
     baseline: AttitudeBaseline
@@ -317,8 +320,10 @@ def _validate_rotation(matrix: NDArrayFloatType, label: str) -> None:
         )
 
 
-def _oops_correction_matrix(fov: oops.fov.FOV, offset_px: tuple[float, float]) -> NDArrayFloatType:
-    """Build the pointing correction a navigated offset implies, in oops terms.
+def _oops_correction_matrix(
+    fov: oops.fov.FOV, offset_px: tuple[float, float], rotation_rad: float = 0.0
+) -> NDArrayFloatType:
+    """Build the pointing correction a navigated offset and roll imply, in oops terms.
 
     The offset is applied downstream as ``oops.fov.OffsetFOV(fov,
     uv_offset=(du, dv))``, which maps pixels to tangent-plane coordinates as
@@ -337,14 +342,25 @@ def _oops_correction_matrix(fov: oops.fov.FOV, offset_px: tuple[float, float]) -
     away from the boresight the rotation and the pixel offset differ at second
     order in field angle.
 
+    A fitted roll turns the image about the boresight, and the navigator states an
+    offset ``d`` and a roll ``R`` (from +v toward +u) together as a feature predicted at
+    ``x`` found at ``B + R (x - B + d)``: the shift first, then the roll about the
+    boresight ``B``.  The camera's optical axis is its +Z axis, and a turn of the camera
+    about +Z by ``-theta`` (the camera frame has +X along u and +Y along v) turns the
+    image about ``B`` by ``theta`` from +v toward +u.  Applied after the tilt that
+    carries the boresight to ``B + d``, it leaves ``B`` where the tilt put it, so the
+    returned matrix is ``Z(-theta) . M``.  With no roll the matrix is ``M`` unchanged.
+
     Parameters:
         fov: The observation's unmodified oops FOV.
-        offset_px: The navigated ``(dv, du)`` offset in pixels.
+        offset_px: The navigated ``(dv, du)`` offset in pixels, about the boresight.
+        rotation_rad: The fitted roll about the boresight in radians, from +v toward
+            +u.  Zero for a result that fitted none.
 
     Returns:
         The 3x3 rotation ``M`` in oops observation frame coordinates.  Exactly
         the identity when the offset moves the boresight by less than about a
-        picoradian.
+        picoradian and there is no roll.
 
     Raises:
         ValueError: if the offset is antipodal -- the two boresight directions
@@ -373,7 +389,7 @@ def _oops_correction_matrix(fov: oops.fov.FOV, offset_px: tuple[float, float]) -
                 f'the offset {(dv, du)!r} px turns the boresight antipodal; no minimal '
                 f'rotation expresses it'
             )
-        return _IDENTITY
+        return _roll_about_boresight(_IDENTITY, rotation_rad, fov)
     # arctan2(|d x b|, d . b) is the well-conditioned form of arccos(d . b)
     # for unit vectors: arccos loses relative precision as the angle goes to
     # zero, which is exactly the regime a sub-pixel offset lives in.
@@ -381,7 +397,58 @@ def _oops_correction_matrix(fov: oops.fov.FOV, offset_px: tuple[float, float]) -
     correction: NDArrayFloatType = np.asarray(
         cspyce.axisar(axis / axis_norm, angle), dtype=np.float64
     )
-    return correction
+    return _roll_about_boresight(correction, rotation_rad, fov)
+
+
+def _roll_about_boresight(
+    tilt: NDArrayFloatType, rotation_rad: float, fov: oops.fov.FOV
+) -> NDArrayFloatType:
+    """Follow an oops-frame tilt with the turn of the camera that rolls the image.
+
+    A turn of the camera about +Z turns the image about the boresight, and which way
+    depends on whether the FOV maps the camera's ``(x, y)`` plane to ``(u, v)`` with or
+    without a mirror: the roll from +v toward +u is a turn by ``-theta`` when the
+    mapping keeps its handedness and by ``+theta`` when it reverses it, as the LORRI
+    field of view does.
+
+    Parameters:
+        tilt: The 3x3 tilt ``M`` of :func:`_oops_correction_matrix`.
+        rotation_rad: The fitted roll in radians, from +v toward +u.
+        fov: The observation's unmodified oops FOV, which says the handedness.
+
+    Returns:
+        ``tilt`` itself for a roll of exactly zero, so a result that fitted no roll
+        keeps its matrix bit for bit; otherwise ``Z(-s theta) . tilt``, with ``Z`` the
+        rotation of the camera frame about +Z and ``s`` the FOV's handedness, +1 or -1.
+    """
+    if rotation_rad == 0.0:
+        return tilt
+    angle = -_fov_handedness(fov) * rotation_rad
+    cos_t = math.cos(angle)
+    sin_t = math.sin(angle)
+    turn = np.array([[cos_t, -sin_t, 0.0], [sin_t, cos_t, 0.0], [0.0, 0.0, 1.0]])
+    rolled: NDArrayFloatType = turn @ tilt
+    return rolled
+
+
+def _fov_handedness(fov: oops.fov.FOV) -> float:
+    """Return +1.0 when the FOV maps ``(x, y)`` to ``(u, v)`` without a mirror, else -1.0.
+
+    Parameters:
+        fov: The observation's unmodified oops FOV.
+
+    Returns:
+        The sign of the determinant of the Jacobian of ``(u, v)`` with respect to the
+        tangent-plane ``(x, y)`` at the boresight, by central differences of
+        :data:`_HANDEDNESS_STEP`.
+    """
+
+    def _uv(x: float, y: float) -> NDArrayFloatType:
+        return np.asarray(fov.uv_from_xy(oops.Pair((x, y))).vals, dtype=np.float64)
+
+    d_dx = _uv(_HANDEDNESS_STEP, 0.0) - _uv(-_HANDEDNESS_STEP, 0.0)
+    d_dy = _uv(0.0, _HANDEDNESS_STEP) - _uv(0.0, -_HANDEDNESS_STEP)
+    return 1.0 if d_dx[0] * d_dy[1] - d_dx[1] * d_dy[0] > 0.0 else -1.0
 
 
 def _spice_cmatrix(
@@ -428,36 +495,37 @@ def _build_pointing_solution(
     fov: oops.fov.FOV,
     *,
     offset_px: tuple[float, float] | None,
-    rotation_fitted: bool,
+    rotation_rad: float | None,
 ) -> PointingSolution:
     """Combine a SPICE baseline and a navigated offset into a PointingSolution.
 
     The baseline is always carried through.  A corrected ``cmatrix`` is
-    produced only when the navigation yielded an offset and did not fit a
-    camera rotation: a fitted rotation turns about a per-technique pivot that
-    no result records, so the correction it implies is not expressible from
-    the recorded data and no corrected attitude is claimed.
+    produced whenever the navigation yielded an offset.  A fitted camera
+    rotation is composed into it: every technique reports its offset about the
+    boresight, so the offset and the roll together fix the attitude.
 
     Parameters:
         baseline: The observation's uncorrected attitude, frames, and times.
         fov: The observation's unmodified oops FOV.
         offset_px: The navigated ``(dv, du)`` offset, or ``None`` when the
             navigation produced no offset.
-        rotation_fitted: True when the result carries a fitted camera
-            rotation.
+        rotation_rad: The fitted camera rotation about the boresight in radians,
+            from +v toward +u, or ``None`` when the result fitted none.
 
     Returns:
         A PointingSolution whose ``cmatrix`` is ``None`` unless an offset was
-        supplied with no fitted rotation.
+        supplied.
 
     Raises:
         NavPointingError: if the baseline or the corrected matrix is not a
             proper orthonormal rotation.
     """
-    if offset_px is None or rotation_fitted:
+    if offset_px is None:
         _validate_rotation(np.asarray(baseline.cmatrix_original, np.float64), 'cmatrix_original')
         return PointingSolution(baseline=baseline, cmatrix=None)
-    correction = _oops_correction_matrix(fov, offset_px)
+    correction = _oops_correction_matrix(
+        fov, offset_px, 0.0 if rotation_rad is None else rotation_rad
+    )
     cmatrix = _spice_cmatrix(baseline.cmatrix_original, correction, baseline.oops_from_spice)
     return PointingSolution(baseline=baseline, cmatrix=cmatrix)
 
@@ -466,7 +534,7 @@ def compute_pointing(
     obs: ObsSnapshotInst,
     *,
     offset_px: tuple[float, float] | None,
-    rotation_fitted: bool,
+    rotation_rad: float | None,
 ) -> PointingSolution | None:
     """Compute the recorded and corrected attitudes for one navigated image.
 
@@ -485,8 +553,8 @@ def compute_pointing(
     Parameters:
         obs: The navigated observation.
         offset_px: The navigated ``(dv, du)`` offset, or ``None``.
-        rotation_fitted: True when the result carries a fitted camera
-            rotation.
+        rotation_rad: The fitted camera rotation about the boresight in radians,
+            from +v toward +u, or ``None`` when the result fitted none.
 
     Returns:
         A PointingSolution, or ``None`` when the observation's host is not one
@@ -501,23 +569,26 @@ def compute_pointing(
             exposure; or if either C-matrix is not a proper orthonormal
             rotation.
         ValueError: if ``offset_px`` is malformed -- not exactly two values,
-            or holding a non-finite one.  A malformed offset is a defect in
-            the caller, not an attitude the environment cannot supply, so it
-            is deliberately not a ``NavPointingError``: a caller absorbing
-            those per image must not absorb a regressed technique emitting
-            NaN offsets for a whole batch.
+            or holding a non-finite one -- or ``rotation_rad`` is not finite.
+            A malformed offset is a defect in the caller, not an attitude the
+            environment cannot supply, so it is deliberately not a
+            ``NavPointingError``: a caller absorbing those per image
+            must not absorb a regressed technique emitting NaN offsets for a
+            whole batch.
     """
     if offset_px is not None:
         if len(offset_px) != 2:
             raise ValueError(f'offset_px must hold exactly (dv, du); got {offset_px!r}')
         if not all(math.isfinite(float(value)) for value in offset_px):
             raise ValueError(f'offset_px holds a non-finite value: {offset_px!r}')
+    if rotation_rad is not None and not math.isfinite(float(rotation_rad)):
+        raise ValueError(f'rotation_rad is not finite: {rotation_rad!r}')
     identity = _frame_identity(obs)
     if identity is None:
         return None
     baseline = _attitude_baseline(obs, identity)
     return _build_pointing_solution(
-        baseline, obs.fov, offset_px=offset_px, rotation_fitted=rotation_fitted
+        baseline, obs.fov, offset_px=offset_px, rotation_rad=rotation_rad
     )
 
 

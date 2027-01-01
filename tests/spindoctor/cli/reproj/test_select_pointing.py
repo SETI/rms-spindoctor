@@ -110,7 +110,7 @@ def _recorded_cmatrix(obs: ObsSnapshot) -> np.ndarray:
         The corrected 3x3 rotation the planted offset implies.
     """
     solution = _build_pointing_solution(
-        synthetic_baseline(_IDENTITY), obs.fov, offset_px=_OFFSET_DV_DU, rotation_fitted=False
+        synthetic_baseline(_IDENTITY), obs.fov, offset_px=_OFFSET_DV_DU, rotation_rad=None
     )
     assert solution.cmatrix is not None
     return np.asarray(solution.cmatrix, np.float64)
