@@ -664,8 +664,8 @@ chain's DN ceiling applies before the calibration inverse, so a
 mismatch leaves a pattern the raw frame doesn't carry (see :ref:`Instruments
 <sim-instruments>` for the two keys). The residual is measured as the CALIB-minus-raw
 difference over the sky of 12-bit full frames, with each line's level removed, in
-electrons. Its column-to-column part is the standard deviation of the clipped column
-means about their 31-column running median. On the NAC it has a median of 0.93 e- over
+electrons. Its column-to-column part is the standard deviation, over columns 8 to 1015,
+of the clipped column means about their 31-column running median. On the NAC it has a median of 0.93 e- over
 93 frames of 0.01 to 26 s, with a 16th to 84th percentile range of 0.73 to 1.73 e-. On
 the WAC it is 0.99 e- over 66 frames of 5 ms to 26 s. On the NAC, binned by exposure, the
 medians lie between 0.8 and 1.4 e- up to 30 s. Binned by gain state, they lie between

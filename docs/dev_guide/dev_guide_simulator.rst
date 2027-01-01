@@ -1087,8 +1087,8 @@ Cassini page gives the measured values). A binned pixel sums
 its native pixels: a column's ``b`` rows add coherently and its ``b`` columns
 independently, and the pixel term adds in quadrature.
 
-The column term is fixed in electrons, so in I/F it scales as one over the exposure,
-as the real residual does up to 30 s. It reproduces only the real residual's
+The column term is fixed in electrons, so in I/F it scales as one over each column's
+exposure less its shutter offset, as the real residual does up to 30 s. It reproduces only the real residual's
 column-to-column part. The real difference's edge columns and smooth column profile
 come from the raw frame, and the simulated raw chain draws even columns, so the
 simulated column pattern leaves them out. The real pattern also changes from frame to
