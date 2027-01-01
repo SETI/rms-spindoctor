@@ -40,9 +40,9 @@ exposure_sec: 0.56
 # The navigable gap clears the profile between its edges.  Here it is 24 km
 # wide, so it clears the profile out to 136,508.9 km, and the profile's own
 # bins draw the rest of the gap and its outer edge, which rises from 136,514
-# to 136,521 km.  The drawn outer edge lies about 3 km inside the one of
-# keeler_gap_unlit_ansa, whose 36.20 km gap clears the profile out to its
-# catalog orbit.
+# to 136,521 km.  The drawn outer edge lies about 3 km inside the drawn
+# outer edge of keeler_gap_unlit_ansa, where the 36.20 km gap clears the
+# profile out to its catalog orbit.
 #
 # The geometry keeps the frame's opening, phase, and unlit face and moves the view to where the
 # edges curve.  The real frame looked from 147,669 km at ring longitude 288.5 deg, near the
@@ -52,8 +52,8 @@ exposure_sec: 0.56
 # of the 136,500 km circle is 209,000 km from the camera.  A pixel there spans 1.26 km.
 # This scene looks from 250,000 km at 6 microradians per pixel, at
 # ring longitude -28 deg from the ascending node and 28 deg from the ansa, with the node at
-# -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The drawn gap is 25 px wide,
-# and the navigator's 16 px.  The
+# -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The drawn gap is about
+# 23 px wide at half the A ring's level, and the navigator's 16 px.  The
 # opening at the ring center is -11.4 deg, chosen so that the line of sight at the gap has the
 # real frame's cosine of 0.222 from the ring normal.  The ring center lies 107,000 px off the
 # frame.  The foreshortening toward the ansa bends the edges to a radius of curvature of about
@@ -80,18 +80,20 @@ exposure_sec: 0.56
 # high.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus.  It lands 19.085 to 19.530 px from
-# the planted offset at 37.4 to 41.3 times the reported sigma.  The navigator's inner edge
-# lands on profile bin RING-FEATURE-179, 24 km inward of the gap, and its outer edge on
-# bin RING-FEATURE-203, at the drawn gap's inner edge.  The fit converges onto the wrong
-# edges, and the answer is not flagged (#346).  Moved to 16 starts across the search
-# window, the planted offset leaves the wrong edges in place: the fit lands 19.65 to 21.60
-# px off from every start (#373).  The measurement covers the committed seed, random_seed
-# 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The band puts each
-# end max(0.05 px, a fifth of the spread) outside the measured range: [18.995, 19.620] px.
-# The scene states it as 19.3075 px with a tolerance of 0.3125 px.  The sigma band puts
-# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units:
-# [36.569, 42.091].
+# with RingEdgeNav the only technique in the consensus. It lands 19.085 to 19.530 px from
+# the planted offset at 37.4 to 41.3 times the reported sigma. The navigator's inner edge
+# lands on profile bin RING-FEATURE-179, about 25 km inward of the gap's inner edge, and
+# its outer edge on bin RING-FEATURE-203, at the drawn gap's inner edge. The fit converges
+# onto the wrong edges, and the answer is not flagged (#346). Moved to 16 starts across
+# the search window, the planted offset leaves the wrong edges in place: the fit lands on
+# wrong edges 19.65 to 21.60 px off from every start (#373). From 12 starts the frame
+# succeeds at medium tier. From the 4 starts at a u offset of -120 px the fit lands on
+# wrong edges as well, and the frame fails at confidence 0. The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws. The band puts each end max(0.05 px, a fifth of the spread) outside the
+# measured range: [18.995, 19.620] px. The scene states it as 19.3075 px with a tolerance
+# of 0.3125 px. The sigma band puts each end max(0.1, a fifth of the spread) outside the
+# measured range, in sigma units: [36.569, 42.091].
 expected:
   status: success
   confidence_tier: medium

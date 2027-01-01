@@ -57,15 +57,15 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.94), with RingEdgeNav the only technique in the consensus.  It lands 3.095 to
-# 3.711 px from the planted offset at 85.0 to 133.8 times the reported sigma.  The saturated
+# 0.94), with RingEdgeNav the only technique in the consensus.  It lands 3.536 to
+# 3.719 px from the planted offset at 97.4 to 134.9 times the reported sigma.  The saturated
 # edge reads farther out than the same edge unsaturated, and the reported sigma does not
 # cover it (#1145).  The measurement covers the committed seed, random_seed 101, 202, ...,
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random
 # seeds, because the random seed draws only the detector noise).  The band puts each end
-# max(0.05 px, a fifth of the spread) outside the measured range: [2.971, 3.834] px.  The
-# scene states it as 3.4025 px with a tolerance of 0.4315 px.  The RingEdgeNav result is
-# unflagged.  It lands 3.095 to 3.711 px off on every draw.  The scene holds it to the
+# max(0.05 px, a fifth of the spread) outside the measured range: [3.485, 3.769] px.  The
+# scene states it as 3.627 px with a tolerance of 0.142 px.  The RingEdgeNav result is
+# unflagged.  It lands 3.536 to 3.719 px off on every draw.  The scene holds it to the
 # same band.  The confidence is 0.94 on every draw, above the high tier's 0.85 floor, but
 # the tier stays medium on every draw because the high tier also limits the reported sigma
 # to 0.5 px, and the major semi-axis of the reported 1-sigma ellipse is 0.513 px on the
@@ -73,15 +73,15 @@ detector:
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 3.4025
-  known_offset_error_tol_px: 0.4315
+  known_offset_error_px: 3.627
+  known_offset_error_tol_px: 0.142
   techniques:
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
     RingEdgeNav:
-      known_error: {smallest: 3.095, largest: 3.711, margin: 0.1232, low: 2.971, high: 3.834}
+      known_error: {smallest: 3.536, largest: 3.719, margin: 0.05, low: 3.485, high: 3.769}
     fused:
-      sigma_band: {smallest: 84.971, largest: 133.772, margin: 9.7602, low: 75.211, high: 143.533}
+      sigma_band: {smallest: 97.414, largest: 134.888, margin: 7.4949, low: 89.918, high: 142.384}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.

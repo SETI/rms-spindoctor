@@ -17,10 +17,10 @@ detector:
 # of the navigator's ring catalog.  The image shows the gap, and the navigator is told only
 # about the other edges.  A real ring catalog leaves out most of the edges shown in a frame,
 # and this scene measures what the edge fit does when the catalog leaves out a strong gap
-# among the known edges.  The B ring's outer edge, the Huygens gap, and the inner Cassini
-# Division at 4 km/px, lit, near the ansa, in a long exposure that saturates the B ring into
-# a flat plateau, the way an exposure set for the faint Cassini Division does.  The frame
-# spans 114,300 to 118,789 km.
+# among the known edges.  The frame shows the B ring's outer edge, the Huygens gap, and the
+# inner Cassini Division at 4 km/px on the lit face near the ansa, in a long exposure that
+# saturates the B ring into a flat plateau, the way an exposure set for the faint Cassini
+# Division does.  The frame spans 114,300 to 118,789 km.
 #
 # The radii and orbits, all from config_171_sky_rings_saturn.yaml, with each
 # pericenter and pattern frozen.  A gap or ringlet carries its inner edge's
