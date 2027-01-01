@@ -844,7 +844,7 @@ test (``test_image_library.py``) run on those sidecars.
 on a real frame of this instrument and checks it against the identity.
 ``tests/integration/test_ck_round_trip.py`` asserts that a frame of this
 instrument fits no camera rotation, records a corrected attitude alongside its
-uncorrected one, and is not omitted as ``rotation_unsupported``.
+uncorrected one, and is eligible for a segment.
 
 **Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
 :ref:`sim-full-frame-cameras`) holds three scenes of this instrument, each at the

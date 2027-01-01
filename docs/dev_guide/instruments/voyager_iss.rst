@@ -413,11 +413,8 @@ and the wide angle mean twist is +0.36 degrees, 4.4 pixels at the corner. No
 static kernel removes a frame-varying twist. The flag is off for cost, and the
 config comment says so.
 
-The flag also decides C-kernel eligibility: leaving rotation fitting off is
-what **keeps** this instrument's images eligible for corrected kernels. Turning
-it on would make every image ``rotation_unsupported`` and stop the mission's
-kernels being produced. Anyone enabling it should expect that trade and decide
-it deliberately.
+The flag does not decide C-kernel eligibility: a frame that fits a roll records
+a corrected attitude that carries the roll, and gets a segment like any other.
 
 C-kernel specifics
 ==================

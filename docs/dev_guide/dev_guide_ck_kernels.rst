@@ -179,6 +179,30 @@ offset lives in. At a Cassini NAC pixel scale of 6e-6 rad/px: at 0.01 px
 1.0 in float64 and the correction would be dropped altogether. ``arctan2``
 returns the true angle in both cases.
 
+Step 3: compose the roll
+------------------------
+
+A result that fitted a camera rotation reports its offset ``d`` about the
+boresight ``B``, the image of the camera's +Z axis, and a roll ``R`` from +v
+toward +u, with a feature predicted at ``x`` found at ``B + R (x - B + d)``: the
+shift first, then the roll about ``B``. The tilt ``M`` above carries the
+boresight to ``B + d``, and a turn of the camera about +Z leaves ``B`` where it
+is, so the roll follows the tilt as that turn. The oops-frame correction is
+``Z(-s theta) . M``, with ``Z`` the rotation of the camera frame about +Z,
+``theta`` the fitted roll, and ``s`` the handedness of the field of view: the
+sign of the determinant of ``(u, v)`` with respect to the tangent-plane
+``(x, y)`` at the boresight, +1 for a field of view that keeps the camera's
+handedness and -1 for one that mirrors it (New Horizons LORRI's does). The
+handedness is read from the field of view rather than kept in a table. A roll
+of exactly zero leaves ``M`` itself, so a result that fitted no roll keeps its
+matrix bit for bit. The conjugation by ``R`` of the SPICE-to-oops flip then
+applies to the whole correction, as it does to ``M`` alone.
+
+A test plants a roll and an offset, builds the corrected matrix, and reads both
+back through ``oops`` field-of-view calls alone. The roll comes back exactly for
+a flat field of view; the offset comes back to the second-order residual of the
+next paragraph.
+
 An exact rigid rotation is not exactly a uniform tangent-plane shift; the two
 differ at second order in field angle. Measured over a 17x17 pixel grid across
 each full frame, worst case over eight offset directions, at **50 pixels of
@@ -283,12 +307,12 @@ Where it is computed, and how it is wired
 =========================================
 
 :func:`~spindoctor.support.cmatrix.compute_pointing` takes the observation, the
-offset and the fitted-rotation flag, and returns a
+offset and the fitted roll, and returns a
 :class:`~spindoctor.support.cmatrix.PointingSolution`: an
 :class:`~spindoctor.support.cmatrix.AttitudeBaseline` carrying the uncorrected
 matrix, the measured ``R``, the frame identities and the exposure times, plus
 the corrected ``cmatrix`` -- which is ``None`` when the navigation produced no
-offset or fitted a camera rotation. It returns ``None`` altogether for a host
+offset. It returns ``None`` altogether for a host
 whose SPICE frames it does not know, which is what a simulated image is.
 
 :class:`~spindoctor.nav_orchestrator.nav_result.NavResult` is constructed inside
@@ -421,8 +445,8 @@ values, and the per-reason short form), and
 returning an :class:`~spindoctor.cli.reproj.offsets.AppliedPointing` that
 records what the observation now carries (``cmatrix``, ``pool``, ``offset`` or
 ``none``). The offset path is used for every record that has no usable C-matrix
-but has a usable offset. There are three kinds: a fitted-rotation result
-(``no_cmatrix_rotation_fitted``, named for the mechanism, not a mission), a
+but has a usable offset. There are three kinds: a pointing block with no
+C-matrix (``no_cmatrix_rotation_fitted``), a
 record that has no pointing block (``no_pointing_block``), and a record whose
 pointing block is malformed (``malformed_pointing``). Like a C-matrix that the
 checks above refuse, a malformed pointing block is reported as a warning in both

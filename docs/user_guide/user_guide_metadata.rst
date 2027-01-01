@@ -972,10 +972,9 @@ that bound.
      - array
      - *Conditional.* The corrected attitude: the one the camera actually had,
        according to the navigation. This is the value downstream work should
-       use. Present only when the navigation produced an offset **and** fitted
-       no camera rotation. A fitted rotation turns about a pivot this file does
-       not record, so no corrected attitude is claimed for it. Absent on failed
-       navigations.
+       use. Present when the navigation produced an offset. When the navigation
+       also fitted a camera rotation, the attitude includes the rotation about
+       the boresight. Absent on failed navigations.
    * - ``cmatrix_original``
      - array
      - Always present when the block is. The uncorrected attitude the
