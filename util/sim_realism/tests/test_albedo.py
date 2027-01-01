@@ -40,7 +40,7 @@ def test_the_sky_level_comes_off_the_disc_before_the_albedo() -> None:
 def test_the_calibration_factor_comes_off_the_disc_after_the_sky_level() -> None:
     """A disc at 0.43 times 0.30 times its law, on a sky of 0.0106 I/F, measures 0.30.
 
-    The factor is the one a polarizer frame's calibration leaves on its I/F, and the sky
+    The factor is the one left on a polarizer frame's I/F by its calibration, and the sky
     level is in the frame's own I/F, so the level comes off before the division.
     """
     mu0, mu = _cosines(200)

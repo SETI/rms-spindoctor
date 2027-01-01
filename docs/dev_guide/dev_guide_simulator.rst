@@ -8550,8 +8550,8 @@ calibration rescales each pixel and spreads the flat top over several values.  O
 cohort the test reads the frame itself, at the camera's saturation level.  A clipped
 disc's rise width measures where the detector saturated, and not how sharply the body
 ends.  Its limb is left out of the rise widths, the limb profile, and the gradient peak,
-and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 25
-Cassini frames whose matched frame renders a body (24 NAC and 1 WAC), three have a clipped
+and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 26
+Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have a clipped
 disc, with 50% to 93% of their disc interior at DN 255, while no other frame has more than
 0.0011% of its disc at full scale.
 
@@ -8597,16 +8597,37 @@ body, the planet's main rings, or the planet's shadow covers is left out, as the
 fits leave it out.  The clipped-disc test reads the same pixels.  When a frame's matched
 scene states the frame's far-sky level, the scene adds that level to every pixel.  The
 level, in I/F at the frame's own DN scale, is therefore taken off each real disc pixel's
-I/F before the albedo is measured.  The value includes the surface's darkening with phase,
-since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
-filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
+I/F before the albedo is measured.
+
+A calibrated Cassini frame taken through a polarizer reads the surface's I/F times the
+polarizer combination's throughput over the throughput of its clear counterpart (see
+:ref:`the Cassini ISS chapter <coiss-filter-throughputs>`): 0.43 through P0+MT2 and
+P120+MT2, and 0.32 through P60+GRN and P120+GRN.  Its matched frame is calibrated through
+the same filter, so it carries the same factor.  Each real disc pixel's I/F, less the sky
+level, is divided by that factor, so the albedo is the surface's, and the matched disc,
+drawn at that albedo, reads the real disc's I/F.  The same factor is taken off the discs
+of the photometric-law study.
+
+The value includes the surface's darkening with phase, since the laws have no phase
+function: a Dione disc at 34 degrees phase in the RED and GRN filters measures 0.50, one
+at 51 degrees through P60+GRN 0.40, and one at 107 degrees through P120+MT2 0.34.  A raw
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
-matched body white.  Of the 24 NAC body frames, 21 take an albedo, all but the 3 with a
-clipped disc.  The same measurement made on the matched frame gives back the albedo it was
-given to 0.4% on the 7 NAC bodies over 400 px across.  Of the 21 frames, 19 come back
-within 3.1%, least closely on small discs.  The other 2, taken through a polarizer and a
-methane-band filter (P0+MT2 and P120+MT2), come back at 41% and 43% of their albedo: 0.053
-for 0.130, and 0.062 for 0.145.
+matched body white.  Of the 25 NAC body frames, 22 take an albedo, all but the 3 with a
+clipped disc.  The same measurement made on the matched frame, with the same factor taken
+off, gives back the albedo it was given to 0.3% on the 7 NAC bodies over 400 px across,
+and to 3.2% on 21 of the 22 frames, the two through a polarizer among them.
+
+The matched frames of small discs at high phase give back their albedo least closely.
+Few of their pixels count, and each lies within a few pixels of the terminator or the
+limb.  The wing of the camera's PSF, which holds 70% of a point's light and reaches
+18.5 px, carries light from so thin a lit crescent onto the unlit side and the sky.  The
+real frame loses light to its own wing before the albedo is measured, and the matched
+frame loses it again.  A Tethys disc 126 px across at 136 degrees phase, of which about
+200 pixels count, comes back 3.2% low.  The Mimas disc 55 px across at 126 degrees,
+through P0+MT2, of which about 60 pixels count, comes back 4.1% low, at 0.289 for 0.301.
+The polarizer plays no part in it: a matched Mimas of the same size and phase drawn
+through CL1+MT2 comes back 4.3% low, and 1.0% high when it is drawn with the PSF's core
+alone.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3

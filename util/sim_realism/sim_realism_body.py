@@ -7,8 +7,8 @@ more facts about that body from the real frame.
 **Whether its disc is clipped.**  A disc that reaches the camera's full scale reads one
 flat level over its brightest part, so its I/F is the clip level and its limb rises to a
 plateau.  :func:`disc_is_clipped` calls a disc clipped when at least 1% of its interior
-pixels not hidden by anything else read the full scale.  On the 25 Cassini cohort frames
-whose matched frame renders a body (24 NAC and 1 WAC), the clipped discs have 50% to 93%
+pixels not hidden by anything else read the full scale.  On the 26 Cassini cohort frames
+whose matched frame renders a body (25 NAC and 1 WAC), the clipped discs have 50% to 93%
 of their interior pixels at the full scale and the rest have at most 0.0011%, so the
 choice of 1% does not decide any frame.  A clipped disc's rise width measures where the
 detector saturated, and not how sharply the body ends, so a clipped disc is left out of
@@ -28,10 +28,10 @@ each image pixel's center after moving the frame by its verified offset
 (:func:`offset_backplane`), and passes the disc's I/F and the two cosines to
 :func:`util.sim_realism.albedo.disc_normal_albedo`.  The disc leaves out the pixels
 a nearer body, the planet's main rings, or the planet's shadow covers, as the disc fits
-of the photometric-law study do.  A polarizer frame's I/F carries the factor its
-calibration leaves on it, which comes off first, so the albedo is the surface's.  Only a
+of the photometric-law study do.  A polarizer frame's calibration leaves a factor on
+its I/F, which comes off first, so the albedo is the surface's.  Only a
 calibrated product is in I/F, and a clipped disc's I/F is the clip level, so a raw
-product or a clipped disc gives no albedo and the matched body stays white.
+product or a clipped disc does not give an albedo, and the matched body stays white.
 
 **Whether the navigator places its limb.**  The navigator emits no limb for a resolved
 body it treats as highly irregular, such as Prometheus, or for one whose shape lies too
@@ -250,8 +250,8 @@ def real_normal_albedo(
             (:func:`~util.sim_realism.sim_realism_laws_discs.hidden_pixels`), or None.
         sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
             It is taken off the disc's I/F first.  0, the default, takes the I/F as it is.
-        calibration_factor: The factor the frame's calibration leaves on the surface's
-            I/F, which the disc's I/F less ``sky_if`` is divided by (see
+        calibration_factor: The factor left on the surface's I/F by the frame's
+            calibration.  The disc's I/F less ``sky_if`` is divided by it (see
             :func:`~util.sim_realism.albedo.disc_normal_albedo`).  1, the default, takes
             that I/F as the surface's.
 
@@ -302,9 +302,9 @@ def real_body(
         sky_if: The frame's sky level in I/F, added to every pixel by the matched scene.
             It is taken off the disc's I/F before its albedo is measured.  0, the default,
             takes the I/F as it is.
-        calibration_factor: The factor the frame's calibration leaves on the surface's
-            I/F, which the disc's I/F less ``sky_if`` is divided by before its albedo is
-            measured.  1, the default, takes that I/F as the surface's.
+        calibration_factor: The factor left on the surface's I/F by the frame's
+            calibration.  The disc's I/F less ``sky_if`` is divided by it before its
+            albedo is measured.  1, the default, takes that I/F as the surface's.
 
     Returns:
         The largest body's facts, or None when no body model states both a diameter and

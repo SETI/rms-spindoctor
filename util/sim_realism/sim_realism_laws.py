@@ -12,8 +12,8 @@ in :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.  The twin is a
 sphere at the moon's apparent size and position in the real frame, lit from the real
 direction at the real phase, through the real frame's camera settings and exposure.  Its
 normal albedo is measured from the real disc against the twin's own law
-(:func:`~util.sim_realism.albedo.disc_normal_albedo`), with the factor a polarizer
-frame's calibration leaves on its I/F taken off, so the twin's disc reads the real
+(:func:`~util.sim_realism.albedo.disc_normal_albedo`).  The factor left on a polarizer
+frame's I/F by its calibration is taken off first, so the twin's disc reads the real
 disc's I/F.  Minnaert's law needs an
 exponent, and the twin takes it from a straight line fitted to the real discs' own
 exponents against phase (:func:`minnaert_twin_k`), so that law is the best one

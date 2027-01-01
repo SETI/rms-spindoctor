@@ -70,8 +70,8 @@ def disc_normal_albedo(
         sky_if: The real frame's sky level in I/F, added to every pixel by the matched
             scene.  It is subtracted from each disc pixel's I/F before the division.  0,
             the default, takes the I/F as it is.
-        calibration_factor: The factor the frame's calibration leaves on the surface's
-            I/F, which each disc pixel's I/F less ``sky_if`` is divided by.  1, the
+        calibration_factor: The factor left on the surface's I/F by the frame's
+            calibration.  Each disc pixel's I/F less ``sky_if`` is divided by it.  1, the
             default, takes that I/F as the surface's.
 
     Returns:
