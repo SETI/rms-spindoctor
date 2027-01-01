@@ -438,6 +438,22 @@ class _CombinedEstimate:
     is_rank_deficient: bool
 
 
+def _sigma_rotation_rad(combined: _CombinedEstimate) -> float | None:
+    """Return the rotation's one-sigma uncertainty in radians for a result to carry.
+
+    Parameters:
+        combined: The combined estimate of the consensus group.
+
+    Returns:
+        The square root of the covariance's rotation variance, or ``None`` when the
+        estimate fitted no rotation.
+    """
+    cov = combined.covariance_px2
+    if combined.rotation_rad is None or cov.shape != (3, 3):
+        return None
+    return float(math.sqrt(max(cov[2, 2], 0.0)))
+
+
 def _combine_precision_weighted(
     group: list[NavTechniqueResult], *, rcond: float, max_allowed_rotation_deg: float
 ) -> _CombinedEstimate:
@@ -893,6 +909,8 @@ def ensemble(
                 consensus_techniques=consensus_names,
                 model_metadata=md,
                 annotations=ann,
+                rotation_rad=combined.rotation_rad,
+                sigma_rotation_rad=_sigma_rotation_rad(combined),
                 matched_star_count=matched_star_count_of(best_group),
             )
         IMAGE_LOGGER.info(
@@ -981,6 +999,8 @@ def ensemble(
             status_reason=NavStatusReason.BODY_SHAPE_LOCK_SUSPECT,
             model_metadata=md,
             annotations=ann,
+            rotation_rad=combined.rotation_rad,
+            sigma_rotation_rad=_sigma_rotation_rad(combined),
             matched_star_count=matched_star_count_of(best_group),
         )
     cov = combined.covariance_px2
@@ -1086,9 +1106,6 @@ def ensemble(
         status_reason = NavStatusReason.SINGLE_STAR_ONLY
     else:
         status_reason = NavStatusReason.OK
-    sigma_rotation_rad: float | None = None
-    if combined.rotation_rad is not None and cov.shape == (3, 3):
-        sigma_rotation_rad = float(math.sqrt(max(cov[2, 2], 0.0)))
     return NavResult.success(
         offset_px=combined.offset_px,
         covariance_px2=combined.covariance_px2,
@@ -1105,6 +1122,6 @@ def ensemble(
         model_metadata=md,
         annotations=ann,
         rotation_rad=combined.rotation_rad,
-        sigma_rotation_rad=sigma_rotation_rad,
+        sigma_rotation_rad=_sigma_rotation_rad(combined),
         matched_star_count=matched_star_count,
     )

@@ -424,6 +424,51 @@ def test_ensemble_3dof_combines_translation_and_rotation() -> None:
     assert result.covariance_px2.shape == (3, 3)
 
 
+def _three_dof_result(
+    name: str, offset: tuple[float, float], rotation_rad: float
+) -> NavTechniqueResult:
+    """Build a confident 3-DoF technique result with a measured rotation."""
+    return NavTechniqueResult(
+        technique_name=name,
+        feature_ids=(f'{name}:f',),
+        offset_px=offset,
+        covariance_px2=np.diag([0.01, 0.01, 1e-4]).astype(np.float64),
+        confidence=0.9,
+        spurious=False,
+        at_edge=False,
+        diagnostics=BodyLimbDiagnostics(),
+        rotation_rad=rotation_rad,
+        sigma_rotation_rad=0.01,
+    )
+
+
+def test_a_conflicted_result_keeps_the_fitted_rotation() -> None:
+    """Two 3-DoF results that disagree in translation still report their combined roll."""
+    result = ensemble(
+        [_three_dof_result('A', (1.0, 1.0), 0.01), _three_dof_result('B', (50.0, 50.0), 0.01)],
+        feature_inventory=[],
+        image_classifier=_classifier(),
+        provenance=_provenance(),
+        config=packaged_ensemble(),
+    )
+    assert result.status == 'conflicted'
+    assert result.rotation_rad == pytest.approx(0.01, abs=1e-12)
+
+
+def test_a_conflicted_result_keeps_the_sigma_of_its_rotation() -> None:
+    """The rotation's uncertainty travels with the angle, as a 3x3 covariance implies."""
+    result = ensemble(
+        [_three_dof_result('A', (1.0, 1.0), 0.01), _three_dof_result('B', (50.0, 50.0), 0.01)],
+        feature_inventory=[],
+        image_classifier=_classifier(),
+        provenance=_provenance(),
+        config=packaged_ensemble(),
+    )
+    assert result.status == 'conflicted'
+    assert result.sigma_rotation_rad is not None
+    assert result.sigma_rotation_rad == pytest.approx(1e-2, rel=1e-6)
+
+
 def test_ensemble_3dof_with_rotation_unobservable_input() -> None:
     """Rotation-unobservable input contributes near-zero info to 3-DoF combine."""
     cov_observable = np.diag([0.04, 0.04, 1e-4]).astype(np.float64)

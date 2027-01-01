@@ -380,6 +380,14 @@ def _result_with_pointing(*, corrected: bool) -> NavResult:
     )
 
 
+def test_a_rotation_fitted_result_records_a_corrected_cmatrix_and_its_rotation() -> None:
+    """A result that fitted a roll carries both its angle and a corrected attitude."""
+    result = dataclasses.replace(_result_with_pointing(corrected=True), rotation_rad=0.02)
+    md = _json_round_trip(result)
+    assert md['rotation_deg'] == pytest.approx(math.degrees(0.02), abs=1e-3)
+    assert 'cmatrix' in md['pointing']
+
+
 def test_metadata_dict_omits_pointing_when_none_was_computed() -> None:
     """A result with no pointing solution writes no pointing block."""
     md = build_metadata_dict(_ok_result_with_one_technique())
