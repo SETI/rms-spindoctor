@@ -1,0 +1,168 @@
+schema_version: 2
+scene_name: b_ring_uncataloged_gap
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 37
+exposure_sec: 2.0
+# The scene is shot through CL1 + CL2 for 2.0 s, the filter and exposure of the real
+# full-resolution NAC frames of Saturn's lit face that span the B ring's outer edge and
+# the Cassini Division and read a saturated B ring.  Of 1298 such frames (gain state 2,
+# Cassini ISS PDS3 index tables, numbered volumes only), 66 have at least 1% of their
+# pixels at the saturation level, read from the frames' pixels.  Of those, 65 are CL1 + CL2,
+# the most common broadband combination.  Their median exposure is 2.0 s.
+detector:
+  filter: CL1+CL2
+# The frame of b_ring_saturated_plateau, drawn the same way, with the Russell gap left out
+# of the navigator's ring catalog.  The image shows the gap, and the navigator is told only
+# about the other edges.  A real ring catalog leaves out most of the edges a frame shows,
+# and this scene measures what the edge fit does when the catalog leaves out a strong gap
+# among the edges it knows.  The B ring's outer edge, the Huygens gap, and the inner Cassini
+# Division at 4 km/px, lit, near the ansa, in a long exposure that saturates the B ring into
+# a flat plateau, the way an exposure set for the faint Cassini Division does.  The frame
+# spans 114,300 to 118,789 km.
+#
+# The radii and orbits, all from config_171_sky_rings_saturn.yaml, with each
+# pericenter and pattern frozen.  A gap or ringlet carries its inner edge's
+# mode-1 orbit, and its width puts its outer edge on that edge's own
+# catalog orbit in the middle of its arc in the frame (longitude 0, the
+# ansa, or -2.9 deg for the Russell gap); along its arc every outer edge
+# then sits within 0.16 km (0.04 px) of its catalog radius.  The Strange
+# ringlet keeps its catalog width.  Every edge below is known to the
+# navigator except the Strange ringlet's and the Russell gap's.
+# - the B ring's outer edge (the Huygens gap's inner edge), 117,569.41 km,
+#   ae = 22.89 km, pericenter 66.89 deg, with the catalog's first m = 2 term
+#   (37.94 km).  Its second m = 2 term and its m = 3 to 6 terms are left
+#   out.
+# - the Huygens ringlet, 117,805.55 to 117,823.65 km (ae = 27.81 and 28.03
+#   km).
+# - the Strange ringlet, 117,907.04 km, 1.73 km (0.43 px) wide, ae = 7.63
+#   km, drawn but not known to the navigator: the production ring model
+#   keeps only features at least 2 px wide.
+# - the Huygens gap's outer edge (the inner edge of the Cassini Division),
+#   117,930.9 km, ae = 2.2 km.
+# - the Herschel gap, 118,188.42 to 118,283.52 km (ae = 8.27 and 0.24 km),
+#   and the Herschel ringlet inside it, 118,234.3 to 118,263.25 km (ae =
+#   1.49 and 1.76 km).  Both cross the full frame height.
+# - the Russell gap, 118,589.92 to 118,628.4 km (ae = 7.6 and 0.11 km),
+#   which crosses a 198 px arc in the frame's outer corner, drawn but not known to the
+#   navigator.
+# The B ring is a sheet at tau 2.5 and the Huygens ringlet tau 1.0.  The
+# Cassini Division is a plateau at tau 0.05 with albedo 0.4, and the
+# Herschel ringlet tau 0.3 at albedo 0.4.  These depths and albedos are
+# illustrative, not measured.
+#
+# Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit
+# face), phase 30 deg, so the edges are curved arcs.  The 2.0 s exposure
+# drives 77% of the pixels to the 4095 DN full well.  The camera's column
+# bloom (4 px) spills the excess along columns, which here run along the
+# edges.
+# The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
+# fitting off as the camera ships.
+#
+# Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
+# with RingEdgeNav the only technique in the consensus.  It lands 87.156 to 87.174 px from
+# the planted offset at 248.0 to 260.2 times the reported sigma.  Every predicted edge
+# lands on a drawn edge farther out: the B ring's edge on the Huygens gap's outer edge,
+# the Huygens ringlet on the Herschel gap's inner edge, the Huygens gap's outer edge on
+# the Herschel gap's outer edge, and the Herschel gap and ringlet on the Russell gap.  The
+# fit converges onto the wrong edges, and the answer is not flagged (#346).  Moved to 16
+# starts across the search window, the planted offset decides the outcome: the fit chooses
+# the right edges from 5 starts and these wrong edges from 6, and the frame is refused
+# from 5 (#373).  The measurement covers the committed seed, random_seed 101, 202, ...,
+# 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The band puts each end max(0.05
+# px, a fifth of the spread) outside the measured range: [87.105, 87.224] px.  The scene
+# states it as 87.1645 px with a tolerance of 0.0595 px.  The sigma band puts each end
+# max(0.1, a fifth of the spread) outside the measured range, in sigma units: [245.609,
+# 262.600].
+expected:
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 87.1645
+  known_offset_error_tol_px: 0.0595
+  techniques:
+    # The fit lands every predicted edge on a drawn edge farther out, and the planted
+    # offset decides whether it does (#373).
+    RingEdgeNav:
+      known_error: {smallest: 87.156, largest: 87.174, margin: 0.05, low: 87.105, high: 87.224}
+    fused:
+      sigma_band: {smallest: 248.037, largest: 260.172, margin: 2.4271, low: 245.609, high: 262.6}
+artifacts:
+  instrument_defaults: true
+# Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.
+# Its limb and its shadow lie outside the frame.
+bodies:
+- name: SATURN
+  center_v: -1538.307
+  center_u: -28540.754
+  sub_observer_lat_deg: 15.0
+  rotation_z: 184.0
+  range_km: 666660.654
+sun:
+  illumination_angle: 71.785945
+  phase_angle: 30.0
+ring_system:
+  planet: SATURN
+  # The range of the modeled frame: its scale of 4 km/px over the NAC's
+  # plate scale of 6.00005 urad per pixel.
+  range_km: 666660.654
+  geometry:
+    center_v: -1538.307
+    center_u: -28540.754
+    opening_deg_obs: 15.0
+    node_deg: -4.0
+  features:
+    - name: B_RING
+      kind: edge
+      side: in
+      tau: 2.5
+      albedo: 0.8
+      navigable: true
+      orbit:
+        a_km: 117569.412
+        ae_km: 22.89
+        long_peri_deg: 66.89
+        rate_peri_deg_per_day: 0.0
+        modes:
+          - {m: 2, amp_km: 37.94, peri_deg: 58.6}
+    - name: HUYGENS_RINGLET
+      kind: ringlet
+      tau: 1.0
+      width_km: 19.604
+      albedo: 0.8
+      navigable: true
+      orbit: {a_km: 117805.552, ae_km: 27.81, long_peri_deg: 137.53, rate_peri_deg_per_day: 0.0}
+    - kind: ringlet
+      tau: 0.3
+      width_km: 1.73
+      albedo: 0.8
+      orbit: {a_km: 117907.04, ae_km: 7.63, long_peri_deg: 153.21, rate_peri_deg_per_day: 0.0}
+    - name: CASSINI_DIVISION
+      kind: edge
+      side: out
+      tau: 0.05
+      albedo: 0.4
+      navigable: true
+      orbit: {a_km: 117930.9, ae_km: 2.2, long_peri_deg: 248.98, rate_peri_deg_per_day: 0.0}
+    - name: HERSCHEL_GAP
+      kind: gap
+      tau: 0.05
+      width_km: 103.316
+      navigable: true
+      orbit: {a_km: 118188.42, ae_km: 8.27, long_peri_deg: 347.32, rate_peri_deg_per_day: 0.0}
+    - name: HERSCHEL_RINGLET
+      kind: ringlet
+      tau: 0.3
+      width_km: 27.632
+      albedo: 0.4
+      navigable: true
+      orbit: {a_km: 118234.3, ae_km: 1.49, long_peri_deg: 172.81, rate_peri_deg_per_day: 0.0}
+    - name: RUSSELL_GAP
+      kind: gap
+      tau: 0.05
+      width_km: 34.612
+      navigable: false
+      orbit: {a_km: 118589.92, ae_km: 7.6, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
+offset_v: 13.71
+offset_u: 31.26
+offset_rotation_deg: 0.0115

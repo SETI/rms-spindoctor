@@ -111,8 +111,8 @@ WIDTH_STUDIES: tuple[WidthStudy, ...] = (
 the navigator is given."""
 
 CATALOG_WIDTHS: tuple[WidthStudy, ...] = (
-    # The Keeler gap beside the measured profile, whose own bins draw the gap about 36 km
-    # wide whatever width the navigator is given.
+    # The Keeler gap beside the measured profile, whose own bins draw the gap from 136,484 to
+    # about 136,518 km whatever width the navigator is given.
     WidthStudy('keeler_gap_unlit_ansa', 0, (6.0, 12.0, 24.0)),
 )
 """The gaps of the ``catalog`` part whose catalog width is narrower than the drawn gap."""
