@@ -115,6 +115,7 @@ from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.catalog import instrument_entry, realism_cohort_instruments
 from spindoctor.sim.instruments.resolvers import (
+    resolve_calibration_polarizer_factor,
     resolve_data_units,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -499,6 +500,7 @@ def _frame_samples_real(
             clipped=clipped,
             hidden=bodies.hidden,
             sky_if=0.0 if sky_if is None else sky_if,
+            calibration_factor=resolve_calibration_polarizer_factor(instrument, record.filter_name),
         )
         if body is not None:
             record.diameter_px = body.diameter_px

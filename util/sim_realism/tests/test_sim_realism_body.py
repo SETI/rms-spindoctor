@@ -23,12 +23,14 @@ from util.ring_frame import (
     planet_covers_point,
     ring_clearance_px,
 )
+from util.sim_realism.albedo import disc_normal_albedo
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
     real_body,
     saturation_level,
 )
+from util.sim_realism.sim_realism_laws import _sphere_cosines
 from util.sim_realism.sim_realism_scenes import (
     MATCHED_BODY_LAW,
     RingPlacementError,
@@ -41,7 +43,10 @@ from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.nav_model.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.instruments.resolvers import (
+    resolve_calibration_polarizer_factor,
+    resolve_frame_rad_per_px,
+)
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.driver import render_scene
 
@@ -154,6 +159,58 @@ def test_the_albedo_leaves_out_the_pixels_something_hides() -> None:
     )
     assert body is not None
     assert body.normal_albedo == pytest.approx(0.6, rel=1e-12)
+
+
+def test_a_polarizer_frames_albedo_is_the_surfaces() -> None:
+    """A disc read at half its surface's I/F, with a calibration factor of 0.5, measures 0.6."""
+    frame = _real_frame(0.3)
+    body = real_body(
+        frame,
+        [],
+        _METADATA,
+        backplane=frame.bp,
+        calibrated=True,
+        clipped=None,
+        calibration_factor=0.5,
+    )
+    assert body is not None
+    assert body.normal_albedo == pytest.approx(0.6, rel=1e-12)
+
+
+def test_a_calibrated_polarizer_twin_gives_back_the_albedo_it_was_given() -> None:
+    """A P0+MT2 twin drawn at 0.30 measures 0.30 once its calibration factor comes off.
+
+    Its calibration leaves 0.43 of the surface's I/F on the frame, so the same measurement
+    without the factor gives 0.13.
+    """
+    phase_deg = 30.0
+    scene = matched_scene(
+        'N1',
+        'body_full_fov',
+        'coiss_calib_nac',
+        1.0,
+        size_vu=(256, 256),
+        diameter_px=160.0,
+        phase_angle_deg=phase_deg,
+        normal_albedo=0.30,
+        body_center_vu=(128.0, 128.0),
+        filter_name='P0+MT2',
+    )
+    scene['stars'] = []
+    image, _meta = render_scene(scene)
+    on_body, mu0, mu = _sphere_cosines(
+        (256, 256), (128.0, 128.0), 80.0, illumination_deg=0.0, phase_deg=phase_deg
+    )
+    interior = scipy.ndimage.binary_erosion(on_body, iterations=EDGE_CLEARANCE_PX)
+    albedo = disc_normal_albedo(
+        np.asarray(image)[interior],
+        mu0[interior],
+        mu[interior],
+        law=MATCHED_BODY_LAW,
+        phase_angle=math.radians(phase_deg),
+        calibration_factor=resolve_calibration_polarizer_factor('coiss_calib_nac', 'P0+MT2'),
+    )
+    assert albedo == pytest.approx(0.30, rel=0.01)
 
 
 def test_a_disc_with_one_percent_of_its_pixels_at_full_scale_is_clipped() -> None:
