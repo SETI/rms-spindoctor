@@ -1088,10 +1088,10 @@ its native pixels: a column's ``b`` rows add coherently and its ``b`` columns
 independently, and the pixel term adds in quadrature.
 
 The column term is fixed in electrons, so in I/F it scales as one over each column's
-exposure less its shutter offset, as the real residual does up to 30 s. It reproduces only the real residual's
-column-to-column part. The real difference's edge columns and smooth column profile
-come from the raw frame, and the simulated raw chain draws even columns, so the
-simulated column pattern leaves them out. The real pattern also changes from frame to
+exposure less its shutter offset, as the real residual does up to 30 s. It reproduces only
+the real residual's column-to-column part. The real difference's edge columns and smooth
+column profile come from the raw frame, and the simulated raw chain draws even columns, so
+the simulated column pattern leaves them out. The real pattern also changes from frame to
 frame, with a median correlation of 0.49 on the NAC and 0.78 on the WAC between two
 frames' patterns, while the simulated pattern is the same on every frame of a camera.
 

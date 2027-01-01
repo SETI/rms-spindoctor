@@ -664,15 +664,15 @@ chain's DN ceiling applies before the calibration inverse, so a
 mismatch leaves a pattern the raw frame doesn't carry (see :ref:`Instruments
 <sim-instruments>` for the two keys). The residual is measured as the CALIB-minus-raw
 difference over the sky of 12-bit full frames, with each line's level removed, in
-electrons. Its column-to-column part is the standard deviation, over columns 8 to 1015,
-of the clipped column means about their 31-column running median. On the NAC it has a median of 0.93 e- over
-93 frames of 0.01 to 26 s, with a 16th to 84th percentile range of 0.73 to 1.73 e-. On
-the WAC it is 0.99 e- over 66 frames of 5 ms to 26 s. On the NAC, binned by exposure, the
-medians lie between 0.8 and 1.4 e- up to 30 s. Binned by gain state, they lie between
-0.77 and 0.97 e-. On frames of 120 to 1200 s the median reaches 1.6 e-. The pattern
-changes from frame to frame: the median correlation between two frames' patterns is 0.49
-on the NAC and 0.78 on the WAC. On 15 NAC CALIB frames of 0.05 s, the CALIB product's own
-column pattern, measured the same way, is 0.74 to 2.2 e-.
+electrons. Its column-to-column part is the standard deviation, over columns 8 to 1015, of
+the clipped column means about their 31-column running median. On the NAC it has a median
+of 0.93 e- over 93 frames of 0.01 to 26 s, with a 16th to 84th percentile range of 0.73 to
+1.73 e-. On the WAC it is 0.99 e- over 66 frames of 5 ms to 26 s. On the NAC, binned by
+exposure, the medians lie between 0.8 and 1.4 e- up to 30 s. Binned by gain state, they
+lie between 0.77 and 0.97 e-. On frames of 120 to 1200 s the median reaches 1.6 e-. The
+pattern changes from frame to frame: the median correlation between two frames' patterns
+is 0.49 on the NAC and 0.78 on the WAC. On 15 NAC CALIB frames of 0.05 s, the CALIB
+product's own column pattern, measured the same way, is 0.74 to 2.2 e-.
 
 The difference's larger column features belong to the raw frame. The NAC raw frame's
 first 8 columns read 77 to 223 e- below the rest, and its last column reads 88 e- above.
