@@ -2894,17 +2894,20 @@ with the camera's calibrated detector chain, and plants the camera's measured tw
 with roll fitting off. Each moon is seen equator-on and has a smooth surface. The scenes
 do not draw the real frames' craters, ridges, or pole orientations.
 
-Over 24 draws each scene is a success at low tier every time. ``BodyLimbNav`` takes
-part in every answer. It answers alone on the crescent and on Tethys, and beside
-``BodyDiscCorrelateNav`` on the other two. The fused answers land 0.47 to 0.73 px off.
-Each reported sigma is 2.3 to 2.6 px, more than three times the error, and it holds the
-tier low. When the scenes are rendered with the Lambert law instead of the lunar-Lambert
-law, the fused error falls by a third on ``enceladus_fills_frame`` and by half on
-``tethys_mostly_offscreen``, and it moves by under 0.01 px on the other two. The
-navigator's Lambert template causes that part of the error. On ``rhea_overflows_frame``
-and ``tethys_mostly_offscreen``, ``BodyDiscCorrelateNav`` lands on a half pixel on both
-axes on every draw, 0.97 and 1.22 px off, and it is flagged spurious on Tethys.
-``BodyBlobNav`` lands 2.6 to 3.2 px off on ``enceladus_fills_frame`` and 92 px off on
+Over 24 draws each scene is a success at low tier every time.
+:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` takes part in every
+answer. It answers alone on the crescent and on Tethys, and beside
+:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` on the
+other two. The fused answers land 0.47 to 0.73 px off. Each reported sigma is 2.3 to 2.6
+px, more than three times the error, and it holds the tier low. When the scenes are
+rendered with the Lambert law instead of the lunar-Lambert law, the fused error falls by a
+third on ``enceladus_fills_frame`` and by half on ``tethys_mostly_offscreen``, and it
+moves by under 0.01 px on the other two. The navigator's Lambert template causes that part
+of the error. On ``rhea_overflows_frame`` and ``tethys_mostly_offscreen``,
+:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands on a
+half pixel on both axes on every draw, 0.97 and 1.22 px off, and it is flagged spurious on
+Tethys. :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` lands 2.6
+to 3.2 px off on ``enceladus_fills_frame`` and 92 px off on
 ``enceladus_crescent_full_frame``, at confidence 0.4 without a spurious flag.
 
 .. The template bias is tracked in #1110, the disc correlation's weak axis in #482, and
@@ -5101,15 +5104,18 @@ model removes the shadowed pixels from its rendered image and mask. The ring edg
 samples for the edge fit are trimmed only where the planet hides them. Edges inside the
 shadow stay in that fit.
 
-``mixed_content/saturn_rings_nac_close`` shows one ansa of the C, B, and A rings on a
-raw NAC frame at 160.0 km/px at Saturn's center, with the planet at the frame's edge and
-its shadow across the B ring behind it. The observer is 16 degrees and the Sun 25
-degrees below the ring plane, so both see the rings' south face, with a phase angle of
-67 degrees at the ring center. Over 24 draws it is a success
-every time, at high tier on 22 draws and at medium tier on two. ``RingAnnulusNav``
-carries the answer, 0.197 to 0.200 px off, and the fused answer lands 0.199 to 0.203 px
-off. ``BodyTerminatorNav`` joins the consensus on the high-tier draws at confidence 0.07,
-2.6 to 2.7 px off, and does not run on the other two. ``BodyLimbNav`` lands 71 to 120 px
+``mixed_content/saturn_rings_nac_close`` shows one ansa of the C, B, and A rings on a raw
+NAC frame at 160.0 km/px at Saturn's center, with the planet at the frame's edge and its
+shadow across the B ring behind it. The observer is 16 degrees and the Sun 25 degrees
+below the ring plane, so both see the rings' south face, with a phase angle of 67 degrees
+at the ring center. Over 24 draws it is a success every time, at high tier on 22 draws and
+at medium tier on two.
+:class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav` carries the
+answer, 0.197 to 0.200 px off, and the fused answer lands 0.199 to 0.203 px off.
+:class:`~spindoctor.nav_technique.nav_technique_body_terminator.BodyTerminatorNav` joins
+the consensus on the high-tier draws at confidence 0.07, 2.6 to 2.7 px off, and does not
+run on the other two.
+:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` lands 71 to 120 px
 off, flagged spurious on 22 draws and at confidence 0.03 and 0.06 on the other two.
 
 .. _sim-dense-rings:

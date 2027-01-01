@@ -131,7 +131,7 @@ Image library coverage
 The image library (tests/integration/image_library/images/) groups its real
 frames, each with operator-verified pointing, into classes by content.  Each
 class below lists the validation scenes that show the same kind of content,
-and the content of the class that no scene shows.  A scene can replace a
+and the content of the class missing from every scene.  A scene can replace a
 library frame only after two more pieces of work.  The first is twins (#918).
 The large_bodies scenes and saturn_rings_nac_close copy a few numbers from a
 real frame: a body's center, range, and lighting.  A twin is rendered from the
