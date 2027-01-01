@@ -1097,6 +1097,12 @@ column pattern about its 31-column running median then measures 1.1 to 1.2 e-
 (2.0e-5 I/F), inside the 0.74 to 2.2 e- that the same measure gives on 15 real 0.05 s
 NAC CALIB frames. The calibrated sky's horizontal-difference noise at gain state 2
 measures 0.61 DN-equivalent, against a median of 0.63 DN on 30 real sky frames.
+On 64 px sky tiles, 1.3 to 2.1% of the power of 10 real NAC CALIB frames lies at zero
+vertical frequency, where a column pattern puts it, and 1.7 to 2.0% of the power of
+simulated dark frames of either camera at 0.05 s and 1.5 s. The real tiles carry more
+power at the lowest spatial frequencies than the simulated ones: of 16 radial bins,
+the lowest holds 0.19 of the real tiles' power, against 0.07 to 0.09 of the simulated
+tiles' power.
 
 With the residual off, a calibrated frame's values fall on the whole-DN
 lattice, and at some exposures the subtracted dark pedestal puts a lattice point
