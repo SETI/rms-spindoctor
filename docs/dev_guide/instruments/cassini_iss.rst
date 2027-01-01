@@ -2448,7 +2448,7 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   block holds the failure.
 
 **Simulator ring guard scenes.** The ``dense_rings`` scene class (see
-:ref:`sim-dense-rings`) holds six full-size narrow angle frames of the main
+:ref:`sim-dense-rings`) holds full-size narrow angle frames of the main
 rings. Each has a pointing error of 21 to 34 px and the camera's measured twist
 of 0.0115 degrees, with roll fitting off as the camera ships.
 
@@ -2509,6 +2509,12 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   lands 2.6 px off on the other side, with the ringlets' inclination modes removed
   (the navigator leaves them out, as the production ring model does) 4.3 px off, and
   with both removed 5.6 px off.
+- ``keeler_gap_narrow_catalog`` is ``keeler_gap_unlit_ansa`` with the navigator's Keeler gap
+  24 km wide, against about 34 km drawn by the profile. The edge fit lands each edge on a
+  bin of the profile, 19.085 to 19.530 px off, at medium confidence on every draw.
+- ``b_ring_uncataloged_gap`` is ``b_ring_saturated_plateau`` with the Russell gap drawn
+  but left out of the navigator's ring catalog. The edge fit lands each predicted edge on
+  a drawn edge farther out, 87.156 to 87.174 px off, at medium confidence on every draw.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view
