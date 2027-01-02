@@ -8606,12 +8606,12 @@ I/F before the albedo is measured.
 
 A calibrated Cassini frame taken through a polarizer reads the surface's I/F times a
 factor: the polarizer combination's throughput over the throughput of its clear
-counterpart (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`).  The factor
-is 0.43 through P0+MT2 and P120+MT2, and 0.32 through P60+GRN and P120+GRN.  The matched
-frame is calibrated through the same filter, so it carries the same factor.  Each real
-disc pixel's I/F, less the sky level, is divided by that factor.  The albedo is then the
-surface's.  The matched disc, drawn at that albedo, reads the real disc's I/F.  The same
-factor is taken off the discs of the photometric-law study.
+counterpart (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`), 0.43
+through P0+MT2 and P120+MT2 and 0.32 through P60+GRN and P120+GRN.  The matched frame,
+calibrated through the same filter, carries the same factor.  Each real disc pixel's
+I/F, less the sky level, is therefore divided by the factor, so the albedo is the
+surface's, and the matched disc drawn at it reads the real disc's I/F.  The
+photometric-law study takes the same factor off its discs.
 
 The albedo includes the surface's darkening with phase, since the laws have no phase
 function: a Dione disc at 34 degrees phase in the RED and GRN filters measures 0.50, one
@@ -8620,24 +8620,15 @@ product is not in I/F, and a clipped disc's I/F is the clip level, so either lea
 matched body white.  Of the 25 NAC body frames, 22 take an albedo, all but the 3 with a
 clipped disc.  The same measurement made on the matched frame, with the same factor taken
 off, recovers the albedo assigned to the matched body to 0.3% on the 7 NAC bodies over
-400 px across, and to 3.2% on 21 of the 22 frames.  Three of the 22 frames were taken
-through a polarizer, and two of them are among the 21.  The third, a small Mimas disc, is
-described below.
+400 px across, and to 3.2% on 21 of the 22 frames.
 
-The matched frames of small discs at high phase recover their albedo least closely.  Few
-of their pixels count, and each lies within a few pixels of the terminator or the limb.
-At high phase the lit part of a small disc is a thin crescent.  The wing of the camera's
-PSF, which holds 70% of a point's light and reaches 18.5 px (see :ref:`the Cassini ISS
-chapter <coiss-psf-kernels>`), carries light from the crescent onto the unlit side and
-the sky.  The matched frame, drawn at the albedo measured on the real frame, loses light
-to that wing, and the round trip measures that loss.  The real frame loses light to its
-own wing in the same way, which lowers the albedo assigned to the matched body.  That
-loss is inferred from the model of the wing and is not measured.  A Tethys disc 126 px
-across at 136 degrees phase, of which about 200 pixels count, comes back 3.2% low.  The
-Mimas disc 55 px across at 126 degrees, through P0+MT2, of which about 60 pixels count,
-comes back 4.1% low, at 0.2887 for 0.3010.  The polarizer does not cause the shortfall.
-A matched Mimas of the same size and phase drawn through CL1+MT2 comes back 4.3% low.
-Drawn with the PSF's core alone, it comes back 1.0% high.
+The round trip recovers the albedo of small discs at high phase least closely.  The lit
+part of such a disc is a thin crescent, and the wing of the camera's PSF (see
+:ref:`the Cassini ISS chapter <coiss-psf-kernels>`) carries light from it onto the unlit
+side and the sky, so the matched disc reads darker than the albedo it was drawn at.  The
+real disc loses light to its own wing in the same way, which lowers the albedo assigned
+to the matched body; that loss is only inferred, from the model of the wing.  The
+measurements of each frame are in ``util/sim_realism/ALBEDO_ROUND_TRIP.md``.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
