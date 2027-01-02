@@ -1,0 +1,67 @@
+schema_version: 2
+scene_name: enceladus_full_fov
+instrument: coiss_calib_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 0.56
+# A calibrated Cassini NAC frame of Enceladus, its disc 85% as wide as the frame, drawn at
+# the size, position, and lighting of the image library's body_full_fov frame N1637475277.
+# The four frames of that class show discs 765 to 869 px across, 75% to 85% of their
+# 1024 px width, by the apparent diameters in their selection notes.
+# That frame was taken through CL1 + IR3 for 0.56 s at gain state 3 (nominally 12
+# electrons per DN), and the scene renders through the same filter, exposure, and gain
+# state.  instrument_defaults turns on the CALIB chain: shot, read, and readout-dark
+# noise, the calibration residual, cosmic rays, the calibrated hot-pixel population, and
+# the fitted PSF and distortion residual.
+#
+# The moon's predicted center, (505.7, 403.5) px, its range, 98,610.5 km, and its phase of
+# 40.38 degrees come from the frame's SPICE geometry, read through oops.  The direction of
+# the light, 113.2 degrees, is fitted so that a sphere's incidence angles match the real
+# frame's incidence angles over the disc.  At that range the body-shape table's radii make
+# the disc 867 px across and 839 px tall (0.592 km/px), 84.7% of the frame's width, and
+# the planted offset puts its center at (516.6, 400.0) px.  The lit limb lies inside the
+# frame.  The unlit limb runs
+# 34 px past the frame's left edge, as in the real frame, so 87% of the limb and 99% of
+# the disc are in view.
+#
+# The moon is seen equator-on, with its pole along v, and its surface is smooth.  The
+# scene does not draw the real frame's pole orientation, craters, or ridges.
+#
+# The planted offset is N1637475277's operator-verified offset, (10.875, -3.5) px, moved
+# 0.03 px along u, because a validation scene's offset may not lie on a whole or half
+# pixel.  The roll is the NAC's measured twist, 0.0115 degrees, planted with roll fitting
+# off, as the camera ships.
+#
+# Measured outcome over 24 draws: success at low tier, at confidence 0.99.  The fused
+# answer lands 0.562 to 0.573 px off, at 0.24 to 0.25 times the reported sigma of 2.3 px.
+# The disc correlation lands 0.244 to 0.247 px off and the limb fit 0.643 to 0.658 px.
+# When the scene is rendered with the Lambert law, the fused answer is 0.402 px off, so
+# the Lambert template bias (#1110) causes 29% of this error.  The blob lands
+# 2.6 to 3.2 px off at confidence 0.4 and is not flagged spurious (#975).
+artifacts:
+  instrument_defaults: true
+detector:
+  filter: CL1+IR3
+  gain_state: 3
+bodies:
+  - name: ENCELADUS
+    center_v: 505.7
+    center_u: 403.5
+    range_km: 98610.5
+sun:
+  illumination_angle: 113.2
+  phase_angle: 40.38
+offset_v: 10.875
+offset_u: -3.53
+offset_rotation_deg: 0.0115
+expected:
+  status: success
+  # The body shades with the default lunar-Lambert law, and the navigator's Lambert
+  # template pulls the answer toward the Sun (#1110).  The band holds the fused error over
+  # the scene's 24 truth-check draws.
+  known_offset_error_px: 0.5675
+  known_offset_error_tol_px: 0.0565
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 2.652, largest: 3.217, margin: 0.113, low: 2.539, high: 3.330}

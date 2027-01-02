@@ -2901,6 +2901,50 @@ tolerance where the technique recovers it, and a known-error band where it misse
 reason given in the scene's comments. ``test_sim_camera_roll.py`` navigates each scene
 once per run.
 
+.. _sim-large-bodies:
+
+Large-body scenes
+-----------------
+
+A moon close to the camera spans most of the frame's width or runs off its edge. Its limb
+then meets the frame's edge, and only part of its disc and limb is in view. The
+``large_bodies`` scene class (``tests/integration/sim_scenes/large_bodies/``) holds
+full-size Cassini NAC frames of one moon each, drawn at the size, position, and lighting
+of real frames:
+
+- ``enceladus_full_fov``: Enceladus 867 px across, 85% of the frame's width, at a phase
+  of 40 degrees. Its lit limb lies inside the frame, and its unlit limb runs 34 px past
+  the frame's edge.
+- ``rhea_overflows_frame``: Rhea 1,574 px across at a phase of 79 degrees, centered
+  beyond the frame's edge, so that it runs off three edges.
+- ``tethys_mostly_offscreen``: Tethys 1,601 px across at a phase of 17 degrees, centered
+  near the frame's corner, with less than a third of its disc in view.
+- ``enceladus_crescent_high_phase``: Enceladus 650 px across, 63% of the frame's width,
+  at a phase of 117 degrees, a crescent whose terminator takes up most of its outline.
+
+Each moon's center, range, phase angle, and direction of light come from the SPICE
+geometry of a real frame. Each scene's offset, 11 to 32 px, comes from that frame's
+operator-verified offset. Each renders through the real frame's filter and exposure
+with the camera's calibrated detector chain, and plants the camera's measured twist
+with roll fitting off. Each moon is seen equator-on and has a smooth surface. The scenes
+do not draw the real frames' craters, ridges, or pole orientations.
+
+Over 24 draws each scene is a success at low tier every time, and
+:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` takes part in every
+answer. The fused answers land 0.51 to 0.79 px off. The reported sigma is over 2 px on
+every scene, which holds the tier low. Three navigator gaps show on these scenes: the
+Lambert template pulls the answer toward the Sun,
+:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands on a
+half pixel when the disc overflows the frame, and
+:class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` can answer far off
+without a spurious flag. The measurements are in
+``util/sim_reports/VALIDATION_SCENES.md``.
+
+.. The template bias is tracked in #1110, the disc correlation's weak axis in #482, and
+   the blob's unflagged answers in #975.
+
+``test_sim_large_bodies.py`` navigates each scene once per run.
+
 .. _sim-floor:
 
 The self-consistency floor
@@ -5090,6 +5134,15 @@ model removes the shadowed pixels from its rendered image and mask. The ring edg
 samples for the edge fit are trimmed only where the planet hides them. Edges inside the
 shadow stay in that fit.
 
+``mixed_content/saturn_limb_rings_nac`` shows Saturn's sunlit limb beside the C, B, and
+A rings on a raw NAC frame at 21.0 km/px at Saturn's center. The limb runs down the middle
+of the frame, and the rings cross the other half and pass in front of the planet at the
+top. The observer is 7 degrees and the Sun 24 degrees north of the ring plane, so both see
+the rings' north face, with a phase angle of 126 degrees at the ring center. Over 24
+draws it is a success at medium tier every time, and the disc correlation, the limb fit,
+and the ring annulus correlation all join the consensus. The fused answer lands 0.582 to
+0.591 px off. The measurements are in ``util/sim_reports/VALIDATION_SCENES.md``.
+
 .. _sim-dense-rings:
 
 Saturn's rings at real scale
@@ -5420,22 +5473,17 @@ camera's offered modes are in :mod:`spindoctor.sim.scene.rules_detector`. The ma
 stays the scene's saved form: a key the scene leaves out stays out, and is None in the
 typed scene.
 
-The scene classes (for example ``algorithmic_invariants``,
-``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
-``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
-``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``) scope what
-each scene is testing and are enforced by the structural test. The scene README at
-``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
-code.
+The scene README (``tests/integration/sim_scenes/README.txt``) lists the scene classes
+and documents the scene schema. Each class groups the scenes that test one thing, and the
+structural test fails when a scene directory is not a declared class.
 
-The ``mixed_content`` scenes put two kinds of content in one realistic frame, as
-many real frames do: stars with a body whose predicted position is wrong, stars
-with a crescent, a moon in front of a ring sheet, and a distant Saturn with its
-rings. Each kind of content gets its own answer from its own techniques, and the
-navigator then has to reconcile those answers. Reconciling answers from different
-kinds of content is the main job of the step that combines the techniques'
-results.
+The ``mixed_content`` scenes put two kinds of content in one realistic frame, as many real
+frames do: stars with a body whose predicted position is wrong, stars with a crescent, a
+moon in front of a ring sheet, a distant Saturn with its rings, Saturn's shadow across its
+rings, and Saturn's sunlit limb beside its rings at close range. Each kind of content gets
+its own answer from its own techniques, and the navigator then has to reconcile those
+answers. Reconciling answers from different kinds of content is the main job of the step
+that combines the techniques' results.
 
 A complete YAML scene reads as follows. It is a noisy Cassini NAC frame with the A ring
 of Saturn, the ring system's planet, a couple of stars, and a planted offset that the

@@ -45,7 +45,7 @@ RENDER_DIFF_PARTS: dict[str, tuple[str, ...]] = {
         'mixed_defects',
         'camera_roll',
     ),
-    # About 102 s in CI (scaled from 138 s measured here).
+    # About 121 s in CI (scaled from 163 s measured here).
     '4': (
         'mixed_content',
         'algorithmic_invariants',
@@ -61,6 +61,10 @@ RENDER_DIFF_PARTS: dict[str, tuple[str, ...]] = {
         'smear_sweep',
         'star_confounder',
     ),
+    # About 268 s in CI (scaled from 362 s measured here).  The large_bodies directory
+    # is the slowest to render, because its discs are up to 1,601 px across, so it has a
+    # part of its own.
+    '5': ('large_bodies',),
 }
 
 

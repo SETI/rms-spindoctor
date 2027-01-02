@@ -63,6 +63,7 @@ DECLARED_SIM_SCENE_CLASSES: frozenset[str] = frozenset(
         'dense_rings',
         'mixed_defects',
         'camera_roll',
+        'large_bodies',
     }
 )
 

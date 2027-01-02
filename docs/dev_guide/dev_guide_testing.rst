@@ -394,6 +394,13 @@ tests need none of the archive environment above.
      - Full-size frames that plant a camera roll and fit it, with the content
        far from the boresight. Each scene is navigated once per run, and each
        technique's answer in that run is held to its truth check.
+   * - Large-body guards (``test_sim_large_bodies.py``)
+     - integration (``sim_integration``)
+     - nothing
+     - Full-size frames, each of a single moon 650 to 1,601 px across: a moon
+       that fills most of the frame, one that runs off its edge, one mostly
+       outside it, and a crescent. Each scene is navigated once per run and held
+       to the same checks as the other guard classes.
    * - Sim regression baselines (``test_sim_baselines.py``)
      - integration (``sim_integration``)
      - nothing

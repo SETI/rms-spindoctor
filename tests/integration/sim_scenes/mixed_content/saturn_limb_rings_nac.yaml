@@ -1,0 +1,99 @@
+schema_version: 2
+scene_name: saturn_limb_rings_nac
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 0.1
+# A raw Cassini NAC frame of Saturn's sunlit limb beside its rings, drawn at the position,
+# range, and lighting of N1803667813, at 21.0 km per pixel at Saturn's center.  The limb
+# runs down the middle of the frame, the planet fills the right half, and the C, B, and A
+# rings cross the left half and pass in front of the planet at the top.  That frame is not
+# in the image library: the library's one Saturn ring frame, N1447064164, shows the whole
+# system at 667 km per pixel, and its ten other ring_plus_body frames show a moon beside
+# ring edges with Saturn out of view.  N1803667813 was chosen from the NAC frames of the
+# COISS_2 Saturn and ring summary tables that show Saturn's surface at 10 to 100 km per
+# pixel and a main ring edge, as one whose sunlit limb is in view.  It was taken through
+# CL1 + CL2 for 0.1 s at gain state 2, the camera's default, and the scene renders
+# through the same filter, exposure, and gain state.
+#
+# Saturn's center, (321.58, 3388.03) px, beyond the right edge, and its range,
+# 3,504,745.4 km, come from the frame's SPICE geometry, read through oops, with the line
+# of sight to the center projected through the simulator's camera.  At the NAC's 6.000
+# microradians per pixel that range gives 21.03 km per pixel at Saturn's center.  Through
+# oops the ring plane in the frame reaches from the planet out to the F ring, at radial
+# scales of 21 to 167 km per pixel.  The ring opening toward the observer, 7.0332 degrees,
+# and the image angle of the line of nodes, 180.0861 degrees, come from Saturn's pole in
+# the same geometry.  Saturn's pole is the ring pole, so its sub-observer latitude is the
+# opening angle and its rotation is 180 degrees minus the node angle.  The Sun's
+# direction in the camera frame gives the illumination angle, 232.8282 degrees, and the
+# phase angle, 126.7596 degrees; the phase angle at the ring center is 125.93 degrees.
+# The Sun is 24.10 degrees north of the ring plane, so the observer and the Sun both see
+# the rings' north face.
+#
+# The rings are those of saturn_rings_wac: the C, B, and A rings as ringlets at the radii
+# given there, the B and A rings navigable.  At this scale the annulus correlation
+# navigates the rings, with the planet covering part of them.  The real frame shows
+# ringlets and gaps across all three rings, the Cassini Division, the Encke gap, and the F
+# ring, and bands on the planet.  The scene does not draw them.  The real frame was
+# downlinked through the camera's 12-bit to 8-bit table, and the scene keeps the 12-bit
+# frame.  Through CL1 + CL2 for 0.1 s the brightest simulated pixel reads 2,845 DN, below
+# the 4,095 DN ceiling.
+#
+# The planted offset, (5.847, 3.553) px, 6.8 px in all, is the operator-verified offset of
+# N1447064164, and it lies off every whole and half pixel.  The roll is the NAC's measured
+# twist, 0.0115 degrees, planted with roll fitting off, as the camera ships.
+# instrument_defaults turns on the camera's whole raw chain.
+#
+# Measured outcome over 24 draws: success at medium tier and confidence 0.99 every time.
+# The fused answer lands 0.582 to 0.591 px off, at 0.38 to 0.39 times the reported sigma of
+# 1.5 px.  The disc correlation lands 0.063 to 0.068 px off, the limb fit 0.671 to 0.678 px,
+# and the annulus correlation 0.574 px.  All three join the consensus on every draw.
+artifacts:
+  instrument_defaults: true
+detector:
+  filter: CL1+CL2
+bodies:
+  - name: SATURN
+    center_v: 321.58
+    center_u: 3388.03
+    sub_observer_lat_deg: 7.0332
+    rotation_z: 359.9139
+    range_km: 3504745.4
+sun:
+  illumination_angle: 232.8282
+  phase_angle: 126.7596
+ring_system:
+  planet: SATURN
+  range_km: 3504745.4
+  geometry:
+    center_v: 321.58
+    center_u: 3388.03
+    opening_deg_obs: 7.0332
+    node_deg: 180.0861
+  features:
+    - name: C_RING
+      kind: ringlet
+      tau: 0.1
+      width_km: 17342
+      orbit: {a_km: 74658, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: B_RING
+      kind: ringlet
+      tau: 1.5
+      width_km: 25569.41
+      navigable: true
+      orbit: {a_km: 92000, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: A_RING
+      kind: ringlet
+      tau: 0.6
+      width_km: 14720.33
+      navigable: true
+      orbit: {a_km: 122050.08, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+offset_v: 5.847
+offset_u: 3.553
+offset_rotation_deg: 0.0115
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.590, worst_px: 0.591, spread_px: 0.009, margin_px: 0.12}
