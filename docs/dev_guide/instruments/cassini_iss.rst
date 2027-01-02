@@ -2464,14 +2464,14 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   the refinement has no start, and the frame fails.
 - ``coiss_calib_nac_disc``: a calibrated narrow angle frame of a moon 280 px
   across, offset 57 px, as bright as Dione in a real frame at 34 degrees phase.
-  The answer lands 0.23 px off, toward the Sun, where the navigator's Lambert
+  The answer lands 0.39 px off, toward the Sun, where the navigator's Lambert
   template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`).
 - ``coiss_wac_disc``: a raw wide angle frame of a moon 128 px across, offset
   13 px, as bright as Rhea in a real frame taken through the same filters at the
   same 5 ms exposure. The disc correlation finds the offset to 0.25 px, and the
   frame lands 0.29 px off at medium confidence on every draw.
 - ``coiss_calib_wac_star_field``: a calibrated wide angle star field, 95 stars
-  of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.01 to 0.02 px off.
+  of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.003 to 0.009 px off.
 - ``coiss_calib_wac_star_field_large_offset``: the same field with the offset at
   the largest real per-axis extent, 12.4 px. Both star techniques find the
   offset to within 0.06 px, but an answer within 1 px of the 13 px search limit

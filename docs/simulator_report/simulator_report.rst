@@ -3306,7 +3306,7 @@ and it recovers on every noise draw.
      - Calibrated result
      - Raw twin
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
-     - every step recovers; error at most 0.069 px
+     - every step recovers; error at most 0.063 px
      - fails at 64 DN; error at most 0.056 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
      - recovers to 30 ms (about 340 e- at the disc's peak), with the disc carrying
@@ -3314,7 +3314,7 @@ and it recovers on every noise draw.
        19 of 25 noise draws do. It fails at 5 ms (about 30 e-).
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
-     - every step recovers; error 0.064 to 0.071 px at every offset
+     - every step recovers; error 0.061 to 0.069 px at every offset
      - every step recovers; error 0.046 to 0.067 px at every offset
 
 The two discs carry comparable charge (about 1,340 DN at the calibrated
@@ -3335,7 +3335,7 @@ refines the offset on the high-pass versions of the image and the template, in a
 window that reaches half a pixel to each side of the sub-pixel estimate of a
 quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
 therefore does not end the refinement at the edge of its window, and the error
-of each sweep stays between 0.046 and 0.071 px at every offset. Because the error
+of each sweep stays between 0.046 and 0.069 px at every offset. Because the error
 is nearly the same at every offset, the sweeps point to a steady bias rather than
 the refinement grid, but they record only its size, not its direction, so the
 cause is not isolated. The simulated template's pedestal is one candidate, and no
