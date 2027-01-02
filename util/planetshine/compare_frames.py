@@ -22,9 +22,9 @@ boresight, as it does in the wide-angle frames, so the program calls the sampler
 directly.
 
 Each night-side pixel of the moon is drawn as the ellipsoid renderer draws the moon in
-the planet's light: the table's value at the pixel's normal takes the place of the
-incidence cosine, the moon's law is taken at its phase to Saturn with the pixel's emission
-cosine, and the result is scaled by the irradiance and the moon's normal albedo
+the planet's light.  The table's value at the pixel's normal takes the place of the
+incidence cosine.  The moon's law is taken at its phase to Saturn, with the pixel's
+emission cosine.  The result is scaled by the irradiance and the moon's normal albedo
 (:func:`~spindoctor.sim.render.bodies.planetshine.planetshine_surface`).  A second model
 leaves the rings' shadow on Saturn out.
 
@@ -114,7 +114,7 @@ FILTER = 'CL1+CL2'
 #: its second (inclusive).
 BANDS = ((0.7, 0.9), (0.4, 0.7))
 
-#: The fewest night-side pixels a band is reported for.
+#: A band is reported only when it has at least this many night-side pixels.
 MIN_BAND_PIXELS = 30
 
 #: The night side: solar incidence above this many degrees.
@@ -194,7 +194,7 @@ def position(target: str, time: float, observer: str) -> NDArrayFloatType:
 
 
 def lit_body(name: str, phase_deg: float, camera: str) -> LitBody:
-    """A body lit at one phase, with the photometry drawn by the simulator for the camera.
+    """A body lit at one phase, with the photometry used by the simulator for the camera.
 
     Parameters:
         name: The body's name.
@@ -225,7 +225,8 @@ def scene_ring_tau() -> RingTau | None:
     """The rings' optical depth as the simulator gives it for the committed ring scene.
 
     Returns:
-        The optical depth at ring-plane radii in km and longitudes in radians.
+        The optical depth at ring-plane radii in km and longitudes in radians, or None
+        when the scene's ring system has no feature.
     """
     ring_scene = load_sim_scene(RING_SCENE)
     features = [
@@ -403,7 +404,8 @@ def measure(volume: str, frame_id: str, moon: str, *, ring_tau: RingTau | None) 
     )
     cos_psi = np.where(mask, cos_psi, -1.0)
     mu = np.where(mask, np.cos(emission), 0.0)
-    # The normals in J2000.
+    # The unit normals in the moon's body-fixed frame; '@ rotation' below turns them into
+    # J2000.
     normals_body = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], -1)
 
     rows, columns = np.nonzero(mask)

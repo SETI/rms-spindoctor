@@ -14,8 +14,10 @@ frame of Mimas, Enceladus, Tethys, or Dione that meets all of these conditions:
 - The phase angle at the moon's center is at least 110 degrees, so most of the visible
   disc is night side.
 - The Sun-Saturn-moon angle ``beta`` and the Saturn-moon-camera angle ``alpha_p`` are both
-  at most 70 degrees.  Both come from the sub-solar and sub-observer points against the
-  point below Saturn, which is at longitude 0 on a synchronous moon.
+  at most 70 degrees.  Both are measured from the point below Saturn, which is at
+  longitude 0 on a synchronous moon.  ``beta`` is 180 degrees minus the angle from that
+  point to the sub-solar point, and ``alpha_p`` is the angle from that point to the
+  sub-observer point.
 - Saturn's surface and the main rings, inside 140,000 km, are out of the frame.
 - The filter is CL1+CL2, and the calibrated image exists.
 
@@ -53,8 +55,8 @@ RADIUS_PX = (20.0, 200.0)
 #: A ring radius in the frame below this many km puts the main rings in it.
 MAIN_RING_OUTER_KM = 140000.0
 
-#: The value of a geometry summary column that does not apply to the frame.
-NOT_APPLICABLE = -900.0
+#: Values below this mark a geometry summary column that does not apply to the frame.
+NOT_APPLICABLE_BELOW = -900.0
 
 
 def mean_radius_km(moon: str) -> float:
@@ -138,7 +140,7 @@ def volume_candidates(
         phase = row['CENTER_PHASE_ANGLE']
         if resolution <= 0 or phase < MIN_PHASE_DEG:
             continue
-        if row['MINIMUM_EMISSION_ANGLE'] < NOT_APPLICABLE:
+        if row['MINIMUM_EMISSION_ANGLE'] < NOT_APPLICABLE_BELOW:
             continue
         if not (row['MINIMUM_EMISSION_ANGLE'] < 10 and row['MAXIMUM_EMISSION_ANGLE'] > 85):
             continue
@@ -161,10 +163,10 @@ def volume_candidates(
         index_row = index.get(spec)
         if index_row is None:
             continue
-        if saturn_row is not None and saturn_row['MINIMUM_PHASE_ANGLE'] > NOT_APPLICABLE:
+        if saturn_row is not None and saturn_row['MINIMUM_PHASE_ANGLE'] > NOT_APPLICABLE_BELOW:
             continue
         if ring_row is not None and (
-            NOT_APPLICABLE < ring_row['MINIMUM_RING_RADIUS'] < MAIN_RING_OUTER_KM
+            NOT_APPLICABLE_BELOW < ring_row['MINIMUM_RING_RADIUS'] < MAIN_RING_OUTER_KM
         ):
             continue
         filters = index_row['FILTER_NAME']

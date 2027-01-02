@@ -5,19 +5,18 @@ Usage::
     python util/planetshine/irradiance_table.py
 
 For each value of ``beta``, the Sun-Saturn-moon angle, the program prints Saturn's mean
-disc I/F and the planet's irradiance on a surface of each moon that faces Saturn's
-center, as a percentage of the Sun's irradiance on a surface facing the Sun.  For one law
-and one albedo, the percentage is also the ratio of the night side's brightness at the
-point below Saturn to the dayside's brightness at the point below the Sun, both seen
-head-on.  The program needs the SPICE kernels furnished by the Cassini ISS host, and
+disc I/F and the planet's irradiance on a surface element of each moon facing Saturn's
+center, as a percentage of the Sun's irradiance on a surface facing the Sun.  For a
+Lambert surface of one albedo, the percentage is also the ratio of the night side's
+brightness at the point below Saturn to the dayside's brightness at the point below the
+Sun.  The program needs the SPICE kernels furnished by the Cassini ISS host, and
 ``PDS3_HOLDINGS_DIR``, since the host furnishes them when it loads one frame.
 
 The values are for the narrow-angle camera's CL1+CL2.  The moon and the Sun lie in
 Saturn's equatorial plane, as at equinox, so the rings do not cast a shadow on Saturn.
 Each moon stands at its mean distance from Saturn over 2008, sampled from SPICE every 2
-hours.
-Saturn is the spheroid of the body-shape table, and each point of it takes the simulator's
-drawn Saturn photometry at the point's own phase
+hours.  Saturn is the spheroid of the body-shape table, and each point of it takes the
+simulator's drawn Saturn photometry at the point's own phase
 (:func:`~spindoctor.sim.render.bodies.planetshine.planet_sky`).  The disc I/F is the mean
 I/F over Saturn's disc seen from 1e9 km in its equatorial plane.
 """
