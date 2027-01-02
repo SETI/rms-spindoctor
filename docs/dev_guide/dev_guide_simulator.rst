@@ -8606,12 +8606,12 @@ I/F before the albedo is measured.
 
 A calibrated Cassini frame taken through a polarizer reads the surface's I/F times a
 factor: the polarizer combination's throughput over the throughput of its clear
-counterpart (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`).  The factor
-is 0.43 through P0+MT2 and P120+MT2, and 0.32 through P60+GRN and P120+GRN.  Each real
-disc pixel's I/F, less the sky level, is divided by the factor, so the albedo measured is
-the surface's.  The matched disc is drawn at that albedo.  The matched frame is
-calibrated through the same filter, so it carries the same factor and reads the real
-disc's I/F.  The photometric-law study takes the same factor off its discs.
+counterpart, given for each polarizer in :ref:`the Cassini ISS chapter
+<coiss-filter-throughputs>`.  Each real disc pixel's I/F, less the sky level, is
+divided by the factor, so the albedo measured is the surface's.  The matched disc is
+drawn at that albedo.  The matched frame is calibrated through the same filter, so it
+carries the same factor and reads the real disc's I/F.  The photometric-law study takes
+the same factor off its discs.
 
 The albedo includes the surface's darkening with phase, since the laws have no phase
 function: a Dione disc at 34 degrees phase in the RED and GRN filters measures 0.50, one
