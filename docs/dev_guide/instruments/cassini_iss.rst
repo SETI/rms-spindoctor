@@ -660,13 +660,41 @@ frame across sit below 0, down to about -0.0006, as on the real frames. The
 chain's DN ceiling applies before the calibration inverse, so a
 ``coiss_calib_nac`` frame tops out at about 2.2 I/F at the reference exposure.
 
-**Calibration residual.** CISSCAL subtracts per-pixel models from integer DN,
-and their mismatch leaves a pattern the raw frame doesn't carry (see
-:ref:`Instruments <sim-instruments>` for the two keys). On real NAC CALIB frames
-the column pattern repeats from frame to frame (correlation 0.93) at 15 e- rms,
-and the per-pixel term measures 9.4 e-; the WAC measures 30 e- for each. On the
-NAC the two lift the calibrated sky noise at gain state 2 from the raw frame's
-0.6 DN to about 0.9 DN-equivalent, as on the real products.
+**Calibration residual.** CISSCAL subtracts per-pixel models from integer DN, and their
+mismatch leaves a pattern the raw frame doesn't carry (see :ref:`Instruments
+<sim-instruments>` for the two keys). The residual is measured as the CALIB-minus-raw
+difference over the sky of 12-bit full frames, with each line's level removed, in
+electrons. Its column-to-column part is the standard deviation, over columns 8 to 1015, of
+the clipped column means about their 31-column running median. On the NAC it has a median
+of 0.93 e- over 93 frames of 0.01 to 26 s, with a 16th to 84th percentile range of 0.73 to
+1.73 e-. On the WAC it is 0.99 e- over 66 frames of 5 ms to 26 s. On the NAC, binned by
+exposure, the medians lie between 0.8 and 1.4 e- up to 30 s. Binned by gain state, they
+lie between 0.77 and 0.97 e-. On frames of 120 to 1200 s the median reaches 1.6 e-. The
+pattern changes from frame to frame: the median correlation between two frames' patterns
+is 0.49 on the NAC and 0.78 on the WAC. On 15 NAC CALIB frames of 0.05 s, the CALIB
+product's own column pattern, measured the same way, is 0.74 to 2.2 e-.
+
+The difference's larger column features belong to the raw frame. The NAC raw frame's
+first 8 columns read 77 to 223 e- below the rest, and its last column reads 88 e- above.
+The WAC raw frame's first and last columns read 97 and 91 e- above the rest. CISSCAL
+evens these columns out. Over all 1024 columns these edge columns make the standard
+deviation of the NAC's column means 15.6 e- at every exposure up to 30 s. On the NAC the
+difference also carries a smooth column profile of 3.6 e- rms that mirrors the raw
+frame's own profile (correlation -0.89): it is the raw frame's profile, which CISSCAL
+removes. In the CALIB product itself, the NAC's columns 0, 1, and 1023 sit 23, 45, and
+21 e- below their neighbors, and the WAC's columns 0 and 1023 sit 28 and 23 e- below
+theirs.
+
+On 30 NAC sky frames at gain state 2, the difference's per-pixel scatter, estimated from
+the differences of horizontally adjacent pixels, is 1.0 e- as a median absolute
+deviation and 1.2 e- as a clipped standard deviation. Estimated the same way, the
+calibrated sky's noise exceeds the raw frame's by 0.01 to 0.06 DN-equivalent (clipped
+standard deviations, medians of 0.63 and 0.61 DN). On 2 long WAC exposures the per-pixel
+scatter measures 30 e-. On 64 px sky tiles of 10 NAC CALIB frames, 1.3 to 2.1% of the
+power lies at zero vertical frequency, and the lowest of 16 radial frequency bins holds
+0.19 of the power.
+
+.. The per-pixel term is measured again on both cameras in #1821.
 
 **Downlink table.** The two cameras share the 12-to-8-bit downlink table the
 ``sqrt_lut`` quantization decodes through (see :ref:`sim-detector-stage`). Each
@@ -2436,14 +2464,14 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   the refinement has no start, and the frame fails.
 - ``coiss_calib_nac_disc``: a calibrated narrow angle frame of a moon 280 px
   across, offset 57 px, as bright as Dione in a real frame at 34 degrees phase.
-  The answer lands 0.23 px off, toward the Sun, where the navigator's Lambert
+  The answer lands 0.39 px off, toward the Sun, where the navigator's Lambert
   template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`).
 - ``coiss_wac_disc``: a raw wide angle frame of a moon 128 px across, offset
   13 px, as bright as Rhea in a real frame taken through the same filters at the
   same 5 ms exposure. The disc correlation finds the offset to 0.25 px, and the
   frame lands 0.29 px off at medium confidence on every draw.
 - ``coiss_calib_wac_star_field``: a calibrated wide angle star field, 95 stars
-  of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.01 to 0.02 px off.
+  of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.003 to 0.009 px off.
 - ``coiss_calib_wac_star_field_large_offset``: the same field with the offset at
   the largest real per-axis extent, 12.4 px. Both star techniques find the
   offset to within 0.06 px, but an answer within 1 px of the 13 px search limit
