@@ -70,8 +70,6 @@ class MeasureParams:
             residual exceeds this many pixels are dropped and the decomposition
             is repeated once.
         min_stars: Fewest surviving stars for a usable frame decomposition.
-        radial_powers: Polynomial powers (in normalized radius) for the radial
-            distortion fit; the default matches the simulator distortion warp.
         fast_distortion: Passed to ``from_file``.  When True the faster
             approximate oops distortion model is used (matching production
             navigation); when False the full model is applied, so the measured
@@ -87,7 +85,6 @@ class MeasureParams:
     min_peak_over_background: float = 1.3
     residual_clip_px: float = 1.0
     min_stars: int = 6
-    radial_powers: tuple[int, ...] = (3, 5)
     fast_distortion: bool = True
 
 
@@ -96,8 +93,10 @@ class StarMeasurement:
     """One star's predicted and measured position.
 
     Parameters:
-        predicted_vu: Catalog-predicted ``(v, u)`` before the navigation
-            offset, in sensor pixels.
+        predicted_vu: Catalog-predicted ``(v, u)`` shifted by the navigation
+            offset, in sensor pixels: where the star falls on the detector under
+            the navigated pointing, so the radial basis and the twist lever arms
+            are measured from the stars' detector positions.
         detected_vu: PSF-centroided ``(v, u)`` in sensor pixels.
         vmag: Catalog visual magnitude.
         peak_dn: Detected peak value over the local background, in DN.
@@ -328,15 +327,14 @@ def measure_frame(
 
     measurements: list[StarMeasurement] = []
     for star in model.stars:
-        predicted = (float(star.v), float(star.u))
-        shifted = (predicted[0] + offset[0], predicted[1] + offset[1])
+        shifted = (float(star.v) + offset[0], float(star.u) + offset[1])
         detected = _centroid_star(image, psf, shifted, params)
         if detected is None:
             continue
         (det_v, det_u), peak = detected
         measurements.append(
             StarMeasurement(
-                predicted_vu=predicted,
+                predicted_vu=shifted,
                 detected_vu=(det_v, det_u),
                 vmag=float(getattr(star, 'vmag', float('nan'))),
                 peak_dn=peak,
@@ -390,7 +388,7 @@ def _decompose_with_clip(
     """Decompose, drop stars with a large post-twist residual, decompose once more."""
     pred = np.array([m.predicted_vu for m in measurements], dtype=np.float64)
     det = np.array([m.detected_vu for m in measurements], dtype=np.float64)
-    first = decompose_frame(pred, det, center, rho_ref, powers=params.radial_powers)
+    first = decompose_frame(pred, det, center, rho_ref)
     residual_mag = np.hypot(first.twist.residuals_vu[:, 0], first.twist.residuals_vu[:, 1])
     keep = residual_mag <= params.residual_clip_px
     if keep.all() or int(keep.sum()) < params.min_stars:
@@ -398,7 +396,7 @@ def _decompose_with_clip(
     surviving = [m for m, k in zip(measurements, keep, strict=True) if k]
     pred2 = pred[keep]
     det2 = det[keep]
-    second = decompose_frame(pred2, det2, center, rho_ref, powers=params.radial_powers)
+    second = decompose_frame(pred2, det2, center, rho_ref)
     return second, surviving
 
 

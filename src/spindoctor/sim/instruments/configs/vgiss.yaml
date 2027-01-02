@@ -11,6 +11,10 @@
 # as well as the mission and camera, so the realism match can tell the four cameras
 # apart.
 #
+# In each distortion_residual block, k1 and k2 are the simulator warp's
+# coefficients, under which a positive k1 draws a star inward; util/fov_distortion
+# converts the fitted outward displacement of the stars to them.
+#
 # A value marked "published" comes from Benesh and Jepsen 1978 (Voyager
 # Imaging Science Subsystem Calibration Report, JPL 618-802), the PDS
 # Ring-Moon Systems Node Voyager ISS instrument catalogs, or the PROCESSING.TXT
@@ -71,10 +75,23 @@ vgiss_1_nac:
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis: the GEOMED products
   # carry several tenths of a pixel of both radial and non-radial distortion.
-  # The block is the Voyager 2 wide angle camera's measurement.  It is not measured for the Voyager 1 narrow angle camera, which has no locked frame.
-  # Each camera's optics are distinct, so each entry states its own block and
-  # a camera's measurement replaces it when locked frames exist for that camera.
-  distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
+  # This camera is unmeasured (2026-12-30, #355): star navigation locks all four
+  # frames of util/fov_distortion/configs/vg1iss_nac.yaml, three of them verified
+  # library frames, but the centroid search keeps one star or none on each, short
+  # of the minimum of four per frame (#1796).  The block is a stand-in until this
+  # camera is measured.  It is the Voyager 2 narrow angle camera's block, pooled
+  # over 19 of the 27 frames in util/fov_distortion/configs/vg2iss_nac.yaml, the frames
+  # kept by the fit.  That camera is built to the same telescope design on the other
+  # spacecraft, which makes it the most similar camera that has a measurement.  The part
+  # of the residual that comes from each camera's own vidicon may differ.  Its stars
+  # reach 0.87 of the half diagonal, where the block draws a star 0.35 px outward.
+  # Inside 0.7 of the half diagonal the radial term is under 0.1 px.  Beyond the
+  # farthest star the block is an extrapolation.  The non-radial RMS measured on the other
+  # Voyager cameras, 0.20 to 0.25 px, lies below their centroid floor of 0.25 to
+  # 0.32 px, so it cannot be told from centroid noise.  The non-radial wander is
+  # 0.2 px because the resampled vidicon geometry carries coherent tangential
+  # distortion, which a radial polynomial cannot represent.
+  distortion_residual: {k1: 4.90e-04, k2: -1.63e-03, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is DN a magnitude-0
   # star deposits per second.  Estimated: sized so stars at the vidicon's
@@ -416,10 +433,16 @@ vgiss_1_wac:
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis: the GEOMED products
   # carry several tenths of a pixel of both radial and non-radial distortion.
-  # The block is the Voyager 2 wide angle camera's measurement.  It is not measured for the Voyager 1 wide angle camera, which has no locked frame.
-  # Each camera's optics are distinct, so each entry states its own block and
-  # a camera's measurement replaces it when locked frames exist for that camera.
-  distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
+  # This block is this camera's own, pooled over the four verified library star
+  # frames of util/fov_distortion/configs/vg1iss_wac.yaml (2026-12-30, #355): all
+  # four lock and keep 5 to 12 stars, 35 in all.  The block draws a star 0.45 px
+  # inward at half the half diagonal and 0.55 px outward at 0.73, the farthest
+  # star.  The 10.7 px it draws at the corner lies beyond the farthest star, and
+  # only two stars lie beyond 0.65.  The measured non-radial RMS, 0.23 px, lies
+  # below the 0.25 px centroid floor, so it cannot be told from centroid noise.
+  # The non-radial wander is 0.2 px because the resampled vidicon geometry carries
+  # coherent tangential distortion, which a radial polynomial cannot represent.
+  distortion_residual: {k1: 1.14e-02, k2: -2.51e-02, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is DN a magnitude-0
   # star deposits per second.  Estimated: sized so stars at the vidicon's
@@ -792,10 +815,15 @@ vgiss_2_nac:
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis: the GEOMED products
   # carry several tenths of a pixel of both radial and non-radial distortion.
-  # The block is the Voyager 2 wide angle camera's measurement.  It is not measured for the Voyager 2 narrow angle camera, which has its own measurement that is not used here.
-  # Each camera's optics are distinct, so each entry states its own block and
-  # a camera's measurement replaces it when locked frames exist for that camera.
-  distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
+  # k1 and k2 are this camera's own, pooled over the 19 frames kept of the 27 in
+  # util/fov_distortion/configs/vg2iss_nac.yaml (2026-12-30, #355; 23 lock).
+  # Inside 0.7 of the half diagonal the radial term is under 0.1 px, below the
+  # 0.30 px centroid floor, and it draws a star 0.35 px outward at 0.87, the
+  # farthest star.  The measured non-radial RMS, 0.25 px, lies below that floor,
+  # so it cannot be told from centroid noise.  The non-radial wander is 0.2 px
+  # because the resampled vidicon geometry carries coherent tangential distortion,
+  # which a radial polynomial cannot represent.
+  distortion_residual: {k1: 4.90e-04, k2: -1.63e-03, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
@@ -1214,10 +1242,18 @@ vgiss_2_wac:
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis: the GEOMED products
   # carry several tenths of a pixel of both radial and non-radial distortion.
-  # The block is the Voyager 2 wide angle camera's measurement.  It is this camera's own measurement.
-  # Each camera's optics are distinct, so each entry states its own block and
-  # a camera's measurement replaces it when locked frames exist for that camera.
-  distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
+  # k1 and k2 are this camera's own, pooled over 16 frames of
+  # util/fov_distortion/configs/vg2iss_wac.yaml (2026-12-30, #355).  Of its 45
+  # frames, 21 lock, 20 are kept, and the block leaves out 4 of those.  The four
+  # left out leave a residual over twice the cohort median, among them the one
+  # frame whose star-only lock lies 450 px from the other frames' locks.  The block
+  # draws a star 0.22 px inward at half the half diagonal and 0.78 px outward at
+  # 0.76, the farthest star, so the 6.7 px it draws at the corner is an
+  # extrapolation.  The measured non-radial RMS of the 16 frames, 0.20 px, lies
+  # below the 0.32 px centroid floor, so it cannot be told from centroid noise.
+  # The non-radial wander is 0.2 px because the resampled vidicon geometry carries
+  # coherent tangential distortion, which a radial polynomial cannot represent.
+  distortion_residual: {k1: 6.30e-03, k2: -1.52e-02, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
