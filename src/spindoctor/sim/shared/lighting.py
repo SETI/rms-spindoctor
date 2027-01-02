@@ -390,12 +390,31 @@ class IrradianceTable:
         across: A unit (v, u, z) direction perpendicular to ``center``, where ``phi`` is 0.
         values: The values, one row per ``psi`` and one column per ``phi``.
         reach: The largest angle between ``center`` and a point of the light, in radians.
+
+    Two tables with the same axes, reach, and values are equal and hash alike, so a body
+    drawn twice in the same planet's light finds its drawing in the drawing caches, as a
+    body drawn twice in the same sunlight does.
     """
 
     center: tuple[float, float, float]
     across: tuple[float, float, float]
     values: NDArrayFloatType
     reach: float
+
+    def __eq__(self, other: object) -> bool:
+        """Whether another table has the same axes, reach, and values."""
+        if not isinstance(other, IrradianceTable):
+            return NotImplemented
+        return (
+            self.center == other.center
+            and self.across == other.across
+            and self.reach == other.reach
+            and bool(np.array_equal(self.values, other.values))
+        )
+
+    def __hash__(self) -> int:
+        """A hash of the axes, the reach, and the values."""
+        return hash((self.center, self.across, self.reach, self.values.tobytes()))
 
     def cosines(
         self, normal_v: NDArrayFloatType, normal_u: NDArrayFloatType, normal_z: NDArrayFloatType

@@ -224,6 +224,21 @@ def test_a_turned_irradiance_table_follows_the_light() -> None:
     assert lit.turned(**offsets, roll_deg=30.0).center == pytest.approx(expected, abs=1e-12)
 
 
+def test_irradiance_tables_of_the_same_light_are_one_cache_key() -> None:
+    """Two tables built alike from one light are equal and hash alike, so a body drawn in
+    that light twice reuses its cached drawing."""
+    table, _ = _uniform_sphere_table(math.radians(10.0))
+    copy = replace(table, values=table.values.copy())
+    assert copy == table
+    assert hash(copy) == hash(table)
+
+
+def test_irradiance_tables_of_different_lights_differ() -> None:
+    """A table of another light is a different cache key."""
+    table, _ = _uniform_sphere_table(math.radians(10.0))
+    assert replace(table, values=table.values * 0.5) != table
+
+
 def test_planet_light_to_the_right_of_a_boresight_body() -> None:
     """A planet to the right of a boresight body, at its range, lights it from +u."""
     light = planet_light(
