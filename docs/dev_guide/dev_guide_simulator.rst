@@ -6578,13 +6578,11 @@ disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
 A twin's background is drawn by the camera's detector modes. The image library holds five
 Galileo SSI frames of the 1990 Earth flyby at the 10K gain state whose background is the
-camera's zero-exposure offset (see :doc:`instruments/galileo_ssi`). On their twins, the
-line profiles follow the real frames' to 0.109 to 0.116 DN rms. The readout dark's fit to
-the camera's dark file, 0.097 DN rms, and the frames' own scatter about that file, up to
-0.059 DN rms, give 0.114 DN together. In blocks of 50 by 50 pixels the twins differ from
-the frames by 0.39 to 0.47 DN rms, where the offset's undrawn structure is 0.37 DN rms.
-The twins' median is 22 to 24 DN, from the camera entry's bias, where the frames read 10
-DN. The measurement is ``util/gossi_offset/measure_offset.py``, and its results are in
+camera's zero-exposure offset (see :doc:`instruments/galileo_ssi`). Their twins draw the
+offset's rise down the lines as closely as the readout dark's fit to the camera's dark
+file allows, about 0.1 DN rms. They leave out the offset's structure across the lines and
+in blocks, and their level follows the camera entry's bias, about twice the frames'. The
+measurement is ``util/gossi_offset/measure_offset.py``, and its results are in
 ``util/gossi_offset/results/offset.json``.
 
 A twin of a Voyager frame draws the camera's large-scale sky pattern as a random surface
