@@ -140,7 +140,7 @@ sigma.
 
 Five of the six matching scenes take their answer from a ring technique. They are
 navigated from 80 starts across the search window, 16 each. On the saturated B ring, 5
-starts are refused as overexposed before any technique runs, so they give no answer. The
+starts are refused as overexposed before any technique runs, so they do not give an answer. The
 other 75 starts end in successes, and each puts every kept edge on its own drawn edge. The
 start moves the answer along the edges:
 
