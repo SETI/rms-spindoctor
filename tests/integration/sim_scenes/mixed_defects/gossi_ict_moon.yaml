@@ -54,23 +54,24 @@ exposure_sec: 0.0034245
 #
 # The planted offset, 260 px, is the size of the library's Galileo
 # scattered-light offsets (257 and 286 px), pointing up and right, inside the
-# camera's 350 px search window.  The roll is the camera's measured twist,
-# -0.0526 deg, planted with roll fitting off as the camera ships.
+# camera's 350 px search window.  The roll is the camera's twist measured on 7
+# frames, -0.0526 deg, planted with roll fitting off as the camera ships.  The
+# measurement on all 18 frames gives -0.0578 deg.
 #
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  The fused answer lands 0.45 to 0.50 px off, toward the Sun, at medium
-# tier on 23 draws and at low tier on random seed 1212.  The disc correlation lands 0.21
-# to 0.24 px off and BodyLimbNav 0.61 to 0.74 px off.  No expected block asserts the
+# 2101 to 2808).  The fused answer lands 0.36 to 0.41 px off, toward the Sun, at medium
+# tier on 23 draws and at low tier on random seed 1212.  The disc correlation lands 0.15
+# to 0.17 px off and BodyLimbNav 0.57 to 0.62 px off.  No expected block asserts the
 # tier.  BodyBlobNav flags its answer on the 13 draws where it lands 260 px off.  On the
-# other 11 it lands 1.98 to 2.67 px off without flagging it (#975).
+# other 11 it lands 1.97 to 2.65 px off without flagging it (#975).
 #
 # The body shades with the lunar-Lambert law, and the navigator's template is Lambert
 # (#1110).  On a Lambert surface, rendered with the same PSF at this exposure, the fused
-# answer lands 0.23 to 0.28 px off over the same 24 draws, at medium tier on all of them.
-# That is 0.18 to 0.26 px nearer than on the lunar-Lambert body, draw by draw.  The disc
-# correlation lands 0.02 to 0.08 px off on every draw, including those whose band of lost
-# slices crosses the disc.  BodyLimbNav lands 0.51 to 0.54 px off, 0.07 to 0.22 px nearer
-# draw by draw.  BodyBlobNav flags its answer on 13 draws and lands 4.17 to 5.13 px off
+# answer lands 0.15 to 0.24 px off over the same 24 draws, at medium tier on all of them.
+# That is 0.18 to 0.24 px nearer than on the lunar-Lambert body, draw by draw.  The disc
+# correlation lands 0.07 to 0.10 px off on every draw, including those whose band of lost
+# slices crosses the disc.  BodyLimbNav lands 0.34 to 0.51 px off, 0.06 to 0.27 px nearer
+# draw by draw.  BodyBlobNav flags its answer on 13 draws and lands 4.15 to 5.11 px off
 # without flagging it on the other 11.
 artifacts:
   instrument_defaults: true
@@ -94,5 +95,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's template
   # is Lambert (#1110).  The band holds the fused error over the seeds, measured as
   # sim_truth.py describes.
-  known_offset_error_px: 0.478
-  known_offset_error_tol_px: 0.075
+  known_offset_error_px: 0.3875
+  known_offset_error_tol_px: 0.0755

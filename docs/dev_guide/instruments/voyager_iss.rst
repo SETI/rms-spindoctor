@@ -407,9 +407,9 @@ configuration refers to a spacecraft.
 
 **Rotation fitting.** ``fit_camera_rotation`` is ``false``, and that is **not**
 because there is nothing to fit. The distortion analysis measures a
-frame-varying twist on both Voyager 2 cameras, with a corner scatter of 0.28
-pixels, well above the threshold at which a twist counts as one common value,
-and the wide angle mean twist is +0.36 degrees, 4.4 pixels at the corner. No
+frame-varying twist on both Voyager 2 cameras, with corner scatters of 0.61 and
+0.86 pixels, well above the threshold at which a twist counts as one common
+value, and the wide angle mean twist is +0.21 degrees, 2.6 pixels at the corner. No
 static kernel removes a frame-varying twist. The flag is off for cost, and the
 config comment says so.
 
@@ -2180,13 +2180,61 @@ pixels in from the edges (``util/reseau/results/extension_check.json``). The rea
 values are measured on raw frames and applied on the raw grid, so the resample applies
 this factor once, as it does to the archive's frames.
 
-**Distortion residuals.**
-``{k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}``. The non-radial wander
-is non-zero: the resampled vidicon geometry carries coherent tangential
-distortion that a radial polynomial cannot represent. The block is the
-Voyager 2 wide angle measurement. All four entries carry it, which
-under-represents the spread across the four cameras' optics until each camera
-has its own measurement from locked frames.
+**Distortion residuals.** Each entry states its own block, from the star-field
+distortion analysis. A positive ``k1`` draws a star inward, and the analysis
+converts the stars' fitted outward displacement to the warp's coefficients over
+the field radii covered by its stars.
+
+.. list-table:: Distortion residual per entry
+   :header-rows: 1
+
+   * - Entry
+     - ``k1``
+     - ``k2``
+     - ``nonradial_rms_px``
+     - Source
+   * - ``vgiss_1_nac``
+     - 4.90e-04
+     - -1.63e-03
+     - 0.2
+     - the Voyager 2 narrow angle measurement on 19 kept frames of 27
+   * - ``vgiss_1_wac``
+     - 1.14e-02
+     - -2.51e-02
+     - 0.2
+     - this camera's 4 verified library star frames
+   * - ``vgiss_2_nac``
+     - 4.90e-04
+     - -1.63e-03
+     - 0.2
+     - this camera's 19 kept frames of 27
+   * - ``vgiss_2_wac``
+     - 6.30e-03
+     - -1.52e-02
+     - 0.2
+     - 16 of this camera's 20 kept frames of 45
+
+The Voyager 1 narrow angle camera has no measurement of its own: its star frames
+lock, but too few stars on each can be measured. Its entry carries the Voyager 2 narrow
+angle block as a stand-in until it is measured. The Voyager 2 narrow angle camera is
+built to the same telescope design on the other spacecraft, which makes it the most
+similar camera that has a measurement. The part of the residual that comes from each
+camera's own vidicon may differ.
+
+.. Why the Voyager 1 narrow angle search keeps one star is tracked as issue #1796.
+
+The Voyager 2 wide angle block leaves out the four of its 20 kept frames whose residual
+exceeds twice the median, one of them a frame whose star-only lock lies 450 px from the
+other frames' locks. The measured stars reach 0.73 to 0.87 of the half diagonal, so the
+value of a block at the corner is an extrapolation: 6.7 px for the Voyager 2 wide angle
+block, 10.7 px for the Voyager 1 wide angle block, whose outer rise rests on two
+stars, and 0.8 px for the Voyager 2 narrow angle block. The Voyager 2 narrow angle block
+draws its farthest star, at 0.87 of the half diagonal, 0.35 px outward.
+The non-radial wander is 0.2 px on every entry. On the three measured cameras the
+non-radial RMS, 0.20 to 0.25 px, lies below the centroid floor of 0.25 to 0.32 px, so
+the measurement cannot tell a wander of that size from centroid noise. The wander is
+drawn because the resampled vidicon geometry carries coherent tangential distortion,
+which a radial polynomial cannot represent.
 
 **Artifact-mode availability.** The instrument entry's ``artifact_modes.offered``
 lists its modes, and the simulator guide's mode tables
@@ -2519,15 +2567,16 @@ frames. The fitted surfaces are each frame's own fit of the five terms.
      - -0.25
      - -0.24
 
-On the four Voyager catalog scenes, the drawn level and pattern move the navigator's
+On three of the four Voyager catalog scenes, the drawn pattern moves the navigator's
 answer by 0.02 px at most. On ``vgiss_1_nac_disc`` the disc correlation and the limb fit
-give the same answers with and without the pattern, to within 0.001 px. The blob centroid
-moves by 0.26 px, and the ensemble drops it either way, because the disc and limb answers
+give the same answers with and without the pattern, to within 0.011 px. The blob centroid
+moves by 0.01 px, and the ensemble drops it either way, because the disc and limb answers
 supersede it. With the pattern, the fused answer is the disc correlation's alone, at
-confidence 0.81, and lands 0.63 px off. Without it, the disc and limb answers fuse at
-0.99, and the answer lands 0.61 px off. Drawing the pattern on the raw grid's 800 by 800
-pixels takes 1.6 ms, and a whole render of the ``vgiss_1_wac_saturn`` catalog scene takes
-3.2 s with it or without it (medians of 7 interleaved renders each, 2026-12-28).
+confidence 0.81, and lands 0.39 px off. Without it, the disc and limb answers fuse at
+0.99, and the answer lands 0.37 px off, 0.03 px from the answer with the pattern.
+Drawing the pattern on the raw grid's 800 by 800 pixels takes 1.6 ms, and a whole render
+of the ``vgiss_1_wac_saturn`` catalog scene takes 3.2 s with it or without it (medians of
+7 interleaved renders each, 2026-12-28).
 
 **Dark-sky ceiling.** The realism match compares the sky of a frame pair only on patches
 that lie on dark sky in both frames (see :ref:`sim-realism-match`). A patch lies on dark
@@ -3036,8 +3085,10 @@ which points to a wider core that keeps most of its light. The wide angle camera
 rate rests on 69 stars, and its bright stars hold 0.89 to 0.94 of the light. The narrow
 angle camera's rests on 9, and its faint stars read 1.34 times the rate in the 6-pixel
 sum, so its aperture ratios are uncertain by about 30%. Its peak and peak-over-sum ratios
-do not depend on the rate in that way. The Voyager 1 cameras have no star frame that locks
-(see the open items), so their point-source response is not measured.
+do not depend on the rate in that way. The Voyager 1 point-source response is not
+measured: of the Voyager 1 frames the PSF measurement tried, the pointing fix locks on 5
+of 543 narrow angle frames, which hold one usable star, and on none of 130 wide angle
+frames (see PSF kernel above).
 
 A curve applied to each pixel's DN does not describe this. The calibration's per-pixel
 curve restores only a few percent at 240 DN, and a bright star's peak sits far below
@@ -3130,8 +3181,8 @@ factor of the camera's zero point. The discs, rings, and sky of a scene are exte
 sources and are not touched. The Voyager 1 cameras have no measured point-source response,
 so their entries leave out the broadening and their stars keep the kernel's width.
 
-On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 202 and
-114 DN above the sky, against the real frame's 167 and 115 DN.
+On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 206 and
+130 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product, from which the
 calibrated and GEOMED products are made. ``PROCESSING.TXT`` of the volumes describes the
@@ -3237,8 +3288,9 @@ Recalibrating), so the limit already includes this shortfall.
 
 **Realism-match status.** The Voyager 2 PSF kernels are fitted to real stars on
 the raw frames and carried through the archive's resample (see PSF kernel above); the
-Voyager 1 kernels are not measured. The distortion is measured, but on one of the four
-cameras.
+Voyager 1 kernels are not measured. The distortion is measured on three of the four
+cameras, and the Voyager 1 narrow angle entry carries the Voyager 2 narrow angle block
+as a stand-in.
 
 **Body statistics.** The photometric-law study leaves out moons under 10 px across (see
 :ref:`sim-realism-law-study`). Of the cohort's calibrated Voyager frames, ten show a moon
@@ -3508,14 +3560,15 @@ at the full 1000 px GEOMED frame with the camera's vidicon chain. Each follows a
 real frame of its camera, which its comments cite, and holds what that frame
 navigates on: a moon, Saturn, or stars. The offsets are 32 to 49 px, the size of
 the image library's Voyager offsets, and point in four different directions. The
-Voyager 2 scenes plant each camera's measured mean twist. No Voyager 1 twist is
-measured, so the two Voyager 1 scenes plant a placeholder roll of 0.023 degrees,
-the size of the frame-to-frame twist scatter on the Voyager 2 cameras (0.28
-pixels at the corner). Both Voyager 1 scenes plant the same value because
-rotation is grouped per spacecraft. The only measurement points the other way:
-the mean twists of the two Voyager 2 cameras differ (0.030 and 0.358 degrees), so a
-measured Voyager 1 twist may differ between the two cameras by far more than the
-placeholder. Roll fitting stays off, as the cameras ship.
+Voyager 2 scenes plant each camera's mean twist measured on 5 and 14 locked frames
+(0.030 and 0.358 degrees). The measurement on 19 and 20 kept frames gives 0.042 and
+0.210 degrees. The two Voyager 1 scenes plant a placeholder roll of 0.023 degrees,
+the size of the frame-to-frame twist scatter on the Voyager 2 cameras in the
+measurement on 5 and 14 locked frames (0.28 pixels at the corner).
+Both Voyager 1 scenes plant the same value because rotation is grouped per
+spacecraft. The Voyager 1 wide angle twist measured on four star frames is 0.450
+degrees, and the narrow angle twist is unmeasured. Roll fitting stays off, as the
+cameras ship.
 
 The simulated frames are in I/F, and the exposure does not change a simulated
 body's brightness in I/F; it sets the raw DN deposited by the body, and so the I/F
@@ -3532,12 +3585,13 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a Voyager 1
-  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.24 to 0.83 px off over 24
-  draws, at medium confidence. On 20 draws it fuses the disc correlation and the limb fit,
-  and on 4 it is the disc correlation's alone. It lands toward the Sun, where the
-  navigator's Lambert template meets the lunar-Lambert surface (see
-  :ref:`sim-photometric-laws`). On a Lambert
-  surface it lands 0.08 to 0.59 px off.
+  frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.06 to 0.60 px off over 24
+  draws. On 20 draws it fuses the disc correlation and the limb fit at medium confidence.
+  On 4 it is the disc correlation's alone, at medium confidence on 2 and low on 2. On a
+  Lambert surface it lands 0.07 to 0.49 px off. The navigator's template is a Lambert disc
+  (see :ref:`sim-photometric-laws`). On each draw, the lunar-Lambert surface puts the
+  answer 0.37 to 0.45 px from where a Lambert surface puts it. That shift is less than the
+  0.54 px scatter over the draws.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening of 8.6
   degrees, after two library frames at 7.68 s, offset 32 px. The scale, the ring radii,
   and the ring brightness follow the real frame, and the planet's disc follows the real
@@ -3548,12 +3602,12 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   medium confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at 0.48 s,
   offset 49 px. With the camera's measured star zero point, the star-field fit locks on 6
-  of 13 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
-  and the answer lands 0.05 to 0.20 px off over 24 draws, at medium or high confidence.
-  The two brightest stars peak at about 202 and 114 DN above the sky, against the 167 and
-  115 raw DN of the real frame. The scene turns on the despike. The brighter star reaches
-  the vidicon's full scale on the raw grid after the core broadening (see Core broadening
-  of bright stars), so it peaks above the real one.
+  of 12 predicted stars at confidence 0.93 on the committed draw, as on the real frame,
+  and the answer lands 0.02 to 0.28 px off over 24 draws, at high confidence.
+  The two brightest stars peak at about 206 and 130 DN above the sky, against the 167 and
+  115 raw DN of the real frame. Both stars peak above the real ones, because a simulated
+  bright narrow angle star holds more light than a real one (see Open items). The scene
+  turns on the despike.
 - ``vgiss_2_wac_star_field``: a Scorpius field at 0.48 s, after a frame of the twist
   measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has a V 4.5
   companion, beta2 Scorpii, 1.1 px away. The pair peaks 30 DN above the simulated sky,
@@ -3562,7 +3616,7 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   magnitude brighter than the raw rate, for the GEOMED area and the light outside the
   aperture (see Star zero points). The twist of +0.358 degrees moves the navigator's
   measured stars by 0.07 to 3.2 px, and their mean position by 1.6 px, so the answer lands
-  1.0 to 1.4 px off over 24 draws. Without the twist it lands 0.18 px off.
+  1.1 to 1.5 px off over 24 draws. Without the twist it lands 0.27 px off.
 
 The two scenes with a disc are the slowest in the class. Each takes about a
 minute to render and navigate on a quiet machine and two to three minutes on a
@@ -3633,26 +3687,28 @@ Open items
   the Voyager 1 narrow-angle star sigma rests on 8 frames.
 * The wide-angle rate rests on 13 bright stars, and fainter stars read brighter than
   it predicts.
-* The four simulator cameras carry the same distortion block, although each camera's
-  optics are its own, and the two Voyager 1 cameras carry the estimated PSF kernel.
+* The Voyager 1 narrow angle entry carries the Voyager 2 narrow angle distortion block
+  as a stand-in until its own stars can be measured. The two Voyager 1 cameras carry the
+  estimated PSF kernel.
 * Measure the Voyager 1 cameras' point-source response. Their entries leave out the
-  broadening of a bright star's core, because no star frame of either camera locks, and a
-  bright simulated star on them peaks above a real one.
+  broadening of a bright star's core, because the PSF measurement locks on 5 of 543
+  narrow angle frames, which hold one usable star, and on none of 130 wide angle frames.
+  A bright simulated star on them peaks above a real one.
 * The narrow angle light deficit is not drawn. The narrow angle stars between 300 and 700
   DN predicted hold 0.52 to 0.54 of the catalog zero point's light in 6 pixels, and the
   stars above 700 DN hold 0.28. In 6 pixels, the catalog zero point's light is 1.67 times
   the light of the camera's linear stars. A broadened core cannot move that much light
   beyond 6 pixels, and the aperture sums cannot separate light lost from light spread, so
-  the broadening draws only the loss of peak and keeps each star's light. A simulated
-  bright narrow angle star holds more light than a real one, and the V 3.86 star of
-  ``vgiss_2_nac_star_field`` reaches the vidicon's full scale on the raw grid.
+  the broadening draws only the loss of peak and keeps each star's light. As a result, a
+  simulated bright narrow angle star holds more light than a real one, and it peaks above
+  a real star of the same magnitude.
 * The wide angle width law is least constrained above 373 DN predicted, where 11 stars
   fit, all at 517 to 628 DN. The law adds 1.2 px\ :sup:`2` at 628 DN. The star elongation
   fits' ``x0`` of about 180 to 200 DN (wide angle) and 220 to 280 DN (narrow angle) for
   ``DN = x / (1 + x / x0)`` come from bins of 2 to 13 stars that fit poorly.
-* The Voyager 1 cameras draw round stars: no Voyager 1 star frame locks well enough to
-  measure an elongation (5 of 543 narrow angle frames, with one usable star, and none of
-  130 wide angle frames).
+* The Voyager 1 cameras draw round stars: too few of the Voyager 1 frames tried by the
+  PSF measurement lock to measure an elongation (5 of 543 narrow angle frames, with one
+  usable star, and none of 130 wide angle frames).
 * Check the exposures of the Voyager 2 zero-point stars. The zero-point fits do not
   limit the exposure, and stars smeared by a long exposure hold more light outside the
   6-pixel aperture than the kernel predicts (1.49 and 1.14 times the light within 3
@@ -3688,5 +3744,6 @@ Open items
   camera's median CALIB noise is 0.62 DN up to 25.5 DN and 0.68 DN in the 8 frames above
   (see Read noise). Measure more of the camera's frames at high raw levels, and decide
   whether the entry draws a rise there.
-* The Voyager 1 cameras have no twist or distortion measurement: no frame of
-  the Voyager 1 cohort locked.
+* The Voyager 1 narrow angle camera has no twist or distortion measurement: its four
+  star frames lock, but the centroid search keeps fewer than four stars on each. The
+  Voyager 1 wide angle twist and distortion rest on four frames of one sequence.

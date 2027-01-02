@@ -35,6 +35,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / 'src'))
 
 from util.fov_distortion.config import AnalysisConfig, load_config  # noqa: E402
+from util.fov_distortion.decompose import RADIAL_POWERS  # noqa: E402
 from util.fov_distortion.measure import (  # noqa: E402
     FrameMeasurement,
     MeasureParams,
@@ -112,7 +113,7 @@ def _frame_row(frame: FrameMeasurement) -> dict[str, object]:
             'rms_after_twist_px': round(decomp.rms_after_twist_px, 4),
             'rms_after_radial_px': round(decomp.rms_after_radial_px, 4),
             'radial_k1': f'{k_sim[0]:.3e}',
-            'radial_k2': f'{k_sim[1]:.3e}' if len(k_sim) > 1 else '',
+            'radial_k2': f'{k_sim[1]:.3e}',
             'rms_radial_px': round(decomp.radial.rms_radial_px, 4),
             'rms_nonradial_px': round(decomp.radial.rms_nonradial_px, 4),
         }
@@ -136,10 +137,11 @@ def _summary_dict(summary: InstrumentSummary) -> dict[str, object]:
     if summary.pooled_radial is not None:
         model = summary.pooled_radial.model
         out['aggregate_radial'] = {
-            'powers': list(model.powers),
+            'powers': list(RADIAL_POWERS),
             'k_sim': list(model.k_sim),
             'coeffs_px': list(model.coeffs_px),
             'rho_ref_px': model.rho_ref_px,
+            'rho_max_n': model.rho_max_n,
             'rms_radial_px': model.rms_radial_px,
             'rms_nonradial_px': model.rms_nonradial_px,
         }
@@ -214,12 +216,11 @@ def run_cohort(
                     _ok = sum(1 for f in frames if f.decomposition is not None)
                     print(f'[{cohort_name}]   {i}/{len(jobs)} done ({_ok} ok)', flush=True)
 
-    summary = summarize_instrument(
-        config.inst_id,
-        config.label,
-        frames,
-        radial_powers=config.params.radial_powers,
-    )
+    # The pool returns frames as they finish; the configuration's order makes the
+    # CSV the same on every run.
+    position = {url: i for i, url in enumerate(urls)}
+    frames.sort(key=lambda frame: position[frame.url])
+    summary = summarize_instrument(config.inst_id, config.label, frames)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     _write_frames_csv(frames, out_dir / f'{cohort_name}_frames.csv')
