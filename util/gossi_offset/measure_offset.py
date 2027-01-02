@@ -2,7 +2,7 @@
 
 Usage::
 
-    /seti/newnav/capped-run.sh python -m util.gossi_offset.measure_offset [--out-dir DIR]
+    python -m util.gossi_offset.measure_offset [--out-dir DIR]
 
 The background of a short raw SSI frame of empty sky is the camera's zero-exposure
 offset: the bias and the charge collected by each line while it waits to be read.  This
