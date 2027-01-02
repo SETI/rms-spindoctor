@@ -57,7 +57,7 @@ import time
 import traceback
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -389,7 +389,9 @@ def _ring_geometry(scene_json: str) -> tuple[Any, list[_Edge], list[_Edge], floa
 
     Returns:
         The renderer's view, the drawn edges, the predicted navigable edges, the ring
-        system's scale in km per ring-plane pixel, the ring epoch, and the scene time.
+        system's scale in km per ring-plane pixel, the ring epoch, and the scene time.  A
+        drawn edge with inclination modes is shifted radially by its height as the view
+        shows it (:meth:`~spindoctor.sim.shared.ring_projection.RingProjection.height_shift`).
     """
     from util.ring_frame import _ring_view
 
@@ -421,10 +423,20 @@ def _ring_geometry(scene_json: str) -> tuple[Any, list[_Edge], list[_Edge], floa
             shaped = drawn_feature(feature) if drawn else feature
 
             def prepare(orbit: Any, feature: Any = feature, outer: bool = False) -> Any:
-                """Take a catalog orbit to the drawn one, or keep it as predicted."""
+                """Take a catalog orbit to the drawn one, or keep it as predicted.
+
+                A drawn edge with inclination modes takes the view's height shift, as the
+                renderer draws it; the predicted edge stays in the ring plane.
+                """
                 if not drawn:
                     return orbit
-                return drawn_orbit(orbit, feature, km_per_pixel=km_per_px, outer=outer)
+                edge = drawn_orbit(orbit, feature, km_per_pixel=km_per_px, outer=outer)
+                if not edge.inclination_modes:
+                    return edge
+                height_to_radius, height_per_radius = view.height_shift()
+                return replace(
+                    edge, height_to_radius=height_to_radius, height_per_radius=height_per_radius
+                )
 
             orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_px))
             layout = ring_feature_layout(shaped, scale=1.0, km_per_pixel=km_per_px)

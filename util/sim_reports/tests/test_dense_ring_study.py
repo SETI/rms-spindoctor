@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
+from dataclasses import replace
 
+import numpy as np
 import pytest
 from util.sim_reports import dense_ring_study as study
+
+from spindoctor.sim.shared.ring import compute_orbit_heights, compute_orbit_radii
 
 
 def _scene(stem: str) -> dict[str, object]:
@@ -109,6 +114,20 @@ def test_edge_landings_count_a_coincident_drawn_edge_as_the_edge_itself() -> Non
     landings = study.edge_landings(_scene('huygens_gap_catalog'), (0.0, 0.0))
     inner = next(x for x in landings if x.feature == 'HUYGENS_GAP' and x.edge == 'inner')
     assert inner.correct
+
+
+def test_ring_geometry_shifts_an_inclined_drawn_edge_as_the_view_shows_its_height() -> None:
+    """Off the line of nodes, the Strange ringlet's height moves its drawn edge radially."""
+    scene = _scene('huygens_gap_catalog')
+    view, drawn, _, _, epoch, scene_time = study._ring_geometry(json.dumps(scene, sort_keys=True))
+    orbit = next(edge.orbit for edge in drawn if edge.label == 'STRANGE_RINGLET:inner')
+    lam = np.array([0.5 * math.pi])
+    flat = replace(orbit, height_to_radius=0.0, height_per_radius=0.0)
+    flat_r = compute_orbit_radii(lam, flat, epoch=epoch, time=scene_time)
+    height = compute_orbit_heights(lam, orbit, epoch=epoch, time=scene_time)
+    p, q = view.height_shift()
+    drawn_r = compute_orbit_radii(lam, orbit, epoch=epoch, time=scene_time)
+    assert float(drawn_r[0] - flat_r[0]) == pytest.approx(float(height[0] * (p + q * flat_r[0])))
 
 
 def test_edge_landings_follow_a_drawn_eccentricity() -> None:
