@@ -1700,9 +1700,10 @@ cannot close, it is recorded here rather than force-fitted:
      linearly by 55 e- from the first line to the last at every exposure,
      and CISSCAL's dark model removes the ramp but not its shot noise;
    - the calibration residual (``calibration_column_residual_e`` and
-     ``calibration_pixel_residual_e``): CALIB minus raw carries a column
-     pattern fixed per camera (frame-to-frame correlation 0.93, NAC 15 e-)
-     and a per-pixel term (NAC 9.4 e-) that the raw frames don't have.
+     ``calibration_pixel_residual_e``): CALIB minus raw carries a
+     column-to-column pattern (NAC 0.93 e-, WAC 0.99 e-, fixed in electrons
+     up to 30 s) and a per-pixel scatter (NAC 1.0 to 1.2 e-) that the raw
+     frames don't have.
 
    The matched scenes render each frame's own filter, gain state, and
    downlink table (``sqrt_lut`` through the 12-to-8-bit table measured from
@@ -3051,12 +3052,13 @@ I/F-calibrated vs raw-DN navigation
 
 Every sweep and scene above renders in raw DN. The ``planted_offset_disc_if``
 invariant scene confirms navigation is unit-agnostic: the same kind of body on the
-I/F-calibrated ``coiss_calib_nac`` instrument lands 0.44 px from the planted offset,
-the error the raw-DN disc scenes show.
-That scene carries no ``artifacts`` block, so it renders through the stage floor
-(noise-free); a ``calibrated_if`` scene with ``instrument_defaults`` runs the
-full DN detector chain and then the calibration inverse, so calibrated frames
-carry propagated shot and read noise and quantization texture in I/F units.
+I/F-calibrated ``coiss_calib_nac`` instrument lands 0.369 to 0.377 px from the
+planted offset, near the 0.389 to 0.398 px of the raw-DN ``planted_offset_disc``.
+That scene turns on the camera's noise alone (``instrument_defaults: [noise]``), so
+it carries propagated shot and read noise through the calibration inverse into I/F.
+A ``calibrated_if`` scene with every ``instrument_defaults`` group runs the full DN
+detector chain and then the calibration inverse, so calibrated frames carry
+propagated noise and quantization texture in I/F units.
 The realism match above compares exactly that path against the real
 calibrated cohorts.
 
@@ -3305,14 +3307,15 @@ and it recovers on every noise draw.
      - Calibrated result
      - Raw twin
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
-     - every step recovers; error at most 0.058 px
+     - every step recovers; error at most 0.063 px
      - fails at 64 DN; error at most 0.056 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
-     - recovers to 10 ms (about 90 e- at the disc's peak), with the disc carrying it
-       to 30 ms (about 340 e-) and the limb fit at 10 ms; fails at 5 ms (about 30 e-)
+     - recovers to 30 ms (about 340 e- at the disc's peak), with the disc carrying
+       it. At 10 ms (about 90 e-) it fails with every technique flagged spurious, as
+       19 of 25 noise draws do. It fails at 5 ms (about 30 e-).
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
-     - every step recovers; error 0.056 to 0.064 px at every offset
+     - every step recovers; error 0.061 to 0.069 px at every offset
      - every step recovers; error 0.046 to 0.067 px at every offset
 
 The two discs carry comparable charge (about 1,340 DN at the calibrated
@@ -3333,7 +3336,7 @@ refines the offset on the high-pass versions of the image and the template, in a
 window that reaches half a pixel to each side of the sub-pixel estimate of a
 quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
 therefore does not end the refinement at the edge of its window, and the error
-of each sweep stays between 0.05 and 0.07 px at every offset. Because the error
+of each sweep stays between 0.046 and 0.069 px at every offset. Because the error
 is nearly the same at every offset, the sweeps point to a steady bias rather than
 the refinement grid, but they record only its size, not its direction, so the
 cause is not isolated. The simulated template's pedestal is one candidate, and no
