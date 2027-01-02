@@ -6577,8 +6577,8 @@ sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all aroun
 disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
 A twin's background is drawn by the camera's detector modes, so it holds only the
-structure those modes draw. Each instrument chapter says what its twins' backgrounds leave
-out.
+structure drawn by those modes. Each instrument chapter says what its twins' backgrounds
+leave out.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then
