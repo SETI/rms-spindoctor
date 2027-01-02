@@ -5180,9 +5180,9 @@ catalog that differs from the drawn rings: a drawn gap left out of the catalog, 
 given narrower than the one drawn. The navigator keeps a narrow gap or ringlet only when
 it is at least two pixels of the finest radial resolution wide. Where it keeps one, the
 edge fit chooses the right edges. Where it leaves one out, the fit chooses the right
-edges among the frame's other edges. Two scenes of the class, ``keeler_gap_narrow_catalog`` and
-``b_ring_uncataloged_gap``, hold wrong-edge answers. The measurements of each part are in
-``util/sim_reports/dense_ring_study.md``.
+edges among the frame's other edges. Two scenes of the class,
+``keeler_gap_narrow_catalog`` and ``b_ring_uncataloged_gap``, hold wrong-edge answers.
+The measurements of each part are in ``util/sim_reports/dense_ring_study.md``.
 
 .. Issues 346 and 373
 
