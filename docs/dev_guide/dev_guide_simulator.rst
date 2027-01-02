@@ -8625,7 +8625,7 @@ off, recovers the albedo assigned to the matched body to 0.3% on the 7 NAC bodie
 The round trip recovers the albedo of small discs at high phase least closely.  The lit
 part of such a disc is a thin crescent, and the wing of the camera's PSF (see
 :ref:`the Cassini ISS chapter <coiss-psf-kernels>`) carries light from it onto the unlit
-side and the sky, so the matched disc reads darker than the albedo it was drawn at.  The
+side and the sky, so the matched disc reads darker than its assigned albedo.  The
 real disc loses light to its own wing in the same way, which lowers the albedo assigned
 to the matched body; that loss is only inferred, from the model of the wing.  The
 measurements of each frame are in ``util/sim_realism/ALBEDO_ROUND_TRIP.md``.
