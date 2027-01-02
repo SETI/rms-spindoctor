@@ -1,4 +1,4 @@
-"""Unit tests for the Galileo SSI offset-frame estimators."""
+"""Unit tests for the Galileo SSI zero-exposure offset measurements."""
 
 from __future__ import annotations
 
@@ -50,7 +50,10 @@ def test_line_profile_marks_a_lost_line() -> None:
 
 
 def test_line_ramp_skips_a_lost_line() -> None:
-    """A lost line in the first block leaves the ramp of a frame from 10 to 17 DN at 7 DN."""
+    """A frame that steps from 10 to 17 DN keeps its 7 DN ramp.
+
+    The ramp holds when a line of the first block is lost.
+    """
     frame = np.full((_SIZE, _SIZE), 10.0)
     frame[400:] = 17.0
     frame[40] = 0.0

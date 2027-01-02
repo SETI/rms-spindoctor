@@ -1,45 +1,48 @@
-"""Measure the zero-exposure offset frame of Galileo SSI and compare twins with real frames.
+"""Measure the zero-exposure offset of Galileo SSI and compare twins with real frames.
 
 Usage::
 
-    python -m util.gossi_offset.measure_offset [--out-dir DIR]
+    /seti/newnav/capped-run.sh python -m util.gossi_offset.measure_offset [--out-dir DIR]
 
-The background of a short raw SSI frame of empty sky is the camera's zero-exposure offset:
-the bias and the charge collected by each line while it waits to be read.  This script measures
-that offset on the calibration volume's dark files and on the 1990 Earth-flyby frames of
-GO_0003 that took it at several exposures and gain states, and compares the simulated twins
-of the image library's five frames of that sequence with the real frames.
+The background of a short raw SSI frame of empty sky is the camera's zero-exposure
+offset: the bias and the charge collected by each line while it waits to be read.  This
+script measures that offset on the calibration volume's dark files and on the 1990
+Earth-flyby frames of GO_0003, taken at several exposures and gain states.  It also
+compares the simulated twins of the image library's five frames of that sequence with the
+real frames.
 
 Dark files.  The full-frame dark files of the 60 2/3 s frame mode on GO_0001
-(``DARK/<gain>F60[X]_DC0<n>.DAT``, :data:`DARK_FILES`), and the summation-mode files of the
-15 1/6 s mode (:data:`SUMMATION_FILES`).  Each is a sum of zero-exposure frames scaled by
-its VICAR label's ``PICSCALE``, which the script divides out to get DN.  The VICAR ``GAIN``
-code (1 is 400K, 4 is 10K) is one more than the simulator's gain state, whose electrons per
-DN come from the ``gossi`` entry of the instrument catalog.
+(``DARK/<gain>F60[X]_DC0<n>.DAT``, :data:`DARK_FILES`), and the summation-mode files of
+the 15 1/6 s mode (:data:`SUMMATION_FILES`).  Each is a sum of zero-exposure frames scaled
+by its VICAR label's ``PICSCALE``, which the script divides out to get DN.  The VICAR
+``GAIN`` code (1 is 400K, 4 is 10K) is one more than the simulator's gain state, whose
+electrons per DN come from the ``gossi`` entry of the instrument catalog.
 
 Line profile.  A frame's profile is each line's mean over samples 20 to 779 after the
 lowest and highest :data:`TRIM_PX` values are left out, so a star or a hot pixel does not
-move it.  A line of which more than half the samples read 0 DN was lost in transmission and
-is left out.  The last samples of a frame read 0 DN in every file, and line 0 reads higher
-than the lines after it, so the fits use lines 1 to 789.  The line ramp is the mean of lines
-700 to 788 less the mean of lines 1 to 89.
+move it.  The last 12 samples read 0 DN in every file, so a profile stops at sample 779.
+A line of which more than half the samples read 0 DN was lost in transmission and is left
+out.  Line 0 reads higher than the lines after it, so the fits start at line 1, and they
+end at line 789.  The line ramp is the mean of lines 700 to 788 less the mean of lines 1
+to 89.
 
-Readout dark.  A profile in electrons is fitted with ``c + A x**p``, where ``x`` runs from 0
-at the first line to 1 at the last.  ``A`` and ``p`` are the ``amplitude`` and
-``nonlinear`` of the simulator's ``readout_dark`` mode, and ``c`` is the level left to
-the bias.  The joint fit shares ``A`` and ``p`` across the 10K and 40K files of
-:data:`JOINT_FILES`, each with its own ``c``.
+Readout dark.  A profile in electrons is fitted with ``c + A x**p``, where ``x`` runs from
+0 at the first line to 1 at the last.  ``A`` and ``p`` are the ``amplitude`` and
+``nonlinear`` of the simulator's ``readout_dark`` mode, and ``c`` is a constant level,
+which the bias and the rest of the offset supply.  The joint fit shares ``A`` and ``p``
+across the 10K and 40K files of :data:`JOINT_FILES`, each with its own ``c``.
 
-Column structure.  The frame less its line profile, averaged in blocks of :data:`BLOCK_PX`
-pixels with a sigma-clipped mean, gives the structure that a line profile leaves out.  The
-column slope is the least-squares slope of the trimmed column means over samples 20 to 779,
-in DN across that span.
+Column structure.  The frame less its line profile, averaged in blocks of
+:data:`BLOCK_PX` pixels with a sigma-clipped mean, gives the structure left out by a line
+profile.  The column slope is the least-squares slope of the trimmed column means over
+samples 20 to 779, in DN across that span.
 
-Earth-flyby frames.  The OPNAV01A and OPNAV01B frames of GO_0003 (the image index's
+Earth-flyby frames.  The OPNAV01A and OPNAV01B frames of GO_0003 (the PDS3 index's
 ``OBSERVATION_ID``) repeat 200, 133.33, 100, and 50 ms at the 10K gain state and 100 ms at
-100K at each pointing.  Each frame's line ramp, the mean of its block map, and the rms of
-its block map less that of the 10K dark file ``4F60_DC01`` (each difference less its median)
-are reported by gain and exposure.
+100K at each pointing.  The script reports each frame's line ramp and the mean of its
+block map.  It also reports the rms of the difference between the frame's block map and
+that of the 10K dark file ``4F60_DC01``, about the difference's median.  The results are
+given by gain and exposure.
 
 Twins.  For each library frame, the angles of the Earth and the Moon from the optical axis
 are given, from the frame's SPICE geometry.  Each library frame's twin scene is built with
@@ -47,8 +50,8 @@ are given, from the frame's SPICE geometry.  Each library frame's twin scene is 
 reads it (:func:`~spindoctor.obs.sim_real_frame.render_navigated_frame`).  Two statistics
 compare the twin's background with the real frame's: the rms over lines 1 to 789 of the
 difference of their line profiles, and the rms over the block maps of the difference of
-their block maps, each difference less its median.  The tolerance of each is set from the
-real data alone:
+their block maps, each difference about its median.  The tolerance of each is set from
+the real data alone:
 
 * Line profile: the joint readout-dark model's rms about ``4F60_DC01``'s profile, added in
   quadrature to the largest rms of a library frame's profile about ``4F60_DC01``'s.
@@ -108,7 +111,7 @@ SUMMATION_FILES = ('4S15_DC01', '3S15_DC01')
 #: the first two clock ranges.
 JOINT_FILES = ('4F60_DC01', '4F60_DC02', '3F60_DC01', '3F60_DC02')
 
-#: The dark file the Earth-flyby frames and the twins are compared with.
+#: The dark file compared with the Earth-flyby frames and the twins.
 REFERENCE_DARK = '4F60_DC01'
 
 #: The image library's frames of the Earth-flyby sequence.
@@ -120,10 +123,10 @@ FLYBY_OBSERVATIONS = ('OPNAV01A_LCAL', 'OPNAV01B_LCAL')
 #: The values left out at each end of a line or a column before its mean is taken.
 TRIM_PX = 60
 
-#: The samples a profile is taken over, which leave out the frame's edges.
+#: The samples averaged in a line profile.  They leave out the frame's edges.
 FIRST_SAMPLE, END_SAMPLE = 20, 780
 
-#: The lines the readout-dark fits and the profile comparisons use.
+#: The lines used by the readout-dark fits and the profile comparisons.
 FIRST_LINE, END_LINE = 1, 790
 
 #: The side of a block of the block map, in pixels.
@@ -208,7 +211,10 @@ def line_profile(image: np.ndarray, *, trim: int = TRIM_PX) -> np.ndarray:
 
 
 def column_slope(image: np.ndarray, *, trim: int = TRIM_PX) -> float:
-    """The slope of the trimmed column means across samples 20 to 779, in DN over that span."""
+    """The slope of the trimmed column means across samples 20 to 779, in DN.
+
+    The slope is given as the change across that span.
+    """
     cut = image[FIRST_SAMPLE:END_SAMPLE, FIRST_SAMPLE:END_SAMPLE]
     means = np.array([trimmed_mean(column, trim) for column in cut.T])
     samples = np.arange(cut.shape[1], dtype=float)
@@ -216,12 +222,15 @@ def column_slope(image: np.ndarray, *, trim: int = TRIM_PX) -> float:
 
 
 def line_ramp(profile: np.ndarray) -> float:
-    """The mean of lines 700 to 788 less the mean of lines 1 to 89, over the lines kept."""
+    """The mean of lines 700 to 788 less the mean of lines 1 to 89.
+
+    Each mean is taken over the lines kept.
+    """
     return float(np.nanmean(profile[RAMP_LAST]) - np.nanmean(profile[RAMP_FIRST]))
 
 
 def block_map(image: np.ndarray, *, block: int = BLOCK_PX) -> np.ndarray:
-    """The sigma-clipped mean of each block, NaN where a block keeps under half its pixels.
+    """The sigma-clipped mean of each block, NaN where under half its pixels are kept.
 
     Parameters:
         image: The frame.
@@ -286,8 +295,8 @@ def fit_joint_readout_dark(profiles_e: list[np.ndarray]) -> dict[str, Any]:
         profiles_e: The line profiles, in electrons, each of the same number of lines.
 
     Returns:
-        ``amplitude_e``, ``nonlinear``, their formal errors, each profile's ``level_e``, and
-        the rms of each profile about the fit.
+        ``amplitude_e``, ``nonlinear``, their formal errors, each profile's ``level_e``,
+        and the rms of each profile about the fit.
     """
     x = line_fraction(profiles_e[0].size)[FIRST_LINE:END_LINE]
     count = len(profiles_e)
@@ -351,7 +360,7 @@ def measure_darks(dark_dir: Path) -> dict[str, Any]:
 
 
 def flyby_frames(volume: Path) -> list[tuple[str, Path]]:
-    """The OPNAV01A and OPNAV01B frames of GO_0003, from its image index."""
+    """The OPNAV01A and OPNAV01B frames of GO_0003, from its PDS3 index."""
     table = PdsTable(str(volume / 'INDEX' / 'IMGINDEX.LBL'))
     frames = []
     for row in table.dicts_by_row():
@@ -399,15 +408,15 @@ def measure_flyby(volume: Path, dark_dir: Path) -> dict[str, Any]:
 
 
 def axis_angle_deg(obs: ObsSnapshotInst, body: str) -> float:
-    """The angle between the camera's optical axis and a body's apparent center, in degrees.
+    """The angle between the optical axis and a body's apparent center, in degrees.
 
     Parameters:
         obs: The real observation.
         body: The body's name.
 
     Returns:
-        The angle from the camera frame's ``+z`` axis to the body's apparent direction, with
-        light time and aberration.
+        The angle from the camera frame's ``+z`` axis to the body's apparent direction,
+        with light time and aberration.
     """
     event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
     _, arrival = Body.as_body(body).path.photon_to_event(event)
@@ -418,7 +427,7 @@ def axis_angle_deg(obs: ObsSnapshotInst, body: str) -> float:
 
 
 def compare_twins(darks: dict[str, Any], flyby: dict[str, Any], dark_dir: Path) -> dict[str, Any]:
-    """Render each library frame's twin and compare its background with the real frame's."""
+    """Render each library frame's twin and compare its background with the real one's."""
     joint = darks['joint']
     reference, info = read_dark(dark_dir / f'{REFERENCE_DARK}.DAT')
     gain = gain_e_per_dn(info['gain'])
@@ -480,7 +489,7 @@ def _json_ready(value: Any) -> Any:
 
 
 def main() -> None:
-    """Measure the dark files and the flyby frames, compare the twins, and write the results."""
+    """Measure the dark files and flyby frames, compare the twins, and write results."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
     parser.add_argument('--out-dir', type=Path, default=Path(__file__).parent / 'results')
     args = parser.parse_args()
