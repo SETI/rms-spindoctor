@@ -32,7 +32,26 @@ def test_summary_recovers_aggregate_radial() -> None:
     frames = [make_frame(twist_deg=0.05, k1=0.01, seed=i, name=f'F{i}') for i in range(6)]
     summary = summarize_instrument('syn', 'Synthetic', frames)
     assert summary.pooled_radial is not None
-    assert summary.pooled_radial.model.k_sim[0] == pytest.approx(0.01, abs=2e-3)
+    model = summary.pooled_radial.model
+    assert model.coeffs_px[0] / model.rho_ref_px == pytest.approx(0.01, abs=2e-3)
+
+
+def test_summary_does_not_depend_on_frame_order() -> None:
+    frames = [make_frame(twist_deg=0.05, k1=0.01, seed=i, name=f'F{i}') for i in range(6)]
+    forward = summarize_instrument('syn', 'Synthetic', frames)
+    backward = summarize_instrument('syn', 'Synthetic', frames[::-1])
+    assert forward.pooled_radial is not None
+    assert backward.pooled_radial is not None
+    assert forward.pooled_radial.model.k_sim == backward.pooled_radial.model.k_sim
+
+
+def test_summary_refuses_frames_of_two_image_shapes() -> None:
+    frames = [
+        make_frame(twist_deg=0.05, k1=0.01, seed=1, name='FULL', shape=(1024, 1024)),
+        make_frame(twist_deg=0.05, k1=0.01, seed=2, name='BINNED', shape=(256, 256)),
+    ]
+    with pytest.raises(ValueError, match=r'image shapes \[\(256, 256\), \(1024, 1024\)\]'):
+        summarize_instrument('syn', 'Synthetic', frames)
 
 
 def test_summary_handles_no_ok_frames() -> None:

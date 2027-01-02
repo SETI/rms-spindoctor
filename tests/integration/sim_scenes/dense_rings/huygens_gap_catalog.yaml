@@ -45,8 +45,8 @@ ring_epoch: 252460865.184
 # the camera ships.
 #
 # Measured outcome over 24 draws: success at medium tier (confidence 0.84) on every draw,
-# with RingEdgeNav the only technique in the consensus.  The fused answer lies 4.538 to
-# 4.540 px from the planted offset on all 24 draws, at 95.0 to 96.2 times the reported
+# with RingEdgeNav the only technique in the consensus.  The fused answer lies 4.536 to
+# 4.539 px from the planted offset on all 24 draws, at 91.3 to 93.1 times the reported
 # sigma.  The fit sits at a coarse near-tie between two alignments (#755), and the reported
 # sigma does not cover the error (#1502).  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The fused
@@ -61,8 +61,8 @@ expected:
     # The edge fit lands 4.54 px off on every draw, at a coarse near-tie between two
     # alignments (#755).  The reported sigma does not cover the error (#1502).
     fused:
-      known_error: {smallest: 4.538, largest: 4.540, margin: 0.05, low: 4.488, high: 4.591}
-      sigma_band: {smallest: 94.974, largest: 96.186, margin: 0.2424, low: 94.731, high: 96.428}
+      known_error: {smallest: 4.536, largest: 4.539, margin: 0.05, low: 4.486, high: 4.590}
+      sigma_band: {smallest: 91.271, largest: 93.096, margin: 0.3649, low: 90.906, high: 93.461}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.

@@ -1459,10 +1459,13 @@ any sky frame, so it needs a measurement from bright stars with a longer exposur
 a planet or a ring edge.
 
 **Distortion residuals.** ``coiss_nac`` is
-``{k1: 3.17e-04, k2: -3.51e-04, nonradial_rms_px: 0.0}`` and ``coiss_wac`` is
-``{k1: 9.0e-06, k2: 5.48e-05, nonradial_rms_px: 0.0}``, both measured by the
-star-field distortion analysis. The corrected field is sub-pixel and close to
-radially symmetric, which is why the non-radial wander is zero.
+``{k1: -3.52e-04, k2: 3.71e-04, nonradial_rms_px: 0.0}`` and ``coiss_wac`` is
+``{k1: -5.97e-05, k2: 1.30e-06, nonradial_rms_px: 0.0}``, both measured by the
+star-field distortion analysis on 50 frames each. A positive ``k1`` draws a star
+inward, and the analysis converts the stars' fitted outward displacement to the
+warp's coefficients. Each block draws a star at most 0.044 px outward, and the
+measured non-radial RMS is below the centroid floor, which is why the non-radial
+wander is zero.
 
 **Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.97e8 for ``coiss_nac`` and
 1.9e7 for ``coiss_wac``, the electrons a star of V = 0 deposits each second through
@@ -2505,8 +2508,8 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   face at this ring opening, Sun elevation, and phase; the F ring's core clips in 1,616
   pixels. The core and each strand carry two kinks, whose amplitudes, widths, and
   longitudes are illustrative. The edges bow 100 px across the frame. The edge fit lands
-  0.598 to 0.607 px off, mostly along them, at 16.4 to 16.6 times its reported sigma, on
-  every draw. It is a success at medium confidence on 6 draws and high confidence on 18.
+  0.585 to 0.599 px off, mostly along them, at 15.8 to 16.1 times its reported sigma, on
+  every draw. It is a success at high confidence on every draw.
   The committed draw lands at the same error with the F ring and its kinks removed.
 - ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
   and Encke ringlet of its own, at a ring opening of 2.5 degrees.
@@ -2524,19 +2527,13 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The exposure is the median of the real frames of these
   edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
-  The edge fit lands 3.768 to 4.448 px off at 110 to 156 times its reported sigma.
+  The edge fit lands 3.514 to 3.530 px off at 76.0 to 77.7 times its reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands in two groups. On 18 of the 24
-  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.1
-  times its reported sigma, a sigma of about 0.065 px. On the other 6 draws it lands
-  4.542 to 4.543 px off, at 98.9 to 99.5 times its reported sigma, a sigma of about
-  0.046 px. The committed draw's error lies along the direction in which these arcs
-  determine the fit least. The structure that the navigator
-  is never told about moves the answer along that line: with the twist removed it
-  lands 2.6 px off on the other side, with the ringlets' inclination modes removed
-  (the navigator leaves them out, as the production ring model does) 4.3 px off, and
-  with both removed 5.6 px off.
+  it in perspective from 333,000 km. The edge fit lands 4.536 to 4.539 px off on every
+  draw, at 91.3 to 93.1 times its reported sigma. The coarse search scores two
+  alignments almost equally and settles on the one 4.5 px from the planted offset,
+  and the reported sigma does not cover the error.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view

@@ -4,8 +4,9 @@ Combines the per-frame twist and residual-distortion measurements from
 :mod:`measure` into an instrument-level summary: the twist-consistency verdict,
 the rotation-fitting recommendation, and an aggregate radial distortion model
 fitted to the pooled per-star residuals of every frame.  One summary covers one
-instrument and camera, so every frame shares an image shape and the pooled
-residuals can be fitted in a single common frame.
+instrument, camera, and binning mode, so every frame shares an image shape and the
+pooled residuals are fitted on one pixel grid.  Frames are aggregated in image-name
+order, so the summary does not depend on the order in which the frames arrive.
 """
 
 from __future__ import annotations
@@ -97,7 +98,6 @@ def summarize_instrument(
     label: str,
     frames: list[FrameMeasurement],
     *,
-    radial_powers: tuple[int, ...] = (3, 5),
     scatter_corner_threshold_px: float = 0.15,
 ) -> InstrumentSummary:
     """Aggregate one instrument-and-camera's frames into a summary.
@@ -106,14 +106,23 @@ def summarize_instrument(
         inst_id: Instrument id.
         label: Human-readable label for the instrument / camera.
         frames: All attempted frame measurements (ok and failed).
-        radial_powers: Powers for the aggregate radial fit.
         scatter_corner_threshold_px: Corner-displacement threshold below which
             the frame-to-frame twist scatter counts as a single common twist.
 
     Returns:
-        An :class:`InstrumentSummary`.
+        An :class:`InstrumentSummary`, whose ``ok_frames`` are in image-name order.
+
+    Raises:
+        ValueError: if the frames that yielded a decomposition differ in image shape,
+            as a cohort mixing binning modes does.
     """
-    ok = [f for f in frames if f.decomposition is not None]
+    ok = sorted((f for f in frames if f.decomposition is not None), key=lambda f: f.image_name)
+    shapes = sorted({f.image_shape for f in ok})
+    if len(shapes) > 1:
+        raise ValueError(
+            f'{label}: frames of image shapes {shapes} cannot be pooled on one pixel grid; '
+            'give each binning mode its own cohort'
+        )
     if not ok:
         return InstrumentSummary(
             inst_id=inst_id,
@@ -144,7 +153,7 @@ def summarize_instrument(
     )
     recommendation = recommend_rotation_fitting(consistency)
 
-    pooled = _pool_radial(ok, radial_powers)
+    pooled = _pool_radial(ok)
     floors = [f.decomposition.rms_after_radial_px for f in ok if f.decomposition is not None]
     median_floor = float(np.median(floors)) if floors else float('nan')
 
@@ -161,7 +170,7 @@ def summarize_instrument(
     )
 
 
-def _pool_radial(frames: list[FrameMeasurement], powers: tuple[int, ...]) -> PooledRadial | None:
+def _pool_radial(frames: list[FrameMeasurement]) -> PooledRadial | None:
     """Pool per-star radial / tangential residuals and fit an aggregate model."""
     rho_n_parts: list[FloatArray] = []
     radial_parts: list[FloatArray] = []
@@ -197,7 +206,7 @@ def _pool_radial(frames: list[FrameMeasurement], powers: tuple[int, ...]) -> Poo
 
     pred_all = np.concatenate(pred_parts, axis=0)
     resid_all = np.concatenate(resid_parts, axis=0)
-    model = fit_radial_distortion(pred_all, resid_all, center, rho_ref, powers=powers)
+    model = fit_radial_distortion(pred_all, resid_all, center, rho_ref)
 
     rho_n = np.concatenate(rho_n_parts)
     radial = np.concatenate(radial_parts)
