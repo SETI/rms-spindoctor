@@ -4191,12 +4191,36 @@ toward hidden-arc lock-on fails loudly.
 Planetshine
 -----------
 
-A giant planet's sunlit disc lights the hemisphere of each moon that faces it, the moon's
-night side included. A scene sets the planet with its top-level ``planet`` key (truth),
-whose value is the name of one of its bodies, in the frame or outside it. Every other body
-then takes the planet's light on top of the Sun's (``bodies/planetshine.py``). A scene
-without the key draws every night side black. The planet must be the ring system's planet
-and the frame's ``closest_planet`` when the scene states either.
+Planetshine is sunlight reflected by a planet that falls on its moons. A giant planet's
+sunlit face lights the hemisphere of each moon that faces the planet, including the part
+of that hemisphere on the moon's night side, where sunlight does not reach. A scene turns
+planetshine on with its top-level ``planet`` key (truth), whose value is the name of one
+of its bodies, in the frame or outside it. Every other body then takes the planet's light
+on top of the Sun's (``bodies/planetshine.py``). A scene without the key draws every night
+side black. The planet must be the ring system's planet and the frame's
+``closest_planet`` when the scene states either.
+
+.. The rings' light on the moons is #1399; the planet's light on the rings is #1524.
+
+A planet's rings take part in planetshine in one way only: the rings' shadow on the
+planet. Each possible role of the rings is listed here, with what the simulator does:
+
+- **The rings' shadow on the planet lowers the planet's light.** When the scene's ring
+  system circles the planet, the rings cast their shadow on the part of the planet that
+  faces the Sun from the far side of the ring plane, as they do on the planet drawn in the
+  image. That part of the planet is darker, so it sends less light to each moon. The
+  simulator takes both shadows from the same optical depth of the rings.
+- **The rings do not light the moons.** The sunlight reflected by the rings themselves is
+  left out. In the geometry of two night-side frames of Enceladus, the rings' light would
+  be at most 0.3 percent of the planet's, by the rings' solid angle at an I/F of 1.
+- **The rings do not block the planet's light on its way to a moon.** Where the line from
+  a moon to a point on the planet crosses the rings, the moon takes all of that point's
+  light.
+- **The planet's light does not fall on the rings.** The rings are lit by the Sun alone.
+  Their unlit face shows the sunlight scattered through the rings.
+- **The moons' light does not fall on the planet or on the rings.** Only the planet set
+  by the ``planet`` key lights other bodies. In a scene of Pluto and Charon, the body set
+  by the key lights the other, and the other does not light it.
 
 The renderer places the planet's center, and each lit body's center, on the line of sight
 through its pixel position, at its range. A pixel position can only hold a direction
@@ -4205,195 +4229,61 @@ degrees of it. From the two centers the renderer takes the planet's direction fr
 body, its phase as the body sees it (the Sun-planet-body angle ``beta``), and the
 planet-body-observer angle ``alpha_p``. The planet is a spheroid. Its polar radius is
 semi-axis a, and its equatorial radius is the geometric mean of semi-axes b and c. Its
-sub-observer latitude and in-plane rotation set its pole and the longitude of its
-ascending node, as a ring system's opening and node angles set the ring pole. The planet
-of a ring system therefore has the ring plane as its equator. It takes the axes of the
-rings' perspective view, which keeps the node angle at the ring center's image. Off the
-optical axis, these differ from the planet's own view by a turn about the line of sight,
-the turn added by the renderer to the drawn planet's in-plane rotation. Every other
-direction is turned into the body's own view as the Sun's is.
+sub-observer latitude and in-plane rotation set its pole and its ascending node, as a ring
+system's opening and node angles set the ring pole and node. The planet of a ring system
+takes the axes of the rings' perspective view, as the drawn planet does, so its equator is
+the ring plane.
 
 The renderer samples the planet as the body's center sees it, in perspective, on a grid of
 128 by 128 directions across the square that holds the planet's disc. A moon near the
-planet sees less than a hemisphere of it, and each visible point of the planet has its own
-incidence, emission, and phase angles. Each point takes the I/F of the planet as the
-simulator draws it: its law, and the normal albedo of its row of the albedo table at the
-point's own phase angle, rounded to half a degree (see :ref:`sim-photometric-laws`). For
-Saturn, the measured Minnaert curves give the I/F. When the scene's ring system circles
-the planet, its features shade the planet as they shade the drawn planet. Sunlight
-reaching a point on the far side of the ring plane from the Sun is dimmed by
-``exp(-tau / mu0)``. Here ``tau`` is the features' optical depth where the point's ray to
-the Sun crosses the ring plane, and ``mu0`` is the sine of the Sun's elevation above the
-ring plane.
+planet sees less than a hemisphere of it, and at partial phase the sunlit part of the
+planet lies to one side. Each visible point of the planet has its own incidence,
+emission, and phase angles. Each point takes the I/F of the planet as the simulator draws
+it: its law, and the normal albedo of its row of the albedo table at the point's own phase
+angle, rounded to half a degree (see :ref:`sim-photometric-laws`). For Saturn, the
+measured Minnaert curves give the I/F. The rings' shadow on the planet multiplies the
+sunlight reaching a point on the far side of the ring plane by ``exp(-tau / mu0)``. Here
+``tau`` is the rings' optical depth where the point's ray to the Sun crosses the ring
+plane, and ``mu0`` is the sine of the Sun's elevation above the ring plane.
 
 The irradiance on a surface element of the body, as a fraction of the Sun's on a surface
 facing the Sun, is ``sum(I/F * max(0, cos(n)) * omega) / pi`` over the samples. Here ``n``
 is the angle between the element's normal and the sample's direction, and ``omega`` is the
 sample's solid angle. The renderer tabulates the irradiance on normals 2 degrees apart
 about the planet's direction and interpolates the table at each pixel's normal. The
-interpolation stops where the light sets wholly below the normal's horizon, and a relief
+interpolation stops where the planet sets wholly below the normal's horizon. A relief
 normal, which is left unnormalized, scales the table's value by its length, as it scales
-the Sun's incidence cosine. The moon reflects this light by its own law at the phase
-``alpha_p``. The table's value takes the place of the incidence cosine. The moon's normal
-albedo is taken at ``alpha_p``, so a moon with a phase curve takes the curve's value
-there. The terrain does not cast a shadow in the planet's light, since the planet spans
-many degrees. A polyhedral mesh is shaded with the planet as a point source at its center,
-because the mesh shader takes only a point light. The source's irradiance is the one on a
-surface facing that center.
+the Sun's incidence cosine. The body is drawn a second time with the planet as its light,
+and the drawing is added to its sunlit surface. In that drawing, the table's value takes
+the place of the incidence cosine, and the body reflects the planet's light by its own
+law at the phase ``alpha_p``. Its normal albedo is taken at ``alpha_p``, so a moon with a
+phase curve takes the curve's value there. The terrain does not cast a shadow in the
+planet's light, since the planet spans many degrees. A polyhedral mesh is lit by the
+planet as by a point source at the planet's center, because the mesh renderer takes only
+a point light. The source's irradiance is the one on a surface facing that center.
 
-Perspective matters. Seen from 1.5 and 3 planet radii, a white Lambert sphere at full
-phase lights a surface facing it 1.40 and 1.23 times as brightly as the far-field value,
-by the closed form of the integral over the visible cap. The far-field value is two thirds
-of ``sin(theta)**2``, with ``theta`` the planet's angular radius. The sampled irradiance
-is within 0.04 percent of that closed form from 1.5 to 100 radii. For a uniformly bright
-sphere 19 degrees in radius, the size of Saturn seen from Mimas, the table is within 0.03
-percent of the irradiance on the facing element at every tilt of the normal, including the
-tilts at which the element's horizon cuts the sphere. With rings opaque at every radius
-and the Sun 30 degrees above them, the rings remove 0.1951 of a far white Lambert sphere's
-full-phase light, against 0.1955 by integration.
-
-The committed Saturn ring scenes carry the C, B, and A rings as bands of uniform optical
-depth, 0.1, 1.5, and 0.6. In the geometry of two night-side frames of Enceladus, with the
-Sun 25.4 degrees above the rings, those bands keep 0.858 and 0.874 of the light on the
-surface element of Enceladus that faces Saturn. A Cassini UVIS stellar occultation profile
-of the rings at 10 km resolution keeps 0.854 and 0.871 of it, so the uniform bands let
-through 0.3 to 0.4 percent more of the light than the measured rings.
-
-The table below gives Saturn's irradiance on each moon at four values of ``beta``. For one
-law and one albedo, this is also the ratio of the night side's brightness at the
-sub-Saturn point to the dayside's brightness at the sub-solar point, both seen head-on.
-The values are for the narrow-angle camera's CL1+CL2 at equinox, with the Sun in the ring
-plane, where the rings do not shade the planet, and each moon at its mean distance from
-Saturn over 2008, from the SPICE ephemerides. The disc I/F is the mean over Saturn's disc
-seen from far away in its equatorial plane:
-
-.. list-table::
-   :header-rows: 1
-
-   * - ``beta`` (degrees)
-     - Saturn's disc I/F
-     - Mimas
-     - Enceladus
-     - Tethys
-     - Dione
-     - Rhea
-     - Titan
-     - Iapetus
-   * - 0
-     - 0.4527
-     - 5.07%
-     - 3.02%
-     - 1.94%
-     - 1.16%
-     - 0.578%
-     - 0.103%
-     - 0.0118%
-   * - 40
-     - 0.3119
-     - 3.45%
-     - 2.02%
-     - 1.29%
-     - 0.771%
-     - 0.387%
-     - 0.070%
-     - 0.0081%
-   * - 90
-     - 0.1242
-     - 1.01%
-     - 0.64%
-     - 0.428%
-     - 0.267%
-     - 0.140%
-     - 0.0267%
-     - 0.0032%
-   * - 120
-     - 0.0545
-     - 0.333%
-     - 0.221%
-     - 0.149%
-     - 0.0937%
-     - 0.0521%
-     - 0.0110%
-     - 0.0014%
-
-Ten calibrated CL1+CL2 frames of the night sides of Mimas, Tethys, Dione, and Enceladus,
-seven from the narrow-angle camera and three from the wide-angle camera, were compared
-with the simulation of each frame's geometry, with the ring system of the committed Saturn
-ring scenes. Here ``psi`` is the angle at the moon's center between a surface point and
-the sub-Saturn point. In the band between 0.7 and 0.9 in ``cos(psi)``, the measured I/F is
-0.74 to 1.13 of the simulated I/F, with a median of 0.97, once each frame is moved by the
-pointing shift that best matches the whole moon. Without the shift the median is 0.93.
-Each frame's statistical error is at most 1.3 percent. In the band between 0.4 and 0.7,
-the median is 0.93 and the range 0.73 to 1.06. Without the rings' shadow, the median in
-the band between 0.7 and 0.9 would be 0.84. The ratios by moon, in the band between 0.7
-and 0.9 and with the shift, are in the table below:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Moon
-     - Camera
-     - Measured over simulated I/F
-   * - Mimas
-     - narrow-angle
-     - 1.09
-   * - Mimas
-     - wide-angle
-     - 0.98
-   * - Tethys
-     - narrow-angle
-     - 1.04
-   * - Tethys
-     - narrow-angle
-     - 1.13
-   * - Tethys
-     - narrow-angle
-     - 0.96
-   * - Dione
-     - narrow-angle
-     - 0.74
-   * - Dione
-     - wide-angle
-     - 0.92
-   * - Dione
-     - wide-angle
-     - 0.97
-   * - Enceladus
-     - narrow-angle
-     - 0.90
-   * - Enceladus
-     - narrow-angle
-     - 0.81
-
-In the three wide-angle frames Saturn lies behind the camera, where a scene cannot place
-it. Their simulated I/F was therefore computed by giving the real geometry directly to the
-same sampling and shading. The ten frames are what remained of 40 measured frames. The 40
-were chosen from 631 candidates for these moons, selected from the PDS3 index tables of
-the Cassini ISS volumes and their moon, Saturn, and ring geometry summary tables. Of the
-other 30, ten were left out because the detector saturates where the planetshine is
-brightest, which caps the measured I/F: at least 1 percent of the raw values in the band
-between 0.7 and 0.9 lie at 95 percent of full scale or above. Twenty were left out because
-that band's signal is under 20 times the local sky noise or the pointing shift lies at the
-edge of its search.
+On 10 unsaturated Cassini night-side frames of four moons, the measured I/F is 0.74 to
+1.13 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side
+where the cosine of the angle from the point below the planet lies between 0.7 and 0.9.
+The rings' shadow on the planet is needed for this agreement: without it, the median is
+0.84. The checks of the sampling against closed forms, the frames and how they were
+chosen, and a table of Saturn's light on each of its moons are in
+``util/planetshine/README.md``.
 
 .. Measuring the moons' night-side albedo and law at the frames' wavelength is #1818.
 
 The moons' albedo is a known gap. The simulator takes the midsize moons' phase curves at
 549 nm (see :ref:`sim-photometric-laws`), while the effective wavelength of CL1+CL2 is
 longer on both Cassini cameras (see the :ref:`Cassini ISS chapter
-<coiss-effective-wavelengths>`). The moons' night sides are therefore shaded with an
-albedo measured at a shorter wavelength than the frames.
+<coiss-effective-wavelengths>`). The moons' night sides are therefore drawn with an albedo
+measured at a shorter wavelength than the frames.
 
 .. A moon in its planet's shadow is #1819.
 
-Several effects are left out. A body in the planet's shadow takes the Sun's light all the
-same. The rings do not light the moons. In the geometry of the two Enceladus frames above,
-the rings' own light is at most 0.3 percent of the planet's, by the rings' solid angle at
-an I/F of 1. The rings also do not dim the planet's light on its way to a moon. The planet
-does not take light from its moons. In a scene of Pluto and Charon, the body set by the
-``planet`` key lights the other, and the other does not light it. A body's haze takes the
-Sun alone. The navigator's predicted body takes the Sun alone, so the navigator's model
-leaves out the brightness of a moon's planet-facing night side.
+Several other effects are left out. A body in the planet's shadow takes the Sun's light
+all the same. A body's haze takes the Sun's light alone. The navigator's predicted body
+takes the Sun's light alone, so the navigator's model leaves out the brightness of a
+moon's night side in the planet's light.
 
 .. _sim-atmosphere:
 
@@ -6768,10 +6658,10 @@ table's albedo and phase law, and Saturn's disc law. A body that the albedo tabl
 list is drawn with the default albedo and law, and the generator's notes list it; in the
 image library these are Titan and Iapetus, which are left out of the table for the reasons
 given in its notes. A body whose shape class is irregular is drawn as the ellipsoid of its
-radii, and the notes list it. The simulator carries no published shape model of a moon, so the
-twin of an irregular moon leaves out the navigator's error from the moon's real shape.
-Hyperion's orientation is also unknown: the kernels give it a fixed pole and a constant
-spin as placeholders, while the moon tumbles.
+radii, and the notes list it. The simulator carries no published shape model of a moon,
+so the twin of an irregular moon leaves out the navigator's error from the moon's real
+shape. Hyperion's orientation is also unknown: the kernels give it a fixed pole and a
+constant spin as placeholders, while the moon tumbles.
 
 Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
