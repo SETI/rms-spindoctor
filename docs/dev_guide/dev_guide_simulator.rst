@@ -4196,36 +4196,37 @@ toward hidden-arc lock-on fails loudly.
 Planetshine
 -----------
 
-Planetshine is sunlight reflected by a planet that falls on its moons. A giant planet's
-sunlit face lights the hemisphere of each moon that faces the planet, including the part
-of that hemisphere on the moon's night side, where sunlight does not reach. A scene turns
-planetshine on with its top-level ``planet`` key (truth), whose value is the name of one
-of its bodies, in the frame or outside it. Every other body then takes the planet's light
-on top of the Sun's (``bodies/planetshine.py``). A scene without the key draws every night
-side black. The planet must be the ring system's planet and the frame's
-``closest_planet`` when the scene states either.
+Planetshine is sunlight that a planet reflects onto its moons. A giant planet's sunlit
+face lights the hemisphere of each moon facing the planet. Part of that hemisphere is on
+the moon's night side, where sunlight does not reach. A scene turns planetshine on with
+its top-level ``planet`` key (truth), whose value is the name of one of its bodies, in the
+frame or outside it. Every other body then takes the planet's light on top of the Sun's
+(``bodies/planetshine.py``). A scene without the key draws every night side black. The
+planet must be the ring system's planet and the frame's ``closest_planet`` when the scene
+states either.
 
 .. The rings' light on the moons is #1399; the planet's light on the rings is #1524.
 
-A planet's rings take part in planetshine in one way only: the rings' shadow on the
-planet. Each possible role of the rings is listed here, with what the simulator does:
+Real rings take part in planetshine in five ways. The simulator draws one of them, the
+rings' shadow on the planet, and leaves out the other four:
 
-- **The rings' shadow on the planet lowers the planet's light.** When the scene's ring
-  system circles the planet, the rings cast their shadow on the part of the planet on the
-  far side of the ring plane from the Sun, as they do on the planet drawn in the image.
-  That part of the planet is darker, so it sends less light to each moon. The
-  simulator takes both shadows from the same optical depth of the rings.
-- **The rings do not light the moons.** The sunlight reflected by the rings themselves is
-  left out. In the geometry of two night-side frames of Enceladus, the rings' light would
-  be at most 0.3 percent of the planet's, by the rings' solid angle at an I/F of 1.
-- **The rings do not block the planet's light on its way to a moon.** Where the line from
-  a moon to a point on the planet crosses the rings, the moon takes all of that point's
-  light.
-- **The planet's light does not fall on the rings.** The rings are lit by the Sun alone.
-  Their unlit face shows the sunlight scattered through the rings.
-- **The moons' light does not fall on the planet or on the rings.** Only the planet set
-  by the ``planet`` key lights other bodies. In a scene of Pluto and Charon, the body set
-  by the key lights the other, and the other does not light it.
+- **Drawn: the rings' shadow on the planet lowers the planet's light on its moons.** When
+  the scene's ring system circles the planet, the rings cast their shadow on the part of
+  the planet on the far side of the ring plane from the Sun. That part of the planet is
+  darker, so it sends less light to each moon. The simulator uses the same optical depth
+  of the rings for this shadow and for the rings' shadow on the planet drawn in the image.
+- **Left out: the rings' own light on the moons.** Real rings reflect sunlight onto the
+  moons, and the simulator leaves that light out. In the geometry of two night-side frames
+  of Enceladus, it would be at most 0.3 percent of the planet's light. This bound gives
+  the rings an I/F of 1 wherever the moon sees them.
+- **Left out: the rings' blocking of the planet's light.** Real rings dim the planet's
+  light where the line from a moon to a point on the planet crosses them. The simulator
+  lets all of that point's light reach the moon.
+- **Left out: the planet's light on the rings.** Real rings are lit by the planet as well
+  as by the Sun. The simulator lights the rings with the Sun alone, and their unlit face
+  shows the sunlight scattered through the rings.
+- **Left out: the moons' light on the rings.** Real moons reflect sunlight onto the rings,
+  and the simulator leaves that light out.
 
 The renderer places the planet's center, and each lit body's center, on the line of sight
 through its pixel position, at its range. A pixel position can only hold a direction
@@ -4235,20 +4236,20 @@ body, its phase as the body sees it (the Sun-planet-body angle ``beta``), and th
 planet-body-observer angle ``alpha_p``. The planet is a spheroid. Its polar radius is
 semi-axis a, and its equatorial radius is the geometric mean of semi-axes b and c. Its
 sub-observer latitude and in-plane rotation set its pole and its ascending node, as a ring
-system's opening and node angles set the ring pole and node. The planet of a ring system
-takes the axes of the rings' perspective view, as the drawn planet does, so its equator is
-the ring plane.
+system's opening and node angles set the ring pole and node. A planet circled by the
+scene's ring system takes its pole and node from the ring system's opening and node angles
+instead, as the drawn planet does, so its equator is the ring plane.
 
 The renderer samples the planet as the body's center sees it, in perspective, on a grid of
 128 by 128 directions across the square that holds the planet's disc. A moon near the
 planet sees less than a hemisphere of it, and at partial phase the sunlit part of the
-planet lies to one side. Each visible point of the planet has its own incidence,
-emission, and phase angles. Each point takes the I/F of the planet as the simulator draws
-it: its law, and the normal albedo of its row of the albedo table at the point's own phase
-angle, rounded to half a degree (see :ref:`sim-photometric-laws`). For Saturn, the
-measured Minnaert curves give the I/F. The rings' shadow on the planet multiplies the
-sunlight reaching a point on the far side of the ring plane by ``exp(-tau / mu0)``. Here
-``tau`` is the rings' optical depth where the point's ray to the Sun crosses the ring
+planet lies to one side. Each visible point of the planet has its own incidence, emission,
+and phase angles. Each point takes the I/F of the planet as the simulator draws it: its
+law, and the normal albedo of its row of the albedo table at the point's own phase angle,
+rounded to half a degree (see :ref:`sim-photometric-laws`). For Saturn, the measured
+Minnaert curves give the I/F. The rings' shadow on the planet multiplies the sunlight
+reaching a point on the far side of the ring plane from the Sun by ``exp(-tau / mu0)``.
+Here ``tau`` is the rings' optical depth where the point's ray to the Sun crosses the ring
 plane, and ``mu0`` is the sine of the Sun's elevation above the ring plane.
 
 The irradiance on a surface element of the body, as a fraction of the Sun's on a surface
@@ -4256,24 +4257,23 @@ facing the Sun, is ``sum(I/F * max(0, cos(n)) * omega) / pi`` over the samples. 
 is the angle between the element's normal and the sample's direction, and ``omega`` is the
 sample's solid angle. The renderer tabulates the irradiance on normals 2 degrees apart
 about the planet's direction and interpolates the table at each pixel's normal. The
-interpolation stops where the planet sets wholly below the normal's horizon. A relief
-normal, which is left unnormalized, scales the table's value by its length, as it scales
-the Sun's incidence cosine. The body is drawn a second time with the planet as its light,
-and the drawing is added to its sunlit surface. In that drawing, the table's value takes
-the place of the incidence cosine, and the body reflects the planet's light by its own
-law at the phase ``alpha_p``. Its normal albedo is taken at ``alpha_p``, so a moon with a
-phase curve takes the curve's value there. The terrain does not cast a shadow in the
-planet's light, since the planet spans many degrees. A polyhedral mesh is lit by the
-planet as by a point source at the planet's center, because the mesh renderer takes only
-a point light. The source's irradiance is the one on a surface facing that center.
+table's value is 0 for a normal whose horizon hides the whole planet. A relief normal,
+which is left unnormalized, scales the table's value by its length, as it scales the Sun's
+incidence cosine. The body is drawn a second time with the planet as its light, and the
+drawing is added to its drawing in sunlight, before the haze. In that drawing, the table's
+value takes the place of the incidence cosine, and the body reflects the planet's light by
+its own law at the phase ``alpha_p``. Its normal albedo is taken at ``alpha_p``, so a moon
+with a phase curve takes the curve's value there. The terrain does not cast a shadow in
+the planet's light, since the planet spans many degrees. A polyhedral mesh is lit by the
+planet as by a point source at the planet's center, because the mesh renderer takes only a
+point light. The source's irradiance is the one on a surface facing that center.
 
 On 10 unsaturated Cassini night-side frames of four moons, the measured I/F is 0.74 to
 1.13 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side,
-where the cosine of the angle from the point facing the planet directly lies between 0.7
-and 0.9. The rings' shadow on the planet is needed for this agreement: without it, the
-median is 0.84. The checks of the sampling against closed forms, the frames and how they
-were chosen, and a table of Saturn's light on each of its moons are in
-``util/planetshine/README.md``.
+26 to 46 degrees from the point directly below the planet (a cosine of 0.7 to 0.9). The
+rings' shadow on the planet is needed for this agreement: without it, the median is 0.84.
+The checks of the sampling against closed forms, the frames and how they were chosen, and
+a table of Saturn's light on each of its moons are in ``util/planetshine/README.md``.
 
 .. Measuring the moons' night-side albedo and law at the frames' wavelength is #1818.
 
@@ -4285,10 +4285,12 @@ measured at a shorter wavelength than the frames.
 
 .. A moon in its planet's shadow is #1819.
 
-Several other effects are left out. A body in the planet's shadow takes the Sun's light
-all the same. A body's haze takes the Sun's light alone. The navigator's predicted body
-takes the Sun's light alone, so the navigator's model leaves out the brightness of a
-moon's night side in the planet's light.
+Several other effects are left out. Only the planet set by the ``planet`` key lights other
+bodies, so a moon's light on the planet or on another moon is left out. In a scene of
+Pluto and Charon, the body set by the key lights the other, and the other does not light
+it. A body in the planet's shadow takes the Sun's light all the same. A body's haze takes
+the Sun's light alone. The navigator's predicted body takes the Sun's light alone, so the
+navigator's model leaves out the brightness of a moon's night side in the planet's light.
 
 .. _sim-atmosphere:
 
