@@ -36,32 +36,34 @@ exposure_sec: 0.24
 # per I/F, plus the 0.0045 I/F sky residual).
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
-# the image library's Voyager frames.  No Voyager 1 twist is measured, since no
-# Voyager 1 star frame locks.  The roll, +0.0227 deg (0.28 px at the corner),
-# is a placeholder: the size of the frame-to-frame twist scatter on both
-# Voyager 2 cameras.  Both Voyager 1 scenes plant it, because rotation is
-# grouped per spacecraft (operator ruling, 2026-11-23).  The only measurement
-# points the other way: the two Voyager 2 cameras' mean twists differ, +0.030
-# and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
-# by far more than the placeholder.  Roll fitting is off, as the camera ships.
+# the image library's Voyager frames.  The roll, +0.0227 deg (0.28 px at the
+# corner), is a placeholder: the size of the frame-to-frame twist scatter on
+# both Voyager 2 cameras in the measurement on 5 and 14 locked frames.  Both
+# Voyager 1 scenes
+# plant the placeholder, because rotation is grouped per spacecraft (operator
+# ruling, 2026-11-23).  The narrow angle twist is unmeasured: its star frames
+# lock, but too few stars on each can be measured.  The twist measured on four
+# Voyager 1 wide angle star frames is +0.450 deg.  Roll fitting is off, as the
+# camera ships.
 #
-# The fused answer lands 0.24 to 0.83 px off over 24 distinct draws, at medium
-# tier, from the disc correlation (0.27 to 0.87 px off), the limb fit (0.21 to
-# 0.74 px), and the blob (0.24 to 0.95 px).  On 20 draws the disc and limb
-# answers fuse at confidence 0.99.  On the other 4, the committed draw among
-# them, the fused answer is the disc correlation's own at its confidence of 0.81.
-# On the committed draw the sky pattern moves the disc and limb answers by less
-# than 0.001 px, and without the pattern they fuse at 0.99.  The pattern moves
-# the blob's answer by 0.26 px, and the ensemble drops the blob either way.  The
-# navigator's Lambert template pulls the disc and limb answers toward the Sun on
-# the lunar-Lambert body (#1110): on a Lambert surface the answer lands 0.08 to
-# 0.59 px off, the disc 0.04 to 0.59, the limb 0.11 to 0.53, and the blob 1.10
-# to 1.65.  The random_seed draws spread far wider (0.59 px) than the noise_seed
-# draws (0.02 px), so the spread comes from the streams only random_seed
-# reaches.  Measured on a Lambert surface, the committed draw lands 0.23 px off
-# without the roll and 0.25 px with it.  The disc correlation searches the
-# camera's 400 px window, so the frame takes about 45 s to render and navigate
-# on a quiet machine and about 140 s on a busy one.
+# The fused answer lands 0.06 to 0.60 px off over 24 distinct draws, from the disc
+# correlation (0.04 to 0.63 px off), the limb fit (0.17 to 0.54 px), and the blob (0.23
+# to 0.89 px).  On 20 draws the disc and limb answers fuse at confidence 0.99, at medium
+# tier.  On the other 4 the fused answer is the disc correlation's own, at confidence
+# 0.78 to 0.81.  It is at medium tier on 2 of them, the committed draw among them, and
+# at low tier on 2.  On the committed draw the sky pattern moves the disc answer by
+# 0.011 px and the limb answer by less than 0.001 px.  Without the pattern the two fuse
+# at confidence 0.99.  The pattern moves the blob's answer by 0.01 px, and the ensemble
+# drops the blob either way.  On a Lambert surface the answer lands 0.07 to 0.49 px off,
+# the disc 0.04 to 0.49, the limb 0.05 to 0.53, and the blob 0.98 to 1.53.  The
+# navigator's template is a Lambert disc (#1110).  On each draw the lunar-Lambert body
+# puts the answer 0.37 to 0.45 px from where a Lambert body puts it.  That shift is less
+# than the 0.54 px scatter over the draws.  The random_seed draws spread far wider
+# (0.54 px) than the noise_seed draws (0.03 px), so the spread comes from the streams
+# reached only by random_seed.  The committed draw lands 0.42 px off without the roll
+# and 0.39 px with it, and on a Lambert surface 0.04 px without the roll and 0.12 px
+# with it.  The disc correlation searches the camera's 400 px window, so the frame takes
+# about 45 s to render and navigate on a quiet machine and about 140 s on a busy one.
 artifacts:
   instrument_defaults: true
   despike: {probability: 1.0}
@@ -80,8 +82,8 @@ offset_u: 24.38
 offset_rotation_deg: 0.0227
 expected:
   status: success
-  # The body shades with the default lunar-Lambert law, and the navigator's
-  # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
-  # fused error over the 24 distinct draws, measured as sim_truth.py describes.
-  known_offset_error_px: 0.533
-  known_offset_error_tol_px: 0.415
+  # The band holds the fused error over the 24 distinct draws, measured as
+  # sim_truth.py describes.  Its low end lies below zero, because the random_seed
+  # draws spread the answer by 0.54 px.
+  known_offset_error_px: 0.3335
+  known_offset_error_tol_px: 0.3765

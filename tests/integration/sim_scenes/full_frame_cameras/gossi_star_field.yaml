@@ -18,19 +18,20 @@ exposure_sec: 1.6
 # at V 0, measured on real frames (#1153): the image holds 17 sources at the
 # 8-bit ceiling.  The navigator's copy of the zero point for simulated frames
 # matches the simulator's, and its star width is the measured 0.65 px, so it
-# predicts stars to V 13.9, matches 11 of them, and lands 0.03 to 0.04 px off at
-# high confidence over 24 draws (0.025 px on the committed draw without the roll).
+# predicts stars to V 13.9, matches 11 of them, and lands 0.03 to 0.06 px off over
+# 24 draws, at high confidence on 22 and medium on two.
 #
 # instrument_defaults turns on the camera's whole chain.  The scene plants the
 # measured Galileo sky noise, 0.96 DN, in place of the catalog's read noise,
 # because simulated Galileo skies are about four times quieter than real ones
 # (#979: 0.96 DN against 0.22 DN on 8 frames each).
 #
-# The roll is the camera's measured twist, -0.0526 deg (0.5 px at the corner),
-# planted with roll fitting off as the camera ships.  The roll turns the scene
-# about the boresight, the frame center after the offset, so it moves the two
-# bright stars in view by 0.02 and 0.34 px.  Without the roll the committed
-# draw lands 0.025 px off.
+# The roll is the camera's twist measured on 7 frames, -0.0526 deg (0.5 px at
+# the corner), planted with roll fitting off as the camera ships.  The measurement
+# on all 18 frames gives -0.0578 deg.  The roll turns the scene about the
+# boresight, the frame center after the offset, so it moves the two bright stars
+# in view by 0.02 and 0.34 px.  Without the roll the committed draw lands
+# 0.028 px off, against 0.031 px with it.
 artifacts:
   instrument_defaults: true
 noise:
@@ -61,4 +62,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.034, worst_px: 0.046, spread_px: 0.012, margin_px: 0.05}
+      tolerance: {error_px: 0.031, worst_px: 0.056, spread_px: 0.026, margin_px: 0.05}

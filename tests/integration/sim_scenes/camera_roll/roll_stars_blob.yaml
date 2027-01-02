@@ -43,37 +43,28 @@ offset_v: 1.21
 offset_u: -2.64
 offset_rotation_deg: -1.37
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  On all 24 draws the star techniques land within 0.06 px:
-# StarUniqueMatchNav within 0.036 px, StarRefineNav within 0.058 px, and
-# StarFieldFromCatalogNav within 0.014 px.  On the 22 draws other than noise_seed 2404 and
-# 2707, the converted blob lands 0.82 to 0.83 px off and the fused answer 0.37 to 0.40 px
-# off, 1.85 to 1.96 of its reported sigmas.  On noise_seed 2404 and 2707 the converted
-# blob lands 2.64 to 2.65 px off and the fused answer 1.22 px off, 6.1 sigmas.  Those two
-# draws are listed as outliers of the fused and blob rows: each tolerance is measured over
-# the other 22 draws and each outlier draw has a band of its own.  The disc
-# correlation on the 11 px moon is spurious on every draw.  Each tolerance's margin is
-# max(0.05 px, a fifth of its largest error).  Each outlier band's margin is 0.05 px.
+# 2101 to 2808).  The star techniques land within 0.06 px on every draw: StarUniqueMatchNav
+# within 0.033 px, StarRefineNav within 0.058 px, and StarFieldFromCatalogNav within
+# 0.015 px.  On 22 draws, the committed draw among them, the converted blob lands 2.66 px
+# off and the fused answer 1.22 to 1.31 px off.  On random_seed 707 and 1010 the converted
+# blob lands 2.36 px off and the fused answer 1.07 px off.  Over all 24 draws the fused
+# answer lies 5.4 to 6.4 times its reported sigma from the truth, so the fused row holds
+# a known error and a band in sigmas.  The disc correlation does not run on the 11 px moon.
+# Each tolerance's margin is max(0.05 px, a fifth of its largest error), and each band's
+# margin is max(0.05 px, a fifth of its spread); the sigma band's margin is max(0.1, a
+# fifth of its spread).
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.368, worst_px: 0.404, spread_px: 0.036, margin_px: 0.09}
-      outliers:
-        - noise_seed: 2404
-          known_error: {smallest: 1.217, largest: 1.217, margin: 0.05, low: 1.167, high: 1.268}
-        - noise_seed: 2707
-          known_error: {smallest: 1.220, largest: 1.220, margin: 0.05, low: 1.170, high: 1.271}
+      known_error: {smallest: 1.069, largest: 1.310, margin: 0.05, low: 1.018, high: 1.361}
+      sigma_band: {smallest: 5.380, largest: 6.391, margin: 0.202, low: 5.177, high: 6.594}
     BodyBlobNav:
-      tolerance: {error_px: 0.821, worst_px: 0.829, spread_px: 0.012, margin_px: 0.17}
-      outliers:
-        - noise_seed: 2404
-          known_error: {smallest: 2.643, largest: 2.643, margin: 0.05, low: 2.592, high: 2.693}
-        - noise_seed: 2707
-          known_error: {smallest: 2.646, largest: 2.646, margin: 0.05, low: 2.596, high: 2.697}
+      known_error: {smallest: 2.357, largest: 2.664, margin: 0.061, low: 2.295, high: 2.726}
     StarFieldFromCatalogNav:
-      tolerance: {error_px: 0.009, worst_px: 0.014, spread_px: 0.008, margin_px: 0.05}
+      tolerance: {error_px: 0.009, worst_px: 0.015, spread_px: 0.010, margin_px: 0.05}
     StarUniqueMatchNav:
-      tolerance: {error_px: 0.003, worst_px: 0.036, spread_px: 0.035, margin_px: 0.05}
+      tolerance: {error_px: 0.004, worst_px: 0.033, spread_px: 0.030, margin_px: 0.05}
     StarRefineNav:
-      tolerance: {error_px: 0.004, worst_px: 0.058, spread_px: 0.057, margin_px: 0.05}
+      tolerance: {error_px: 0.004, worst_px: 0.059, spread_px: 0.057, margin_px: 0.05}

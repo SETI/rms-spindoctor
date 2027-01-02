@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9327796485189319,
+  "confidence": 0.9335740434555585,
   "confidence_rank": "high",
-  "offset_du_px": 21.190536091845917,
-  "offset_dv_px": -11.48619535926135,
+  "offset_du_px": 21.17462854141699,
+  "offset_dv_px": -11.510347916876604,
   "scene_name": "stars_body_ephemeris_error",
   "status": "success"
 }
