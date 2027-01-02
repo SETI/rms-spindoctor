@@ -2718,18 +2718,16 @@ position, or drowns a lone star in an overwhelming confounder field, the
 confident wrong offset. Each such scene carries an ``expected`` block, and the
 machinery turns "must not be confidently wrong here" into a passing assertion.
 
-**The known-error check.** A small second family inverts the reading. In these scenes
-the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
-default lunar-Lambert law, or with Saturn's measured Minnaert law in
-``banded_planet_transit``, and the navigator's Lambert template pulls the answer
-toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
-``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
-and its adversarial twin, ``two_moons``, the full-frame discs
-``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
-``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
-``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.06 to 0.60 px off. The
-other twelve:
+**The known-error check.** A small second family inverts the reading. In these scenes the
+measured behavior *is* a wrong offset, for a reason that is understood but not yet fixed.
+There are 29. In 14 of them an ellipsoid body shades with the default lunar-Lambert law,
+or with Saturn's measured Minnaert law in ``banded_planet_transit``, and the navigator's
+Lambert template pulls the answer toward the Sun (see :ref:`sim-photometric-laws`):
+``disc_subpixel_offset``, ``low_phase_limb_misconverge``, ``banded_planet_transit``,
+``disc_structured_loss`` and its adversarial twin, ``two_moons``, the full-frame discs
+``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and ``vgiss_1_nac_disc``,
+the damaged moons ``coiss_nac_lossy_moon``, ``gossi_ict_moon``, and ``nhlorri_moon_raw``,
+and ``unknown_moon_beside_body``. These land 0.06 to 0.60 px off. The other fifteen:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives: the frame is a
@@ -2744,13 +2742,21 @@ other twelve:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
-  bend 24 px across the frame.
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.61 to 1.62 px off along curved
+  edges that bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the edge fit lands 0.585 to 0.599 px off along arcs that bow
   100 px across the frame, at 15.8 to 16.1 times its reported sigma. The unfit camera
   twist slides the edges along themselves, and removing it leaves the fit 0.85 px off.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
+- In ``huygens_gap_catalog``, the coarse search scores two alignments almost equally, and
+  the edge fit lands 4.536 to 4.539 px off on every draw.
+- In ``b_ring_uncataloged_gap``, the navigator's catalog leaves out a drawn gap, and the
+  edge fit lands each predicted edge on a drawn edge farther out, 86.034 to 86.053 px off,
+  as a medium-confidence success.
+- In ``keeler_gap_narrow_catalog``, the navigator's gap is narrower than the one drawn,
+  and the edge fit lands its two edges on bins of the measured profile, 19.086 to 19.094
+  px off, as a medium-confidence success.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 5.26 px would also exceed the 3 px that the emission rule
@@ -5110,8 +5116,20 @@ navigates holds its answer to its known-error band; a scene whose techniques
 disagree is returned as conflicted, and each technique's answer is held to its
 own band instead (see :ref:`sim-expected`).
 
-The instrument chapters list each camera's ring scenes and their measured
-outcomes.
+The class holds full-size frames of Cassini's narrow angle camera. Each has a pointing
+error of 21 to 34 px and the camera's measured twist of 0.0115 degrees, with roll fitting
+off as the camera ships. The scenes draw the Keeler gap beside a radial profile measured
+on a library frame, the outer A ring beside the F ring, the same edges at a ring opening
+of 2.5 degrees, the Maxwell ringlet with its measured eccentricity, a B ring saturated
+into a plateau, the Huygens gap region taken from the ring catalog, and the F ring alone
+over background stars. Two more give the navigator a catalog that differs from the drawn
+rings. Each scene and its outcome over 24 draws are described in
+``util/sim_reports/dense_ring_study.md``.
+
+Turning a frame about the boresight slides a curved ring edge along itself by about the
+twist angle times the edge's radius of curvature on the sky. For the A ring edge beside
+the F ring, at 10 km/px and a ring opening of 18 degrees, that is about 0.26 px, and the
+navigator's reported sigma leaves it out.
 
 One scene, ``huygens_gap_catalog``, takes its features straight from the ring
 catalog in km through the catalog importer, every radial and inclination mode
@@ -5121,6 +5139,52 @@ drawn in perspective from the scene's range, as a real camera sees it.
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
 selects, so the class has its own test module, ``test_sim_dense_rings.py``.
+
+.. Issue 377
+
+.. _sim-dense-ring-edge-selection:
+
+Choosing among competing edges
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A ring frame shows many edges close together. The edge fit can line up the navigator's
+predicted edges with neighboring edges in the image about as well as with their own, and
+then report a converged, confident answer that is wrong. The study program
+``util/sim_reports/dense_ring_study.py`` measures how often the ring techniques choose the
+right edges on the ``dense_rings`` scenes, and how their errors are distributed. It
+navigates each frame with every model and technique, as production does, and leaves the
+navigator's code and settings as they are.
+
+The navigator's ring model leaves out a feature whose two edges lie closer together than
+two pixels of the finest radial resolution along it. The program scores only the edges
+kept by the navigator. To find them, it builds each frame and the navigator's own ring
+model.
+
+An answer's error moves every predicted edge by the same amount in the image. For each
+answer, the program traces each kept edge where the navigator predicts it, moves it by the
+answer's error, and finds the drawn edge nearest to where it lands, at the longitude where
+it lands. Drawn edges within one radial pixel of an edge's own drawn edge make one step in
+the image, so they count as its own. An answer chooses the right edges when every kept
+edge in the frame lands on its own drawn edge. The error of such an answer then splits
+into a radial miss, the distance from the landed edge to its drawn edge, and a part along
+the edges.
+
+The study navigates every scene on 24 draws. It navigates each scene whose answer comes
+from a ring technique from 16 starts across the search window as well. It also draws a
+narrow gap and a narrow ringlet at several widths, and gives the navigator catalogs that
+differ from the drawn rings.
+
+Where the navigator's catalog matches the drawn rings, every accepted answer chooses the
+right edges, on every draw and from every start. Every wrong-edge answer comes from a
+catalog that differs from the drawn rings: a drawn gap left out of the catalog, or a gap
+given narrower than the one drawn. The navigator keeps a narrow gap or ringlet only when
+it is at least two pixels of the finest radial resolution wide. Where it keeps one, the
+edge fit chooses the right edges. Where it leaves one out, the fit chooses the right
+edges among the frame's other edges. Two scenes of the class,
+``keeler_gap_narrow_catalog`` and ``b_ring_uncataloged_gap``, hold wrong-edge answers.
+The measurements of each part are in ``util/sim_reports/dense_ring_study.md``.
+
+.. Issues 346 and 373
 
 .. _sim-perf-budget:
 
@@ -5936,10 +6000,13 @@ with an opening angle of 20 degrees and a node angle of 0. The turn there is -3.
 degrees. Without it, the planet's pole would lie 3.72 degrees from the ring pole. The
 planet in the simulated frame's oops geometry takes the same turn.
 
-The perspective view is written in the simulator and tested against the ring
-geometry that oops computes for a real frame; the measured agreement is in the
-instrument chapters. The simulated frame's oops geometry uses the same camera, so the two
-agree to rounding.
+The perspective view is written in the simulator and tested against the ring geometry
+that oops computes for W1592117070, a Cassini wide angle view of the main rings from
+1.1e6 km at B = 27.5 degrees. The measured agreement is recorded in
+``tests/integration/test_ring_projection_cassini_against_oops.py``. Keeping the
+simulator's geometry apart from the code used by the production ring model means that a
+geometry error in that code cannot cancel out of every simulated test. The simulated
+frame's oops geometry uses the same camera, so the two agree to rounding.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
 ``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default

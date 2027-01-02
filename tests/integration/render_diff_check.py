@@ -31,7 +31,7 @@ REGEN_COMMAND = 'python -m tests.integration.render_contact_sheet'
 # The scene classes each ``test_render_diffs_<part>.py`` renders.  The comment on a part
 # gives its render time, scaled from the time measured for each directory.
 RENDER_DIFF_PARTS: dict[str, tuple[str, ...]] = {
-    # About 115 s in CI (scaled from 156 s measured here).
+    # About 130 s in CI (scaled from 177 s measured here).
     '1': ('dense_rings',),
     # About 114 s in CI (scaled from 154 s measured here).
     '2': (

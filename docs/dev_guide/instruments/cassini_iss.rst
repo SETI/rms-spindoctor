@@ -2478,86 +2478,8 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   has its confidence set to zero, so the frame is refused. The scene's expected
   block holds the failure.
 
-**Simulator ring guard scenes.** The ``dense_rings`` scene class (see
-:ref:`sim-dense-rings`) holds six full-size narrow angle frames of the main
-rings. Each has a pointing error of 21 to 34 px and the camera's measured twist
-of 0.0115 degrees, with roll fitting off as the camera ships.
-
-- ``keeler_gap_unlit_ansa`` draws the Keeler gap on the unlit face, 28 degrees from
-  the ansa, from 250,000 km, beside 453 one-kilometer bins of a radial profile measured
-  on a library frame. The radial scale at the frame center is 1.46 km/px and the gap is
-  25 px wide. Its edges curve with a radius of about 7,000 px, bending 24 px across
-  the frame. The ring albedo of 0.90 puts the brightest bin and the median bin at the
-  frame's measured I/F. The detector settings are not the frame's. The scene is shot
-  through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
-  the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
-  1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
-- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face, with the
-  observer 18 degrees from the ring plane, the Sun 26.7 degrees above it on the other side, and
-  a phase of 156 degrees. The F ring lies 344 px outside the A ring's edge, and the Encke
-  gap's central ringlet sits inside the gap. The F ring is the core, the two strands, and the
-  three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside the
-  core's centroid, drawn on the image alone: none of it is in the ring catalog or the
-  navigator's view. Its optical depths were solved on a render of ``f_ring_dusty_halo`` whose
-  line of sight meets the F ring core 49.5 degrees below the ring plane, with the Sun 26.7
-  degrees above it, the Sun elevation used here, so its brightness here follows from them.
-  Saturn's shadow ends about 123,700 km from the planet's center, short of the frame. The
-  stacked profile peaks at I/F 0.16, 4.0 times the A ring bulk's I/F of 0.041, and the
-  envelope peaks at 0.97 times it. The scene is shot through CL1+CL2 for 0.82 s, the median
-  exposure of the most common filter combination among real full-frame frames of the unlit
-  face at this ring opening, Sun elevation, and phase; the F ring's core clips in 1,616
-  pixels. The core and each strand carry two kinks, whose amplitudes, widths, and
-  longitudes are illustrative. The edges bow 100 px across the frame. The edge fit lands
-  0.585 to 0.599 px off, mostly along them, at 15.8 to 16.1 times its reported sigma, on
-  every draw. It is a success at high confidence on every draw.
-  The committed draw lands at the same error with the F ring and its kinks removed.
-- ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
-  and Encke ringlet of its own, at a ring opening of 2.5 degrees.
-  The edges become nested hairpins about the ansa, and along their arms the
-  rings' radial direction is squeezed to about a twentieth of its length. The
-  Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
-  The frame succeeds at medium confidence on every draw, 0.081 to 0.083 px off at
-  0.15 to 0.16 times its reported sigma. The annulus correlation is the only
-  technique in the consensus.
-- ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
-  eccentricity while the navigator's orbit for it is circular. The fit follows the
-  drawn ringlet, about 5 px inward of the circular orbit, and lands 5.669 to 5.671 px
-  off. It flags the answer spurious on every draw, and the ensemble refuses the frame.
-- In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
-  into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
-  Cassini Division beyond it. The exposure is the median of the real frames of these
-  edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
-  The edge fit lands 3.514 to 3.530 px off at 76.0 to 77.7 times its reported sigma.
-- ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
-  ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands 4.536 to 4.539 px off on every
-  draw, at 91.3 to 93.1 times its reported sigma. The coarse search scores two
-  alignments almost equally and settles on the one 4.5 px from the planted offset,
-  and the reported sigma does not cover the error.
-
-The perspective projection is written in the simulator and tested against the ring
-geometry that oops computes for a real frame. For W1592117070, a wide-angle view
-of the main rings from 1.1e6 km at B = 27.5 degrees, the view built from oops's
-ring center pixel, opening angle, range, and pixel scale, with only the node angle
-fitted, places ring radii within 0.023 px RMS of oops's, measured in image pixels
-through the local radial scale, and ring longitudes within 0.008 px RMS, measured as
-arc length in the ring plane after removing one constant longitude offset. Both
-comparisons set oops's lens distortion aside. An orthographic projection
-fitted to the same radii, its center, opening angle, node, and scale all free,
-leaves 3.7 px RMS and 17 px at most. Keeping the simulator's geometry apart from
-the code used by the production ring model means that a geometry error in that
-code cannot cancel out of every simulated test.
-
-Turning a frame about the boresight slides a curved ring edge along itself by
-about the twist angle times the edge's radius of curvature on the sky. For the A
-ring edge beside the F ring, at 10 km/px and a ring opening of 18 degrees, that is
-about 0.26 px, and the navigator's reported sigma leaves it out. The twist is not what
-puts these scenes above three sigma. Without it they sit at 28.3 sigma (the A ring
-edge beside the F ring), 5.5 sigma (the saturated B ring), 25 sigma (the Keeler
-gap), 17 sigma (the low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
-is weakly determined, as at the Keeler gap, the twist moves it by more than a
-slide would, in a direction that depends on the twist's sign. Rendering and
-navigating one of these frames takes 6 to 40 seconds.
+The simulator's ring frames on the narrow angle camera, and their measured outcomes, are
+in :ref:`sim-dense-rings`.
 
 **Mixed-defect guard scenes.** Two narrow angle scenes in the ``mixed_defects``
 scene class (see :ref:`sim-mixed-defects`) carry the raw chain with the defects
