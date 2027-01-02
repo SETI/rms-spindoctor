@@ -885,6 +885,8 @@ position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show th
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
+.. _coiss-psf-kernels:
+
 **PSF kernels.** ``coiss_nac`` is a Gaussian core of sigma 0.754 pixels with a
 power-law wing that holds 70.5% of the light:
 ``{sigma_v: 0.754, sigma_u: 0.754, w: 0.705, wing: {form: power_law, index: 2.67,
@@ -1550,8 +1552,9 @@ passband table carries for the combination.
 
 Through GRN the narrow angle polarizers P0, P60, and P120 pass 0.323 of the
 sunlight that CL1+GRN passes, so P60+GRN collects 134,000 e-/s per I/F, where
-CL1+GRN collects 413,000. Through the other filters they pass 0.26 (UV3) to 0.46
-(CB2), and under 0.0002 through CB3, IR3, and MT3, whose bands lie beyond 880 nm.
+CL1+GRN collects 413,000. Through MT2, P0 and P120 pass 0.43 of the sunlight that
+CL1+MT2 passes. Through the other filters they pass 0.26 (UV3) to 0.46 (CB2), and under
+0.0002 through CB3, IR3, and MT3, whose bands lie beyond 880 nm.
 IRP0 passes 0.10 through GRN, under 0.001 through BL2 and UV3, and 0.30 to 0.51
 through the other filters. The wide angle camera's IRP0 and IRP90 pass 0.27 with
 CL1 and 0.46 to 0.50 with the other filters.

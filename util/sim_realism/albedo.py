@@ -16,6 +16,15 @@ A real calibrated product's dark sky keeps a residual level, and the disc carrie
 A matched scene that states the real frame's sky level adds that level to every pixel.
 The caller passes the level in I/F, and it comes off each disc pixel's I/F before the
 division, so the matched disc carries the level once.
+
+Some cameras' calibration divides a polarizer frame by the efficiency of the combination
+with the clear element in the polarizer's place.  The frame's I/F then carries the
+polarizer combination's throughput over the clear combination's
+(:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`).  A
+matched frame through the same filter carries the same ratio.  The caller passes that
+ratio.  Each disc pixel's I/F, less the sky level, is divided by it, so the albedo is the
+surface's.  The matched body, drawn at that albedo and calibrated through the same
+filter, reads the real disc's I/F.
 """
 
 from __future__ import annotations
@@ -47,6 +56,7 @@ def disc_normal_albedo(
     phase_angle: float,
     minnaert_k: float = 0.5,
     sky_if: float = 0.0,
+    calibration_factor: float = 1.0,
 ) -> float | None:
     """The median normal albedo of a body's disc pixels under a photometric law.
 
@@ -61,6 +71,9 @@ def disc_normal_albedo(
         sky_if: The real frame's sky level in I/F, added to every pixel by the matched
             scene.  It is subtracted from each disc pixel's I/F before the division.  0,
             the default, takes the I/F as it is.
+        calibration_factor: The factor left on the surface's I/F by the frame's
+            calibration.  Each disc pixel's I/F less ``sky_if`` is divided by it.  1, the
+            default, takes that I/F as the surface's.
 
     Returns:
         The median over the pixels whose I/F is finite, whose two cosines are both at
@@ -68,7 +81,7 @@ def disc_normal_albedo(
         finite, of that quotient.  None when fewer than 50 pixels count or the median
         is not positive.
     """
-    values = np.asarray(disc_if, dtype=np.float64).ravel() - sky_if
+    values = (np.asarray(disc_if, dtype=np.float64).ravel() - sky_if) / calibration_factor
     mu0 = np.asarray(cos_incidence, dtype=np.float64).ravel()
     mu = np.asarray(cos_emission, dtype=np.float64).ravel()
     keep = np.isfinite(values) & (mu0 >= MIN_DISC_COSINE) & (mu >= MIN_DISC_COSINE)

@@ -12,10 +12,11 @@ in :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.  The twin is a
 sphere at the moon's apparent size and position in the real frame, lit from the real
 direction at the real phase, through the real frame's camera settings and exposure.  Its
 normal albedo is measured from the real disc against the twin's own law
-(:func:`~util.sim_realism.albedo.disc_normal_albedo`).  Minnaert's law needs an
-exponent, and the twin takes it from a straight line fitted to the real discs' own
-exponents against phase (:func:`minnaert_twin_k`), so that law is the best one
-Minnaert's form allows.
+(:func:`~util.sim_realism.albedo.disc_normal_albedo`).  The factor left on a polarizer
+frame's I/F by its calibration is divided out before the albedo is measured, so the
+twin's disc reads the real disc's I/F.  Minnaert's law needs an exponent, and the twin
+takes it from a straight line fitted to the real discs' own exponents against phase
+(:func:`minnaert_twin_k`), so that law is the best one Minnaert's form allows.
 
 **The pairing.**  The real disc's fits count at most 60,000 of its pixels, and every
 twin's fit counts the same pixels, less any the twins' sphere geometry leaves out and
@@ -89,6 +90,7 @@ from util.sim_realism.sim_realism_support import (
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_calibration_polarizer_factor
 from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.detector.quantization import quantize_dn
@@ -647,6 +649,9 @@ def _twins(
     """
     phase_rad = math.radians(disc.phase_deg)
     sky_if = disc.frame.calibrated_sky_if
+    calibration_factor = resolve_calibration_polarizer_factor(
+        disc.frame.instrument, disc.frame.filter_name
+    )
     albedos = {
         law: disc_normal_albedo(
             disc.intensity,
@@ -656,6 +661,7 @@ def _twins(
             phase_angle=phase_rad,
             minnaert_k=minnaert_k,
             sky_if=0.0 if sky_if is None else sky_if,
+            calibration_factor=calibration_factor,
         )
         for law in laws
     }

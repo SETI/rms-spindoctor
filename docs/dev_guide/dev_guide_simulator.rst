@@ -8555,8 +8555,8 @@ calibration rescales each pixel and spreads the flat top over several values.  O
 cohort the test reads the frame itself, at the camera's saturation level.  A clipped
 disc's rise width measures where the detector saturated, and not how sharply the body
 ends.  Its limb is left out of the rise widths, the limb profile, and the gradient peak,
-and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 25
-Cassini frames whose matched frame renders a body (24 NAC and 1 WAC), three have a clipped
+and so is its matched frame's limb.  A clipped disc's albedo is not measured.  Of the 26
+Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have a clipped
 disc, with 50% to 93% of their disc interior at DN 255, while no other frame has more than
 0.0011% of its disc at full scale.
 
@@ -8602,16 +8602,34 @@ body, the planet's main rings, or the planet's shadow covers is left out, as the
 fits leave it out.  The clipped-disc test reads the same pixels.  When a frame's matched
 scene states the frame's far-sky level, the scene adds that level to every pixel.  The
 level, in I/F at the frame's own DN scale, is therefore taken off each real disc pixel's
-I/F before the albedo is measured.  The value includes the surface's darkening with phase,
-since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
-filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
+I/F before the albedo is measured.
+
+A calibrated Cassini frame taken through a polarizer reads the surface's I/F times a
+factor: the polarizer combination's throughput over the throughput of its clear
+counterpart, given for each polarizer in :ref:`the Cassini ISS chapter
+<coiss-filter-throughputs>`.  Each real disc pixel's I/F, less the sky level, is
+divided by the factor, so the albedo measured is the surface's.  The matched disc is
+drawn at that albedo.  The matched frame is calibrated through the same filter, so it
+carries the same factor and reads the real disc's I/F.  The photometric-law study takes
+the same factor off its discs.
+
+The albedo includes the surface's darkening with phase, since the laws have no phase
+function: a Dione disc at 34 degrees phase in the RED and GRN filters measures 0.50, one
+at 51 degrees through P60+GRN 0.40, and one at 107 degrees through P120+MT2 0.34.  A raw
 product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
-matched body white.  Of the 24 NAC body frames, 21 take an albedo, all but the 3 with a
-clipped disc.  The same measurement made on the matched frame gives back the albedo it was
-given to 0.4% on the 7 NAC bodies over 400 px across.  Of the 21 frames, 19 come back
-within 3.1%, least closely on small discs.  The other 2, taken through a polarizer and a
-methane-band filter (P0+MT2 and P120+MT2), come back at 41% and 43% of their albedo: 0.053
-for 0.130, and 0.062 for 0.145.
+matched body white.  Of the 25 NAC body frames, 22 take an albedo, all but the 3 with a
+clipped disc.  The same measurement made on the matched frame, with the same factor taken
+off, is the round trip.  It recovers the albedo assigned to the matched body to 0.3% on
+the 7 NAC bodies over 400 px across, and to 3.2% on 21 of the 22 frames.
+
+The round trip recovers the albedo of small discs at high phase least closely.  The lit
+part of such a disc is a thin crescent.  The wing of the camera's PSF (see :ref:`the
+Cassini ISS chapter <coiss-psf-kernels>`) carries light from the crescent onto the unlit
+side and the sky, so the albedo measured on the matched disc is lower than the one
+assigned to it.  The real disc loses light to its own wing in the same way.  That loss
+lowers the albedo measured on the real frame, which is the albedo assigned to the matched
+body.  The loss is only inferred from the model of the wing.  The measurements of each
+frame are in ``util/sim_realism/ALBEDO_ROUND_TRIP.md``.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
@@ -8676,13 +8694,13 @@ more than half the limb, and the real limb counts a vertex there as lit, while t
 matched limb counts only the half its direction leans toward the light.
 
 The three matched bodies whose real disc is clipped render white and overflow the full
-well; their limbs are not compared.  Of the 22 others, one overflows before the
-detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo comes from
-the disc interior, and the law brightens toward the sunlit limb above that, to 1.13
-times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
-model's silhouette (+1.17 px).  The real camera clips a disc without visible bloom,
-while the simulator spreads the charge above its full well along the columns, so a
-matched frame that overflows does not look like a real clipped frame.
+well; their limbs are not compared.  Of the 22 NAC bodies with an albedo, one overflows
+before the detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo
+comes from the disc interior, and the law brightens toward the sunlit limb above that, to
+1.13 times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
+model's silhouette (+1.17 px).  The real camera clips a disc without visible bloom, while
+the simulator spreads the charge above its full well along the columns, so a matched
+frame that overflows does not look like a real clipped frame.
 
 **Which law the limbs follow.**  The photometric-law study below renders a twin of each
 measured real disc under every law, and where the realism match measured the real

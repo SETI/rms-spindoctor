@@ -37,6 +37,26 @@ def test_the_sky_level_comes_off_the_disc_before_the_albedo() -> None:
     assert albedo == pytest.approx(0.10, rel=1e-12)
 
 
+def test_the_calibration_factor_comes_off_the_disc_after_the_sky_level() -> None:
+    """A disc at 0.43 times 0.30 times its law, on a sky of 0.0106 I/F, measures 0.30.
+
+    The factor is the one left on a polarizer frame's I/F by its calibration, and the sky
+    level is in the frame's own I/F, so the level comes off before the division.
+    """
+    mu0, mu = _cosines(200)
+    disc = 0.43 * 0.30 * shade_surface(mu0, mu, law='lommel_seeliger') + 0.0106
+    albedo = disc_normal_albedo(
+        disc,
+        mu0,
+        mu,
+        law='lommel_seeliger',
+        phase_angle=_PHASE,
+        sky_if=0.0106,
+        calibration_factor=0.43,
+    )
+    assert albedo == pytest.approx(0.30, rel=1e-12)
+
+
 def test_pixels_near_the_terminator_or_the_limb_do_not_count() -> None:
     """Pixels with either cosine below 0.3 leave the albedo as it was.
 
