@@ -40,8 +40,8 @@ landed edge and its drawn edge, and the rest, which lies along the edges.
 Invoked as ``python -m util.sim_reports.dense_ring_study --parts ...`` to navigate and
 ``python -m util.sim_reports.dense_ring_study --tables`` to print the tables.  Both read
 and write :data:`RESULTS_PATH` unless ``--results`` gives another file.  The committed
-results file holds the records behind the numbers in the simulator guide.  Run the
-navigation through the shared heavy-run slot.
+results file holds the records behind the numbers in ``dense_ring_study.md``, the report
+beside this program.  Run the navigation through the shared heavy-run slot.
 """
 
 from __future__ import annotations
