@@ -1,16 +1,16 @@
 # Planetshine on Saturn's moons: measurements
 
-Planetshine is sunlight reflected by a planet that falls on its moons. The
-simulator draws it when a scene sets its `planet` key: every other body then
-takes the planet's light on top of the Sun's, and a moon's night side is lit on
-the hemisphere that faces the planet. The rings take part in one way only. The
-rings' shadow on the planet darkens the part of the planet that faces the Sun
-from the far side of the ring plane, so that part sends less light to each moon.
-The rings do not reflect their own sunlight onto the moons, they do not block
-the planet's light on its way to a moon, and the planet's light does not fall on
-the rings. The moons' light does not fall on the planet or on the rings. The
-developer guide's Planetshine section describes the model; this report holds the
-measurements behind its paragraph of accuracy.
+Planetshine is sunlight that a planet reflects onto its moons. The simulator
+draws it when a scene sets its `planet` key: every other body then takes the
+planet's light on top of the Sun's, and a moon's night side is lit on the
+hemisphere facing the planet. Of the rings' roles, the simulator draws one: the
+rings' shadow darkens the part of the planet on the far side of the ring plane
+from the Sun, so that part sends less light to each moon. The simulator leaves
+out the other roles of the rings. It does not light the moons with the rings'
+own sunlight. It does not dim the planet's light where the light crosses the
+rings on its way to a moon. It does not light the rings with the planet's light
+or with the moons' light. The developer guide's Planetshine section describes
+the model; this report holds the measurements behind its paragraph on accuracy.
 
 ## Programs
 
@@ -54,13 +54,14 @@ of the distances and tilts.
 ## The scene's rings against a measured profile
 
 The committed Saturn ring scenes carry the C, B, and A rings as bands of uniform
-optical depth, 0.1, 1.5, and 0.6. In the geometry of two night-side frames of
-Enceladus, N1824805988_1 and N1824801508_1, with the Sun 25.4 degrees above the
-rings, the rings' shadow on Saturn keeps 0.858 and 0.874 of Saturn's light on
-the surface element of Enceladus that faces Saturn. A Cassini UVIS stellar
-occultation profile of the rings at 10 km resolution keeps 0.854 and 0.871 of
-it. The uniform bands therefore let through 0.3 to 0.4 percent more of the light
-than the measured rings.
+optical depth, 0.1, 1.5, and 0.6. Take two night-side frames of Enceladus,
+N1824805988_1 and N1824801508_1, with the Sun 25.4 degrees above the rings. With
+the rings' shadow on Saturn from these bands, Saturn's light on the surface
+element of Enceladus facing Saturn is 0.858 and 0.874 of its value without the
+shadow. With the optical depth of a Cassini UVIS stellar occultation profile of
+the rings at 10 km resolution, it is 0.854 and 0.871. The uniform bands
+therefore let through 0.003 to 0.004 more of Saturn's unshadowed light than the
+measured rings.
 
 The profile comparison was made with a separate integrator over Saturn's disc,
 which read a downloaded UVIS profile. That program is outside the repository: it
@@ -69,15 +70,15 @@ simulator.
 
 ## Saturn's light on its moons
 
-The table gives Saturn's irradiance on each moon at four values of `beta`, the
-Sun-Saturn-moon angle, as a percentage of the Sun's irradiance on a surface
-facing the Sun. For one law and one albedo, this is also the ratio of the night
-side's brightness at the point below Saturn to the dayside's brightness at the
-point below the Sun, both seen head-on. The values are for the narrow-angle
-camera's CL1+CL2 at equinox, with the Sun in the ring plane, where the rings do
-not cast a shadow on Saturn, and each moon at its mean distance from Saturn over
-2008, from the SPICE ephemerides. The disc I/F is the mean over Saturn's disc
-seen from far away in its equatorial plane.
+The table gives Saturn's irradiance on a surface element of each moon facing
+Saturn's center, at four values of `beta`, the Sun-Saturn-moon angle, as a
+percentage of the Sun's irradiance on a surface facing the Sun. For a Lambert
+surface of one albedo, this is also the ratio of the night side's brightness at
+the point below Saturn to the dayside's brightness at the point below the Sun.
+The values are for the narrow-angle camera's CL1+CL2 at equinox, with the Sun in
+the ring plane, where the rings do not cast a shadow on Saturn, and each moon at
+its mean distance from Saturn over 2008, from the SPICE ephemerides. The disc
+I/F is the mean over Saturn's disc seen from far away in its equatorial plane.
 
 | `beta` (degrees) | Saturn's disc I/F | Mimas | Enceladus | Tethys | Dione | Rhea | Titan | Iapetus |
 |---|---|---|---|---|---|---|---|---|
@@ -101,11 +102,13 @@ night side is the moon's pixels with solar incidence above 95 degrees and
 emission below 75 degrees. Each frame is moved by the pointing shift that best
 matches the whole moon, its sunlit crescent included.
 
-Measured over simulated I/F, in the band between 0.7 and 0.9 in `cos(psi)`
-unless the column says otherwise. "Rings' light kept" is the share of Saturn's
-light on the surface element facing Saturn, left by the rings' shadow on Saturn.
+The table gives the ratio of the measured to the simulated I/F in the band
+between 0.7 and 0.9 in `cos(psi)`, except where a column heading gives another
+band. "Share left by the rings' shadow" is Saturn's light on the surface element
+of the moon facing Saturn, with the rings' shadow on Saturn, over the same light
+without it.
 
-| Moon | Frame | Camera | `beta` | Rings' light kept | Shifted | Unshifted | Shifted, 0.4 to 0.7 | Shifted, without the rings' shadow |
+| Moon | Frame | Camera | `beta` | Share left by the rings' shadow | Shifted | Unshifted | Shifted, 0.4 to 0.7 | Shifted, without the rings' shadow |
 |---|---|---|---|---|---|---|---|---|
 | Mimas | N1536635106_1 | narrow-angle | 39.2 | 0.830 | 1.092 | 1.060 | 1.029 | 0.905 |
 | Mimas | W1864506016_1 | wide-angle | 40.3 | 0.864 | 0.984 | 0.937 | 0.937 | 0.848 |
@@ -133,8 +136,8 @@ Caveats on the frames:
   not from the navigator.
 - Two of the frames need a large shift: N1870757128_1 at (10, -22) pixels and
   W1864506016_1 at (11, 3).
-- In N1737189232_1 the brightest band reaches 3779 of 4095 DN, close to full
-  well, where the detector may respond nonlinearly.
+- In N1737189232_1 the brightest band reaches 3779 of 4095 DN, 92 percent of
+  full scale, where the detector may respond nonlinearly.
 - The sky noise is the standard deviation of the local sky, which includes stars
   and cosmic rays.
 
@@ -214,7 +217,7 @@ largest raw value in the band between 0.7 and 0.9, over full scale.
 
 The measures of the 40 frames were made by a separate program outside the
 repository. Its search for the pointing shift used a simpler model of the night
-side: Saturn as a uniformly bright sphere seen from far away. `compare_frames.py`
-computes the same measures for any frame given on its command line, with the
-simulator's model in its search for the shift. For the ten kept frames it gives
-the same shifts, and every ratio in the tables above.
+side: Saturn as a uniformly bright sphere seen from far away.
+`compare_frames.py` computes the same measures for any frame given on its
+command line, with the simulator's model in its search for the shift. For the
+ten kept frames it gives the same shifts, and every ratio in the tables above.
