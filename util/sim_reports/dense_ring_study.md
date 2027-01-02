@@ -127,18 +127,17 @@ Accepted answers where the catalog matches the drawn rings, over 24 draws:
 | `a_ring_edge_f_ring` | edge fit | 0.585 to 0.599 | 0.01 to 0.02 | 15.8 to 16.1 | 0.941 |
 | `a_ring_low_opening` | annulus | 0.091 to 0.093 | 0.03 | 0.173 to 0.177 | 0.915 |
 | `b_ring_saturated_plateau` | edge fit | 3.514 to 3.530 | 1.08 | 76.0 to 77.7 | 0.840 |
-| `huygens_gap_catalog` | edge fit | 4.536 to 4.539 | 0.14 | 91.3 to 93.1 | 0.840 |
+| `huygens_gap_catalog` | edge fit | 4.536 to 4.539 | 0.35 | 91.3 to 93.1 | 0.840 |
 | `keeler_gap_unlit_ansa` | edge fit | 1.614 to 1.619 | 0.24 to 0.25 | 31.0 to 31.9 | 0.840 |
 
 `f_ring_dusty_halo` is navigated by its stars, 0.007 to 0.028 px from the planted
 offset.
 
-The edge fit's error lies mostly along the edges. Its radial miss is a hundredth to a
-quarter of a pixel, except on the saturated B ring, where the saturated edge reads about
-one radial pixel outward. The reported sigma covers only a small part of the error: the
-edge fit lands 16 to 93 times its reported sigma away, at confidence 0.840 to 0.941 and
-the medium or high tier. The annulus correlation on the low-opening frame lands within its
-sigma.
+The edge fit's error lies mostly along the edges. Its radial miss is 0.01 to 0.35 px,
+except on the saturated B ring, where the saturated edge reads about one radial pixel
+outward. The reported sigma covers only a small part of the error: the edge fit lands 16
+to 93 times its reported sigma away, at confidence 0.840 to 0.941 and the medium or high
+tier. The annulus correlation on the low-opening frame lands within its sigma.
 
 ## Starts across the search window
 
