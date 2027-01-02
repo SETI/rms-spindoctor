@@ -124,7 +124,8 @@ exposure_sec: 1.2
 # from the planted offset, StarUniqueMatchNav 0.052 to 0.096 px, and StarRefineNav 0.129 to
 # 0.173 px.  The fused answer lands 0.007 to 0.028 px off at 0.02 to 0.09 times the reported
 # sigma.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is 0.078 px.
+# noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error plus
+# max(0.05 px, a fifth of that error): 0.078 px.
 expected:
   status: success
   confidence_tier: high

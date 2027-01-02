@@ -46,7 +46,8 @@ detector:
 # sigma, with RingAnnulusNav the only technique in the consensus.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
-# only the detector noise).  The tolerance is 0.143 px.
+# only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth
+# of that error): 0.143 px.
 expected:
   status: success
   confidence_tier: medium
