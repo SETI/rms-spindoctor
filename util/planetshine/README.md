@@ -112,25 +112,25 @@ without it.
 
 | Moon | Frame | Camera | `beta` | Share left by the rings' shadow | Shifted | Unshifted | Shifted, 0.4 to 0.7 | Shifted, without the rings' shadow |
 |---|---|---|---|---|---|---|---|---|
-| Mimas | N1536635106_1 | narrow-angle | 39.2 | 0.830 | 1.092 | 1.060 | 1.029 | 0.905 |
-| Mimas | W1864506016_1 | wide-angle | 40.3 | 0.864 | 0.984 | 0.937 | 0.937 | 0.848 |
-| Tethys | N1501724087_1 | narrow-angle | 27.4 | 0.826 | 1.043 | 1.018 | 0.999 | 0.861 |
-| Tethys | N1512192126_1 | narrow-angle | 44.6 | 0.826 | 1.132 | 0.981 | 1.059 | 0.935 |
-| Tethys | N1870757128_1 | narrow-angle | 41.1 | 0.867 | 0.964 | 0.855 | 0.922 | 0.834 |
-| Dione | N1525449606_1 | narrow-angle | 48.3 | 0.835 | 0.744 | 0.636 | 0.729 | 0.622 |
-| Dione | W1662192258_1 | wide-angle | 6.1 | 0.918 | 0.924 | 0.916 | 0.925 | 0.849 |
-| Dione | W1818541016_1 | wide-angle | 25.4 | 0.847 | 0.973 | 0.979 | 1.054 | 0.824 |
-| Enceladus | N1737189232_1 | narrow-angle | 32.2 | 0.822 | 0.904 | 0.918 | 0.812 | 0.743 |
-| Enceladus | N1874761771_1 | narrow-angle | 63.8 | 0.903 | 0.813 | 0.700 | 0.771 | 0.734 |
+| Mimas | N1536635106_1 | narrow-angle | 39.2 | 0.830 | 1.128 | 1.096 | 1.100 | 0.934 |
+| Mimas | W1864506016_1 | wide-angle | 40.3 | 0.864 | 1.018 | 0.969 | 1.010 | 0.876 |
+| Tethys | N1501724087_1 | narrow-angle | 27.4 | 0.826 | 1.055 | 1.029 | 1.021 | 0.871 |
+| Tethys | N1512192126_1 | narrow-angle | 44.6 | 0.826 | 1.142 | 0.990 | 1.077 | 0.943 |
+| Tethys | N1870757128_1 | narrow-angle | 41.1 | 0.867 | 0.973 | 0.864 | 0.941 | 0.843 |
+| Dione | N1525449606_1 | narrow-angle | 48.3 | 0.835 | 0.746 | 0.638 | 0.733 | 0.624 |
+| Dione | W1662192258_1 | wide-angle | 6.1 | 0.918 | 0.926 | 0.918 | 0.930 | 0.851 |
+| Dione | W1818541016_1 | wide-angle | 25.4 | 0.847 | 0.975 | 0.982 | 1.058 | 0.826 |
+| Enceladus | N1737189232_1 | narrow-angle | 32.2 | 0.822 | 0.915 | 0.930 | 0.832 | 0.752 |
+| Enceladus | N1874761771_1 | narrow-angle | 63.8 | 0.903 | 0.825 | 0.710 | 0.795 | 0.745 |
 
-- In the band between 0.7 and 0.9, with the shift, the measured I/F is 0.74 to
-  1.13 of the simulated I/F, with a median of 0.97. Without the shift the median
-  is 0.93.
+- In the band between 0.7 and 0.9, with the shift, the measured I/F is 0.75 to
+  1.14 of the simulated I/F, with a median of 0.97. Without the shift the median
+  is 0.95.
 - Each frame's statistical error is at most 1.3 percent.
-- In the band between 0.4 and 0.7, with the shift, the median is 0.93 and the
-  range 0.73 to 1.06.
+- In the band between 0.4 and 0.7, with the shift, the median is 0.98 and the
+  range 0.73 to 1.10.
 - Without the rings' shadow on Saturn, the median in the band between 0.7 and
-  0.9 would be 0.84.
+  0.9 would be 0.85.
 
 Caveats on the frames:
 
@@ -152,7 +152,7 @@ of the boresight. The simulated I/F of every frame is therefore computed by
 giving the real geometry directly to the simulator's sampling of the planet and
 to its drawing of the moon in the planet's light, as `compare_frames.py` does.
 For the seven narrow-angle frames, a scene built in each frame's geometry and
-rendered through the simulator gives every band ratio within 0.002 of this
+rendered through the simulator gives every band ratio within 0.004 of this
 direct computation.
 
 ### How the frames were chosen

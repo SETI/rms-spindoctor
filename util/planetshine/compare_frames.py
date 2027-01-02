@@ -404,9 +404,22 @@ def measure(volume: str, frame_id: str, moon: str, *, ring_tau: RingTau | None) 
     )
     cos_psi = np.where(mask, cos_psi, -1.0)
     mu = np.where(mask, np.cos(emission), 0.0)
-    # The unit normals in the moon's body-fixed frame; '@ rotation' below turns them into
-    # J2000.
-    normals_body = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], -1)
+    # The unit normals of the moon's ellipsoid in its body-fixed frame, as the renderer
+    # shades it: the radial direction of each point, divided by the squared semi-axis
+    # along each axis.  table_semi_axes_km gives the scene's order (pole, x, y).
+    # '@ rotation' below turns the normals into J2000.
+    moon_axes = table_semi_axes_km(moon)
+    assert moon_axes is not None
+    pole_km, x_km, y_km = moon_axes
+    gradient = np.stack(
+        [
+            np.cos(lat) * np.cos(lon) / x_km**2,
+            np.cos(lat) * np.sin(lon) / y_km**2,
+            np.sin(lat) / pole_km**2,
+        ],
+        -1,
+    )
+    normals_body = gradient / np.linalg.norm(gradient, axis=-1, keepdims=True)
 
     rows, columns = np.nonzero(mask)
     radius_px = math.sqrt(mask.sum() / math.pi)

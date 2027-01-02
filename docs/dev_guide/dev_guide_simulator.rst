@@ -4268,10 +4268,10 @@ the planet's light, since the planet spans many degrees. A polyhedral mesh is li
 planet as by a point source at the planet's center, because the mesh renderer takes only a
 point light. The source's irradiance is the one on a surface facing that center.
 
-On 10 unsaturated Cassini night-side frames of four moons, the measured I/F is 0.74 to
-1.13 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side,
+On 10 unsaturated Cassini night-side frames of four moons, the measured I/F is 0.75 to
+1.14 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side,
 26 to 46 degrees from the point directly below the planet (a cosine of 0.7 to 0.9). The
-rings' shadow on the planet is needed for this agreement: without it, the median is 0.84.
+rings' shadow on the planet is needed for this agreement: without it, the median is 0.85.
 The checks of the sampling against closed forms, the frames and how they were chosen, and
 a table of Saturn's light on each of its moons are in ``util/planetshine/README.md``.
 
