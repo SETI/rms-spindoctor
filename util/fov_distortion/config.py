@@ -64,8 +64,6 @@ def load_config(path: str | Path) -> AnalysisConfig:
     unknown = set(raw_params) - param_fields
     if unknown:
         raise ValueError(f'config {path} has unknown params: {sorted(unknown)}')
-    if 'radial_powers' in raw_params:
-        raw_params = {**raw_params, 'radial_powers': tuple(raw_params['radial_powers'])}
     params = MeasureParams(**raw_params)
 
     return AnalysisConfig(

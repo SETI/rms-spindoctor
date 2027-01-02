@@ -53,20 +53,20 @@ exposure_sec: 7.68
 # Saturn. The planet and the rings shadow each other under the scene's Sun.
 #
 # The planted offset, 31.7 px down and left, matches the library frames' 28.8
-# and 33.4 px, which point up and left.  No Voyager 1 twist is measured, since
-# no Voyager 1 star frame locks.  The roll, +0.0227 deg (0.28 px at the
+# and 33.4 px, which point up and left.  The roll, +0.0227 deg (0.28 px at the
 # corner), is a placeholder: the size of the frame-to-frame twist scatter on
-# both Voyager 2 cameras.  Both Voyager 1 scenes plant it, because rotation is
-# grouped per spacecraft (operator ruling, 2026-11-23).  The only measurement
-# points the other way: the two Voyager 2 cameras' mean twists differ, +0.030
-# and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
-# by far more than the placeholder.  Roll fitting is off, as the camera ships.
+# both Voyager 2 cameras in the measurement on 5 and 14 locked frames.  Both
+# Voyager 1 scenes
+# plant the placeholder, because rotation is grouped per spacecraft (operator
+# ruling, 2026-11-23).  The twist measured on four Voyager 1 wide angle star
+# frames is +0.450 deg (5.6 px at the corner), and the narrow angle twist is
+# unmeasured.  Roll fitting is off, as the camera ships.
 #
 # As on the real frame, the disc correlation passes its quality threshold and
 # the limb fit runs beside it.  Over 24 distinct draws the disc correlation
-# lands 0.16 to 0.61 px off and the limb fit 0.02 to 0.55 px, and the fused
-# answer lands 0.15 to 0.61 px off at medium tier (confidence 0.817 to 0.830),
-# within 0.96 of its reported sigmas.  The blob lands 0.62 to 1.17 px off.  The
+# lands 0.16 to 0.61 px off and the limb fit 0.01 to 0.57 px, and the fused
+# answer lands 0.15 to 0.61 px off at medium tier (confidence 0.816 to 0.830),
+# within 0.93 of its reported sigmas.  The blob lands 0.63 to 1.18 px off.  The
 # navigator's predicted disc is a Lambert disc, since the photometric law is a
 # truth key, so the correlation of a Minnaert disc lands farther off than the
 # 0.2 px of a Lambert one.
@@ -123,13 +123,13 @@ expected:
   techniques:
     # full_frame_cameras, Voyager.  These rows are measured on all 24 draws, the 16
     # random_seed draws and the 8 noise_seed draws, which are distinct here.  In
-    # vgiss_2_wac_star_field the +0.358 deg twist moves the mean position of the stars
-    # it measures by 1.6 px, and the answer lands 1.0 to 1.4 px off; without the twist
-    # it lands 0.18 px off, so a lost twist passes this tolerance and fails the
-    # baseline.  The other three twists move their answers by 0.09 px at most.
+    # vgiss_2_wac_star_field the +0.358 deg twist moves the mean position of the
+    # measured stars by 1.6 px, and the answer lands 1.1 to 1.5 px off.  Without the
+    # twist it lands 0.27 px off, so a lost twist passes this tolerance and fails the
+    # baseline.  The other three twists move their answers by 0.08 px at most.
     # vgiss_1_wac_saturn's error is the disc correlation's and the limb fit's: the
     # navigator's Lambert prediction finds the scene's Minnaert disc 0.16 to 0.61 px off.
     # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
     # block (#1110).
     fused:
-      tolerance: {error_px: 0.179, worst_px: 0.613, spread_px: 0.461, margin_px: 0.13}
+      tolerance: {error_px: 0.178, worst_px: 0.609, spread_px: 0.455, margin_px: 0.13}

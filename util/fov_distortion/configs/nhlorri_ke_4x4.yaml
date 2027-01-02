@@ -1,31 +1,14 @@
 inst_id: nhlorri
-label: "New Horizons LORRI (post-KE)"
+label: "New Horizons LORRI (post-KE, 4x4 binned)"
 camera: LORRI
 params:
   max_stars: 30
   min_peak_over_background: 2
   min_stars: 4
 images:
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160714_033079/lor_0330795419_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160714_033079/lor_0330795449_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160714_033079/lor_0330795479_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160714_033079/lor_0330795509_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160714_033079/lor_0330795539_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160716_033093/lor_0330936119_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160716_033093/lor_0330936149_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160716_033093/lor_0330936179_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160716_033093/lor_0330936209_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHPELO_2001/data/20160716_033093/lor_0330936239_0x630_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190713_042535/lor_0425351637_0x633_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042962/lor_0429624539_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042962/lor_0429624569_0x630_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042962/lor_0429624599_0x633_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042962/lor_0429624629_0x633_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633539_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633569_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633599_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633629_0x630_sci.fit
-  - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633659_0x630_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633689_0x633_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633719_0x633_sci.fit
   - ${PDS3_HOLDINGS_DIR}/volumes/NHxxLO_xxxx/NHKELO_2001/data/20190901_042963/lor_0429633749_0x633_sci.fit
