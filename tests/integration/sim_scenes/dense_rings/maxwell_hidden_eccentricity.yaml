@@ -55,7 +55,7 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav
-# answers 5.669 to 5.671 px from the planted offset: it follows the ringlet, which is drawn
+# answers 5.669 to 5.670 px from the planted offset: it follows the ringlet, which is drawn
 # eccentric while the navigator's orbit is circular (#1144).  The answer is flagged spurious
 # on every draw, and the ensemble refuses the frame.  The measurement covers the committed
 # seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the
