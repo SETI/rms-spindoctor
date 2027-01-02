@@ -6576,18 +6576,9 @@ points per pixel and measured the same way. Against oops's true pixel coverage,
 sampled on 32 x 32 points per pixel, the limb lies within 0.035 pixels all around the
 disc, and the center and size fitted to the limb agree within 0.004 pixels.
 
-A twin's background is drawn by the camera's detector modes. The image library holds five
-Galileo SSI frames of the 1990 Earth flyby at the 10K gain state whose background is the
-camera's zero-exposure offset (see :doc:`instruments/galileo_ssi`). Their twins draw the
-offset's rise down the lines as closely as the readout dark's fit to the camera's dark
-file allows, about 0.1 DN rms. They leave out the offset's structure across the lines and
-in blocks, and their level follows the camera entry's bias, about twice the frames'. The
-measurement is ``util/gossi_offset/measure_offset.py``, and its results are in
-``util/gossi_offset/results/offset.json``.
-
-A twin of a Voyager frame draws the camera's large-scale sky pattern as a random surface
-of its own (see :doc:`instruments/voyager_iss`), so its large-scale sky differs from the
-real frame's.
+A twin's background is drawn by the camera's detector modes, so it holds only the
+structure those modes draw. Each instrument chapter says what its twins' backgrounds leave
+out.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then

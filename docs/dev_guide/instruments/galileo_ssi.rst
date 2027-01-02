@@ -759,44 +759,52 @@ by ``readout_e`` and ``streak_e``.
 
 **Zero-exposure offset.** A raw frame of empty sky at a short exposure reads the camera's
 zero-exposure offset: the bias, and the charge collected by each line while it waits to
-be read. The calibration volume GO_0001 holds the offset of each frame mode as dark files,
-``DARK/<gain>F60_DC0<n>.DAT`` for the 60 2/3 s mode, each the sum of several zero-exposure
-frames. In the 60 2/3 s mode with normal exposures, the offset rises from the first lines
-to the last by 82 e- (2.10 DN) at the 10K gain state and by 93 e- (0.50 DN) at 40K, on the
-dark files of 1990 (``4F60_DC01`` and ``3F60_DC01``). The rise is charge: it is about the
-same in electrons at the two gain states. At 100K the file rises by 19 e- (0.05 DN): the
-offset lies within one DN step, where the rise is not measured. The extended-exposure
-files of the same mode rise by 8 e-.
+be read. The calibration volume GO_0001 holds the offset of each frame mode as dark files
+named ``DARK/<g>F60_DC0<n>.DAT`` for the 60 2/3 s mode. Here ``<g>`` is the VICAR
+``GAIN`` code (4 is 10K) and ``<n>`` numbers the spacecraft-clock range the file covers.
+Each file sums several zero-exposure frames, and files with an ``X`` after ``F60`` are
+taken in the extended-exposure mode.
 
-The offset does not grow with the exposure. On GO_0003, the Earth-flyby sequences
-OPNAV01A and OPNAV01B repeat 50, 100, 133, and 200 ms at 10K and 100 ms at 100K at each
-pointing. At every exposure, their 72 frames at 10K rise by 2.06 to 2.20 DN down the lines
-and average 10.11 to 10.20 DN. In blocks of 50 by 50 pixels they match ``4F60_DC01`` to
-0.054 to 0.083 DN rms. Their 18 frames at 100K average 3.00 to 3.01 DN.
+In the 60 2/3 s mode with normal exposures, the 1990 dark files rise from the first lines
+to the last. ``4F60_DC01`` rises by 82 e- (2.10 DN) at the 10K gain state, and
+``3F60_DC01`` rises by 93 e- (0.50 DN) at 40K. The rise is charge collected by the
+detector, not an electronic offset in DN. In electrons it is about the same at the two
+gain states. At 100K the same charge, about 90 e-, is 0.24 DN, less than one DN step. The
+100K file therefore cannot measure the rise, and it reads 19 e- (0.05 DN).
 
-The entry draws the rise as its ``readout_dark`` mode, which ``instrument_defaults`` turns
-on, with ``amplitude`` 148 e- and ``nonlinear`` 0.33. These come from one fit to the line
-profiles of the 10K and 40K files of the first two clock ranges (``4F60_DC01``,
-``4F60_DC02``, ``3F60_DC01``, and ``3F60_DC02``), in electrons, with a level of its own
-for each file. The fit gives 148.1 +- 1.1 e- and 0.332 +- 0.004, and it follows each
-profile to 2.7 to 5.8 e- rms. The ``bias_structure`` mode keeps only its estimated
-pedestal.
+The offset does not grow with the exposure. The Earth-flyby frames of GO_0003 taken at
+10K rise down the lines by the same amount at every exposure from 50 to 200 ms, and in
+blocks of 50 by 50 pixels they match ``4F60_DC01`` to better than 0.1 DN rms.
 
-The simulator draws only the rise of the offset:
+The entry draws the rise with its ``readout_dark`` mode. The mode adds ``amplitude`` times
+x to the power ``nonlinear`` to each line, where x runs from 0 at the first line to 1 at
+the last. ``instrument_defaults`` turns it on with an amplitude of 148 e- and an exponent
+of 0.33. These come from one fit to the line profiles, in electrons, of the 10K and 40K
+files of the first two clock ranges (``4F60_DC01``, ``4F60_DC02``, ``3F60_DC01``, and
+``3F60_DC02``). The fit shares the amplitude and the exponent, and it gives each file a
+level of its own. The ``bias_structure`` mode keeps only its estimated pedestal.
+
+The simulator differs from the dark files in five ways:
 
 * The samples fall to the right by 0.87 DN at 10K and 0.71 DN at 40K. The
-  ``bias_structure`` mode's column gradient can only rise to the right.
-  Less its line profile, the 10K file varies by 0.37 DN rms in 50-pixel blocks.
+  ``bias_structure`` mode's column gradient can only rise to the right, so the fall is
+  not drawn. The rest of the structure is not drawn either: once the line profile is
+  removed, the 10K file varies by 0.37 DN rms in 50-pixel blocks.
 * The entry's ``bias_dn`` is 20 DN at every gain state. The dark files read a median of
-  10.2 DN at 10K, 3.4 DN at 40K, and 3.0 DN at 100K.
-* The 15 1/6 s summation-mode files rise to 377 to 379 e- per summed pixel at the last
-  line, by the same fit. The mode scales the native amplitude by the square of the
-  binning, to 592 e-.
-* The files of later clock ranges differ: ``4F60_DC04`` rises by 118 e- (3.04 DN). The
-  entry follows the files of the first two.
+  10.2 DN at 10K, 3.4 DN at 40K, and 3.0 DN at 100K, so a simulated frame reads higher
+  than a real one.
+* The extended-exposure files rise by 8 e-. The simulator does not model the
+  extended-exposure mode, and it draws the 148 e- rise at every exposure.
+* A fit of the same form gives the 15 1/6 s summation-mode files an amplitude of 377 to
+  379 e- per summed pixel. The mode scales the native amplitude by the square of the
+  binning, to 592 e-, about 1.6 times the measured rise.
+* The files of later clock ranges rise more: ``4F60_DC04`` rises by 118 e- (3.04 DN).
+  The entry follows the files of the first two.
 
-The measurement script is ``util/gossi_offset/measure_offset.py``, and its results are in
-``util/gossi_offset/results/offset.json``.
+The twins of the image library's five Earth-flyby frames follow the frames' line profiles
+to about 0.1 DN rms. They leave out the offset's structure across the lines and in
+blocks, and their level, set by the entry's bias, is about twice the frames'. The
+measurements behind this section are in ``util/gossi_offset/REPORT.md``.
 
 **Artifact-mode availability.** The instrument entry's ``artifact_modes.offered`` lists
 its modes, and the simulator guide's mode tables (:ref:`sim-telemetry-modes` and
@@ -805,8 +813,8 @@ its modes, and the simulator guide's mode tables (:ref:`sim-telemetry-modes` and
 decimation, rather than the ``drop`` mode that blanks every Nth line: the HMA and HCA
 telemetry formats carry valid data on every 2nd or every 4th line only. ``missing_blocks``
 defaults to 8-line blocks, the height of a lost compression slice, and ``truth_window`` to
-a 96-pixel square, the losslessly coded window. The entry states no band width for
-``edited_frame``, so that mode takes the registry's generic fallback.
+a 96-pixel square, the losslessly coded window. The entry does not state a band width
+for ``edited_frame``, so that mode takes the registry's generic fallback.
 ``instrument_defaults`` turns on ``hot_pixels``, ``banding``, ``bias_structure``,
 ``readout_dark``, and ``bloom``. The banding is the published supply noise, vertical bands
 of 65 e- every 42 pixels; a high-gain scene adds the camera's horizontal component with
@@ -877,12 +885,12 @@ Image library and test coverage
 **Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and two under
 ``scattered_light``. Five of them are frames of the 1990 Earth flyby at 10K. They were
 chosen as scattered-light frames for their background gradient. That gradient is the
-camera's zero-exposure offset (see *Zero-exposure offset* above). The Earth and the Moon
-lie 147 to 150 degrees from the optical axis, behind the camera. There is **no star
-frame**, so the twist and distortion measurements rest on the eighteen frames of the
-separate distortion cohort, all of which are kept. The star limit, the navigator's star
-sigma, and the simulator's PSF kernel were measured outside the cohort, on the cruise star
-fields described above.
+camera's zero-exposure offset and not glare: the Earth and the Moon lie 147 to 150 degrees
+from the optical axis, behind the camera (see *Zero-exposure offset* above). There is
+**no star frame**, so the twist and distortion measurements rest on the eighteen frames
+of the separate distortion cohort, all of which are kept. The star limit, the navigator's
+star sigma, and the simulator's PSF kernel were measured outside the cohort, on the cruise
+star fields described above.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
