@@ -1165,6 +1165,10 @@ exactly the optical effects it wants and leaves the rest at the floor.
    the geometric image by the low-order radial polynomial (``k1``, ``k2`` about
    the optical center) plus an optional seeded non-radial wander -- the field
    error left after the navigator applies each camera's known distortion model.
+   Each output pixel takes its light from the point on the same line through the
+   center at ``1 + k1 r^2 + k2 r^4`` times the pixel's own distance from the
+   center, with ``r`` that distance over half the image diagonal, so a positive
+   ``k1`` draws a star inward.
    A limb fitted at the frame edge then disagrees with a ring fitted through the
    center by the differential residual, which the navigator gets no model to
    remove. The warp runs before the PSF, so the image is usually zero away from
@@ -2694,7 +2698,7 @@ Lambert template pulls the answer toward the Sun (see :ref:`sim-photometric-laws
 ``disc_structured_loss`` and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and ``vgiss_1_nac_disc``,
 the damaged moons ``coiss_nac_lossy_moon``, ``gossi_ict_moon``, and ``nhlorri_moon_raw``,
-and ``unknown_moon_beside_body``. These land 0.11 to 0.84 px off. The other fifteen:
+and ``unknown_moon_beside_body``. These land 0.06 to 0.60 px off. The other fifteen:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives: the frame is a
@@ -2711,9 +2715,9 @@ and ``unknown_moon_beside_body``. These land 0.11 to 0.84 px off. The other fift
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
-- In ``a_ring_edge_f_ring``, the edge fit lands 0.598 to 0.607 px off along arcs that bow
-  100 px across the frame, at 16.4 to 16.6 times its reported sigma. The unfit camera
-  twist slides the edges along themselves, and removing it leaves the fit 0.82 px off.
+- In ``a_ring_edge_f_ring``, the edge fit lands 0.585 to 0.599 px off along arcs that bow
+  100 px across the frame, at 15.8 to 16.1 times its reported sigma. The unfit camera
+  twist slides the edges along themselves, and removing it leaves the fit 0.85 px off.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``huygens_gap_catalog``, the coarse search scores two alignments almost equally, and
@@ -2741,10 +2745,10 @@ and ``unknown_moon_beside_body``. These land 0.11 to 0.84 px off. The other fift
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
   The crescent is an arc of a near circle, so the limb fit leaves its angle out, and no
-  technique measures the roll. The limb fit lands 11.74 to 11.77 px off and the blob
-  12.15 to 12.20 px off, each stated with the roll taken as 0 and the camera's limit as
-  its uncertainty. The terminator fit is flagged spurious on every draw and lands 2.9 to
-  63.9 px off. The fused answer lands 17.27 to 17.36 px off, 1.08 times its reported
+  technique measures the roll. The limb fit lands 11.78 to 11.79 px off and the blob
+  12.19 to 12.24 px off, each stated with the roll taken as 0 and the camera's limit as
+  its uncertainty. The terminator fit is flagged spurious on every draw and lands 3.4 to
+  61.6 px off. The fused answer lands 17.38 to 17.46 px off, 1.08 times its reported
   sigma. The frame is a success on all 24 draws, with a confidence of 0.99, in the low
   tier because its sigma is above the medium tier's limit.
 
@@ -2852,8 +2856,9 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part: over the 24 draws its roll lies 0.016 to 0.051 degrees from the planted one. The edge regime of the production
-  ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
+  part: over the 24 draws its roll lies 0.051 to 0.057 degrees from the planted one. The
+  edge regime of the production ring model, described under :ref:`the ring catalog scenes
+  <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc

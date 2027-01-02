@@ -226,20 +226,48 @@ two degree of freedom offset, ``(dv, du)``, with a real per-frame twist
 absorbed into the translation rather than reported. The setting is worth
 revisiting whenever the rotation search becomes fast enough.
 
-**Measured twist.** The twist is **frame-varying** on both Voyager 2 cameras,
-which is the regime no static kernel correction can fix. The narrow angle
-camera measures +0.030 +/- 0.005 degrees, 0.37 pixels at the field corner, with
-a frame-to-frame scatter of 0.283 pixels; the wide angle camera measures
-+0.358 +/- 0.005 degrees, 4.42 pixels at the corner, with a scatter of 0.275
-pixels. In both cases the scatter is well above the threshold at which a twist
-counts as one common value. The Voyager 1 cameras are unmeasured: no frame of
-the Voyager 1 cohort locked.
+**Measured twist.** The twist is **frame-varying** on the three cameras that
+have a measurement, which is the regime no static kernel correction can fix. In
+each case the frame-to-frame scatter is well above the threshold at which a
+twist counts as one common value.
+
+.. list-table:: Measured twist
+   :header-rows: 1
+
+   * - Camera
+     - Frames
+     - Mean twist (degrees)
+     - At the field corner (pixels)
+     - Scatter at the corner (pixels)
+   * - Voyager 1 wide angle
+     - 4
+     - +0.450 +/- 0.009
+     - 5.55
+     - 0.28
+   * - Voyager 2 narrow angle
+     - 19
+     - +0.042 +/- 0.003
+     - 0.52
+     - 0.61
+   * - Voyager 2 wide angle
+     - 20
+     - +0.210 +/- 0.004
+     - 2.59
+     - 0.86
+
+The Voyager 1 narrow angle camera is unmeasured: its four star frames lock, but
+too few stars on each can be measured.
 
 **Residual distortion.** Consistent with the resampled vidicon geometry, the
-Voyager 2 narrow angle camera measures a radial RMS of 0.936 pixels and the
-wide angle camera 0.345, both with a substantial non-radial component that a
-radial model cannot represent, and both against a high centroid-and-astrometry
-floor of 0.25 to 0.34 pixels. These figures are therefore of low confidence.
+residual distortion is several tenths of a pixel, against a high
+centroid-and-astrometry floor of 0.25 to 0.32 pixels. On the Voyager 1 wide
+angle camera the radial term moves a star by about -0.45 pixels at mid-field and
++0.55 pixels at the farthest measured star. On the Voyager 2 narrow angle camera
+it is under 0.1 pixels out to 0.7 of the way to the corner. On the Voyager 2
+wide angle camera, the 16 frames with a residual below twice the median give
+-0.22 pixels at mid-field and +0.68 pixels three quarters of the way to the
+corner. The non-radial part does not separate from the floor on any of
+the three cameras. These figures are of low confidence.
 See :doc:`/fov_distortion_report/fov_distortion_report` for the coefficients,
 the method, and the figures.
 
@@ -372,17 +400,18 @@ Known limitations
 * Image-number range selection cannot skip volumes, so a whole-archive number
   range reads every volume's PDS3 index.
 * The per-frame twist these cameras carry is real and is not fitted; it is
-  absorbed into the reported translation. The wide angle measurement is over
-  four pixels at the field corner.
+  absorbed into the reported translation. The Voyager 1 wide angle measurement
+  is over five pixels at the field corner.
 * The residual distortion is not removed, and its measurement floor is high
   enough that the numbers themselves are of low confidence.
-* The Voyager 1 cameras have no twist or distortion measurement at all: the
-  cohort holds no Voyager 1 frame that locked.
+* The Voyager 1 narrow angle camera has no twist or distortion measurement:
+  too few stars can be measured on its star frames. The Voyager 1 wide angle
+  measurement rests on four frames.
 * The Voyager 1 star limits are scaled from Voyager 2 rather than measured, and the
   Voyager 1 narrow-angle star width rests on 8 frames.
-* The four simulator cameras carry the same distortion parameters, taken
-  from the Voyager 2 wide angle measurement, which under-represents the spread
-  between the four cameras' optics.
+* The simulator's Voyager 1 narrow angle camera carries the Voyager 2 narrow angle
+  distortion parameters until it has a measurement of its own. The two cameras are built
+  to the same telescope design.
 * By default the simulator draws Voyager 2 stars with each camera's point-spread
   function as measured on its own star frames, including the blur of the archive's
   resampling. A simulated star is round and has the same core at every brightness. A

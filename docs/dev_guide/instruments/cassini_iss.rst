@@ -1431,10 +1431,13 @@ any sky frame, so it needs a measurement from bright stars with a longer exposur
 a planet or a ring edge.
 
 **Distortion residuals.** ``coiss_nac`` is
-``{k1: 3.17e-04, k2: -3.51e-04, nonradial_rms_px: 0.0}`` and ``coiss_wac`` is
-``{k1: 9.0e-06, k2: 5.48e-05, nonradial_rms_px: 0.0}``, both measured by the
-star-field distortion analysis. The corrected field is sub-pixel and close to
-radially symmetric, which is why the non-radial wander is zero.
+``{k1: -3.52e-04, k2: 3.71e-04, nonradial_rms_px: 0.0}`` and ``coiss_wac`` is
+``{k1: -5.97e-05, k2: 1.30e-06, nonradial_rms_px: 0.0}``, both measured by the
+star-field distortion analysis on 50 frames each. A positive ``k1`` draws a star
+inward, and the analysis converts the stars' fitted outward displacement to the
+warp's coefficients. Each block draws a star at most 0.044 px outward, and the
+measured non-radial RMS is below the centroid floor, which is why the non-radial
+wander is zero.
 
 **Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.97e8 for ``coiss_nac`` and
 1.9e7 for ``coiss_wac``, the electrons a star of V = 0 deposits each second through

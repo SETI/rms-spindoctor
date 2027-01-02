@@ -51,7 +51,7 @@ def make_frame(
         )
         for p, d in zip(pred, det, strict=True)
     ]
-    decomp = decompose_frame(pred, det, center, rho_ref, powers=(3, 5))
+    decomp = decompose_frame(pred, det, center, rho_ref)
     return FrameMeasurement(
         image_name=name,
         url=f'mem://{name}',
