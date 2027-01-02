@@ -4206,9 +4206,9 @@ A planet's rings take part in planetshine in one way only: the rings' shadow on 
 planet. Each possible role of the rings is listed here, with what the simulator does:
 
 - **The rings' shadow on the planet lowers the planet's light.** When the scene's ring
-  system circles the planet, the rings cast their shadow on the part of the planet that
-  faces the Sun from the far side of the ring plane, as they do on the planet drawn in the
-  image. That part of the planet is darker, so it sends less light to each moon. The
+  system circles the planet, the rings cast their shadow on the part of the planet on the
+  far side of the ring plane from the Sun, as they do on the planet drawn in the image.
+  That part of the planet is darker, so it sends less light to each moon. The
   simulator takes both shadows from the same optical depth of the rings.
 - **The rings do not light the moons.** The sunlight reflected by the rings themselves is
   left out. In the geometry of two night-side frames of Enceladus, the rings' light would
@@ -4263,11 +4263,11 @@ planet as by a point source at the planet's center, because the mesh renderer ta
 a point light. The source's irradiance is the one on a surface facing that center.
 
 On 10 unsaturated Cassini night-side frames of four moons, the measured I/F is 0.74 to
-1.13 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side
-where the cosine of the angle from the point below the planet lies between 0.7 and 0.9.
-The rings' shadow on the planet is needed for this agreement: without it, the median is
-0.84. The checks of the sampling against closed forms, the frames and how they were
-chosen, and a table of Saturn's light on each of its moons are in
+1.13 of the simulated I/F, with a median of 0.97. The I/F is measured on the night side,
+where the cosine of the angle from the point facing the planet directly lies between 0.7
+and 0.9. The rings' shadow on the planet is needed for this agreement: without it, the
+median is 0.84. The checks of the sampling against closed forms, the frames and how they
+were chosen, and a table of Saturn's light on each of its moons are in
 ``util/planetshine/README.md``.
 
 .. Measuring the moons' night-side albedo and law at the frames' wavelength is #1818.
