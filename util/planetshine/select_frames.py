@@ -22,8 +22,8 @@ frame of Mimas, Enceladus, Tethys, or Dione that meets all of these conditions:
 - The filter is CL1+CL2, and the calibrated image exists.
 
 Each line gives the moon, the volume, the frame ID, the camera, the phase angle, ``beta``,
-``alpha_p``, the moon's radius in pixels, the exposure in seconds, and the image's mid
-time, separated by commas.
+``alpha_p``, the moon's radius in pixels, the exposure in milliseconds as the index table
+gives it, and the image's mid time, separated by commas.
 """
 
 from __future__ import annotations
