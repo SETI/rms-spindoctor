@@ -1,4 +1,4 @@
-"""List Cassini ISS night-side frames of Saturn's midsize moons for the planetshine comparison.
+"""List Cassini ISS night-side frames of Saturn's midsize moons for the planetshine check.
 
 Usage::
 
@@ -11,8 +11,8 @@ frame of Mimas, Enceladus, Tethys, or Dione that meets all of these conditions:
 - The moon's center and limb are both in the frame: the emission angle on the moon spans
   from under 10 degrees to over 85 degrees.
 - The moon's radius is 20 to 200 pixels at the resolution of its center.
-- The phase angle at the moon's center is at least 110 degrees, so most of the visible disc
-  is night side.
+- The phase angle at the moon's center is at least 110 degrees, so most of the visible
+  disc is night side.
 - The Sun-Saturn-moon angle ``beta`` and the Saturn-moon-camera angle ``alpha_p`` are both
   at most 70 degrees.  Both come from the sub-solar and sub-observer points against the
   point below Saturn, which is at longitude 0 on a synchronous moon.

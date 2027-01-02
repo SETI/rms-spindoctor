@@ -1,26 +1,27 @@
-"""Compare the simulator's planetshine with real Cassini night-side frames of Saturn's moons.
+"""Compare the simulator's planetshine with Cassini night-side frames of Saturn's moons.
 
 Usage::
 
     python util/planetshine/compare_frames.py [VOLUME,FRAME,MOON ...]
 
-With no argument the program measures the ten frames of the comparison given in
+Without arguments, the program measures the ten frames of the comparison listed in
 ``util/planetshine/README.md`` (:data:`FRAMES`).  Each argument is a COISS_2xxx volume, a
 frame ID, and a moon, separated by commas, as in ``COISS_2025,N1536635106_1,MIMAS``.
 Every frame is a CL1+CL2 frame.  The program needs ``PDS3_HOLDINGS_DIR`` (the calibrated
-and raw images) and the SPICE kernels that the Cassini ISS host furnishes.
+and raw images) and the SPICE kernels furnished by the Cassini ISS host.
 
 The planet's light on each moon is built from the real geometry at the frame's time.
 The simulator's sampler of the planet
-(:func:`~spindoctor.sim.render.bodies.planetshine.planet_sky`) takes Saturn's center as the
-moon sees it, the axes of ``IAU_SATURN`` (whose equator is the ring plane), and the Sun's
-direction.  It takes the simulator's drawn Saturn photometry at each sample's own phase,
-and the rings' shadow on Saturn from the ring system of the committed Saturn ring scenes
-(:data:`RING_SCENE`).  The simulator's irradiance table is built from those samples.  A
-scene cannot give this geometry when Saturn lies more than 90 degrees from the boresight,
-as it does in the wide-angle frames, so the program calls the sampler directly.
+(:func:`~spindoctor.sim.render.bodies.planetshine.planet_sky`) takes Saturn's center as
+the moon sees it, the axes of ``IAU_SATURN`` (whose equator is the ring plane), and the
+Sun's direction.  It takes the simulator's drawn Saturn photometry at each sample's own
+phase, and the rings' shadow on Saturn from the ring system of the committed Saturn ring
+scenes (:data:`RING_SCENE`).  The simulator's irradiance table is built from those
+samples.  A scene cannot give this geometry when Saturn lies more than 90 degrees from the
+boresight, as it does in the wide-angle frames, so the program calls the sampler
+directly.
 
-Each night-side pixel of the moon is shaded as the ellipsoid renderer shades the moon in
+Each night-side pixel of the moon is drawn as the ellipsoid renderer draws the moon in
 the planet's light: the table's value at the pixel's normal takes the place of the
 incidence cosine, the moon's law is taken at its phase to Saturn with the pixel's emission
 cosine, and the result is scaled by the irradiance and the moon's normal albedo
@@ -88,8 +89,8 @@ from spindoctor.support.types import NDArrayFloatType
 
 REPO = Path(__file__).resolve().parents[2]
 
-#: The committed scene whose ring system shades Saturn: the C, B, and A rings as bands of
-#: uniform optical depth.
+#: The committed scene whose ring system casts the rings' shadow on Saturn: the C, B,
+#: and A rings as bands of uniform optical depth.
 RING_SCENE = REPO / 'tests/integration/sim_scenes/mixed_content/saturn_ring_shadow_wac.yaml'
 
 #: The frames of the comparison: volume, frame ID, and moon.
@@ -109,8 +110,8 @@ FRAMES: tuple[tuple[str, str, str], ...] = (
 #: The filter of every frame.
 FILTER = 'CL1+CL2'
 
-#: The bands of ``cos(psi)``, brightest first, each from its first value (exclusive) to its
-#: second (inclusive).
+#: The bands of ``cos(psi)``, brightest first, each from its first value (exclusive) to
+#: its second (inclusive).
 BANDS = ((0.7, 0.9), (0.4, 0.7))
 
 #: The fewest night-side pixels a band is reported for.
@@ -315,7 +316,7 @@ def moon_in_planet_light(
 
 
 def night_model(body: LitBody, normals: NDArrayFloatType, mu: NDArrayFloatType) -> NDArrayFloatType:
-    """The I/F of surface points in the planet's light, as the ellipsoid renderer draws it.
+    """The I/F of points in the planet's light, as the ellipsoid renderer draws them.
 
     Parameters:
         body: The moon, with its planetshine set.
