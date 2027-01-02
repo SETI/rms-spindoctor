@@ -60,38 +60,39 @@ detector:
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
 # fitting off as the camera ships.
 #
+# The planted offset, (-13.71, +31.26) px, is b_ring_saturated_plateau's with v reversed,
+# 34.1 px long, the longest planted in the dense_rings scenes.  It was chosen so that the
+# fit lands on the wrong edges on every draw, with a margin around it.  Of eight offsets
+# of at most 34.1 px tried, five give the wrong edges on all 24 draws, and the nearest one
+# to this offset, 9 px away, is among those five.
+#
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus.  The detector noise decides which
-# edges the fit chooses.  On 11 of the 24 draws, the committed one among them, it lands
-# 87.170 to 87.182 px from the planted offset at 256.0 to 268.6 times the reported sigma.
-# Every predicted edge lands on a drawn edge farther out: the B ring's edge on the Huygens
-# gap's outer edge, the Huygens ringlet on the Herschel gap's inner edge, the Huygens gap's
-# outer edge on the Herschel gap's outer edge, and the Herschel gap and ringlet on the
-# Russell gap.  The fit converges onto the wrong edges, and the answer is not flagged
-# (#346).  On the other 13 draws, random_seed 606, 909, and 1111 to 1515, and noise_seed
-# 2101 and 2404 to 2808, it chooses the right edges and lands 3.872 to 3.968 px off at
-# 137.0 to 138.3 times the reported sigma.  Moved to 16 starts across the search window,
-# the planted offset also decides the outcome: the fit chooses the right edges from 2
-# starts and these wrong edges from 9, and from the other 5 the frame is refused as
-# overexposed before any technique runs (#373).  The measurement covers the committed
-# seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
-# The bands hold the answer on the wrong edges, measured over the 11 draws that give it.
-# The band puts each end max(0.05 px, a fifth of the spread) outside the measured range:
-# [87.119, 87.232] px.  The scene states it as 87.1755 px with a tolerance of 0.0565 px.
-# The sigma band puts each end max(0.1, a fifth of the spread) outside the measured range,
-# in sigma units: [253.471, 271.158].
+# with RingEdgeNav the only technique in the consensus.  It lands 86.034 to 86.053 px from
+# the planted offset at 218.6 to 236.0 times the reported sigma.  Every predicted edge
+# lands on a drawn edge farther out: the B ring's edge on the Huygens gap's outer edge,
+# the Huygens ringlet on the Herschel gap's inner edge, the Huygens gap's outer edge on
+# the Herschel gap's outer edge, and the Herschel gap and ringlet on the Russell gap.
+# The fit converges onto the wrong edges, and the answer is not flagged (#346).  Moved
+# to 16 starts across the search window, the planted offset also decides the outcome:
+# the fit chooses the right edges from 2 starts and these wrong edges from 9, and from
+# the other 5 the frame is refused as overexposed before any technique runs (#373).  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
+# 2101 to 2808: 24 distinct draws.  The band puts each end max(0.05 px, a fifth of the
+# spread) outside the measured range: [85.984, 86.103] px.  The scene states it as
+# 86.0435 px with a tolerance of 0.0595 px.  The sigma band puts each end max(0.1, a
+# fifth of the spread) outside the measured range, in sigma units: [215.140, 239.462].
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 87.1755
-  known_offset_error_tol_px: 0.0565
+  known_offset_error_px: 86.0435
+  known_offset_error_tol_px: 0.0595
   techniques:
     # The fit lands every predicted edge on a drawn edge farther out, and the planted
-    # offset and the detector noise decide whether it does (#373).
+    # offset decides whether it does (#373).
     RingEdgeNav:
-      known_error: {smallest: 87.170, largest: 87.182, margin: 0.05, low: 87.119, high: 87.232}
+      known_error: {smallest: 86.034, largest: 86.053, margin: 0.05, low: 85.984, high: 86.103}
     fused:
-      sigma_band: {smallest: 255.998, largest: 268.631, margin: 2.5265, low: 253.471, high: 271.158}
+      sigma_band: {smallest: 218.615, largest: 235.987, margin: 3.4744, low: 215.140, high: 239.462}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.
@@ -168,6 +169,6 @@ ring_system:
       width_km: 34.612
       navigable: false
       orbit: {a_km: 118589.92, ae_km: 7.6, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
-offset_v: 13.71
+offset_v: -13.71
 offset_u: 31.26
 offset_rotation_deg: 0.0115
