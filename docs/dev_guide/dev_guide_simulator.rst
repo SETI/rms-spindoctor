@@ -2722,10 +2722,9 @@ and ``unknown_moon_beside_body``. These land 0.06 to 0.60 px off. The other fift
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``huygens_gap_catalog``, the coarse search scores two alignments almost equally, and
   the edge fit lands 4.536 to 4.539 px off on every draw.
-- In ``b_ring_uncataloged_gap``, the navigator's catalog leaves out a drawn gap. On 11 of
-  the 24 draws, the committed one among them, the edge fit lands each predicted edge on a
-  drawn edge farther out, 87.170 to 87.182 px off. On the other 13 it chooses the right
-  edges, 3.872 to 3.968 px off. Each is a medium-confidence success.
+- In ``b_ring_uncataloged_gap``, the navigator's catalog leaves out a drawn gap, and the
+  edge fit lands each predicted edge on a drawn edge farther out, 86.034 to 86.053 px off,
+  as a medium-confidence success.
 - In ``keeler_gap_narrow_catalog``, the navigator's gap is narrower than the one drawn,
   and the edge fit lands its two edges on bins of the measured profile, 19.086 to 19.094
   px off, as a medium-confidence success.
@@ -5148,13 +5147,12 @@ catalogs that differ from the drawn rings.
 Where the navigator's catalog matches the drawn rings, every accepted answer chooses the
 right edges, on every draw and from every start. Every wrong-edge answer comes from a
 catalog that differs from the drawn rings: a drawn gap left out of the catalog, or a gap
-given narrower than the one drawn. On a frame where a drawn gap is left out, the detector
-noise can decide whether the fit chooses the wrong edges. A narrow gap or ringlet is kept
-by the navigator only when it is at least two pixels of the finest radial resolution wide.
-Where it is kept, the edge fit chooses the right edges. Where it is left out, the fit
-chooses the right edges among the frame's other edges. Two scenes of the class,
-``keeler_gap_narrow_catalog`` and ``b_ring_uncataloged_gap``, hold wrong-edge answers.
-The measurements of each part are in ``util/sim_reports/dense_ring_study.md``.
+given narrower than the one drawn. A narrow gap or ringlet is kept by the navigator only
+when it is at least two pixels of the finest radial resolution wide. Where it is kept, the
+edge fit chooses the right edges. Where it is left out, the fit chooses the right edges
+among the frame's other edges. Two scenes of the class, ``keeler_gap_narrow_catalog`` and
+``b_ring_uncataloged_gap``, hold wrong-edge answers. The measurements of each part are in
+``util/sim_reports/dense_ring_study.md``.
 
 .. Issues 346 and 373
 

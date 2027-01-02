@@ -77,12 +77,10 @@ off as the camera ships. Over the 24 draws of each scene:
   on a bin of the profile, 19.086 to 19.094 px off at 40.9 to 41.3 times its reported
   sigma, a success at medium confidence, 0.840, on every draw.
 - `b_ring_uncataloged_gap` is `b_ring_saturated_plateau` with the Russell gap drawn
-  but left out of the navigator's ring catalog. The detector noise decides which edges
-  the edge fit chooses. On 11 of the 24 draws, the committed one among them, it lands each
-  predicted edge on a drawn edge farther out, 87.170 to 87.182 px off at 256.0 to 268.6
-  times its reported sigma. On the other 13 it chooses the right edges, 3.872 to 3.968 px
-  off at 137.0 to 138.3 times its reported sigma. Each is a success at medium confidence,
-  0.840.
+  but left out of the navigator's ring catalog, and with its planted offset reversed in v.
+  The edge fit lands each predicted edge on a drawn edge farther out, 86.034 to 86.053 px
+  off at 218.6 to 236.0 times its reported sigma, a success at medium confidence, 0.840,
+  on every draw.
 
 Turning a frame about the boresight slides a curved ring edge along itself by about the
 twist angle times the edge's radius of curvature on the sky. The twist does not put `a_ring_edge_f_ring` above three sigma: with the twist removed, its committed draw lands 0.853 px off at 31.0
@@ -207,11 +205,11 @@ is accepted at the medium tier from 12 starts and given zero confidence from the
 whose u offset is -120 px.
 
 `b_ring_uncataloged_gap` is the saturated B ring frame with the Russell gap left out of
-the catalog. From its own planted offset, the detector noise decides which edges the fit
-chooses. On 11 of the 24 draws, the committed one among them, it lands 87.170 to 87.182 px
-off, at the medium tier, confidence 0.840, and 256.0 to 268.6 times its reported sigma.
-Each predicted edge lands on a drawn edge farther out. On the other 13 draws it chooses
-the right edges, 3.872 to 3.968 px off, at the same tier and confidence. From the 16
-starts the fit chooses the right edges from 2, 1.52 px off, and lands on the same wrong
-edges from 9. The frame is refused as overexposed from the other 5, before any technique
-runs.
+the catalog and the planted offset reversed in v, (-13.71, +31.26) px. The fit lands
+86.034 to 86.053 px off on every draw, at the medium tier, confidence 0.840, and 218.6 to
+236.0 times its reported sigma. Each predicted edge lands on a drawn edge farther out. At
+the saturated B ring frame's own planted offset, (+13.71, +31.26) px, the detector noise
+decides which edges the fit chooses, and it lands on these wrong edges on 11 of the 24
+draws. From the 16 starts the fit chooses the right edges from 2, 1.52 px off, and lands
+on the same wrong edges from 9. The frame is refused as overexposed from the other 5,
+before any technique runs.
