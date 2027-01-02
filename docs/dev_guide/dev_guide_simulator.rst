@@ -5169,17 +5169,18 @@ edge in the frame lands on its own drawn edge. The error of such an answer then 
 into a radial miss, the distance from the landed edge to its drawn edge, and a part along
 the edges.
 
-The study navigates every scene on 24 draws and from 16 starts across the search window.
-It also draws a narrow gap and a narrow ringlet at several widths, and gives the navigator
-catalogs that differ from the drawn rings.
+The study navigates every scene on 24 draws, and each scene whose answer comes from a ring
+technique from 16 starts across the search window. It also draws a narrow gap and a
+narrow ringlet at several widths, and gives the navigator catalogs that differ from the
+drawn rings.
 
 Where the navigator's catalog matches the drawn rings, every accepted answer chooses the
 right edges, on every draw and from every start. Every wrong-edge answer comes from a
 catalog that differs from the drawn rings: a drawn gap left out of the catalog, or a gap
-given narrower than the one drawn. A narrow gap or ringlet is kept by the navigator only
-when it is at least two pixels of the finest radial resolution wide. Where it is kept, the
-edge fit chooses the right edges. Where it is left out, the fit chooses the right edges
-among the frame's other edges. Two scenes of the class, ``keeler_gap_narrow_catalog`` and
+given narrower than the one drawn. The narrow widths follow the navigator's rule for
+narrow features. Where the navigator keeps a narrow gap or ringlet, the edge fit chooses
+the right edges. Where it leaves one out, the fit chooses the right edges among the
+frame's other edges. Two scenes of the class, ``keeler_gap_narrow_catalog`` and
 ``b_ring_uncataloged_gap``, hold wrong-edge answers. The measurements of each part are in
 ``util/sim_reports/dense_ring_study.md``.
 

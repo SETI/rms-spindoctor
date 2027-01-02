@@ -10,9 +10,10 @@ them.
 
 ## The scenes
 
-The class holds full-size frames of Cassini's narrow angle camera. Each has a pointing
-error of 21 to 34 px and the camera's measured twist of 0.0115 degrees, with roll fitting
-off as the camera ships. Over the 24 draws of each scene:
+The `dense_rings` scenes are full-size frames of Cassini's narrow angle camera. Each has a
+pointing error of 21 to 34 px and the camera's measured twist of 0.0115 degrees, with
+roll fitting off as the camera ships. Offsets and starts are given as (v, u) pairs in
+pixels. Over the 24 draws of each scene:
 
 - `keeler_gap_unlit_ansa` draws the Keeler gap on the unlit face, 28 degrees from the
   ansa, from 250,000 km, beside 453 one-kilometer bins of a radial profile measured on a
@@ -38,7 +39,7 @@ off as the camera ships. Over the 24 draws of each scene:
   peaks at I/F 0.162, 4.0 times the A ring bulk's I/F of 0.041, and the envelope peaks at
   0.97 times it. The scene is shot through CL1+CL2 for 0.82 s, the median exposure of the
   most common filter combination among real full-frame frames of the unlit face at this
-  ring opening, Sun elevation, and phase; the F ring's core clips in 1,616 pixels. The
+  ring opening, Sun elevation, and phase. The F ring's core clips in 1,616 pixels. The
   core and each strand carry two kinks, whose amplitudes, widths, and longitudes are
   illustrative. The A ring's edge bows 100 px across the frame. The edge fit lands 0.585
   to 0.599 px off, mostly along the edges, at 15.77 to 16.11 times its reported sigma, a
@@ -83,12 +84,16 @@ off as the camera ships. Over the 24 draws of each scene:
   on every draw.
 
 Turning a frame about the boresight slides a curved ring edge along itself by about the
-twist angle times the edge's radius of curvature on the sky. The twist does not put `a_ring_edge_f_ring` above three sigma: with the twist removed, its committed draw lands 0.853 px off at 31.0
-times its reported sigma. The other scenes were not measured without the twist.
+twist angle times the edge's radius of curvature on the sky. The twist is not what puts
+the error of `a_ring_edge_f_ring` above three times its reported sigma. With the twist
+removed, its committed draw lands 0.853 px off, at 31.0 times its reported sigma. The
+other scenes were not measured without the twist.
 
 ## The edges kept by the navigator
 
-On `huygens_gap_catalog`, for example, the navigator leaves out the Strange ringlet, 1.7 km wide against 6.1 km for two pixels there.
+The navigator leaves out a feature whose two edges lie closer together than two pixels of
+the finest radial resolution along it. On `huygens_gap_catalog` it leaves out the Strange
+ringlet, 1.7 km wide against 6.1 km for two pixels there.
 
 ## The four parts
 
@@ -102,10 +107,11 @@ The study has four parts:
   navigator is given the width drawn. The gap is the Keeler gap cut out of the uniform A
   ring sheet of `a_ring_edge_f_ring` at 10 km/px, 5 to 75 km wide. The ringlet is the
   Huygens ringlet of `b_ring_saturated_plateau` at 4 km/px, 2 to 40 km wide.
-- The navigator's ring catalog differs from the drawn rings. Each navigable feature of a
-  scene that has several is drawn but left out of the catalog, one at a time. The Keeler
-  gap beside the measured profile of `keeler_gap_unlit_ansa` is given to the navigator
-  6, 12, or 24 km wide, while the profile's own bins draw the gap about 34 km wide.
+- The navigator is given a ring catalog that differs from the drawn rings. Each navigable
+  feature of a scene that has several is drawn but left out of the catalog, one at a
+  time. The Keeler gap beside the measured profile of `keeler_gap_unlit_ansa` is given to
+  the navigator 6, 12, or 24 km wide, while the profile's own bins draw the gap about 34
+  km wide.
 
 ## Draws, where the catalog matches the drawn rings
 
@@ -138,11 +144,11 @@ sigma.
 
 Five of the six matching scenes take their answer from a ring technique. They are
 navigated from 80 starts across the search window, 16 each. On the saturated B ring, 5
-starts are refused as overexposed before any technique runs, so they do not give an answer. The
-other 75 starts end in successes, and each puts every kept edge on its own drawn edge. The
-start moves the answer along the edges:
+starts are refused as overexposed before any technique runs. The other 75 starts end in
+successes, and each puts every kept edge on its own drawn edge. The start moves the answer
+along the edges.
 
-Accepted answers from 16 starts across the search window:
+Outcomes from 16 starts across the search window:
 
 | Scene | Outcome | Error (px) |
 | --- | --- | --- |
@@ -159,8 +165,9 @@ the one at (-40, +45) px.
 
 The catalog of `maxwell_hidden_eccentricity` gives the Maxwell ringlet a circular orbit,
 and the scene draws the ringlet eccentric. The edge fit follows the drawn ringlet on every
-draw and from each of the 16 starts. Its answer is flagged spurious on every draw, and
-from 15 starts, 4.0 px off. From the start at (+40, -120) px it is accepted, 0.002 px off.
+draw and from each of the 16 starts. Its answer is flagged spurious on every draw. From 15
+of the 16 starts it is flagged spurious too, 4.0 px off. From the start at (+40, -120) px
+it is accepted, 0.002 px off.
 
 ## Narrow widths
 
@@ -168,12 +175,13 @@ The navigator keeps the Keeler gap when it is at least 19.93 km wide, twice the
 finest radial resolution of 9.963 km/px along it. It keeps the Huygens ringlet from
 8.70 km wide, twice the ringlet's finest radial resolution of 4.350 km/px. At 20 km the
 gap is only 0.07 km wider than its limit, and the navigator keeps it. Where the navigator
-keeps the feature, the edge fit chooses the right edges. The Keeler gap lands 0.166 to
-0.675 px off from 20 to 75 km wide, with the smallest error at 20 km. The Huygens ringlet
-lands 3.511 to 3.532 px off at 19.6 and 40 km. The navigator leaves out the Keeler gap at
-5 and 10 km and the Huygens ringlet at 2, 4, and 8 km. When the feature is left out, the
-edge fit chooses the right edges among the frame's other edges. It lands 0.688 to 0.702 px
-off on the Keeler gap frames and 3.044 to 4.488 px off on the Huygens ringlet frames.
+keeps the feature, the edge fit chooses the right edges. On the Keeler gap frames it lands
+0.166 to 0.675 px off from 20 to 75 km wide, with the smallest error at 20 km. On the
+Huygens ringlet frames it lands 3.511 to 3.532 px off at 19.6 and 40 km. The navigator
+leaves out the Keeler gap at 5 and 10 km and the Huygens ringlet at 2, 4, and 8 km. When
+the feature is left out, the edge fit chooses the right edges among the frame's other
+edges. It lands 0.688 to 0.702 px off on the Keeler gap frames and 3.044 to 4.488 px off
+on the Huygens ringlet frames.
 
 ## Catalogs that differ from the drawn rings
 
@@ -181,35 +189,34 @@ A catalog that differs from the drawn rings is where the edge fit chooses wrong 
 reports them with confidence:
 
 - Of the 22 navigations that leave one navigable feature out of the catalog, 2 land on
-  wrong edges.
-  With the Herschel gap or the Russell gap left out of the saturated B ring frame, the fit
-  lands 87.2 px off, at 262 and 285 times its reported sigma, at confidence 0.840 and the
-  medium tier. Every predicted edge lands on a drawn edge farther out. Leaving the Encke
-  gap out of the catalog turns the low-opening frame into a refusal. The answer lies 0.16
-  px off and is flagged spurious. With the Maxwell gap left out of the hidden-eccentricity
-  frame, the fit's answer follows the eccentric ringlet 5.67 px off and is accepted at the
-  medium tier. The other 18 navigations choose the right edges.
+  wrong edges and 20 choose the right edges. The 2 leave the Herschel gap or the Russell
+  gap out of the saturated B ring frame. The fit lands 87.2 px off, at 262 and 285 times
+  its reported sigma, at confidence 0.840 and the medium tier. Every predicted edge lands
+  on a drawn edge farther out. Among the 20, leaving the Encke gap out of the catalog
+  turns the low-opening frame into a refusal. The answer lies 0.16 px off and is flagged
+  spurious. With the Maxwell gap or the plateau's outer edge left out of the
+  hidden-eccentricity frame, the fit's answer follows the eccentric ringlet 5.67 px off
+  and is accepted at the medium tier.
 - Given the Keeler gap 24 km wide beside the profile's 34 km gap, the fit lands 19.09 px
   off on every draw at the medium tier, each edge on a bin of the profile. Given 6 km, it
   lands 4.87 px off, each edge on a wrong edge. Given 12 km, it chooses the right edges,
   0.44 to 0.47 px off.
 
-Two scenes of the class hold these confident wrong-edge answers.
+Two of the `dense_rings` scenes hold these confident wrong-edge answers.
 
 `keeler_gap_narrow_catalog` is the Keeler gap frame with the navigator's gap 24 km wide,
 its outer edge about 9 km inside the one drawn by the profile. The fit lands 19.086 to
 19.094 px off on every draw, each edge on a bin of the profile, at the medium tier,
 confidence 0.840, and 40.9 to 41.3 times its reported sigma. From the 16 starts it lands
-on the same bins every time, 19.73 to 21.60 px off. The answer
-is accepted at the medium tier from 12 starts and given zero confidence from the 4
-whose u offset is -120 px.
+on the same bins every time, 19.73 to 21.60 px off. The answer is accepted at the medium
+tier from 12 starts and given zero confidence from the 4 whose u offset is -120 px.
 
 `b_ring_uncataloged_gap` is the saturated B ring frame with the Russell gap left out of
-the catalog and the planted offset reversed in v, (-13.71, +31.26) px. The fit lands
-86.034 to 86.053 px off on every draw, at the medium tier, confidence 0.840, and 218.6 to
-236.0 times its reported sigma. Each predicted edge lands on a drawn edge farther out. At
-the saturated B ring frame's own planted offset, (+13.71, +31.26) px, the detector noise
-decides which edges the fit chooses, and it lands on these wrong edges on 11 of the 24
-draws. From the 16 starts the fit chooses the right edges from 2, 1.52 px off, and lands
-on the same wrong edges from 9. The frame is refused as overexposed from the other 5,
-before any technique runs.
+the catalog, and with its planted offset reversed in v to (-13.71, +31.26) px. The fit
+lands 86.034 to 86.053 px off on every draw, at the medium tier, confidence 0.840, and
+218.6 to 236.0 times its reported sigma. Each predicted edge lands on a drawn edge farther
+out. At the saturated B ring frame's own planted offset, (+13.71, +31.26) px, the detector
+noise decides which edges the fit chooses, and it lands on these wrong edges on 11 of the
+24 draws. From the 16 starts the fit chooses the right edges from 2, 1.52 px off, and
+lands on the same wrong edges from 9. The frame is refused as overexposed from the other
+5, before any technique runs.
