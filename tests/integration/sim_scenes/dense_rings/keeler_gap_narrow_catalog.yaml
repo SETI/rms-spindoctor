@@ -79,32 +79,32 @@ exposure_sec: 0.56
 # scattered more than once by the ring, so the albedo that matches an unlit ring is high.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus. It lands 19.085 to 19.530 px from
-# the planted offset at 37.4 to 41.3 times the reported sigma. The navigator's inner edge
+# with RingEdgeNav the only technique in the consensus. It lands 19.086 to 19.094 px from
+# the planted offset at 40.9 to 41.3 times the reported sigma. The navigator's inner edge
 # lands on profile bin RING-FEATURE-179, about 25 km inward of the gap's inner edge, and
 # its outer edge on bin RING-FEATURE-203, at the drawn gap's inner edge. The fit converges
 # onto the wrong edges, and the answer is not flagged (#346). Moved to 16 starts across
 # the search window, the planted offset leaves the wrong edges in place: the fit lands on
-# wrong edges 19.65 to 21.60 px off from every start (#373). From 12 starts the frame
+# wrong edges 19.73 to 21.60 px off from every start (#373). From 12 starts the frame
 # succeeds at medium tier. From the 4 starts at a u offset of -120 px the fit lands on
 # wrong edges as well, and the frame fails at confidence 0. The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws. The band puts each end max(0.05 px, a fifth of the spread) outside the
-# measured range: [18.995, 19.620] px. The scene states it as 19.3075 px with a tolerance
-# of 0.3125 px. The sigma band puts each end max(0.1, a fifth of the spread) outside the
-# measured range, in sigma units: [36.569, 42.091].
+# measured range: [19.035, 19.145] px. The scene states it as 19.09 px with a tolerance
+# of 0.055 px. The sigma band puts each end max(0.1, a fifth of the spread) outside the
+# measured range, in sigma units: [40.773, 41.402].
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 19.3075
-  known_offset_error_tol_px: 0.3125
+  known_offset_error_px: 19.09
+  known_offset_error_tol_px: 0.055
   techniques:
     # The fit lands the gap's two edges on bins of the profile and reports a confident
     # answer (#346).
     RingEdgeNav:
-      known_error: {smallest: 19.085, largest: 19.530, margin: 0.0891, low: 18.995, high: 19.62}
+      known_error: {smallest: 19.086, largest: 19.094, margin: 0.05, low: 19.035, high: 19.145}
     fused:
-      sigma_band: {smallest: 37.358, largest: 41.302, margin: 0.7888, low: 36.569, high: 42.091}
+      sigma_band: {smallest: 40.873, largest: 41.302, margin: 0.1, low: 40.773, high: 41.402}
 artifacts:
   instrument_defaults: true
 detector:

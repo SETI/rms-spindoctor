@@ -61,32 +61,37 @@ detector:
 # fitting off as the camera ships.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus.  It lands 87.156 to 87.174 px from
-# the planted offset at 248.0 to 260.2 times the reported sigma.  Every predicted edge
-# lands on a drawn edge farther out: the B ring's edge on the Huygens gap's outer edge,
-# the Huygens ringlet on the Herschel gap's inner edge, the Huygens gap's outer edge on
-# the Herschel gap's outer edge, and the Herschel gap and ringlet on the Russell gap.  The
-# fit converges onto the wrong edges, and the answer is not flagged (#346).  Moved to 16
-# starts across the search window, the planted offset decides the outcome: the fit chooses
-# the right edges from 5 starts and these wrong edges from 6, and from the other 5 the
-# frame is refused as overexposed before any technique runs (#373).  The measurement covers
-# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
-# distinct draws.  The band puts each end max(0.05 px, a fifth of the spread) outside the
-# measured range: [87.105, 87.224] px.  The scene states it as 87.1645 px with a tolerance
-# of 0.0595 px.  The sigma band puts each end max(0.1, a fifth of the spread) outside the
-# measured range, in sigma units: [245.609, 262.600].
+# with RingEdgeNav the only technique in the consensus.  The detector noise decides which
+# edges the fit chooses.  On 11 of the 24 draws, the committed one among them, it lands
+# 87.170 to 87.182 px from the planted offset at 256.0 to 268.6 times the reported sigma.
+# Every predicted edge lands on a drawn edge farther out: the B ring's edge on the Huygens
+# gap's outer edge, the Huygens ringlet on the Herschel gap's inner edge, the Huygens gap's
+# outer edge on the Herschel gap's outer edge, and the Herschel gap and ringlet on the
+# Russell gap.  The fit converges onto the wrong edges, and the answer is not flagged
+# (#346).  On the other 13 draws, random_seed 606, 909, and 1111 to 1515, and noise_seed
+# 2101 and 2404 to 2808, it chooses the right edges and lands 3.872 to 3.968 px off at
+# 137.0 to 138.3 times the reported sigma.  Moved to 16 starts across the search window,
+# the planted offset also decides the outcome: the fit chooses the right edges from 2
+# starts and these wrong edges from 9, and from the other 5 the frame is refused as
+# overexposed before any technique runs (#373).  The measurement covers the committed
+# seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
+# The bands hold the answer on the wrong edges, measured over the 11 draws that give it.
+# The band puts each end max(0.05 px, a fifth of the spread) outside the measured range:
+# [87.119, 87.232] px.  The scene states it as 87.1755 px with a tolerance of 0.0565 px.
+# The sigma band puts each end max(0.1, a fifth of the spread) outside the measured range,
+# in sigma units: [253.471, 271.158].
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 87.1645
-  known_offset_error_tol_px: 0.0595
+  known_offset_error_px: 87.1755
+  known_offset_error_tol_px: 0.0565
   techniques:
     # The fit lands every predicted edge on a drawn edge farther out, and the planted
-    # offset decides whether it does (#373).
+    # offset and the detector noise decide whether it does (#373).
     RingEdgeNav:
-      known_error: {smallest: 87.156, largest: 87.174, margin: 0.05, low: 87.105, high: 87.224}
+      known_error: {smallest: 87.170, largest: 87.182, margin: 0.05, low: 87.119, high: 87.232}
     fused:
-      sigma_band: {smallest: 248.037, largest: 260.172, margin: 2.4271, low: 245.609, high: 262.6}
+      sigma_band: {smallest: 255.998, largest: 268.631, margin: 2.5265, low: 253.471, high: 271.158}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.
