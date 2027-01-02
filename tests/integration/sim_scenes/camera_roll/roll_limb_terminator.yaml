@@ -45,7 +45,7 @@ offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  The frame is a success on every draw, with a confidence of 0.99, in the
 # low tier because its sigma is above the medium tier's 2 px limit.  The fused answer
-# lands 17.27 to 17.36 px off, 1.08 times its reported sigma.  No technique measures the
+# lands 17.38 to 17.46 px off, 1.08 times its reported sigma.  No technique measures the
 # roll.  The crescent of TETHYS is an arc of a near circle, which a turn barely moves, so
 # BodyLimbNav leaves its angle out and reports the motion of the crescent's fitted center.
 # BodyBlobNav does not fit an angle.  The orchestrator states both shifts about the
@@ -53,9 +53,9 @@ offset_rotation_deg: 1.31
 # That widens each answer by its distance from the boresight times the limit, about 44 px
 # for TETHYS.  The planted roll of 1.31 degrees moves TETHYS by 11.6 px.  Each technique's
 # known error is held to a band with the rule of sim_truth.py:
-# - BodyLimbNav fits the crescent of TETHYS and lands 11.74 to 11.77 px off.
-# - BodyBlobNav on JANUS lands 12.15 to 12.20 px off.
-# - BodyTerminatorNav is flagged spurious on every draw and lands 2.9 to 63.9 px off, a
+# - BodyLimbNav fits the crescent of TETHYS and lands 11.78 to 11.79 px off.
+# - BodyBlobNav on JANUS lands 12.19 to 12.24 px off.
+# - BodyTerminatorNav is flagged spurious on every draw and lands 3.4 to 61.6 px off, a
 #   spread too wide to hold to a band, so the scene leaves it out.
 # The two answers are widened along different arcs about the boresight, so their
 # combination lands farther off than either.
@@ -64,8 +64,8 @@ expected:
   confidence_tier: low
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 11.737, largest: 11.773, margin: 0.05, low: 11.686, high: 11.823}
+      known_error: {smallest: 11.781, largest: 11.794, margin: 0.05, low: 11.730, high: 11.845}
     BodyBlobNav:
-      known_error: {smallest: 12.149, largest: 12.197, margin: 0.05, low: 12.098, high: 12.248}
+      known_error: {smallest: 12.194, largest: 12.243, margin: 0.05, low: 12.144, high: 12.293}
     fused:
-      known_error: {smallest: 17.274, largest: 17.362, margin: 0.05, low: 17.224, high: 17.413}
+      known_error: {smallest: 17.378, largest: 17.463, margin: 0.05, low: 17.328, high: 17.514}

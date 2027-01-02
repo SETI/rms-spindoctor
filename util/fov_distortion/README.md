@@ -51,10 +51,32 @@ Pass `--report-figures` to also write the twist, radial, and sample figures into
 
 For each frame the tool runs star-only navigation to recover the translation
 prior, then PSF-centroids every predictable catalog star and hands the
-predicted / detected pairs to the decomposition. The rotation fit is done on the
+predicted / detected pairs to the decomposition. Each predicted position is
+shifted by the navigation offset, so the radial term is fitted at the stars'
+positions on the detector. The rotation fit is done on the
 collected pairs independent of the navigation `fit_camera_rotation` setting, so
-an instrument that ships with rotation fitting off is still measured. The
-twist and the radial term are decoupled by alternating their fits.
+an instrument that ships with rotation fitting off is measured as well. The
+twist and the radial term are decoupled by alternating their fits. The twist's
+uncertainty comes from the stars' lever arms about their own weighted centroid,
+because the fit's translation is free: a compact star field gets the same
+uncertainty wherever it sits on the detector.
+
+The radial term is fitted on the powers 3 and 5 of the normalized field radius,
+the displacement drawn by the simulator warp. The fitted displacement is positive
+outward: a positive coefficient puts a detected star farther from the center
+than its prediction. The simulator's distortion warp reads each output pixel
+from a source position, so a positive `k1` there draws a star inward. The `k1`
+and `k2` reported by the tool (the `radial_k1` and `radial_k2` columns and
+`k_sim` in the summary) are the warp coefficients whose drawn displacement
+matches the fitted one out to the farthest fitted star (`rho_max_n` in the
+summary), ready for a simulator `distortion_residual` block. Beyond that star the fit is an
+extrapolation, and matching it there could reverse the drawn displacement at the
+measured radii. To first order the warp coefficients are the negated
+displacement coefficients, and `coeffs_px` in the summary holds the displacement
+fit itself.
+
+One cohort holds one binning mode: the summary pools every frame's stars in one
+pixel grid and refuses frames of two image shapes.
 
 A frame contributes to the instrument summary only if navigation locks and
 enough stars survive the centroid and residual gates. The per-frame CSV records

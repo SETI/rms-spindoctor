@@ -27,8 +27,9 @@ exposure_sec: 0.00215
 # scale saturates 97% of the disc.  The brightest 1% of the disc reads 158 DN above the
 # sky.
 #
-# The roll is the camera's measured twist, -0.0526 deg, planted with roll
-# fitting off as the camera ships.
+# The roll is the camera's twist measured on 7 frames, -0.0526 deg, planted with
+# roll fitting off as the camera ships.  The measurement on all 18 frames gives
+# -0.0578 deg.
 artifacts:
   instrument_defaults: true
 noise:
@@ -47,8 +48,15 @@ offset_u: -234.81
 offset_rotation_deg: -0.0526
 expected:
   status: success
-  # The body shades with the default lunar-Lambert law, and the navigator's
-  # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
-  # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.2885
-  known_offset_error_tol_px: 0.0625
+  # The planted roll stays in the translation, because roll fitting is off, and it
+  # moves the answer.  The fused answer lands 0.23 to 0.25 px off over 24 draws, at
+  # medium tier.  Without the roll the committed draw lands 0.11 px off.  On a Lambert
+  # surface the answer lands 0.24 to 0.26 px off over the same draws, and the committed
+  # draw 0.17 px off without the roll.  The navigator's template is a Lambert disc
+  # (#1110).  On each draw the lunar-Lambert body puts the answer 0.22 to 0.24 px from
+  # where a Lambert body puts it, more than the roll moves it (0.15 px on the committed
+  # draw).
+  # The band holds the fused error over the seeds, measured as sim_truth.py
+  # describes.
+  known_offset_error_px: 0.244
+  known_offset_error_tol_px: 0.06
