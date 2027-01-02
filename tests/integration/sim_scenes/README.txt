@@ -73,9 +73,9 @@ Scene classes
                                 reconcile.  The scenes show stars with a body
                                 whose predicted position is wrong, stars with a
                                 crescent, a moon in front of a ring sheet, a
-                                distant Saturn with its rings, and a nearer
-                                Saturn whose shadow crosses the rings at one
-                                ansa.  Each uses its camera's real frame size
+                                distant Saturn with its rings, and Saturn's
+                                sunlit limb beside its rings at close range.
+                                Each uses its camera's real frame size
                                 or a real binned readout, its detector chain, a
                                 pointing error as large as those of real
                                 frames, and the camera's measured twist with
@@ -133,7 +133,7 @@ frames, each with operator-verified pointing, into classes by content.  Each
 class below lists the validation scenes that show the same kind of content,
 and the content of the class missing from every scene.  A scene can replace a
 library frame only after two more pieces of work.  The first is twins (#918).
-The large_bodies scenes and saturn_rings_nac_close copy a few numbers from a
+The large_bodies scenes and saturn_limb_rings_nac copy a few numbers from a
 real frame: a body's center, range, and lighting.  A twin is rendered from the
 real observation itself, its label and SPICE geometry, with the frame's pole
 orientations, ring plane, and star field, and is navigated through the
@@ -174,7 +174,7 @@ the matching real frame's error (#903).  Every class waits on both.
       planted_offset_ring, and planted_rank1_ring_flat
   ring_plus_body (11: Cassini NAC; ten moons beside ring edges, one Saturn)
       moon_over_ring_sheet, saturn_rings_wac, saturn_ring_shadow_wac,
-      saturn_rings_nac_close, and vgiss_1_wac_saturn
+      saturn_limb_rings_nac, and vgiss_1_wac_saturn
   scattered_light (4: Galileo, Voyager WA)
       gossi_star_field and gossi_disc, at pointing errors as large as these
       frames' errors; lacking a scene that draws their stray-light gradient

@@ -5110,19 +5110,20 @@ model removes the shadowed pixels from its rendered image and mask. The ring edg
 samples for the edge fit are trimmed only where the planet hides them. Edges inside the
 shadow stay in that fit.
 
-``mixed_content/saturn_rings_nac_close`` shows one ansa of the C, B, and A rings on a raw
-NAC frame at 160.0 km/px at Saturn's center, with the planet at the frame's edge and its
-shadow across the B ring behind it. The observer is 16 degrees and the Sun 25 degrees
-below the ring plane, so both see the rings' south face, with a phase angle of 67 degrees
-at the ring center. Over 24 draws it is a success every time, at high tier on 22 draws and
-at medium tier on two.
-:class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav` carries the
-answer, 0.197 to 0.200 px off, and the fused answer lands 0.199 to 0.203 px off.
-:class:`~spindoctor.nav_technique.nav_technique_body_terminator.BodyTerminatorNav` joins
-the consensus on the high-tier draws at confidence 0.07, 2.6 to 2.7 px off, and does not
-run on the other two.
-:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` lands 71 to 120 px
-off, flagged spurious on 22 draws and at confidence 0.03 and 0.06 on the other two.
+``mixed_content/saturn_limb_rings_nac`` shows Saturn's sunlit limb beside the C, B, and
+A rings on a raw NAC frame at 21.0 km/px at Saturn's center. The limb runs down the middle
+of the frame, and the rings cross the other half and pass in front of the planet at the
+top. The observer is 7 degrees and the Sun 24 degrees north of the ring plane, so both see
+the rings' north face, with a phase angle of 126 degrees at the ring center. The geometry
+comes from a real frame outside the image library, because no library frame shows
+Saturn's limb and a ring edge together at this scale. Over 24 draws it is a success at
+medium tier every time.
+:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands
+0.063 to 0.068 px off,
+:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` 0.671 to 0.678 px,
+and :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav` 0.574 px.
+All three join the consensus, and the fused answer lands 0.582 to 0.591 px off, at 0.38
+to 0.39 times its reported sigma of 1.5 px.
 
 .. _sim-dense-rings:
 
@@ -5460,8 +5461,8 @@ enforced by the structural test. The README documents the schema alongside the c
 
 The ``mixed_content`` scenes put two kinds of content in one realistic frame, as many real
 frames do: stars with a body whose predicted position is wrong, stars with a crescent, a
-moon in front of a ring sheet, a distant Saturn with its rings, and a nearer Saturn whose
-shadow crosses its rings at one ansa. Each kind of content gets its own answer from its
+moon in front of a ring sheet, a distant Saturn with its rings, and Saturn's sunlit limb
+beside its rings at close range. Each kind of content gets its own answer from its
 own techniques, and the navigator then has to reconcile those answers. Reconciling answers
 from different kinds of content is the main job of the step that combines the techniques'
 results.
