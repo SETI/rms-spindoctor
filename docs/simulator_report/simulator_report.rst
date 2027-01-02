@@ -3052,12 +3052,13 @@ I/F-calibrated vs raw-DN navigation
 
 Every sweep and scene above renders in raw DN. The ``planted_offset_disc_if``
 invariant scene confirms navigation is unit-agnostic: the same kind of body on the
-I/F-calibrated ``coiss_calib_nac`` instrument lands 0.44 px from the planted offset,
-the error the raw-DN disc scenes show.
-That scene carries no ``artifacts`` block, so it renders through the stage floor
-(noise-free); a ``calibrated_if`` scene with ``instrument_defaults`` runs the
-full DN detector chain and then the calibration inverse, so calibrated frames
-carry propagated shot and read noise and quantization texture in I/F units.
+I/F-calibrated ``coiss_calib_nac`` instrument lands 0.369 to 0.377 px from the
+planted offset, near the 0.389 to 0.398 px of the raw-DN ``planted_offset_disc``.
+That scene turns on the camera's noise alone (``instrument_defaults: [noise]``), so
+it carries propagated shot and read noise through the calibration inverse into I/F.
+A ``calibrated_if`` scene with every ``instrument_defaults`` group runs the full DN
+detector chain and then the calibration inverse, so calibrated frames carry
+propagated noise and quantization texture in I/F units.
 The realism match above compares exactly that path against the real
 calibrated cohorts.
 
