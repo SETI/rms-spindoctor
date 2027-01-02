@@ -2904,11 +2904,11 @@ Over 24 draws each scene is a success at low tier every time.
 :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` takes part in every
 answer. It answers alone on the crescent and on Tethys, and beside
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` on the
-other two. The fused answers land 0.47 to 0.73 px off. Each reported sigma is 2.3 to 2.6
+other two. The fused answers land 0.51 to 0.79 px off. Each reported sigma is 2.3 to 2.6
 px, more than three times the error, and it holds the tier low. When the scenes are
-rendered with the Lambert law instead of the lunar-Lambert law, the fused error falls by a
-third on ``enceladus_full_fov`` and by half on ``tethys_mostly_offscreen``, and it
-moves by under 0.01 px on the other two. The navigator's Lambert template causes that part
+rendered with the Lambert law instead of the lunar-Lambert law, the fused error falls by
+29% on ``enceladus_full_fov`` and by half on ``tethys_mostly_offscreen``, and it moves
+by 0.03 px or less on the other two. The navigator's Lambert template causes that part
 of the error. On ``rhea_overflows_frame`` and ``tethys_mostly_offscreen``,
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands on a
 half pixel on both axes on every draw, 0.97 and 1.22 px off, and it is flagged spurious on

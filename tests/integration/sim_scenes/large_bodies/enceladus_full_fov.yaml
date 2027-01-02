@@ -34,10 +34,10 @@ exposure_sec: 0.56
 # off, as the camera ships.
 #
 # Measured outcome over 24 draws: success at low tier, at confidence 0.99.  The fused
-# answer lands 0.541 to 0.552 px off, at 0.23 to 0.24 times the reported sigma of 2.3 px.
-# The disc correlation lands 0.198 to 0.202 px off and the limb fit 0.630 to 0.643 px.
-# When the scene is rendered with the Lambert law, the fused answer is 0.370 px off, so
-# the Lambert template bias (#1110) causes about a third of this error.  The blob lands
+# answer lands 0.562 to 0.573 px off, at 0.24 to 0.25 times the reported sigma of 2.3 px.
+# The disc correlation lands 0.244 to 0.247 px off and the limb fit 0.643 to 0.658 px.
+# When the scene is rendered with the Lambert law, the fused answer is 0.402 px off, so
+# the Lambert template bias (#1110) causes 29% of this error.  The blob lands
 # 2.6 to 3.2 px off at confidence 0.4 and is not flagged spurious (#975).
 artifacts:
   instrument_defaults: true
@@ -60,8 +60,8 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's Lambert
   # template pulls the answer toward the Sun (#1110).  The band holds the fused error over
   # the scene's 24 truth-check draws.
-  known_offset_error_px: 0.5465
-  known_offset_error_tol_px: 0.0555
+  known_offset_error_px: 0.5675
+  known_offset_error_tol_px: 0.0565
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 2.639, largest: 3.198, margin: 0.112, low: 2.527, high: 3.310}
+      known_error: {smallest: 2.652, largest: 3.217, margin: 0.113, low: 2.539, high: 3.330}

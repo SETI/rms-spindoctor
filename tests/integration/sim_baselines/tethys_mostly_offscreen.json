@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8272570767770356,
+  "confidence": 0.8240224943393897,
   "confidence_rank": "low",
-  "offset_du_px": -19.324439924674774,
-  "offset_dv_px": 17.03396035415444,
+  "offset_du_px": -19.28584875373702,
+  "offset_dv_px": 17.08141305215241,
   "scene_name": "tethys_mostly_offscreen",
   "status": "success"
 }

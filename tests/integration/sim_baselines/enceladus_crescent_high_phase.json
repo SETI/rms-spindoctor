@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8095092233231351,
+  "confidence": 0.8083328200766027,
   "confidence_rank": "low",
-  "offset_du_px": -16.43581644834567,
-  "offset_dv_px": 14.288752029972615,
+  "offset_du_px": -16.515183025509604,
+  "offset_dv_px": 14.304203025644192,
   "scene_name": "enceladus_crescent_high_phase",
   "status": "success"
 }

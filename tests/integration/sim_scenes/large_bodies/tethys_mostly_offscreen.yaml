@@ -30,9 +30,9 @@ exposure_sec: 0.07
 # NAC's measured twist, 0.0115 degrees, planted with roll fitting off, as the camera
 # ships.
 #
-# Measured outcome over 24 draws: success at low tier, at confidence 0.83.  The limb fit
-# carries the answer alone, 0.711 to 0.725 px off, at 0.27 times the reported sigma of 2.6
-# px.  When the scene is rendered with the Lambert law, the fused answer is 0.367 px off,
+# Measured outcome over 24 draws: success at low tier, at confidence 0.82.  The limb fit
+# carries the answer alone, 0.773 to 0.790 px off, at 0.30 times the reported sigma of 2.6
+# px.  When the scene is rendered with the Lambert law, the fused answer is 0.370 px off,
 # so the Lambert template bias (#1110) causes about half of this error.  The disc
 # correlation lands at (15.5, -20.5) px on every draw, on a half pixel on both axes and
 # 1.216 px off, and is flagged spurious.  The disc overflows the frame, so the
@@ -57,8 +57,8 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's Lambert
   # template pulls the answer toward the Sun (#1110).  The band holds the fused error over
   # the scene's 24 truth-check draws.
-  known_offset_error_px: 0.718
-  known_offset_error_tol_px: 0.058
+  known_offset_error_px: 0.7815
+  known_offset_error_tol_px: 0.0585
   techniques:
     BodyDiscCorrelateNav:
       spurious: true

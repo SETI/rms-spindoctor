@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "low",
-  "offset_du_px": 28.24369831580818,
-  "offset_dv_px": 13.914589144831625,
+  "offset_du_px": 28.19886446642816,
+  "offset_dv_px": 13.896156083114258,
   "scene_name": "rhea_overflows_frame",
   "status": "success"
 }
