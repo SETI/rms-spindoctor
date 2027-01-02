@@ -1,5 +1,5 @@
 schema_version: 2
-scene_name: enceladus_crescent_full_frame
+scene_name: enceladus_crescent_high_phase
 instrument: coiss_calib_nac
 size_v: 1024
 size_u: 1024
@@ -18,8 +18,8 @@ exposure_sec: 2.6
 # direction of the light, 269.5 degrees, is fitted so that a sphere's incidence angles
 # match the real frame's incidence angles over the disc, so the light comes from the
 # left.  At that range the body-shape table's radii make the disc 650 px across and 629 px
-# tall (0.790 km/px), and the planted offset puts its center at (576.1, 439.4) px, wholly
-# inside the frame.
+# tall (0.790 km/px), 63% of the frame's width, and the planted offset puts its center
+# at (576.1, 439.4) px, wholly inside the frame.
 #
 # The moon is seen equator-on, with its pole along v, and its surface is smooth.  The
 # scene does not draw the real frame's pole orientation, ridges, or the stars beside the

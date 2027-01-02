@@ -1,12 +1,14 @@
 schema_version: 2
-scene_name: enceladus_fills_frame
+scene_name: enceladus_full_fov
 instrument: coiss_calib_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 0.56
-# A calibrated Cassini NAC frame of Enceladus filling most of the frame, drawn at the
-# size, position, and lighting of the image library's body_full_fov frame N1637475277.
+# A calibrated Cassini NAC frame of Enceladus, its disc 85% as wide as the frame, drawn at
+# the size, position, and lighting of the image library's body_full_fov frame N1637475277.
+# The four frames of that class show discs 765 to 869 px across, 75% to 85% of their
+# 1024 px width, by the apparent diameters in their selection notes.
 # That frame was taken through CL1 + IR3 for 0.56 s at gain state 3 (nominally 12
 # electrons per DN), and the scene renders through the same filter, exposure, and gain
 # state.  instrument_defaults turns on the CALIB chain: shot, read, and readout-dark
@@ -17,8 +19,9 @@ exposure_sec: 0.56
 # 40.38 degrees come from the frame's SPICE geometry, read through oops.  The direction of
 # the light, 113.2 degrees, is fitted so that a sphere's incidence angles match the real
 # frame's incidence angles over the disc.  At that range the body-shape table's radii make
-# the disc 867 px across and 839 px tall (0.592 km/px), and the planted offset puts its
-# center at (516.6, 400.0) px.  The lit limb lies inside the frame.  The unlit limb runs
+# the disc 867 px across and 839 px tall (0.592 km/px), 84.7% of the frame's width, and
+# the planted offset puts its center at (516.6, 400.0) px.  The lit limb lies inside the
+# frame.  The unlit limb runs
 # 34 px past the frame's left edge, as in the real frame, so 87% of the limb and 99% of
 # the disc are in view.
 #

@@ -151,8 +151,8 @@ the matching real frame's error (#903).  Every class waits on both.
   two_bright_stars_no_body (2: Cassini NAC)
       lock_pair
   body_full_fov (4: Cassini NAC and WAC)
-      enceladus_fills_frame; coiss_calib_nac_disc and coiss_wac_disc draw
-      smaller discs; lacking a WAC moon that fills the frame
+      enceladus_full_fov; coiss_calib_nac_disc and coiss_wac_disc draw
+      smaller discs; lacking a WAC moon as wide as most of the frame
   body_partial_overflow (12: Cassini NAC, Voyager NA and WA)
       rhea_overflows_frame; lacking a Voyager scene of a body that runs off
       the frame
@@ -161,7 +161,7 @@ the matching real frame's error (#903).  Every class waits on both.
       locks onto crater rims inside the limb.  The simulated moon has a
       smooth surface, so the navigator succeeds on the scene.
   high_phase_terminator (3: Cassini NAC)
-      enceladus_crescent_full_frame and crescent_stars
+      enceladus_crescent_high_phase and crescent_stars
   body_irregular (8: Cassini NAC)
       planted_offset_irregular, planted_offset_limb_mesh, and
       planted_offset_blob_mesh_crescent, on small frames without the
