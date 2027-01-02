@@ -768,8 +768,7 @@ taken in the extended-exposure mode.
 In the 60 2/3 s mode with normal exposures, the 1990 dark files rise from the first lines
 to the last. ``4F60_DC01`` rises by 82 e- (2.10 DN) at the 10K gain state, and
 ``3F60_DC01`` rises by 93 e- (0.50 DN) at 40K. The rise is charge collected by the
-detector, not an electronic offset in DN. In electrons it is about the same at the two
-gain states. At 100K the same charge, about 90 e-, is 0.24 DN, less than one DN step. The
+detector: in electrons it is about the same at the two gain states. At 100K the same charge, about 90 e-, is 0.24 DN, less than one DN step. The
 100K file therefore cannot measure the rise, and it reads 19 e- (0.05 DN).
 
 The offset does not grow with the exposure. The Earth-flyby frames of GO_0003 taken at
