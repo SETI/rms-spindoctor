@@ -24,7 +24,7 @@ exposure_sec: 0.00215
 # The exposure, 2.15 ms, gives the disc the DN level it had at 0.1 s before the camera's
 # CLEAR rate at 5.2 AU set the scale of a scene without a filter (#1701): that rate is
 # 46.5 times the earlier nominal one at Jupiter's mean distance, and 0.1 s at the new
-# scale saturates 97% of the disc.  The brightest 1% of the disc reads 158 DN above the
+# scale saturates 97% of the disc.  The brightest 1% of the disc reads 157 DN above the
 # sky.
 #
 # The roll is the camera's twist measured on 7 frames, -0.0526 deg, planted with
@@ -54,7 +54,7 @@ expected:
   # surface the answer lands 0.24 to 0.26 px off over the same draws, and the committed
   # draw 0.17 px off without the roll.  The navigator's template is a Lambert disc
   # (#1110).  On each draw the lunar-Lambert body puts the answer 0.22 to 0.24 px from
-  # where a Lambert body puts it, more than the roll moves it (0.15 px on the committed
+  # where a Lambert body puts it, more than the roll moves it (0.14 px on the committed
   # draw).
   # The band holds the fused error over the seeds, measured as sim_truth.py
   # describes.

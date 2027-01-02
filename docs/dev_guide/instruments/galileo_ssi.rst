@@ -907,7 +907,7 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
   the real Pleiades frames, which navigate on three stars. At this exposure the
   navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
-  matches 11 stars and lands 0.001 to 0.076 px off over 24 draws, and 0.046 px off
+  matches 11 stars and lands 0.0005 to 0.082 px off over 24 draws, and 0.048 px off
   without the twist. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
@@ -919,7 +919,7 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   the committed draw lands 0.17 px off without it. The navigator's template is a Lambert
   disc (see :ref:`sim-photometric-laws`). On each draw, the lunar-Lambert surface puts
   the answer 0.22 to 0.24 px from where a Lambert surface puts it, more than the twist
-  moves it (0.15 px on the committed draw).
+  moves it (0.14 px on the committed draw).
   The middle of the simulated disc reads 120 DN above the sky, where the real one
   reads 105 DN, because the real Europa brightens toward its limb more than the law
   does. The scene takes about 20 seconds to navigate, because the search window
@@ -952,23 +952,23 @@ lands 0.36 to 0.41 px off, toward the Sun. It is at medium confidence on 23 draw
 random seed 1212, whose band of lost slices covers the bottom limb, it is at low
 confidence. The disc correlation lands 0.15 to 0.17 px off and the limb fit 0.57 to 0.62
 px off. A band of lost slices crosses the disc on 14 draws. The blob technique flags its
-answer on 13 of them, all but random seed 1212, where it lands 2.0 px off without
+answer on 13 of them, all but random seed 1212, where it lands 1.7 px off without
 flagging it. On the other 10 draws, where no band of lost slices crosses the disc, it
-lands 2.48 to 2.65 px off without flagging it.
+lands 2.56 to 3.09 px off without flagging it.
 
 The scene's body is drawn with the lunar-Lambert law, and the navigator's body template
 is a Lambert surface (see :ref:`sim-photometric-laws`). A body drawn as a Lambert surface
 gives smaller errors over the same 24 draws. The fused answer lands 0.15 to 0.24 px off.
-Draw by draw, that is 0.18 to 0.24 px nearer than on the lunar-Lambert surface. It is at
+Draw by draw, that is 0.17 to 0.24 px nearer than on the lunar-Lambert surface. It is at
 medium confidence on every draw. The disc correlation lands 0.07 to 0.10 px off on every
 draw, including the 14 whose band of lost slices crosses the disc. The limb fit lands
-0.34 to 0.51 px off. Draw by draw, that is 0.06 to 0.27 px nearer than on the
+0.35 to 0.52 px off. Draw by draw, that is 0.05 to 0.25 px nearer than on the
 lunar-Lambert surface. It does not flag its answer on any draw. The blob technique flags
-its answer on the same 13 draws, and lands 4.15 to 5.11 px off without flagging it on
+its answer on the same 13 draws, and lands 3.40 to 4.80 px off without flagging it on
 the other 11.
 
 On the Lambert surface, taking the twist out of the scene moves the fused answer by at
-most 0.039 px, and taking the compression out moves it by at most 0.042 px. The twist
+most 0.060 px, and taking the compression out moves it by at most 0.050 px. The twist
 and the compression account for only a few hundredths of a pixel of its 0.15 to 0.24 px
 error.
 
