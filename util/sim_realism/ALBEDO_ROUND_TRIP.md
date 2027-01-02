@@ -1,50 +1,53 @@
 # Albedo round trip of the realism match (Cassini NAC)
 
-This report holds the measurements behind the simulator guide's statement of how
-closely the realism match's matched bodies recover the albedo assigned to them
-(the developer guide's simulator chapter, "How bright the matched bodies are").
-The guide describes the albedo measurement and the polarizer factor; this file
-keeps the per-frame values, the polarizer frames of the cohort, and the checks
-of the small-disc shortfall.
+This report holds the measurements behind the statement in the simulator guide
+of how closely the matched bodies of the realism match recover the albedo
+assigned to them (the developer guide's simulator chapter, "How bright the
+matched bodies are"). The guide describes the albedo measurement and the
+polarizer factor. This file keeps the per-frame values, the polarizer frames of
+the cohort, and the checks of the small-disc shortfall. The cohort is the
+Cassini image library and the realism set together.
 
 ## How the round trip is measured
 
-`sim_realism.run_realism_match` measures each real NAC body's normal albedo on
-the calibrated frame (`albedo.disc_normal_albedo`, called through
-`sim_realism_body.real_body`) and gives it to the matched body. The round trip
-renders each body frame's matched scene again
-(`sim_realism._sim_obs_for_record`) and makes the same measurement on it: the
+The realism match (`sim_realism.run_realism_match`) measures each real NAC
+body's normal albedo on the calibrated frame (`albedo.disc_normal_albedo`,
+called through `sim_realism_body.real_body`) and gives it to the matched body.
+Each body frame's matched scene is then rendered again
+(`sim_realism._sim_obs_for_record`), and the same measurement is made on it: the
 matched body's sphere cosines (`sim_realism_laws._sphere_cosines`), the same
 three steps of erosion, the same cosine cuts, the matched body's law, and the
 same polarizer factor taken off (`resolve_calibration_polarizer_factor`). The
 ratio of the value measured on the matched frame to the value given to it is the
 round trip.
 
-The values below were measured on 2027-01-01 with the camera's measured
-distortion residual of #1793 applied to the matched frames, which are rendered
-with the camera's optics group.
+The values below were taken on 2027-01-01. The matched frames apply the
+camera's distortion residual, measured for each camera, because they render with
+the camera's own optics.
 
 ## The polarizer factor
 
 A calibrated polarizer frame reads the surface's I/F times the polarizer
 combination's throughput over the clear combination's. From the narrow angle
-camera's entries, the factor is 5,770 / 13,400 = 0.4306 through P0+MT2 and
+camera's entries, this factor f is 5,770 / 13,400 = 0.4306 through P0+MT2 and
 P120+MT2, and 134,000 / 413,000 = 0.3245 through P60+GRN and P120+GRN.
 
 The real data show the same factor. Through P60+GRN, a Dione disc at 51 degrees
-phase measures 0.130 as it reads, and 0.40 with f = 0.3245 taken off. The value
-0.40 lies between the 0.50 of a Dione disc at 34 degrees in RED and GRN and the
-0.34 of one at 107 degrees through P120+MT2 (with its own f taken off), as the
-darkening with phase leads one to expect; 0.130 does not.
+phase measures an albedo of 0.130 from its calibrated I/F, and 0.40 with
+f = 0.3245 taken off. The value 0.40 lies between the 0.50 of a Dione disc at 34
+degrees in RED and GRN and the 0.34 of one at 107 degrees through P120+MT2 (with
+its own f taken off), as the darkening with phase leads one to expect. The value
+0.130 lies below both.
 
-Without the factor taken off the real disc, the round trip of a polarizer frame
-comes back at exactly f: 0.413 for the P0+MT2 Mimas, 0.429 for the P120+MT2
-Dione, and 0.324 for the P120+GRN Saturn.
+With f left on the real disc, the matched body is drawn at f times the surface's
+albedo, and its calibrated disc reads f again. The round trip then comes back at
+f times the round trip measured with f taken off. Measured on 2026-12-31 in that
+way, it gave 0.413 for the P0+MT2 Mimas, 0.429 for the P120+MT2 Dione, and 0.324
+for the P120+GRN Saturn.
 
 ## Polarizer frames in the cohort
 
-The Cassini image library and realism set hold 8 polarizer frames out of 62, all
-from the narrow angle camera:
+The cohort holds 8 polarizer frames out of 62, all from the narrow angle camera:
 
 | Frame | Filter | Class | Gives a body albedo | In the law study |
 |---|---|---|---|---|
@@ -65,7 +68,8 @@ Mimas, below.
 ## Round trip on each body frame
 
 The cohort holds 25 NAC body frames. The 3 with a clipped disc do not take an
-albedo (N1486991973 and N1598065103, Enceladus, and N1747232897, Mimas). The
+albedo (two Enceladus frames, N1486991973 and N1598065103, and a Mimas frame,
+N1747232897). The
 other 22 are listed in order of the disc's apparent diameter (Size). Ratio is
 the round trip, the measured albedo over the given one.
 
@@ -103,12 +107,13 @@ Two frames come back more than 1.3% low, both small discs at high phase:
 
 - The Tethys disc of N1633925572, 126 px across at 136 degrees phase (RED+CL2),
   of which about 200 pixels count, comes back 3.2% low.
-- The Mimas disc of N1484688342, 55 px across at 126 degrees phase (P0+MT2), of
-  which about 60 pixels count, comes back 4.2% low, at 0.2885 for 0.3010.
+- The Mimas disc of N1484688342, 55.5 px across at 126 degrees phase (P0+MT2),
+  of which about 60 pixels count, comes back 4.2% low, at 0.2885 for 0.3010.
+
+The wing of the camera's PSF holds 70.5% of a point's light and reaches 18.5 px.
+It carries light from the thin lit crescent onto the unlit side and the sky.
 
 The polarizer does not cause the Mimas shortfall. The same matched scene drawn
-through CL1+MT2 comes back 4.3% low (0.2881). Drawn with the PSF's core alone
-(the catalog kernel's w = 0.705 wing removed, sigma 0.754 px), it comes back
-0.8% high (0.3035). The wing of the camera's PSF holds 70% of a point's light
-and reaches 18.5 px; it carries light from the thin lit crescent onto the unlit
-side and the sky.
+through CL1+MT2 comes back 4.3% low (0.2881). Drawn with the PSF's core alone (a
+Gaussian of sigma 0.754 px, the catalog kernel's core, with its wing removed),
+it comes back 0.8% high (0.3035).
