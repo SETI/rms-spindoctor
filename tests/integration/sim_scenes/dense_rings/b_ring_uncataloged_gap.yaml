@@ -63,8 +63,9 @@ detector:
 # The planted offset, (-13.71, +31.26) px, is b_ring_saturated_plateau's with v reversed,
 # 34.1 px long, as long as b_ring_saturated_plateau's and longer than any other in the
 # dense_rings scenes.  It was chosen so that the fit lands on the wrong edges on every
-# draw.  Eight other offsets, each at most 34.1 px long, were tried.  Five of them give the
-# wrong edges on all 24 draws, among them the offset nearest this one, 9 px away.
+# draw, from eight offsets, each at most 34.1 px long, measured on the 24 draws.  Five of
+# the eight give the wrong edges on all 24 draws: this one, the offset nearest it (9 px
+# away), and three others.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
 # with RingEdgeNav the only technique in the consensus.  It lands 86.034 to 86.053 px from
