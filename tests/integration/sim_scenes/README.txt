@@ -73,8 +73,9 @@ Scene classes
                                 reconcile.  The scenes show stars with a body
                                 whose predicted position is wrong, stars with a
                                 crescent, a moon in front of a ring sheet, a
-                                distant Saturn with its rings, and Saturn's
-                                sunlit limb beside its rings at close range.
+                                distant Saturn with its rings, Saturn's shadow
+                                across its rings, and Saturn's sunlit limb
+                                beside its rings at close range.
                                 Each uses its camera's real frame size
                                 or a real binned readout, its detector chain, a
                                 pointing error as large as those of real
