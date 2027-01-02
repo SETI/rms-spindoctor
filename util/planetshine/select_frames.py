@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/planetshine/select_frames.py > candidates.txt
+    python -m util.planetshine.select_frames > candidates.txt
 
 The program reads the PDS3 index table and the moon, Saturn, and ring geometry summary
 tables of each COISS_2xxx volume under ``PDS3_HOLDINGS_DIR``, and prints one line for each

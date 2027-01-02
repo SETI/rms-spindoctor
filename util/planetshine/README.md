@@ -23,12 +23,14 @@ the model; this report holds the measurements behind its paragraph on accuracy.
 
 All three read `PDS3_HOLDINGS_DIR`. The first two also read the SPICE kernels
 furnished by the Cassini ISS host. `compare_frames.py` takes about 4 minutes for
-the ten frames, and `select_frames.py` about 4 minutes for all the volumes.
+the ten frames, and `select_frames.py` about 4 minutes for all the volumes. Run
+them as modules from the root of the repository, so that Python finds the
+repository's `tests` package:
 
 ```bash
-python util/planetshine/compare_frames.py
-python util/planetshine/irradiance_table.py
-python util/planetshine/select_frames.py > candidates.txt
+python -m util.planetshine.compare_frames
+python -m util.planetshine.irradiance_table
+python -m util.planetshine.select_frames > candidates.txt
 ```
 
 ## The sampling against closed forms

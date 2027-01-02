@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/planetshine/compare_frames.py [VOLUME,FRAME,MOON ...]
+    python -m util.planetshine.compare_frames [VOLUME,FRAME,MOON ...]
 
 Without arguments, the program measures the ten frames of the comparison listed in
 ``util/planetshine/README.md`` (:data:`FRAMES`).  Each argument is a COISS_2xxx volume, a

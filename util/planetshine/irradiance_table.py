@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/planetshine/irradiance_table.py
+    python -m util.planetshine.irradiance_table
 
 For each value of ``beta``, the Sun-Saturn-moon angle, the program prints Saturn's mean
 disc I/F and the planet's irradiance on a surface element of each moon facing Saturn's
