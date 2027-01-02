@@ -2887,9 +2887,9 @@ of real frames:
   of 40 degrees. Its lit limb lies inside the frame, and its unlit limb runs 34 px past
   the frame's edge.
 - ``rhea_overflows_frame``: Rhea 1,574 px across at a phase of 79 degrees, centered
-  beyond the frame's edge. 36% of its disc and 25% of its limb are in view.
+  beyond the frame's edge, so that it runs off three edges.
 - ``tethys_mostly_offscreen``: Tethys 1,601 px across at a phase of 17 degrees, centered
-  near the frame's corner. 30% of its disc and 27% of its limb are in view.
+  near the frame's corner, with less than a third of its disc in view.
 - ``enceladus_crescent_high_phase``: Enceladus 650 px across, 63% of the frame's width,
   at a phase of 117 degrees, a crescent whose terminator takes up most of its outline.
 
@@ -2900,21 +2900,16 @@ with the camera's calibrated detector chain, and plants the camera's measured tw
 with roll fitting off. Each moon is seen equator-on and has a smooth surface. The scenes
 do not draw the real frames' craters, ridges, or pole orientations.
 
-Over 24 draws each scene is a success at low tier every time.
+Over 24 draws each scene is a success at low tier every time, and
 :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` takes part in every
-answer. It answers alone on the crescent and on Tethys, and beside
-:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` on the
-other two. The fused answers land 0.51 to 0.79 px off. Each reported sigma is 2.3 to 2.6
-px, more than three times the error, and it holds the tier low. When the scenes are
-rendered with the Lambert law instead of the lunar-Lambert law, the fused error falls by
-29% on ``enceladus_full_fov`` and by half on ``tethys_mostly_offscreen``, and it moves
-by 0.03 px or less on the other two. The navigator's Lambert template causes that part
-of the error. On ``rhea_overflows_frame`` and ``tethys_mostly_offscreen``,
+answer. The fused answers land 0.51 to 0.79 px off. The reported sigma is over 2 px on
+every scene, which holds the tier low. Three navigator gaps show on these scenes: the
+Lambert template pulls the answer toward the Sun,
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands on a
-half pixel on both axes on every draw, 0.97 and 1.22 px off, and it is flagged spurious on
-Tethys. :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` lands 2.6
-to 3.2 px off on ``enceladus_full_fov`` and 92 px off on
-``enceladus_crescent_high_phase``, at confidence 0.4 without a spurious flag.
+half pixel when the disc overflows the frame, and
+:class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` can answer far off
+without a spurious flag. The measurements are in
+``util/sim_reports/VALIDATION_SCENES.md``.
 
 .. The template bias is tracked in #1110, the disc correlation's weak axis in #482, and
    the blob's unflagged answers in #975.
@@ -5114,16 +5109,10 @@ shadow stay in that fit.
 A rings on a raw NAC frame at 21.0 km/px at Saturn's center. The limb runs down the middle
 of the frame, and the rings cross the other half and pass in front of the planet at the
 top. The observer is 7 degrees and the Sun 24 degrees north of the ring plane, so both see
-the rings' north face, with a phase angle of 126 degrees at the ring center. The geometry
-comes from a real frame outside the image library, because no library frame shows
-Saturn's limb and a ring edge together at this scale. Over 24 draws it is a success at
-medium tier every time.
-:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` lands
-0.063 to 0.068 px off,
-:class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav` 0.671 to 0.678 px,
-and :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav` 0.574 px.
-All three join the consensus, and the fused answer lands 0.582 to 0.591 px off, at 0.38
-to 0.39 times its reported sigma of 1.5 px.
+the rings' north face, with a phase angle of 126 degrees at the ring center. Over 24
+draws it is a success at medium tier every time, and the disc correlation, the limb fit,
+and the ring annulus correlation all join the consensus. The fused answer lands 0.582 to
+0.591 px off. The measurements are in ``util/sim_reports/VALIDATION_SCENES.md``.
 
 .. _sim-dense-rings:
 
@@ -5455,17 +5444,17 @@ camera's offered modes are in :mod:`spindoctor.sim.scene.rules_detector`. The ma
 stays the scene's saved form: a key the scene leaves out stays out, and is None in the
 typed scene.
 
-The scene classes, listed in the scene README at
-``tests/integration/sim_scenes/README.txt``, scope what each scene is testing and are
-enforced by the structural test. The README documents the schema alongside the code.
+The scene README (``tests/integration/sim_scenes/README.txt``) lists the scene classes
+and documents the scene schema. Each class groups the scenes that test one thing, and the
+structural test fails when a scene directory is not a declared class.
 
 The ``mixed_content`` scenes put two kinds of content in one realistic frame, as many real
 frames do: stars with a body whose predicted position is wrong, stars with a crescent, a
-moon in front of a ring sheet, a distant Saturn with its rings, and Saturn's sunlit limb
-beside its rings at close range. Each kind of content gets its own answer from its
-own techniques, and the navigator then has to reconcile those answers. Reconciling answers
-from different kinds of content is the main job of the step that combines the techniques'
-results.
+moon in front of a ring sheet, a distant Saturn with its rings, Saturn's shadow across its
+rings, and Saturn's sunlit limb beside its rings at close range. Each kind of content gets
+its own answer from its own techniques, and the navigator then has to reconcile those
+answers. Reconciling answers from different kinds of content is the main job of the step
+that combines the techniques' results.
 
 A complete YAML scene reads as follows. It is a noisy Cassini NAC frame with the A ring
 of Saturn, the ring system's planet, a couple of stars, and a planted offset that the
