@@ -139,6 +139,7 @@ class CreateSimulatedImageModel(QMainWindow):
             fixed_pages=self._build_fixed_pages(),
             request_update=self._updater.request_update,
             show_message=self._show_message,
+            reload_frame_panel=lambda: self._general_panel.load(self.sim_params),
         )
         self._setup_ui()
         self.display.update_image()

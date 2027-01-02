@@ -653,6 +653,7 @@ class Scene(IdealizedScene):
         bodies: The bodies in the frame, with their truth keys.
         stars: The catalog stars in the frame, with their truth keys.
         ring_system: The optical-depth ring system, with its truth keys.
+        planet: The name of the body whose sunlit disc lights the other bodies.
         sky_counts: The background sky.
         expected: The navigation outcome the scene expects.
         published_equals_truth: The truth paths the navigator block repeats on purpose.
@@ -757,6 +758,15 @@ class Scene(IdealizedScene):
         'clutter the render plants on it.',
         when_absent='no ring system',
     )
+    planet: Str | None = optional(
+        'truth',
+        'The name of the body whose sunlit disc lights the surfaces of the other bodies, '
+        'as a giant planet lights its moons. The planet is one of the ``bodies``, in the '
+        "frame or outside it, and takes the scene's ``sun`` like any other body. Every "
+        'other body takes its light on the hemisphere that faces the planet, the night '
+        "side included. The hemisphere that faces away takes the Sun's light only.",
+        when_absent='the Sun alone lights the bodies',
+    )
     sky_counts: SkyCounts | None = optional(
         'truth',
         'The background sky: faint stars drawn from a count law beyond the catalog '
@@ -785,13 +795,15 @@ class Scene(IdealizedScene):
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise,
-                the ring planet breaks a rule of :func:`_check_ring_planet`, a scene that forces
-                the orthographic projection has a navigable ring feature, or a body named
-                TITAN is a polyhedral mesh.
+                the ring planet breaks a rule of :func:`_check_ring_planet`, the planet
+                that lights the bodies breaks a rule of :func:`_check_lighting_planet`, a
+                scene that forces the orthographic projection has a navigable ring
+                feature, or a body named TITAN is a polyhedral mesh.
         """
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        _check_lighting_planet(self)
         _check_ring_projection(self)
         _check_titan_shape(self)
         self._check_drawn_populations()
@@ -854,6 +866,42 @@ _PLANET_TOLERANCE = 1.0e-6
 def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
     """Return the smallest angle between two directions given in degrees."""
     return abs((a_deg - b_deg + 180.0) % 360.0 - 180.0)
+
+
+def _check_lighting_planet(scene: Scene) -> None:
+    """Refuse a lighting planet outside the bodies, or other than the scene's planet.
+
+    A frame shows one planet's system, so the planet that lights the bodies is the planet
+    circled by the rings and the planet reported as closest by the frame, when the scene
+    states either.
+
+    Parameters:
+        scene: The scene.
+
+    Raises:
+        RuleError: If ``planet`` is not one of the scene's bodies, or differs from the
+            ring system's planet or from ``closest_planet``.
+    """
+    if scene.planet is None:
+        return
+    name = scene.planet.upper()
+    if not any(
+        body.name_at(index).upper() == name for index, body in enumerate(scene.bodies or ())
+    ):
+        raise RuleError(f'{scene.planet!r} is not one of the bodies', at=('planet',))
+    for at, other in (
+        (
+            ('ring_system', 'planet'),
+            None if scene.ring_system is None else scene.ring_system.planet,
+        ),
+        (('closest_planet',), scene.closest_planet),
+    ):
+        if other is not None and other.upper() != name:
+            raise RuleError(
+                f'must be {other!r}, the planet of the frame, or be left out; got {scene.planet!r}',
+                at=('planet',),
+                reads=(('planet',), at),
+            )
 
 
 def _check_titan_shape(scene: Scene) -> None:

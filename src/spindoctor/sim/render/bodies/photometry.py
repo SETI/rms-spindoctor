@@ -48,8 +48,9 @@ knob for the realism match, planting the surge's brightness-versus-phase
 signature.  It is 1 at opposition, so a scene far from opposition renders
 darker by ``1 / (1 + amplitude)``.
 
-None of the laws has a night-side term, so the night side of the visible
-hemisphere renders black, as does the far hemisphere.
+None of the laws has a night-side term.  The night side of the visible hemisphere and the
+far hemisphere render black, except where a scene's planet lights them
+(:mod:`spindoctor.sim.render.bodies.planetshine`).
 
 :func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
@@ -124,6 +125,7 @@ __all__ = [
     'resolve_body_photometry',
     'scale_by_normal_albedo',
     'shade_surface',
+    'surface_reflectance',
     'surge_factor',
     'table_normal_albedo',
     'table_phase_curve_albedo',
@@ -573,6 +575,47 @@ def effective_normal_albedo(
     if table_albedo is None:
         table_albedo = table_normal_albedo(body, law=law)
     return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+
+
+def surface_reflectance(
+    body: LitBody,
+    cos_incidence: NDArrayFloatType,
+    cos_emission: NDArrayFloatType,
+    *,
+    phase_angle: float,
+) -> NDArrayFloatType:
+    """The I/F of points on a body's surface at one phase, as the renderer shades them.
+
+    The points are shaded by the body's own law with its surge (Lambert for a mesh), and
+    scaled by the body's rendered normal albedo at that phase
+    (:func:`effective_normal_albedo`, with a sphere's disc mean).
+
+    Parameters:
+        body: The body (its resolved photometry, name, shape model, and surge are read).
+        cos_incidence: The cosine of each point's incidence angle.
+        cos_emission: The cosine of each point's emission angle.
+        phase_angle: The points' phase angle, in radians.
+
+    Returns:
+        The I/F of each point, 0 on the night side and off the visible hemisphere.
+    """
+    law = _shading_law(body, None)
+    surge = body.opposition_surge
+    shaded = shade_surface(
+        cos_incidence,
+        cos_emission,
+        law=law,
+        phase_angle=phase_angle,
+        minnaert_k=body.photometry.minnaert_k,
+        surge_amplitude=0.0 if surge is None else value_or(surge.amplitude, 0.0),
+        surge_width_deg=DEFAULT_SURGE_WIDTH_DEG
+        if surge is None
+        else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
+    )
+    albedo = effective_normal_albedo(
+        body, phase_angle=phase_angle, law=None if law == body.photometry.law else law
+    )
+    return np.asarray(shaded * albedo, dtype=np.float64)
 
 
 def scale_by_normal_albedo(

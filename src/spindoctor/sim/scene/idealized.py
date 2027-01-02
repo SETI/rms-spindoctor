@@ -88,7 +88,7 @@ from spindoctor.sim.scene.idealized_ring import (
     PhaseAngle,
 )
 from spindoctor.sim.shared.body_view import CameraProjection
-from spindoctor.sim.shared.lighting import body_light
+from spindoctor.sim.shared.lighting import FramePlace, body_light
 from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 from spindoctor.support.time import utc_to_et
 
@@ -407,6 +407,22 @@ class IdealizedBody:
         return (
             float(frame_shape_vu[0] / 2.0 if self.center_v is None else self.center_v),
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
+        )
+
+    def frame_place(self, frame_shape_vu: tuple[int, int]) -> FramePlace:
+        """Where the body's center stands relative to the camera.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            The center's offset from the frame center, in pixels, and its range.
+        """
+        center_v, center_u = self.center_vu(frame_shape_vu)
+        return FramePlace(
+            offset_v_px=center_v - frame_shape_vu[0] / 2.0,
+            offset_u_px=center_u - frame_shape_vu[1] / 2.0,
+            range_km=self.required_range_km(),
         )
 
     def light_angles(

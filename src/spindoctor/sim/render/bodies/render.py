@@ -58,6 +58,7 @@ from spindoctor.sim.render.bodies.placement import (
     composite_body,
     place_single_body,
 )
+from spindoctor.sim.render.bodies.planetshine import planetshine_surface
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.supersample import (
     FINE_GRID_MAX_PIXELS,
@@ -847,15 +848,34 @@ def _place_ellipsoid_body(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, grid=grid
     )
     roughness_rms = body.limb_roughness()
-    ellipsoid_render = (
-        _render_ellipsoid_shape_cached(
-            size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms
+
+    def draw(spec: EllipsoidBodySpec) -> EllipsoidBodyRender:
+        """The body drawn on its canvas from ``spec``, through the drawing caches."""
+        if canvas.on_frame and not box_drawing:
+            return _render_ellipsoid_shape_cached(
+                size_v, size_u, crater_plane, spec, grid, roughness_rms
+            )
+        return _render_large_ellipsoid_cached(
+            canvas.shape, canvas.center, crater_plane, spec, grid, roughness_rms
         )
-        if canvas.on_frame and not box_drawing
-        else _render_large_ellipsoid_cached(
-            canvas.shape, canvas.center, crater_plane, ellipsoid_spec, grid, roughness_rms
+
+    ellipsoid_render = draw(ellipsoid_spec)
+    planetshine = None
+    if body.planetshine is not None:
+        # The same body in its planet's light: the drawing shares the silhouette, the
+        # craters, and the textures of the sunlit one.
+        light = body.planetshine.light
+        planetshine = planetshine_surface(
+            draw(
+                replace(
+                    ellipsoid_spec,
+                    illumination_angle=math.radians(light.illumination_angle),
+                    phase_angle=math.radians(light.phase_angle),
+                    light_table=body.planetshine.table,
+                )
+            ).intensity,
+            body,
         )
-    )
     body_shape, halo = _apply_body_atmosphere(
         ellipsoid_render,
         body,
@@ -871,6 +891,7 @@ def _place_ellipsoid_body(
             roughness_rms=roughness_rms,
             center_offset=_fraction_of_pixel(canvas.center),
         ),
+        planetshine=planetshine,
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(
@@ -1449,15 +1470,16 @@ def _apply_body_atmosphere(
     *,
     center: tuple[float, float],
     disc_mean: Callable[[], float] | None,
+    planetshine: NDArrayFloatType | None = None,
 ) -> tuple[NDArrayFloatType, HaloScreen | None]:
     """Add a body's haze layer to its reference-centered drawing.
 
     The surface is first scaled by the body's normal albedo, which the haze does not
-    share.  The exponential haze layer evaluates over the reference-centered disc after
-    shading.  The on-disc haze joins the opaque disc paint, and the above-limb glow
-    rides along as a translucent halo screen the radiance stage composites.  A body
-    that has no ``atmosphere`` block never enters the haze code and renders
-    hard-limbed.
+    share, and the light of the scene's planet is added to it.  The exponential haze
+    layer evaluates over the reference-centered disc after shading.  The on-disc haze
+    joins the opaque disc paint, and the above-limb glow rides along as a translucent
+    halo screen composited by the radiance stage.  A body that has no ``atmosphere`` block
+    never enters the haze code and renders hard-limbed.
 
     Parameters:
         ellipsoid_render: The body drawn at the reference center on its canvas.
@@ -1467,6 +1489,8 @@ def _apply_body_atmosphere(
         center: The reference center (v, u) on the canvas, where the body was drawn.
         disc_mean: A function that gives the mean of the body's smooth shading over its
             projected disc, or None for a sphere's closed-form mean.
+        planetshine: The body's surface in its planet's light, on the same canvas, or None
+            for a body outside a planet's light.
 
     Returns:
         The body's opaque intensity and its halo screen, or its scaled surface
@@ -1478,6 +1502,8 @@ def _apply_body_atmosphere(
         phase_angle=float(np.radians(body.phase_angle)),
         disc_mean=disc_mean,
     )
+    if planetshine is not None:
+        surface = surface + planetshine
     if atmosphere_spec is None:
         return surface, None
     semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()

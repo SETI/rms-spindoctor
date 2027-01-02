@@ -18,6 +18,8 @@
 - :mod:`spindoctor.sim.render.bodies.relief_sight`: where each line of sight first
   meets the topography.
 - :mod:`spindoctor.sim.render.bodies.photometry`: the surface-scattering laws.
+- :mod:`spindoctor.sim.render.bodies.planetshine`: the light of the scene's planet on
+  the other bodies.
 - :mod:`spindoctor.sim.render.bodies.atmosphere`: the haze layer of a haze-limb body.
 - :mod:`spindoctor.sim.render.bodies.haze_columns`: the haze columns of that layer,
   evaluated pixel by pixel over the box around the body.

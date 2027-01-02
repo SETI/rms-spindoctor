@@ -111,6 +111,7 @@ from spindoctor.sim.shared.ellipsoid import (
     project_ellipsoid,
     supersampling_scale,
 )
+from spindoctor.sim.shared.lighting import IrradianceTable
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -140,6 +141,11 @@ class EllipsoidBodySpec:
             the observer.
         illumination_angle: In-plane light direction, radians (0 = top).
         phase_angle: Phase angle in radians (0 fully lit, pi backlit).
+        light_table: The irradiance of a light of finite size against the surface normal,
+            or None for a point source, the Sun.  The surface takes the table's value as
+            its incidence cosine
+            (:meth:`~spindoctor.sim.shared.lighting.IrradianceTable.cosines`), and the
+            relief does not cast a shadow in its light.
         crater_fill: Approximate crater coverage fraction (0 = none).
         crater_min_radius: Minimum crater radius as a fraction of ``semi_a_px``.
         crater_max_radius: Maximum crater radius as a fraction of ``semi_a_px``.
@@ -183,6 +189,7 @@ class EllipsoidBodySpec:
     sub_observer_lon: float = 0.0
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    light_table: IrradianceTable | None = None
     crater_fill: float = 0.0
     crater_min_radius: float = 0.05
     crater_max_radius: float = 0.25
@@ -638,6 +645,39 @@ def _apply_law(
     )
 
 
+def _lit_cosines(
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+    shadowed: NDArrayBoolType | None,
+    spec: EllipsoidBodySpec,
+) -> NDArrayFloatType:
+    """The incidence cosines used by the law.
+
+    They are the point source's cosines with relief shadows, or the values of a large
+    light's table.
+
+    Parameters:
+        normals: The normals ``(v, u, z)`` per pixel: unit normals on a smooth body, and
+            the relief normals, left unnormalized, on a body with relief.
+        shadowed: The pixels shadowed from the light by the relief, or None for a smooth
+            body.
+        spec: The body spec (the light's direction and table are read).
+
+    Returns:
+        For a point source, the cosine of the angle between each normal and the light's
+        direction, with -1 at each shadowed pixel, whose cast shadow is night like the far
+        side of the terminator.  For a light of finite size, the table's values, without
+        cast shadows.
+    """
+    if spec.light_table is not None:
+        return spec.light_table.cosines(*normals)
+    cos_i = incidence_cosines(
+        *normals, illumination_angle=spec.illumination_angle, phase_angle=spec.phase_angle
+    )
+    if shadowed is not None:
+        np.copyto(cos_i, -1.0, where=shadowed)
+    return cos_i
+
+
 def _shade_disc(
     grid: EllipsoidProjection,
     spec: EllipsoidBodySpec,
@@ -694,19 +734,8 @@ def _shade_disc(
             *normals,
             *_crater_slopes(spec, detector_grid=detector_grid, scale=scale, craters=craters),
         )
-    normal_v, normal_u, normal_z = normals
-    cos_i = incidence_cosines(
-        normal_v,
-        normal_u,
-        normal_z,
-        illumination_angle=spec.illumination_angle,
-        phase_angle=spec.phase_angle,
-    )
-    if shadowed is not None:
-        # A cast shadow is night: the law renders it black like the far side of
-        # the terminator.
-        np.copyto(cos_i, -1.0, where=shadowed)
-    intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
+    cos_i = _lit_cosines(normals, shadowed, spec)
+    intensity = _apply_law(cos_i, _emission_cosines(grid, normals), spec)
     light_crossed_pixels(intensity, inside, edge)
     factor = _texture_factor(grid, spec, scale=scale)
     return _apply_surface_textures(
@@ -803,15 +832,7 @@ def _shade_disc_with_detector_detail(
             bilinear_upsample(crater_slopes[0], up_factor),
             bilinear_upsample(crater_slopes[1], up_factor),
         )
-    cos_i = incidence_cosines(
-        normal_v,
-        normal_u,
-        normal_z,
-        illumination_angle=spec.illumination_angle,
-        phase_angle=spec.phase_angle,
-    )
-    if band_shadowed is not None:
-        np.copyto(cos_i, -1.0, where=band_shadowed)
+    cos_i = _lit_cosines((normal_v, normal_u, normal_z), band_shadowed, spec)
     intensity = _apply_law(
         cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
     )
