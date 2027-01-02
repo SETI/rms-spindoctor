@@ -241,7 +241,7 @@ Single-bright-star wide-offset acquisition
 ------------------------------------------
 
 A sparse field can carry exactly one confidently-detectable catalog star at a large unknown
-offset: on a glare-elevated frame the fainter members drop below the detection limit or fall
+offset: on a sparse frame the fainter members drop below the detection limit or fall
 off-frame, leaving one bright anchor and no corroborating star. Neither the triplet RANSAC nor
 the ``>= wide_offset_min_inliers`` asterism fallback can lock there, because a one-star lock has
 no corroborating inlier and so cannot clear the chance-alignment budget (a single anchor pair

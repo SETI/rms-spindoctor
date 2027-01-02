@@ -255,6 +255,7 @@ gossi:
       hot_pixels: {pixel_fraction: 9.0e-5}
       banding: {probability: 1.0}
       bias_structure: {probability: 1.0}
+      readout_dark: {probability: 1.0}
       bloom: {probability: 1.0}
     # Per-mode shape defaults, published or estimated like the detector values.
     shape_defaults:
@@ -293,9 +294,26 @@ gossi:
       # at gain state 2, ~65 e-).  In high gain the camera also shows a horizontal
       # component below 8 Hz, which a scene adds with orientation both.
       banding: {amplitude: 65.0, period_px: 42.0, orientation: vertical}
-      # The row gradient is an estimated amplitude of the published left-to-right
-      # shading ramp that summation mode adds.
-      bias_structure: {pedestal_sigma_dn: 1.0, row_gradient_dn: 1.0, col_gradient_dn: 0.5}
+      # The pedestal is estimated.  The mode does not draw a row or column gradient.  The
+      # zero-exposure dark files of the 60 2/3 s mode (GO_0001 DARK/4F60_DC01 and
+      # 3F60_DC01, 1990) rise down the lines, which the readout dark below draws.  Their
+      # samples fall to the right by 0.87 DN at 10K and 0.71 DN at 40K, and a column
+      # gradient can only rise to the right.
+      bias_structure: {pedestal_sigma_dn: 1.0}
+      # Fitted 2026-12-31 (#1685, util/gossi_offset/measure_offset.py) to the line
+      # profiles, in electrons, of the 10K and 40K zero-exposure dark files of the
+      # 60 2/3 s mode with normal exposures, first two clock ranges (GO_0001
+      # DARK/4F60_DC01, 4F60_DC02, 3F60_DC01, and 3F60_DC02).  The fit shares one
+      # amplitude and one exponent and gives each file its own level.  It gives
+      # 148.1 +- 1.1 e- at the last line and an exponent of 0.332 +- 0.004, and it follows
+      # each profile to 2.7 to 5.8 e- rms.  The ramp is collected charge: in electrons it
+      # is about the same at 10K (82 e-, 2.10 DN) and at 40K (93 e-, 0.50 DN).  The 72
+      # frames of the 1990 Earth flyby taken at 10K from 50 to 200 ms (GO_0003 OPNAV01A
+      # and OPNAV01B) carry the same ramp, 2.06 to 2.20 DN, at every exposure.  This
+      # amplitude overstates the ramp of an extended exposure (8 e- measured) and of a
+      # summation-mode frame of the 15 1/6 s mode (592 e- drawn, the amplitude times the
+      # square of the binning, against 377 to 379 e- measured per summed pixel).
+      readout_dark: {amplitude: 148.0, nonlinear: 0.33}
       # Shutter line-dependent exposure offset (~1.5 -> ~1.05 ms, line 1->800).
       shutter_shading: {top_factor: 1.5, bottom_factor: 1.05}
       # Estimated (early-blooming columns).

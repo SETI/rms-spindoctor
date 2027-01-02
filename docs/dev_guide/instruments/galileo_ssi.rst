@@ -757,24 +757,71 @@ by ``readout_e`` and ``streak_e``.
 * The pixel to the right of a strong hot pixel holds up to a tenth of its charge,
   a trail along the row that the simulator leaves out.
 
-**Artifact-mode availability.** The instrument entry's ``artifact_modes.offered``
-lists its modes, and the simulator guide's mode tables
-(:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`) give each mode's
-cameras. Its detector model is ``ccd``. ``alternating_lines`` defaults to
-its ``keep`` mode for this instrument's vertical decimation, rather than the
-``drop`` mode that blanks every Nth line: the HMA and HCA telemetry formats
-carry valid data on every 2nd or every 4th line only. ``missing_blocks``
-defaults to 8-line blocks, the height of a lost compression slice, and
-``truth_window`` to a 96-pixel square, the losslessly coded window. The entry
-states no band width for ``edited_frame``, so that mode takes the registry's
-generic fallback. ``instrument_defaults`` turns on ``hot_pixels``, ``banding``,
-``bias_structure``, and ``bloom``. The banding is the published supply noise, vertical
-bands of 65 e- every 42 pixels; a high-gain scene adds the camera's horizontal
-component with ``orientation: both``. The published shutter values are an exposure
-offset, the extra time the shutter adds to each line: 1.5 ms at the first line and
-1.05 ms at the last. The ``shutter_shading`` shape defaults hold those two numbers, and
-the mode scales the light by their ratio, so the last line gets 0.70 of the first
-line's light at every exposure. The entry doesn't state an exclusion reason.
+**Zero-exposure offset.** A raw frame of empty sky at a short exposure reads the camera's
+zero-exposure offset: the bias, and the charge collected by each line while it waits to
+be read. The calibration volume GO_0001 holds the offset of each frame mode as dark files
+named ``DARK/<g>F60_DC0<n>.DAT`` for the 60 2/3 s mode. Here ``<g>`` is the VICAR
+``GAIN`` code (4 is 10K) and ``<n>`` numbers the spacecraft-clock range the file covers.
+Each file sums several zero-exposure frames, and files with an ``X`` after ``F60`` are
+taken in the extended-exposure mode.
+
+In the 60 2/3 s mode with normal exposures, the 1990 dark files rise from the first lines
+to the last. ``4F60_DC01`` rises by 82 e- (2.10 DN) at the 10K gain state, and
+``3F60_DC01`` rises by 93 e- (0.50 DN) at 40K. The rise is charge collected by the
+detector: in electrons it is about the same at the two gain states. At 100K the same charge, about 90 e-, is 0.24 DN, less than one DN step. The
+100K file therefore cannot measure the rise, and it reads 19 e- (0.05 DN).
+
+The offset does not grow with the exposure. The Earth-flyby frames of GO_0003 taken at
+10K rise down the lines by the same amount at every exposure from 50 to 200 ms, and in
+blocks of 50 by 50 pixels they match ``4F60_DC01`` to better than 0.1 DN rms.
+
+The entry draws the rise with its ``readout_dark`` mode. The mode adds ``amplitude`` times
+x to the power ``nonlinear`` to each line, where x runs from 0 at the first line to 1 at
+the last. ``instrument_defaults`` turns it on with an amplitude of 148 e- and an exponent
+of 0.33. These come from one fit to the line profiles, in electrons, of the 10K and 40K
+files of the first two clock ranges (``4F60_DC01``, ``4F60_DC02``, ``3F60_DC01``, and
+``3F60_DC02``). The fit shares the amplitude and the exponent, and it gives each file a
+level of its own. The ``bias_structure`` mode keeps only its estimated pedestal.
+
+The simulator differs from the dark files in five ways:
+
+* The samples fall to the right by 0.87 DN at 10K and 0.71 DN at 40K. The
+  ``bias_structure`` mode's column gradient can only rise to the right, so the fall is
+  not drawn. The rest of the structure is not drawn either: once the line profile is
+  removed, the 10K file varies by 0.37 DN rms in 50-pixel blocks.
+* The entry's ``bias_dn`` is 20 DN at every gain state. The dark files read a median of
+  10.2 DN at 10K, 3.4 DN at 40K, and 3.0 DN at 100K, so a simulated frame reads higher
+  than a real one.
+* The extended-exposure files rise by 8 e-. The simulator does not model the
+  extended-exposure mode, and it draws the 148 e- rise at every exposure.
+* A fit of the same form gives the 15 1/6 s summation-mode files an amplitude of 377 to
+  379 e- per summed pixel. The mode scales the native amplitude by the square of the
+  binning, to 592 e-, about 1.6 times the measured rise.
+* The files of later clock ranges rise more: ``4F60_DC04`` rises by 118 e- (3.04 DN).
+  The entry follows the files of the first two.
+
+The twins of the image library's five Earth-flyby frames follow the frames' line profiles
+to about 0.1 DN rms. They leave out the offset's structure across the lines and in
+blocks, and their level, set by the entry's bias, is about twice the frames'. The
+measurements behind this section are in ``util/gossi_offset/REPORT.md``.
+
+**Artifact-mode availability.** The instrument entry's ``artifact_modes.offered`` lists
+its modes, and the simulator guide's mode tables (:ref:`sim-telemetry-modes` and
+:ref:`sim-detector-modes`) give each mode's cameras. Its detector model is ``ccd``.
+``alternating_lines`` defaults to its ``keep`` mode for this instrument's vertical
+decimation, rather than the ``drop`` mode that blanks every Nth line: the HMA and HCA
+telemetry formats carry valid data on every 2nd or every 4th line only. ``missing_blocks``
+defaults to 8-line blocks, the height of a lost compression slice, and ``truth_window`` to
+a 96-pixel square, the losslessly coded window. The entry does not state a band width
+for ``edited_frame``, so that mode takes the registry's generic fallback.
+``instrument_defaults`` turns on ``hot_pixels``, ``banding``, ``bias_structure``,
+``readout_dark``, and ``bloom``. The banding is the published supply noise, vertical bands
+of 65 e- every 42 pixels; a high-gain scene adds the camera's horizontal component with
+``orientation: both``. The published shutter values are an exposure offset, the extra time
+the shutter adds to each line: 1.5 ms at the first line and 1.05 ms at the last. The
+``shutter_shading`` shape defaults hold those two numbers, and the mode scales the light
+by their ratio, so the last line gets 0.70 of the first line's light at every exposure.
+The entry doesn't state an exclusion reason.
 
 **Realism-match status.** The PSF kernel and the star zero point are measured on
 real star frames outside the cohort. The cohort has no star frame, so the realism
@@ -834,12 +881,15 @@ the curve was measured in another band.
 Image library and test coverage
 ===============================
 
-**Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and
-two under ``scattered_light``. There is **no star frame**, so the twist and
-distortion measurements rest on the eighteen frames of the separate distortion
-cohort, all of which are kept. The star limit, the navigator's star sigma, and the
-simulator's PSF kernel were measured outside the cohort, on the cruise star fields
-described above.
+**Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and two under
+``scattered_light``. Five of them are frames of the 1990 Earth flyby at 10K. They were
+chosen as scattered-light frames for their background gradient. That gradient is the
+camera's zero-exposure offset and not glare: the Earth and the Moon lie 147 to 150 degrees
+from the optical axis, behind the camera (see *Zero-exposure offset* above). There is
+**no star frame**, so the twist and distortion measurements rest on the eighteen frames
+of the separate distortion cohort, all of which are kept. The star limit, the navigator's
+star sigma, and the simulator's PSF kernel were measured outside the cohort, on the cruise
+star fields described above.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
@@ -864,7 +914,7 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
   the real Pleiades frames, which navigate on three stars. At this exposure the
   navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
-  matches 11 stars and lands 0.001 to 0.076 px off over 24 draws, and 0.046 px off
+  matches 11 stars and lands 0.0005 to 0.082 px off over 24 draws, and 0.048 px off
   without the twist. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
@@ -876,7 +926,7 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   the committed draw lands 0.17 px off without it. The navigator's template is a Lambert
   disc (see :ref:`sim-photometric-laws`). On each draw, the lunar-Lambert surface puts
   the answer 0.22 to 0.24 px from where a Lambert surface puts it, more than the twist
-  moves it (0.15 px on the committed draw).
+  moves it (0.14 px on the committed draw).
   The middle of the simulated disc reads 120 DN above the sky, where the real one
   reads 105 DN, because the real Europa brightens toward its limb more than the law
   does. The scene takes about 20 seconds to navigate, because the search window
@@ -909,23 +959,23 @@ lands 0.36 to 0.41 px off, toward the Sun. It is at medium confidence on 23 draw
 random seed 1212, whose band of lost slices covers the bottom limb, it is at low
 confidence. The disc correlation lands 0.15 to 0.17 px off and the limb fit 0.57 to 0.62
 px off. A band of lost slices crosses the disc on 14 draws. The blob technique flags its
-answer on 13 of them, all but random seed 1212, where it lands 2.0 px off without
+answer on 13 of them, all but random seed 1212, where it lands 1.7 px off without
 flagging it. On the other 10 draws, where no band of lost slices crosses the disc, it
-lands 2.48 to 2.65 px off without flagging it.
+lands 2.56 to 3.09 px off without flagging it.
 
 The scene's body is drawn with the lunar-Lambert law, and the navigator's body template
 is a Lambert surface (see :ref:`sim-photometric-laws`). A body drawn as a Lambert surface
 gives smaller errors over the same 24 draws. The fused answer lands 0.15 to 0.24 px off.
-Draw by draw, that is 0.18 to 0.24 px nearer than on the lunar-Lambert surface. It is at
+Draw by draw, that is 0.17 to 0.24 px nearer than on the lunar-Lambert surface. It is at
 medium confidence on every draw. The disc correlation lands 0.07 to 0.10 px off on every
 draw, including the 14 whose band of lost slices crosses the disc. The limb fit lands
-0.34 to 0.51 px off. Draw by draw, that is 0.06 to 0.27 px nearer than on the
+0.35 to 0.52 px off. Draw by draw, that is 0.05 to 0.25 px nearer than on the
 lunar-Lambert surface. It does not flag its answer on any draw. The blob technique flags
-its answer on the same 13 draws, and lands 4.15 to 5.11 px off without flagging it on
+its answer on the same 13 draws, and lands 3.40 to 4.80 px off without flagging it on
 the other 11.
 
 On the Lambert surface, taking the twist out of the scene moves the fused answer by at
-most 0.039 px, and taking the compression out moves it by at most 0.042 px. The twist
+most 0.060 px, and taking the compression out moves it by at most 0.050 px. The twist
 and the compression account for only a few hundredths of a pixel of its 0.15 to 0.24 px
 error.
 

@@ -6,7 +6,7 @@ filter_combo: CLEAR
 image_url: pds3://volumes/GO_0xxx/GO_0003/RAW_CAL/C0059893300R.IMG
 scene_tags:
 - negative_cases
-- moon_glare
+- offset_gradient
 ground_truth:
   offset_dv_px: 0.0
   offset_du_px: 0.0
@@ -21,13 +21,24 @@ ground_truth:
     instrument=gossi.  GO_0003, target MOON, 1990 Earth/Moon flyby, 0.1 s,
     CLEAR filter.
     Stage-A selected this as a scattered_light surrogate (bright body in
-    inventory, unresolved on disc) with a real but gentle Moon-glare gradient
-    (prescan gradient_score ~7.4, amplitude ~4.5 DN).  The in-pipeline image
-    classifier scores the frame 'clean' (noise ~1 DN), so the glare does not
-    swamp detection: there is no photometric-path defect.
+    inventory, unresolved on disc) for its background gradient: the prescan's
+    gradient_score is ~7.4, and a plane fitted to the whole frame spans
+    ~4.5 DN from corner to corner.  The gradient is not glare.  The Earth and
+    the Moon lie 147 to 150 degrees from the optical axis, and the background
+    is the camera's zero-exposure offset at the 10K gain state in the
+    60 2/3 s frame mode.  It matches the calibration dark file of that mode
+    (GO_0001 DARK/4F60_DC01) to 0.07 DN rms in 50-pixel blocks, and it rises
+    2.1 DN from the first lines to the last, as every 10K frame of the
+    sequence does, from 50 to 200 ms (util/gossi_offset/results/offset.json).
+    The simulator draws the rise as the camera's readout dark.  It does not
+    draw the samples' fall of 0.85 DN to the right or the rest of the
+    offset's structure.  The twin's median is 22 DN, about twice the frame's
+    10 DN, because the camera entry's bias is 20 DN.  The in-pipeline image
+    classifier scores the frame 'clean' (noise ~1 DN), so the gradient does
+    not swamp detection: there is no photometric-path defect.
     A sparse Pleiades pointing whose only genuinely bright catalog star in
     frame is Eta Tau (~V2.8); the next member (23 Tau ~V4.2) and the fainter
-    V6-8 remainder sit at or below the glare-elevated detection limit.  The
+    V6-8 remainder sit at or below the detection limit.  The
     pipeline fails closed with reason=all_techniques_spurious.
 
     VALIDATED NEGATIVE under current capability: this frame stays failed, and
@@ -41,8 +52,7 @@ ground_truth:
     a chance-alignment significance below budget; a single-star wide-offset
     lock is under-determined and a false-lock trap (the brightest detection
     here, 1694 DN, is not uniquely bright -- the runner-up is 1240 DN -- so
-    pairing the anchor to it is ambiguous, and the glare field routinely
-    raises peaks above a real faint star).  The matcher therefore correctly
+    pairing the anchor to it is ambiguous).  The matcher therefore correctly
     declines to lock.  The residual single-detectable-star wide-offset gap is
     tracked by the pending issue recorded below; this fixture must be
     re-verified when it lands.  The regression assertion is
