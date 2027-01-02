@@ -5,7 +5,7 @@ large-body scenes and of the Saturn limb scene
 (`docs/dev_guide/dev_guide_simulator.rst`, the "Large-body scenes" section and
 the `mixed_content` paragraphs). Each scene was navigated on the 24 draws of
 `tests.integration.sim_sweep.SWEEP_DRAWS`. For each draw,
-/seti/newnav/capped-run.sh `validation_accuracy.py record` writes the fused error in pixels and that error
+`validation_accuracy.py record` writes the fused error in pixels and that error
 in units of the reported sigma, and `--only NAME` restricts a run to one scene.
 The reported sigmas in pixels below are the navigation results' own uncertainty
 on each axis, on the same 24 draws. Each scene's YAML comment gives its
