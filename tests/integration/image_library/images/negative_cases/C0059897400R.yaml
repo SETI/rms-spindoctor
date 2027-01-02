@@ -49,9 +49,10 @@ ground_truth:
     false-lock budget, so accepting it would start passing spurious frames
     elsewhere in the library.  The matcher therefore requires a third
     corroborating star, which this frame does not present, and correctly
-    declines to lock.  The residual gap (recovering the third member) is tracked by the pending issue recorded below;
-    this fixture must be re-verified when it lands.  The regression assertion
-    is expected.status=failed with reason=all_techniques_spurious.
+    declines to lock.  The residual gap (recovering the third member) is
+    tracked by the pending issue recorded below; this fixture must be
+    re-verified when it lands.  The regression assertion is
+    expected.status=failed with reason=all_techniques_spurious.
 expected:
   status: failed
   confidence_tier: failed
