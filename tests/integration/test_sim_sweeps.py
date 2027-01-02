@@ -126,7 +126,7 @@ def test_calibrated_noise_sweep_recovers_at_every_read_noise() -> None:
     The calibrated base renders through the full instrument chain, and its disc
     carries a charge comparable to the raw base's, yet the raw sweep's cliff at
     64 DN does not appear: every step recovers.  A single-draw tripwire: over 9 noise
-    draws the worst error is 0.063 to 0.103 px.
+    draws the worst error is 0.063 to 0.098 px.
     """
     rows = _rows('noise_read_noise_calib')
     assert [row.value for row in rows] == _sweep_values('noise_read_noise_calib')
@@ -157,7 +157,7 @@ def test_calibrated_noise_sweep_raises_the_rendered_sky_noise_at_every_step() ->
 def test_calibrated_exposure_sweep_starts_clean() -> None:
     """At 1 s the CALIB product recovers the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the error is 0.063 to 0.073 px.
+    A single-draw tripwire: over 25 noise draws the error is 0.056 to 0.069 px.
     """
     rows = _rows('noise_exposure_calib')
     assert rows[0].status == 'success'
@@ -178,9 +178,9 @@ def test_calibrated_exposure_sweep_degrades_to_failure() -> None:
 
 # The exposure cliff over 25 noise draws.  From 1 s to 0.1 s every draw recovers, within
 # 0.08 px down to 0.3 s and 0.18 px at 0.1 s, where the limb fit carries 1 draw.  At 30 ms
-# 24 draws recover, within 0.35 px, the limb fit carrying 7 of them.  On the other draw
-# the disc correlation lands 1.0 px off while the limb fit lands 0.17 px off, and the
-# fused answer lands 0.91 px off at confidence 0.99.  At 10 ms 6 draws succeed, all on
+# 24 draws recover, within 0.36 px, the limb fit carrying 7 of them.  On the other draw
+# the disc correlation lands 1.0 px off while the limb fit lands 0.11 px off, and the
+# fused answer lands 0.90 px off at confidence 0.99.  At 10 ms 6 draws succeed, all on
 # the limb fit and 0.26 to 0.41 px off; on the other 19, the scene's own draw among them,
 # every technique is flagged spurious.  At 5 ms every draw fails.
 _EXPOSURE_ALWAYS_RECOVERS = (1.0, 0.3, 0.1)
@@ -226,9 +226,9 @@ def test_calibrated_exposure_sweep_cliff_lies_between_30_ms_and_10_ms() -> None:
             assert _recovers(row), row.offset_error_px
 
 
-# The calibrated disc's error.  The bound sits above the measured maximum of 0.0720 px
-# over 9 noise draws x 23 steps.  The error is nearly the same at every offset, 0.061 to
-# 0.072 px, so it is a steady bias of the disc correlation against the simulated
+# The calibrated disc's error.  The bound sits above the measured maximum of 0.0692 px
+# over 9 noise draws x 23 steps.  The error is nearly the same at every offset, 0.058 to
+# 0.069 px, so it is a steady bias of the disc correlation against the simulated
 # template's pedestal rather than a sub-pixel effect of the refinement grid (#929, #791).
 _CALIB_DISC_STEADY_BIAS_PX = 0.09
 
@@ -236,7 +236,7 @@ _CALIB_DISC_STEADY_BIAS_PX = 0.09
 def test_calibrated_disc_offset_sweep_recovers_every_offset() -> None:
     """The disc correlation recovers every sub-pixel offset on the CALIB product.
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0.067 to 0.072 px.
+    A single-draw tripwire: over 9 noise draws the worst error is 0.065 to 0.069 px.
     """
     rows = _rows('disc_offset_fine_calib')
     assert [row.value for row in rows] == _sweep_values('disc_offset_fine_calib')
@@ -249,7 +249,7 @@ def test_calibrated_disc_offset_sweep_recovers_every_offset() -> None:
 def test_calibrated_disc_offset_sweep_holds_its_bias() -> None:
     """At every offset the error stays below 0.09 px.
 
-    A single-draw tripwire: over 9 noise draws the error is 0.061 to 0.072 px at every
+    A single-draw tripwire: over 9 noise draws the error is 0.058 to 0.069 px at every
     offset.
     """
     for row in _rows('disc_offset_fine_calib'):
