@@ -70,7 +70,7 @@ expected:
     # dense_rings.  RingEdgeNav follows the eccentric ringlet and lands 5.67 px off.  It
     # flags the answer spurious on every draw, which is what refuses the frame (#1144).
     RingEdgeNav:
-      known_error: {smallest: 5.669, largest: 5.671, margin: 0.05, low: 5.619, high: 5.721}
+      known_error: {smallest: 5.669, largest: 5.67, margin: 0.05, low: 5.618, high: 5.72}
       spurious: true
 artifacts:
   instrument_defaults: true

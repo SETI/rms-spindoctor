@@ -73,7 +73,7 @@ exposure_sec: 0.56
 # the planted offset at 31.0 to 31.9 times the reported sigma.  The reported sigma does not
 # cover the error (#755).  The measurement covers the committed seed, random_seed 101,
 # 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error band is
-# [1.544, 1.669] px, and the sigma band, in sigma units, is [29.671, 32.426].
+# [1.564, 1.669] px, and the sigma band, in sigma units, is [30.799, 32.132].
 expected:
   status: success
   confidence_tier: medium
@@ -81,10 +81,10 @@ expected:
     # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
     # error (#755).
     RingEdgeNav:
-      known_error: {smallest: 1.595, largest: 1.619, margin: 0.05, low: 1.544, high: 1.669}
+      known_error: {smallest: 1.614, largest: 1.619, margin: 0.05, low: 1.564, high: 1.669}
     fused:
-      known_error: {smallest: 1.595, largest: 1.619, margin: 0.05, low: 1.544, high: 1.669}
-      sigma_band: {smallest: 30.065, largest: 32.032, margin: 0.3935, low: 29.671, high: 32.426}
+      known_error: {smallest: 1.614, largest: 1.619, margin: 0.05, low: 1.564, high: 1.669}
+      sigma_band: {smallest: 30.99, largest: 31.941, margin: 0.1903, low: 30.799, high: 32.132}
 artifacts:
   instrument_defaults: true
 detector:

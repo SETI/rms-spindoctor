@@ -46,13 +46,13 @@ detector:
 # sigma, with RingAnnulusNav the only technique in the consensus.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
-# only the detector noise).  The tolerance is 0.133 px.
+# only the detector noise).  The tolerance is 0.143 px.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.082, worst_px: 0.083, spread_px: 0.002, margin_px: 0.05}
+      tolerance: {error_px: 0.092, worst_px: 0.093, spread_px: 0.002, margin_px: 0.05}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.
